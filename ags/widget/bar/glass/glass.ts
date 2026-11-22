@@ -84,6 +84,8 @@ export class BarGlass {
   private monitor: unknown = null
   // frame stats for the last animation (glass stats)
   frames: number[] = []
+  snaps = 0 // content-driven resizes (one render each), for glass stats
+  causes: Record<string, number> = {} // what started animations, for glass stats
 
   private win!: Gtk.Window
 
@@ -197,17 +199,21 @@ export class BarGlass {
         this.show(p, r)
         moved = true
       } else if (!p.target || !sameRect(p.target, r)) {
-        // a label's text nudging the pill by a few px snaps (one render); real size changes morph
-        const near = p.rect && p.target && sameRect(p.target, rectOf(p)!) &&
-          (["x", "y", "w", "h"] as const).every((k) => Math.abs(r[k] - p.target![k]) < GLASS.motion.snapBelow)
+        // content resized a resting pill (a title, a clock digit): snap, one render. The label
+        // itself jumps, so a morph would only lag behind it, and a page that keeps retitling
+        // itself would keep the frame clock running. Springs are for split/merge/appear.
+        const resting = p.rect && p.target && sameRect(p.target, rectOf(p)!)
         p.target = r
-        if (near) p.rect = toRect(r)
+        if (resting) {
+          p.rect = toRect(r)
+          this.snaps++
+        }
         this.measure(p)
-        if (near) this.push()
+        if (resting) this.push()
         else moved = true
       }
     }
-    if (moved) this.animate()
+    if (moved) this.animate("layout")
   }
 
   private show(p: Pill, r: Rect) {
@@ -264,17 +270,23 @@ export class BarGlass {
 
   private pressDown(p: Pill) {
     p.pressed = GLib.get_monotonic_time() / 1000
-    this.animate()
+    this.animate("press")
   }
 
   private pressUp() {
-    for (const p of this.pills) if (p.pressed) p.pressed = -p.pressed // released; stays down ≥ MOTION.fast
-    this.animate()
+    let any = false
+    for (const p of this.pills)
+      if (p.pressed > 0) {
+        p.pressed = -p.pressed // released; stays down ≥ MOTION.fast
+        any = true
+      }
+    if (any) this.animate("release")
   }
 
   // ---- animation ----
 
-  private animate() {
+  private animate(cause: string) {
+    this.causes[cause] = (this.causes[cause] ?? 0) + 1
     const a = this.area
     if (!a || this.tick) return
     this.lastFrame = 0
@@ -411,10 +423,10 @@ export class BarGlass {
           g.shown = false
           g.target = core(s)
           g.merging = true
-          this.animate()
+          this.animate("request")
           return GLib.SOURCE_REMOVE
         })
-        this.animate()
+        this.animate("request")
         return "ok"
       }
       case "ghost": {
@@ -439,6 +451,8 @@ export class BarGlass {
         const mean = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0
         return JSON.stringify({
           renders: a.renderCount,
+          snaps: this.snaps,
+          causes: this.causes,
           backdrop: a.hasBackdrop,
           ticking: this.tick !== 0,
           scale: a.surfaceScale,
