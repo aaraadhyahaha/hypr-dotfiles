@@ -13,7 +13,8 @@ for (const e of [LS.Edge.TOP, LS.Edge.LEFT, LS.Edge.RIGHT]) LS.set_anchor(win, e
 LS.set_exclusive_zone(win, -1)
 LS.set_keyboard_mode(win, LS.KeyboardMode.NONE)
 win.set_default_size(1, H)
-const area = new Glass.Area({ hexpand: true, vexpand: true })
+const area = new Glass.Area({ hexpand: true, vexpand: true, debug: true })
+area.set_param("pattern", 1)
 win.set_child(area)
 win.present()
 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {

@@ -1,0 +1,21 @@
+# glass-wallprep: reproduces exactly the pixels awww puts on an output, so the bar's
+# Liquid Glass shader can sample the wallpaper 1:1 (identity = pixel-exact).
+# Cargo.lock is copied from awww v0.12.1 so image / zune-jpeg / fast_image_resize
+# are the same versions awww decodes and resizes with. Update both together.
+[package]
+name = "glass-wallprep"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# same features as awww's client (no avif, svg, jxl)
+image = { version = "0.25", default-features = false, features = [
+  "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp",
+] }
+fast_image_resize = "6.0"
+
+[profile.release]
+debug = 0
+lto = true
+opt-level = 3
+codegen-units = 1

@@ -3,3 +3,4 @@ node_modules/
 .impeccable/
 docs/superpowers/plans/
 native/glass/build/
+native/glass/wallprep/target/

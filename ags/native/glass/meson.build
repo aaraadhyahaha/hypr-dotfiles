@@ -4,12 +4,13 @@ project('glass', 'c',
 
 gtk = dependency('gtk4', version: '>= 4.24')
 epoxy = dependency('epoxy')
+m = meson.get_compiler('c').find_library('m')
 
 headers = files('glass-area.h')
 sources = files('glass-area.c')
 
 lib = shared_library('glass-1', sources,
-  dependencies: [gtk, epoxy],
+  dependencies: [gtk, epoxy, m],
   version: '0.1.0',
   install: true)
 

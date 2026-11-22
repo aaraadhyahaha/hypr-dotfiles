@@ -17,7 +17,8 @@ LS.set_exclusive_zone(win, -1); LS.set_keyboard_mode(win, LS.KeyboardMode.NONE)
 win.set_default_size(1, 100)
 const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, homogeneous: true })
 const pic = new Gtk.Picture({ paintable: tex, content_fit: Gtk.ContentFit.FILL, can_shrink: true, vexpand: true })
-const area = new Glass.Area({ hexpand: true, vexpand: true })
+const area = new Glass.Area({ hexpand: true, vexpand: true, debug: true })
+area.set_param("pattern", 1)
 box.append(pic); box.append(area); win.set_child(box); win.present()
 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
   const t = area.texture

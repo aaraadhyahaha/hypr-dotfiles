@@ -4,7 +4,6 @@
 
 window.Bar {
   background-color: transparent;
-  transition: background-color $dur-enter $ease-out;
   color: $text;
   font-family: $font;
   @include text-size($font-size-lg);
@@ -12,18 +11,31 @@ window.Bar {
   font-feature-settings: "tnum";
 }
 
-// desktop edit mode: the same scrim as the desktop layer below, so the dim reaches the top edge
-window.Bar.editing {
+// The bar is a transparent 50px strip (60 physical rows at scale 1.2: logical sizes that are
+// multiples of 5 stay pixel-exact) holding separate glass pills. One Glass.Area under the
+// content draws all of them (bar.glass); without gi://Glass the pills fall back to the
+// regular material below.
+.glass-base {
+  min-height: 50px;
+}
+
+// the shader's tint colour (Glass.Area reads its own CSS colour)
+.glass-area {
+  color: $surface;
+}
+
+// desktop edit mode: the same scrim as the desktop layer below, so the dim reaches the top
+// edge. It sits over the glass (the glass is opaque near the pills) and under the content.
+.Bar .scrim {
+  transition: background-color $dur-enter $ease-out;
+}
+
+window.Bar.editing .scrim {
   background-color: $edit-scrim;
 }
 
 .body {
-  margin: $spacing-2 $spacing-3 0 $spacing-3;
-  padding: $spacing-1;
-  min-height: 30px; // 32 content inside the 1px hairline
-  background: $bar-bg;
-  border: 1px solid $glass-hairline;
-  border-radius: $radius-md;
+  margin: 0 $spacing-2;
 
   image {
     -gtk-icon-size: $icon-size;
@@ -33,6 +45,27 @@ window.Bar.editing {
   .icon.lg {
     font-size: 17px;
   }
+}
+
+// debug (`ags request glass content off`): captures of glass + wallpaper only
+window.Bar.glass-nocontent .body {
+  opacity: 0;
+}
+
+// A capsule, 40px tall and centred (5px above and below). With glass, these bounds are all the
+// shader needs: the pill itself paints nothing.
+.glass-pill {
+  min-height: 40px;
+  padding: 0 $spacing-2;
+  border-radius: $radius-full;
+}
+
+// regular material (no gi://Glass): tint + hairline rim + soft shadow, no refraction
+window.Bar.material .glass-pill {
+  background: $bar-bg;
+  box-shadow:
+    inset 0 0 0 1px $glass-hairline,
+    0 1px 3px rgba($shadow, 0.3);
 }
 
 // every clickable item in the bar shares one shape and state layer;

@@ -2,9 +2,8 @@
 # Pixel-exactness live check for Glass.Area at bar geometry (1600x50 logical).
 # Shows a test layer surface over the top of the screen for ~1.5 s (no focus,
 # no workspace switch), captures eDP-1 with grim, compares to the pattern.
-# Pass: "mismatched 0" for each band. Needs the test-pattern shader in
-# glass-area.c (FRAG_SRC); once the real shader replaces it, this check needs
-# a pattern mode or it will (correctly) report mismatches.
+# Pass: "mismatched 0" for each band. The scripts switch Glass.Area to its
+# test pattern (set_param("pattern", 1)) and set debug: true for `texture`.
 set -eu
 here="$(dirname "$0")"
 out="${XDG_RUNTIME_DIR:-/tmp}/glass-smoke"; mkdir -p "$out"

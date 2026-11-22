@@ -16,12 +16,10 @@ export default function WindowTitle() {
           return (
             <box class="wintitle">
               <label
-                // a 0-char natural width + hexpand fills what's left of the bar's start half,
-                // so a long title ellipsizes instead of shoving the centred pills off centre
-                // (GtkCenterBox gives its start child its full natural width)
-                hexpand
+                // lives in the start glass pill, which hugs its content: capped so a long
+                // title ellipsizes instead of stretching the pill toward the centre
                 xalign={0}
-                maxWidthChars={0}
+                maxWidthChars={48}
                 ellipsize={Pango.EllipsizeMode.END}
                 // "kitty — ~/.config/ags"; title goes null while a closing client is torn down
                 label={createComputed(() =>
