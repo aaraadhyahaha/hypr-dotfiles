@@ -53,10 +53,18 @@ type Pill = {
   pressed: number // frame time (ms) the press started, 0 = up
   tint: number
   dim: number
+  merging?: boolean // hidden, flowing back into its source pill
 }
 
 const spring = (x: number): Spring => ({ x, v: 0 })
 const toRect = (r: Rect) => ({ x: spring(r.x), y: spring(r.y), w: spring(r.w), h: spring(r.h) })
+// where a droplet hides inside its source pill: a dot at the centre whose edge stays more than
+// the merge distance from the source's edge, so the smooth union's outline never feels it
+// (a droplet parked on the source's own rect would swell the union by k/4 and pop on removal)
+const core = (r: Rect): Rect => {
+  const d = Math.max(2, Math.min(r.w, r.h) - 2 * (GLASS.shader.merge + 2))
+  return { x: r.x + r.w / 2 - d / 2, y: r.y + r.h / 2 - d / 2, w: d, h: d }
+}
 const rectOf = (p: Pill): Rect | null =>
   p.rect ? { x: p.rect.x.x, y: p.rect.y.x, w: p.rect.w.x, h: p.rect.h.x } : null
 
@@ -207,7 +215,9 @@ export class BarGlass {
     p.target = r
     // a pill that splits off another starts inside it, as one droplet
     const src = this.pills.find((q) => q.name === SPLITS_FROM[p.name] && q.shown && q.rect)
-    p.rect = toRect(src ? rectOf(src)! : r)
+    // shown again while still flowing back: turn around from where it is
+    if (!(p.merging && p.rect)) p.rect = toRect(src?.target ? core(src.target) : r)
+    p.merging = false
     this.ramp(p, 1)
     this.measure(p)
   }
@@ -215,8 +225,11 @@ export class BarGlass {
   private hide(p: Pill) {
     p.shown = false
     const src = this.pills.find((q) => q.name === SPLITS_FROM[p.name] && q.shown && q.target)
-    if (src?.target) p.target = { ...src.target }
-    this.ramp(p, 0)
+    if (src?.target) {
+      // flow back into the source as a droplet: keep the lens, drop it once it has arrived
+      p.target = core(src.target)
+      p.merging = true
+    } else this.ramp(p, 0)
     return true
   }
 
@@ -317,15 +330,21 @@ export class BarGlass {
         busy = true
       }
     }
-    // a pill that has merged back in and lost its lens is gone; ghosts are dropped
-    this.pills = this.pills.filter((p) => p.widget || p.shown || p.lens.value > 0)
+    // a pill that has flowed back into its source is gone
+    for (const p of this.pills)
+      if (p.merging && p.target && sameRect(rectOf(p)!, p.target)) {
+        p.merging = false
+        p.lens = { from: 0, to: 0, t0: 0, value: 0 }
+      }
+    // ghosts that are gone are dropped
+    this.pills = this.pills.filter((p) => p.widget || p.shown || p.merging || p.lens.value > 0)
     return busy
   }
 
   private push() {
     const a = this.area
     if (!a) return
-    const live = this.hidden ? [] : this.pills.filter((p) => p.rect && (p.shown || p.lens.value > 0))
+    const live = this.hidden ? [] : this.pills.filter((p) => p.rect && (p.shown || p.merging || p.lens.value > 0))
     live.forEach((p, i) => {
       const r = rectOf(p)!
       a.set_shape(i, r.x, r.y, r.w, r.h, GLASS.radius, p.press.x, p.lens.value, p.tint, p.dim)
@@ -382,7 +401,7 @@ export class BarGlass {
         const g = this.newPill("ghost", null)
         const s = src.target
         g.shown = true
-        g.rect = toRect(s)
+        g.rect = toRect(core(s))
         g.target = { x: s.x + s.w + 10, y: s.y, w: Math.min(s.w, 90), h: s.h }
         g.tint = src.tint
         g.dim = src.dim
@@ -390,13 +409,30 @@ export class BarGlass {
         this.pills.push(g)
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, MOTION.enter * 4, () => {
           g.shown = false
-          g.target = { ...s }
-          this.ramp(g, 0)
+          g.target = core(s)
+          g.merging = true
           this.animate()
           return GLib.SOURCE_REMOVE
         })
         this.animate()
         return "ok"
+      }
+      case "ghost": {
+        // ghost <dx> [pill]: a still copy of a pill shifted by dx (merge tuning); ghost off removes it
+        this.pills = this.pills.filter((q) => q.name !== "still")
+        if (rest[0] !== "off") {
+          const src = this.pills.find((q) => q.name === (rest[1] ?? "clock") && q.target)
+          if (!src?.target) return "no such pill"
+          const g = this.newPill("still", null)
+          g.shown = true
+          g.target = { ...src.target, x: src.target.x + +rest[0] }
+          g.rect = toRect(g.target)
+          g.lens = { from: 1, to: 1, t0: 0, value: 1 }
+          g.tint = src.tint
+          g.dim = src.dim
+          this.pills.push(g)
+        }
+        break
       }
       case "stats": {
         const f = this.frames
@@ -407,7 +443,7 @@ export class BarGlass {
           ticking: this.tick !== 0,
           scale: a.surfaceScale,
           pills: this.pills.map((p) => ({ name: p.name, rect: rectOf(p), tint: +p.tint.toFixed(3), dim: +p.dim.toFixed(3), lens: p.lens.value })),
-          lastAnimation: { frames: f.length, meanMs: +mean.toFixed(2), maxMs: +Math.max(0, ...f).toFixed(2), fps: mean ? +(1000 / mean).toFixed(1) : 0 },
+          lastAnimation: { intervals: f.map((x) => Math.round(x * 10) / 10), frames: f.length, meanMs: +mean.toFixed(2), maxMs: +Math.max(0, ...f).toFixed(2), fps: mean ? +(1000 / mean).toFixed(1) : 0 },
         })
       }
       default:
