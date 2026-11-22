@@ -28,6 +28,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `bar.shell` | Bar window & item order | `widget/bar/Bar.tsx` |
+| `bar.glass` | Liquid Glass pills (native shader, wallpaper backdrop) | `widget/bar/glass/glass.ts`, `native/glass/` |
 | `bar.workspaces` | Workspace pips, scratchpad, urgency | `bar/modules/Workspaces.tsx` |
 | `bar.wintitle` | Focused window title | `bar/modules/WindowTitle.tsx` |
 | `bar.datemenu` | Clock + bell, notification center, calendar | `bar/modules/DateMenu.tsx` |
@@ -147,9 +148,16 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ## 3. Bar (`widget/bar/`)
 
 ### `bar.shell` — bar window & layout
-- **Code:** `widget/bar/Bar.tsx` — layer window (`namespace="bar"`, exclusive, top). Start: launcher button, Sep, Workspaces, WindowTitle. Center: DateMenu, Media. End: Privacy, Recording, SysMini, ScreenshotBtn, Battery, Sep, PomodoroPill, QuickSettings, Sep, Tray, Caffeine, Power. Takes `.editing` class from `desktop.state`.
+- **Code:** `widget/bar/Bar.tsx` — layer window (`namespace="bar"`, exclusive, top), a transparent 50px strip. An `<overlay>`: the Glass.Area (or a plain `.glass-base` box without gi://Glass), the edit-mode `.scrim`, then the content centerbox. Three `.glass-pill` capsules (40px, centred): start (launcher, Sep, Workspaces, WindowTitle), clock (DateMenu), status (Privacy, Recording, SysMini, ScreenshotBtn, Battery, Sep, PomodoroPill, QuickSettings, Sep, Tray, Caffeine, Power); Media is its own pill beside the clock. Window class `Bar glass|material [editing]`.
 - `widget/bar/common/Sep.tsx` — bar separator.
-- **Style:** `styles/_bar.scss` — window/edit scrim L1–37, shared item shape & state L38–96, wintitle L97–112, workspaces L113–155, clock L156–162, battery L163–167, sysmini L168–174, recording + privacy pill shape L175–200, recording tint L193–200, privacy L202–247, separators L253–274, QS pill L275–276, caffeine L277–281, pomodoro pill L282–end.
+- **Style:** `styles/_bar.scss` — window, `.glass-base`/`.glass-area`, scrim, `.body`, `.glass-pill` + `.material` fallback at the top; then shared item shape & state, wintitle, workspaces, clock, battery, sysmini, recording/privacy pills, separators, QS pill, caffeine, pomodoro pill.
+
+### `bar.glass` — Liquid Glass pills
+- **Native helper** `native/glass/` (C, `gi://Glass`, installed to `~/.local` by `rebuild.sh`; the `~/.local/bin/ags` wrapper sets `GI_TYPELIB_PATH`/`LD_LIBRARY_PATH`): `glass-area.c` — `Glass.Area`, a GtkWidget with its own GdkGLContext rendering at true physical px (fractional scale). `FRAG_SRC`: smooth-min union of squircle SDFs, bezel height h(t)=(1−(1−t)⁴)^¼, Snell refraction (IOR, thickness), inward displacement, chroma, adaptive tint, clear-variant dim, inner edge shade, thin directional specular rim, outer shadow; opaque near pills (composited against the known backdrop), transparent elsewhere. `PARAM_NAMES` = the tunable names. Renders only when a setter changed a value. Debug: `pattern` param, `debug` property gates `texture`, `GLASS_TRACE=1` logs dirty reasons.
+- `native/glass/wallprep/` (Rust, awww's Cargo.lock) — `glass-wallprep` writes `~/.cache/ags-glass/<output>.glw`: the exact pixels awww shows (decode + crop/fit/no/stretch + its filter).
+- **TS:** `widget/bar/glass/config.ts` — `GLASS`, every tunable (shader params, tint, motion, wallpaper timing); `SPLITS_FROM`. `glass.ts` — `BarGlass`: guarded `import("gi://Glass")`, `track(name, widget)`, rects read on the frame clock's `layout` (after), content resizes snap (one render), springs only for split/merge/appear/press, lens ramp-in, press via a capture-phase `EventControllerLegacy`, `request()` = `ags request glass …` (identity, reset, param, variant, hide/show, content on|off, reload, press, split, ghost, stats). `backdrop.ts` — awww query/cache, `prepare()` runs wallprep, `watchBackdrop()` reloads after awww's cache write + transition.
+- **Model:** `glass/glassModel.ts` (`parseAwwwQuery`, `physicalDim`, `parseAwwwCache`, `adaptiveTint`, `stepSpring`, `settleDelay`). **Test:** `glassModel.test.ts`.
+- **Live checks:** `native/glass/tests/live/` — `smoke.sh` (pixel-exact pattern), `identity.sh` (optics off = bare wallpaper, 0 mismatches), `testwall.sh` (stripes/text wallpaper), `compare.py`.
 
 ### `bar.workspaces`
 - **Code:** `bar/modules/Workspaces.tsx` — refresh on Hyprland signals L16–35, urgency tracking L29–34, scroll-to-switch L51–59, pips L60–66, scratchpad (`special:magic`) button L67–74. Dispatches Lua `hl.dsp.*` via `hyprctl dispatch`.
@@ -157,7 +165,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `_bar.scss` L113–155.
 
 ### `bar.wintitle`
-- **Code:** `bar/modules/WindowTitle.tsx` — "class — title"; label has `maxWidthChars={0}` + hexpand so it fills the start half up to the centre pills and ellipsizes rather than pushing them off centre. **Style:** `_bar.scss` L97–112.
+- **Code:** `bar/modules/WindowTitle.tsx` — "class — title"; lives in the start glass pill, capped at `maxWidthChars={48}` and ellipsized so a long title can't stretch the pill toward the centre. **Style:** `_bar.scss` L97–112.
 
 ### `bar.datemenu` — clock, bell, notification center, calendar
 - **Code:**

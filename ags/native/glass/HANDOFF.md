@@ -5,52 +5,26 @@ Goal: a GPU Liquid Glass surface on the AGS bar that refracts the **wallpaper**.
 
 Approach chosen by the user, option (b): a small C helper `Glass` (GObject Introspection typelib) that AGS imports as `gi://Glass`. JS only sends uniforms per frame; the shader does all the work.
 
-**Phase in progress:** infrastructure is done and verified pixel-exact with a test-pattern shader. **Next: the real Liquid Glass shader on the bar.**
-
-There is no separate plan file; this note is the plan.
+**Phase:** the real shader is live on the bar and verification steps 1–5 passed (commits 9942581, 505dbe4, 4e7084a, d4469dc). **Next: tune the look** with the user, after they review the step 1/2 screenshots. Tune live with `ags request glass param <name> <value>`, then copy the values into `widget/bar/glass/config.ts`.
 
 ## Done (verified)
-- `Glass.Area` (C, `glass-area.c/.h`): a plain `GtkWidget`.
-  - Owns a `GdkGLContext` (GL or GLES; here it gets GLES 3).
-  - Renders into its own GL texture of round(logical × `gdk_surface_get_scale()`), using a pool of 3 with a release callback.
-  - Wraps each frame with `GdkGLTextureBuilder` plus a fence sync.
-  - Draws it with `gtk_snapshot_append_texture` at the logical size.
-  - Re-renders on size-allocate and on the surface's `notify::scale`.
-- Built with meson and installed to `~/.local`.
-- Live check: at bar geometry (1600×50 logical → 1920×60 physical, Vulkan, scale 1.2), the grim capture matches the 1 px stripe + edge-ring pattern exactly (0 mismatches, only pure colours), with no y flip and no offset at the edges.
+- **Layout:** the bar is a transparent 50px strip (exclusive zone 50) with three glass pills (start/workspaces, clock, status). The media pill splits off the clock. One full-bar Glass.Area draws them as a smooth-min union, and content sits above it in an overlay (FEATURE_MAP `bar.glass`, `bar.shell`).
+- **Exact backdrop:** `wallprep/` (Rust, pinned to awww 0.12.1's Cargo.lock) decodes the wallpaper at native resolution and applies awww's crop (cover, centred) and Lanczos3 resize to 1920×1080 physical px. The shader texelFetches it 1:1.
+- **Step 1, identity:** with all optics 0, the bar capture equals the glass-hidden capture and the wallprep file, with 0 mismatches over 1920×60. Checked on both the test and the real wallpaper (`tests/live/identity.sh`). The negative control (thickness only) differs by 29k px.
+- **Step 2, optics:** on `testwall.sh`'s wallpaper, stripes stay straight in the pill centres and bend/magnify only at the bezel. Text under the clock pill's centre is undistorted.
+- **Step 3, motion:** press squish and split/merge run at 16.67–16.70 ms mean frame interval. There are occasional single 20–33 ms frames, mostly the first frame after the clock wakes.
+- **Step 4, power:** idle means 0 renders and +0 ns on the glass GL DRM client. A content resize (title, digits) snaps in one render. The tick runs only during press/split/merge/appear.
+- **Reload:** `backdrop.ts` watches awww's per-output cache file, which is written right before the daemon gets the image. It runs wallprep during the transition and swaps after 1.6 s + 50 ms from that write. Measured: 1.77 s after `awww img` returned.
+- **Launch line** in `~/.local/bin/ags` (not in git): GI_TYPELIB_PATH/LD_LIBRARY_PATH prepended. Works via `agsr` too.
+- **Fallback:** verified. Without the typelib, a warning is logged and the pills get the `.material` CSS.
 
 ## Open bugs
-None known. The test-only `texture` property (below) is intentional.
+None known.
 
-## Remaining (in order)
-1. **Bar height 48 → 50 logical** (user approved). 50 × 1.2 = 60 physical rows; 48 gives 57.6, which can't be pixel-exact. Look up `bar.shell` in `~/.config/ags/FEATURE_MAP.md` (`widget/bar/Bar.tsx`, `styles/_bar.scss` L1–37: margin/padding/min-height).
-2. **AGS launch line:** in `~/.local/bin/ags` (the wrapper; it already exports `GDK_WAYLAND_DISABLE` and `FREETYPE_PROPERTIES`), add
-   `GI_TYPELIB_PATH=$HOME/.local/lib/girepository-1.0` and `LD_LIBRARY_PATH=$HOME/.local/lib`, prepended to any existing values.
-3. **Bar fallback:** import `gi://Glass` guarded (dynamic `import()` in try/catch). On failure, the bar uses the regular material (current CSS) instead of crashing.
-4. **Real shader** in `glass-area.c`, replacing `FRAG_SRC`. Implement the full spec below in GLSL:
-   - SDF rounded-rect/squircle per shape, in physical px.
-   - Bezel height profile h(t) = (1 − (1 − t)^4)^(1/4); normal from dh/dt along the SDF gradient.
-   - Snell refraction with IOR and thickness; inward displacement.
-   - Thin specular rim from dot(normal, light); optional subtle chromatic aberration.
-   - Adaptive tint from average backdrop luminance; regular/clear variants.
-   - Inner edge shading and a soft outer shadow.
-   - Lens ramp-in: lens strength 0 → 1, not an opacity fade.
-5. **Uniform API (GObject):** setters JS calls every frame from a tick callback, with no CPU rebuilds:
-   - shape rects (all bar glass pills inside ONE full-bar Glass.Area, so smooth-min merging works)
-   - per-shape squish/press, merge k, lens ramp
-   - tunables: bezel width, thickness, IOR, specular, tint, light angle, variant
-
-   Keep the tunables in one config object on the TS side.
-6. **Wallpaper texture + mapping, all in physical px:**
-   - surface's logical position on its monitor × scale (1.2) → 1920×1080 output space;
-   - then awww `crop` = cover, centred, using the wallpaper image's real dimensions;
-   - multi-monitor: map per monitor (only eDP-1 today);
-   - load the image with GdkTexture/glycin; upload once per wallpaper.
-7. **Wallpaper change:** watch `~/.cache/last_wall` (written by `~/.config/hypr/scripts/wallpaper-set.sh`). Reload after the **1.6 s** awww transition, or crossfade old → new texture in the shader.
-8. **Motion at 60 fps:** press-squish (spring) and droplet merging (smooth-min of SDFs). Uniforms only.
-9. **Verify:** temporarily switch to a high-contrast stripes + text wallpaper, check the bezel refraction, the flat centre and the edges at native resolution with grim, then **switch back** to the current wallpaper `/home/aaraadhya/Pictures/Wallpapers/dark_silk_fold.jpg` via `wallpaper-set.sh`.
-10. Add a FEATURE_MAP.md entry (e.g. `bar.glass` / `native.glass`) and, if visual rules change, a DESIGN.md note.
-11. Once the real shader replaces the pattern, keep `tests/live/smoke.sh` useful: add a `pattern` debug mode or uniform to Glass.Area.
+## Remaining
+1. Tune the look with the user (bezel 14, thickness 9, specular 0.5, tint base 0.32; squircle 4 makes capsules a bit boxy, and 2 gives true capsules).
+2. Optional: crossfade old → new backdrop instead of the swap after the transition.
+3. Popups/notifications stay on the regular material (decision below).
 
 ## How to verify
 - Build and install: `~/.config/ags/native/glass/rebuild.sh` (wipes `build/`, meson setup `--prefix ~/.local --libdir lib`, compile, install). Restart AGS afterwards.
@@ -63,9 +37,9 @@ None known. The test-only `texture` property (below) is intentional.
 - AGS tests (TS side): `cd ~/.config/ags && npm test`.
 
 ## Cleanup / state
-- No temporary system state: the wallpaper is unchanged and no test processes are running.
-- Installed outside the repo: `~/.local/lib/libglass-1.so*` and `~/.local/lib/girepository-1.0/Glass-1.typelib`. Remove those to uninstall.
-- `native/glass/build/` is gitignored.
+- The wallpaper is restored (dark_silk_fold.jpg via wallpaper-set.sh). AGS is running normally.
+- Installed outside the repo: `~/.local/lib/libglass-1.so*`, `~/.local/lib/girepository-1.0/Glass-1.typelib`, `~/.local/bin/glass-wallprep`, and the cache `~/.cache/ags-glass/`. Remove those to uninstall.
+- `native/glass/build/` and `wallprep/target/` are gitignored.
 - Everything else is committed.
 
 ## Machine facts (checked 2026-11-22)
@@ -95,7 +69,18 @@ None known. The test-only `texture` property (below) is intentional.
 - Never run two `ags run` at once (they share `/run/user/$UID/ags.js`).
 - **Test-only API:** `Glass.Area` has a read-only `texture` property (last frame, as a GdkTexture), used by `smoke_both.js`. Keep it or move it behind a debug flag. Read-only properties: `fb-width`, `fb-height`, `surface-scale`; method `get_error()`.
 
+## More findings (this phase)
+- **awww's pixels are reproducible exactly:** same crates and versions, `into_rgba8`, U8x4 fast_image_resize with `fit_into_destination((0.5, 0.5))`. Its R/B swap doesn't affect a per-channel convolution. Physical size = (logical × round(scale × 120) + 60) / 120.
+- awww writes `~/.cache/awww/<ver>/<output>` (`ns\0resize[:gravity]\0filter\0path`) after decode/resize, right before the daemon starts the transition. That's a reliable transition-start mark.
+- **Composite in the shader, not the compositor:** pixels near pills are opaque (premultiplied edge blending in Hyprland would round ±1). Everything else is alpha 0, so awww's live transition still shows there.
+- **Don't mark dirty in size_allocate:** GTK re-allocates the overlay's main child on every sibling relayout.
+- **A droplet parked on its source's own rect** swells the smooth union by k/4 and pops on removal. Merge into a centre dot whose edge is more than k inside.
+- matugen's post_hook runs `agsr`, so every wallpaper change restarts AGS. Startup computes the remaining transition time from awww's cache mtime.
+
 ## Decisions made
+- The bar glass uses critically damped springs (press, split/merge), the one exception to "no springs" in DESIGN.md › Motion.
+- A content-driven pill resize snaps; it doesn't morph (power, and the label jumps anyway).
+- Identity mode also zeroes shadow, edge shade, chroma and squish (not only thickness/tint/specular). Otherwise those would differ from the bare wallpaper by design.
 - Native helper in **C** (libepoxy), option (b). No LD_PRELOAD or libwayland shim (one turned out to be unnecessary).
 - Bar height **50** approved.
 - **Popups/notifications: regular material only** (tint + rim + shadow, no refraction) for now. If option 2 (refract only over an empty desktop) is added later, the overlap check must re-run on Hyprland window/workspace events, not only when the popup maps.

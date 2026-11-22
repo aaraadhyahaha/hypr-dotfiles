@@ -72,6 +72,12 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 
 ## Bar
 
+The bar is a transparent 50px strip with three Liquid Glass capsules, 40px tall and centred: start (launcher, workspaces, title), clock and status; the media pill splits off the clock as a droplet. One Glass.Area under the content draws every pill (`bar.glass`); content is never refracted. Without gi://Glass the same capsules get the regular material (`$bar-bg` tint, hairline, soft shadow). Glass is only for surfaces that never sit over windows; popups and notifications keep the regular material.
+
+- Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
+- Bar logical sizes stay multiples of 5 so they land on whole pixels at scale 1.2.
+- Every glass tunable lives in `widget/bar/glass/config.ts`; colours come from tokens (`.glass-area { color: $surface }` is the tint).
+
 Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`.
 
 - Icon-only buttons (launcher, caffeine, power, tray) are 24×24 squares with the icon centred.
@@ -103,7 +109,7 @@ One split, everywhere: **Hyprland owns opacity, AGS owns geometry.**
 | — | `slide` 320ms | toasts arriving from the screen edge |
 | — | `settle(from)` (`enter`) | a desktop widget gliding into its slot after a drop, reflow or gallery drag |
 
-Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.16,1,.3,1)` (fast arrival, then a long quiet settle) and `$ease-in` is `(.4,0,1,1)`. `EASE.*` in TS and the `ease`, `easeOut` and `easeIn` curves in Hyprland are the same three, all generated from `CURVES`. No springs, no bounce.
+Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.16,1,.3,1)` (fast arrival, then a long quiet settle) and `$ease-in` is `(.4,0,1,1)`. `EASE.*` in TS and the `ease`, `easeOut` and `easeIn` curves in Hyprland are the same three, all generated from `CURVES`. No springs, no bounce. One exception: the bar glass's press squish and droplet split/merge use springs (they must be interruptible mid-flight), critically damped so they never bounce, with periods taken from `MOTION.base`/`MOTION.enter`.
 
 Hyprland's window motion follows the same split: arrivals and moves take `easeOut` (workspaces 300ms, windows 250ms; `COMPOSITOR` in `motionTokens.ts`), window closes take `easeIn` at 140ms, and state fades take `ease` at 160ms.
 
