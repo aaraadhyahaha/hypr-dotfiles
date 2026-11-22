@@ -32,11 +32,14 @@ type GlassArea = Gtk.Widget & {
 }
 type GlassLib = { Area: new (props: Partial<Gtk.Widget.ConstructorProps> & { debug?: boolean }) => GlassArea }
 
+// GLASS.enabled off: gi://Glass is never loaded, so no Glass.Area, GL context or wallprep
 let lib: GlassLib | null = null
-try {
-  lib = (await import("gi://Glass")).default as unknown as GlassLib
-} catch (e) {
-  console.warn(`glass: gi://Glass unavailable, bar uses the regular material (${e})`)
+if (GLASS.enabled) {
+  try {
+    lib = (await import("gi://Glass")).default as unknown as GlassLib
+  } catch (e) {
+    console.warn(`glass: gi://Glass unavailable, bar uses the regular material (${e})`)
+  }
 }
 export const glassAvailable = () => lib !== null
 

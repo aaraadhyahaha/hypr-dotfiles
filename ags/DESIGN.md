@@ -72,7 +72,7 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 
 ## Bar
 
-The bar is a transparent 50px strip with three Liquid Glass capsules, 40px tall and centred: start (launcher, workspaces, title), clock and status; the media pill splits off the clock as a droplet. One Glass.Area under the content draws every pill (`bar.glass`); content is never refracted. Without gi://Glass the same capsules get the regular material (`$bar-bg` tint, hairline, soft shadow). Glass is only for surfaces that never sit over windows; popups and notifications keep the regular material.
+**Glass is parked** (`GLASS.enabled = false`): the live bar is the classic 48px body under Hyprland's layer blur, described below. With the flag on, the bar is a transparent 50px strip with three Liquid Glass capsules, 40px tall and centred: start (launcher, workspaces, title), clock and status; the media pill splits off the clock as a droplet. One Glass.Area under the content draws every pill (`bar.glass`); content is never refracted. Without gi://Glass the same capsules get the regular material (`$bar-bg` tint, hairline, soft shadow). Glass is only for surfaces that never sit over windows; popups and notifications keep the regular material.
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - Bar logical sizes stay multiples of 5 so they land on whole pixels at scale 1.2.

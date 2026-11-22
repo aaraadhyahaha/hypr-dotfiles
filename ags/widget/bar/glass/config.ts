@@ -4,6 +4,10 @@ import { MOTION } from "../../common/motion"
 // Lengths are LOGICAL px; the shader converts with the surface scale (1.2 on eDP-1).
 // Names under `shader` are Glass.Area params (glass-area.c PARAM_NAMES) and are sent as-is.
 export const GLASS = {
+  // Off: the classic bar (48px, one blurred body, no gi://Glass, no wallprep).
+  // On: the Liquid Glass pills. See native/glass/HANDOFF.md › Re-enabling.
+  enabled: false,
+
   // "regular": more tint, for legibility. "clear": minimal tint plus a dimming layer
   // that only grows over bright backdrops.
   variant: "regular" as "regular" | "clear",

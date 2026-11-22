@@ -18,9 +18,70 @@ import ScreenshotBtn from "./modules/ScreenshotBtn"
 import QuickSettings from "./quicksettings/QuickSettings"
 import { editing } from "../desktop/state"
 import Icon from "../common/Icon"
+import { GLASS } from "./glass/config"
 import { BarGlass, glassAvailable, glasses } from "./glass/glass"
 
+// the bar's items, shared by both layouts (bar.shell)
+const startItems = () => [
+  <button class="edge" onClicked={() => toggleLauncher()}>
+    <Icon name="apps" fill class="lg" />
+  </button>,
+  <Sep />,
+  <Workspaces />,
+  <WindowTitle />,
+]
+const endItems = () => [
+  <Privacy />,
+  <Recording />,
+  <SysMini />,
+  <ScreenshotBtn />,
+  <Battery />,
+  <Sep />,
+  <PomodoroPill />,
+  <QuickSettings />,
+  <Sep />,
+  <Tray />,
+  <Caffeine />,
+  <Power />,
+]
+
 export default function Bar(gdkmonitor: Gdk.Monitor) {
+  return GLASS.enabled ? GlassBar(gdkmonitor) : ClassicBar(gdkmonitor)
+}
+
+// GLASS.enabled off: one 48px body under Hyprland's layer blur, nothing from bar.glass
+function ClassicBar(gdkmonitor: Gdk.Monitor) {
+  const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
+
+  return (
+    <window
+      visible
+      name="bar"
+      namespace="bar"
+      class={editing.as((on) => (on ? "Bar editing" : "Bar"))}
+      gdkmonitor={gdkmonitor}
+      exclusivity={Astal.Exclusivity.EXCLUSIVE}
+      anchor={TOP | LEFT | RIGHT}
+      application={app}
+    >
+      <centerbox class="body">
+        <box $type="start" spacing={2}>
+          {startItems()}
+        </box>
+        <box $type="center" spacing={4}>
+          <DateMenu />
+          <Media />
+        </box>
+        <box $type="end" class="end" spacing={2}>
+          {endItems()}
+        </box>
+      </centerbox>
+    </window>
+  )
+}
+
+// GLASS.enabled on: a transparent 50px strip of Liquid Glass pills (bar.glass)
+function GlassBar(gdkmonitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
   const glass = new BarGlass(gdkmonitor.get_connector() ?? "")
   glasses.push(glass)
@@ -38,7 +99,7 @@ export default function Bar(gdkmonitor: Gdk.Monitor) {
       visible
       name="bar"
       namespace="bar"
-      class={editing.as((on) => ["Bar", material, on && "editing"].filter(Boolean).join(" "))}
+      class={editing.as((on) => ["Bar", "liquid", material, on && "editing"].filter(Boolean).join(" "))}
       gdkmonitor={gdkmonitor}
       exclusivity={Astal.Exclusivity.EXCLUSIVE}
       anchor={TOP | LEFT | RIGHT}
@@ -50,12 +111,7 @@ export default function Bar(gdkmonitor: Gdk.Monitor) {
         <box $type="overlay" class="scrim" canTarget={false} />
         <centerbox $type="overlay" class="body">
           <box $type="start" class="glass-pill" valign={Gtk.Align.CENTER} spacing={2} $={pill("start")}>
-            <button class="edge" onClicked={() => toggleLauncher()}>
-              <Icon name="apps" fill class="lg" />
-            </button>
-            <Sep />
-            <Workspaces />
-            <WindowTitle />
+            {startItems()}
           </box>
           <box $type="center" spacing={8}>
             <box class="glass-pill" valign={Gtk.Align.CENTER} $={pill("clock")}>
@@ -64,18 +120,7 @@ export default function Bar(gdkmonitor: Gdk.Monitor) {
             {media}
           </box>
           <box $type="end" class="glass-pill end" valign={Gtk.Align.CENTER} spacing={2} $={pill("status")}>
-            <Privacy />
-            <Recording />
-            <SysMini />
-            <ScreenshotBtn />
-            <Battery />
-            <Sep />
-            <PomodoroPill />
-            <QuickSettings />
-            <Sep />
-            <Tray />
-            <Caffeine />
-            <Power />
+            {endItems()}
           </box>
         </centerbox>
       </overlay>

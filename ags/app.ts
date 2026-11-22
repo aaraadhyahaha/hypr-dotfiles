@@ -43,7 +43,8 @@ app.start({
     if (argv[0] === "toggle-datemenu") { toggleDateMenu(); return response("ok") }
     if (argv[0] === "toggle-cc") { toggleCC(); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
-    if (argv[0] === "glass") return response(glasses.map((g) => g.request(argv.slice(1))).join("\n"))
+    if (argv[0] === "glass")
+      return response(glasses.length ? glasses.map((g) => g.request(argv.slice(1))).join("\n") : "glass disabled (GLASS.enabled in widget/bar/glass/config.ts)")
     response("unknown request")
   },
   main() {

@@ -5,7 +5,28 @@ Goal: a GPU Liquid Glass surface on the AGS bar that refracts the **wallpaper**.
 
 Approach chosen by the user, option (b): a small C helper `Glass` (GObject Introspection typelib) that AGS imports as `gi://Glass`. JS only sends uniforms per frame; the shader does all the work.
 
-**Phase:** the real shader is live on the bar and verification steps 1–5 passed (commits 9942581, 505dbe4, 4e7084a, d4469dc). **Next: tune the look** with the user, after they review the step 1/2 screenshots. Tune live with `ags request glass param <name> <value>`, then copy the values into `widget/bar/glass/config.ts`.
+**Phase: PARKED.** The glass is finished and verified (steps 1–5 passed; commits 9942581, 505dbe4, 4e7084a, d4469dc, tagged **`liquid-glass-v1`** at 3fe92fd). The user went back to the classic bar for now: `GLASS.enabled` in `widget/bar/glass/config.ts` is **false**. See **Re-enabling** below to bring it back, then **Tuning notes**. Tune live with `ags request glass param <name> <value>`, then copy the values into `config.ts`.
+
+## Feature flag (`GLASS.enabled`)
+- **false (current):** `Bar.tsx` renders `ClassicBar`, the pre-glass bar (48px, one `.body` under Hyprland's `ags-blur` layer rule). `glass.ts` skips `import("gi://Glass")`, no `BarGlass` is built, so no Glass.Area, GL context, file monitor or wallprep run. `WindowTitle` goes back to `hexpand` + `maxWidthChars={0}`. `ags request glass` answers "glass disabled". The bar CSS for the classic bar is scoped `window.Bar:not(.liquid)`.
+- **true:** `GlassBar`: window class `Bar liquid glass|material [editing]`, the 50px strip of pills; glass CSS is scoped to `.liquid` / `.glass-*` / `.scrim`.
+- Kept regardless of the flag: the CPU % label is `widthChars={4}` (`SysMini.tsx`; with 3, "100%" overflowed and the row jittered 4px).
+- Verified 2026-11-22 (flag off): bar layer 1600×48 as before; a grim capture matches the pre-glass commit 5c1c1a3 run from a worktree with the same CPU fix, except the live CPU/RAM digits and one blur pixel off by 1. Against pure 5c1c1a3 the only extra change is the CPU icon/readout shifting one character left (the kept fix). `/proc/<gjs>/maps` has no libglass, and `~/.cache/ags-glass/*.glw` isn't rewritten. Flag on: `tests/live/identity.sh` still gives 0 mismatches on both comparisons.
+
+## Re-enabling
+1. Set `enabled: true` in `widget/bar/glass/config.ts`.
+2. `~/.config/ags/native/glass/rebuild.sh`: rebuilds and installs `libglass-1.so` + `Glass-1.typelib` (meson) **and** `glass-wallprep` (cargo). Needed after any GTK update since the glass was last built.
+3. Rebuild wallprep on its own if only awww changed: copy awww's new `Cargo.lock` into `wallprep/`, then
+   `cargo build --release --manifest-path ~/.config/ags/native/glass/wallprep/Cargo.toml && install -Dm755 ~/.config/ags/native/glass/wallprep/target/release/glass-wallprep ~/.local/bin/glass-wallprep`
+   (rebuild.sh does the same as its last step).
+4. Make sure `~/.local/bin/ags` is the launcher: `diff ~/.config/ags/native/glass/ags-launcher.sh ~/.local/bin/ags` (if it's missing: `install -Dm755 ~/.config/ags/native/glass/ags-launcher.sh ~/.local/bin/ags`). It prepends `GI_TYPELIB_PATH`/`LD_LIBRARY_PATH`; it was left in place while the flag is off (harmless).
+5. Restart with `agsr` (or Super+Shift+R). Check: `ags request glass stats` shows `"backdrop":true`, and `native/glass/tests/live/identity.sh` prints `mismatched 0` twice.
+
+## Tuning notes
+- **`squircle: 4` makes the capsules a bit boxy; `squircle: 2` gives true capsules.** Try 2 first.
+- **Tint goes too dark over white:** the adaptive tint (`GLASS.tint.regular`, base 0.32 → max 0.82) mixes in more `$surface` to hold 4.5:1 text contrast against a bright backdrop, so over white the pills read as dark slabs (not re-measured since parking). Options: lower `max`, a lower `contrast` target, or the "clear" variant with its dimming layer.
+- **Occasional single dropped frame on animation start:** press/split/merge run at 16.67–16.70 ms mean, but the first frame after the frame clock wakes is sometimes 20–33 ms.
+- **Magnified rim pixels come from the 1080p prepped wallpaper:** the bezel magnifies the backdrop, and the backdrop is the 1920×1080 wallprep output (exactly what's on screen), so at the rim single wallpaper pixels get stretched and look blocky on high-detail wallpapers. A fix would sample a higher-res prep only for the refracted lookups (identity still needs the 1:1 one).
 
 ## Done (verified)
 - **Layout:** the bar is a transparent 50px strip (exclusive zone 50) with three glass pills (start/workspaces, clock, status). The media pill splits off the clock. One full-bar Glass.Area draws them as a smooth-min union, and content sits above it in an overlay (FEATURE_MAP `bar.glass`, `bar.shell`).
@@ -15,19 +36,20 @@ Approach chosen by the user, option (b): a small C helper `Glass` (GObject Intro
 - **Step 3, motion:** press squish and split/merge run at 16.67–16.70 ms mean frame interval. There are occasional single 20–33 ms frames, mostly the first frame after the clock wakes.
 - **Step 4, power:** idle means 0 renders and +0 ns on the glass GL DRM client. A content resize (title, digits) snaps in one render. The tick runs only during press/split/merge/appear.
 - **Reload:** `backdrop.ts` watches awww's per-output cache file, which is written right before the daemon gets the image. It runs wallprep during the transition and swaps after 1.6 s + 50 ms from that write. Measured: 1.77 s after `awww img` returned.
-- **Launch line** in `~/.local/bin/ags` (not in git): GI_TYPELIB_PATH/LD_LIBRARY_PATH prepended. Works via `agsr` too.
+- **Launch line** in `~/.local/bin/ags`, kept in git as `native/glass/ags-launcher.sh` (install it to `~/.local/bin/ags`): GI_TYPELIB_PATH/LD_LIBRARY_PATH prepended. Works via `agsr` too.
+- **wallprep** source is `native/glass/wallprep/` (Rust: `Cargo.toml`, awww 0.12.1's `Cargo.lock`, `src/main.rs`; usage in its header comment). Built by `rebuild.sh` (`cargo build --release`) and installed to `~/.local/bin/glass-wallprep`; `backdrop.ts` calls it as `glass-wallprep IMAGE W H RESIZE GRAVITY FILTER FILL OUT`.
 - **Fallback:** verified. Without the typelib, a warning is logged and the pills get the `.material` CSS.
 
 ## Open bugs
 None known.
 
 ## Remaining
-1. Tune the look with the user (bezel 14, thickness 9, specular 0.5, tint base 0.32; squircle 4 makes capsules a bit boxy, and 2 gives true capsules).
+1. When re-enabled: tune the look with the user (bezel 14, thickness 9, specular 0.5, tint base 0.32; see Tuning notes).
 2. Optional: crossfade old → new backdrop instead of the swap after the transition.
 3. Popups/notifications stay on the regular material (decision below).
 
 ## How to verify
-- Build and install: `~/.config/ags/native/glass/rebuild.sh` (wipes `build/`, meson setup `--prefix ~/.local --libdir lib`, compile, install). Restart AGS afterwards.
+- Build and install: `~/.config/ags/native/glass/rebuild.sh` (wipes `build/`, meson setup `--prefix ~/.local --libdir lib`, compile, install; then `cargo build --release` of wallprep and install to `~/.local/bin/glass-wallprep`). Restart AGS afterwards.
 - Pixel-exactness live check: `~/.config/ags/native/glass/tests/live/smoke.sh`.
   - Shows a top overlay layer surface for ~1.5 s (no focus, no workspace switch), runs `grim -o eDP-1`, and compares the pixels.
   - Pass = `mismatched 0` on every band.
@@ -37,8 +59,8 @@ None known.
 - AGS tests (TS side): `cd ~/.config/ags && npm test`.
 
 ## Cleanup / state
-- The wallpaper is restored (dark_silk_fold.jpg via wallpaper-set.sh). AGS is running normally.
-- Installed outside the repo: `~/.local/lib/libglass-1.so*`, `~/.local/lib/girepository-1.0/Glass-1.typelib`, `~/.local/bin/glass-wallprep`, and the cache `~/.cache/ags-glass/`. Remove those to uninstall.
+- The wallpaper is restored (dark_silk_fold.jpg via wallpaper-set.sh). AGS is running normally with `GLASS.enabled = false` (classic bar).
+- Installed outside the repo (left in place while parked; unused with the flag off): `~/.local/lib/libglass-1.so*`, `~/.local/lib/girepository-1.0/Glass-1.typelib`, `~/.local/bin/glass-wallprep`, the launcher `~/.local/bin/ags` (copy in `native/glass/ags-launcher.sh`) and the cache `~/.cache/ags-glass/`. Remove the first three and the cache to uninstall; keep the launcher (it also carries the blur and font env).
 - `native/glass/build/` and `wallprep/target/` are gitignored.
 - Everything else is committed.
 

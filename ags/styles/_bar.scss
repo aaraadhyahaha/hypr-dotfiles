@@ -4,6 +4,7 @@
 
 window.Bar {
   background-color: transparent;
+  transition: background-color $dur-enter $ease-out;
   color: $text;
   font-family: $font;
   @include text-size($font-size-lg);
@@ -11,10 +12,38 @@ window.Bar {
   font-feature-settings: "tnum";
 }
 
+// ---- classic bar (GLASS.enabled off): one body under Hyprland's layer blur ----
+
+// desktop edit mode: the same scrim as the desktop layer below, so the dim reaches the top edge
+window.Bar.editing:not(.liquid) {
+  background-color: $edit-scrim;
+}
+
+window.Bar:not(.liquid) .body {
+  margin: $spacing-2 $spacing-3 0 $spacing-3;
+  padding: $spacing-1;
+  min-height: 30px; // 32 content inside the 1px hairline
+  background: $bar-bg;
+  border: 1px solid $glass-hairline;
+  border-radius: $radius-md;
+}
+
+.body {
+  image {
+    -gtk-icon-size: $icon-size;
+  }
+
+  // launcher, screenshot, battery, power, caffeine: a size up from the 16px status icons
+  .icon.lg {
+    font-size: 17px;
+  }
+}
+
+// ---- Liquid Glass bar (GLASS.enabled on, window class `liquid`; bar.glass) ----
+
 // The bar is a transparent 50px strip (60 physical rows at scale 1.2: logical sizes that are
 // multiples of 5 stay pixel-exact) holding separate glass pills. One Glass.Area under the
-// content draws all of them (bar.glass); without gi://Glass the pills fall back to the
-// regular material below.
+// content draws all of them; without gi://Glass the pills fall back to the regular material.
 .glass-base {
   min-height: 50px;
 }
@@ -24,8 +53,8 @@ window.Bar {
   color: $surface;
 }
 
-// desktop edit mode: the same scrim as the desktop layer below, so the dim reaches the top
-// edge. It sits over the glass (the glass is opaque near the pills) and under the content.
+// desktop edit mode: the scrim sits over the glass (the glass is opaque near the pills) and
+// under the content
 .Bar .scrim {
   transition: background-color $dur-enter $ease-out;
 }
@@ -34,17 +63,8 @@ window.Bar.editing .scrim {
   background-color: $edit-scrim;
 }
 
-.body {
+window.Bar.liquid .body {
   margin: 0 $spacing-2;
-
-  image {
-    -gtk-icon-size: $icon-size;
-  }
-
-  // launcher, screenshot, battery, power, caffeine: a size up from the 16px status icons
-  .icon.lg {
-    font-size: 17px;
-  }
 }
 
 // debug (`ags request glass content off`): captures of glass + wallpaper only
