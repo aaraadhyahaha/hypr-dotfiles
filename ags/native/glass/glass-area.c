@@ -401,7 +401,16 @@ static double current_scale(GlassArea *self) {
   return self->surface ? gdk_surface_get_scale(self->surface) : 1.0;
 }
 
-static void invalidate(GlassArea *self) {
+/* GLASS_TRACE=1: log what dirties the area and why each frame renders */
+static gboolean trace(void) {
+  static int on = -1;
+  if (on < 0) on = g_getenv("GLASS_TRACE") != NULL;
+  return on;
+}
+
+#define invalidate(self) invalidate_from(self, G_STRFUNC)
+static void invalidate_from(GlassArea *self, const char *why) {
+  if (trace()) g_message("glass: dirty from %s", why);
   self->dirty = TRUE;
   gtk_widget_queue_draw(GTK_WIDGET(self));
 }
@@ -497,6 +506,9 @@ static void glass_area_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
   int fb_h = (int)(h * scale + 0.5);
 
   if (self->dirty || !self->texture || fb_w != self->fb_width || fb_h != self->fb_height) {
+    if (trace())
+      g_message("glass: render (dirty %d, texture %d, fb %dx%d -> %dx%d)", self->dirty, self->texture != NULL,
+                self->fb_width, self->fb_height, fb_w, fb_h);
     GdkTexture *tex = render_frame(self, fb_w, fb_h, scale);
     if (tex) {
       g_clear_object(&self->texture);
@@ -591,11 +603,6 @@ static void glass_area_unrealize(GtkWidget *widget) {
   GTK_WIDGET_CLASS(glass_area_parent_class)->unrealize(widget);
 }
 
-static void glass_area_size_allocate(GtkWidget *widget, int w, int h, int baseline) {
-  GTK_WIDGET_CLASS(glass_area_parent_class)->size_allocate(widget, w, h, baseline);
-  GLASS_AREA(widget)->dirty = TRUE;
-}
-
 static void glass_area_finalize(GObject *obj) {
   GlassArea *self = GLASS_AREA(obj);
   g_clear_error(&self->error);
@@ -634,7 +641,8 @@ static void glass_area_class_init(GlassAreaClass *klass) {
   oc->finalize = glass_area_finalize;
   wc->realize = glass_area_realize;
   wc->unrealize = glass_area_unrealize;
-  wc->size_allocate = glass_area_size_allocate;
+  /* no size_allocate: GTK re-allocates us whenever any sibling relayouts (a label
+   * changing text), and snapshot() already re-renders when the fb size changes */
   wc->snapshot = glass_area_snapshot;
 
   /**

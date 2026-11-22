@@ -46,6 +46,7 @@ export const GLASS = {
     pressResponse: MOTION.base, // spring period of the press squish
     morphResponse: MOTION.enter, // spring period of a pill changing size or splitting off
     damping: 1, // critically damped: no bounce (DESIGN.md › Motion)
+    snapBelow: 6, // px: smaller layout nudges of a resting pill snap instead of morphing
   },
 
   wallpaper: {

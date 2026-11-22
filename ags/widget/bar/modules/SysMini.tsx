@@ -13,7 +13,7 @@ export default function SysMini() {
       <box spacing={10}>
         <box spacing={6}>
           <Icon name="memory" />
-          <label widthChars={3} xalign={1} label={cpu.as((v) => `${Math.round(v * 100)}%`)} />
+          <label widthChars={4} xalign={1} label={cpu.as((v) => `${Math.round(v * 100)}%`)} />
         </box>
         <box spacing={6}>
           <Icon name="memory_alt" />

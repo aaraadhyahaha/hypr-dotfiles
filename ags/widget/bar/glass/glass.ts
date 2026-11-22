@@ -189,9 +189,14 @@ export class BarGlass {
         this.show(p, r)
         moved = true
       } else if (!p.target || !sameRect(p.target, r)) {
+        // a label's text nudging the pill by a few px snaps (one render); real size changes morph
+        const near = p.rect && p.target && sameRect(p.target, rectOf(p)!) &&
+          (["x", "y", "w", "h"] as const).every((k) => Math.abs(r[k] - p.target![k]) < GLASS.motion.snapBelow)
         p.target = r
+        if (near) p.rect = toRect(r)
         this.measure(p)
-        moved = true
+        if (near) this.push()
+        else moved = true
       }
     }
     if (moved) this.animate()
