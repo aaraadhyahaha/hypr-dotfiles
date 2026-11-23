@@ -236,3 +236,39 @@ button.cal-nav {
     font-weight: 700;
   }
 }
+
+// Liquid Glass (core.glass-surface) on the date menu: DND `.on` is an accent highlight and the
+// row cards' $glass-card fill goes (no second tint under the glass; the rows separate by
+// spacing). The surface ink paints every label, so muted text steps back by opacity and the
+// today disc keeps its solid fill and ink (a label, not an item: no highlight).
+.glass-surface.live > .glass-content.datemenu-panel {
+  button.dnd.on {
+    background-color: transparent;
+  }
+
+  .notif {
+    background-color: transparent;
+  }
+
+  .notif .app,
+  .notif-body,
+  .notif-time,
+  .group-head button.x,
+  button.dnd:not(.on),
+  button.cal-nav,
+  .cal-weekday,
+  .cal-dayname {
+    opacity: 0.7;
+  }
+
+  .empty,
+  .group-time,
+  .cal-day.other,
+  button.clear:disabled {
+    opacity: 0.5;
+  }
+
+  .cal-day.today {
+    color: $on-fg;
+  }
+}

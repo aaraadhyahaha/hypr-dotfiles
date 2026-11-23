@@ -83,7 +83,9 @@ export function glassSurfaceRequest(args: string[]): string {
     return "ok"
   }
   if (cmd === "stats") return JSON.stringify([...surfaces].map((g) => JSON.parse(g.request(["stats"]))))
-  return "glass-surface: demo on|off | stats"
+  // hide|show: the glass layer only, on every mapped surface (what's under it, for captures)
+  if (cmd === "hide" || cmd === "show") return [...surfaces].map((g) => g.request([cmd])).join(" ") || "no surfaces"
+  return "glass-surface: demo on|off | stats | hide | show"
 }
 
 function makeDemo(): Gtk.Window {

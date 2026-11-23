@@ -7,6 +7,7 @@ import Sep from "../common/Sep"
 import Clock from "./Clock"
 import DateCalendar from "./DateCalendar"
 import Icon from "../../common/Icon"
+import GlassSurface from "../../common/GlassSurface"
 import NotifRow from "../../notifications/NotifRow"
 import { groupByApp, relTime } from "../../notifications/model"
 
@@ -59,69 +60,71 @@ export default function DateMenu() {
       </box>
       <popover class="qs-pop" hasArrow={false} $={(self) => onShow(self, motion, ENTER.popover)}>
         <Motion origin="top" $={(self) => (motion = self)}>
-          <box class="datemenu-panel" spacing={16}>
-            <box class="notif-list" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
-              <box class="notif-head" spacing={8}>
-                <label class="notif-title" hexpand xalign={0} label="Notifications" />
-                <button
-                  class={dnd.as((d) => (d ? "dnd on" : "dnd"))}
-                  tooltipText="Do not disturb"
-                  onClicked={() => (notifd.dontDisturb = !notifd.dontDisturb)}
-                >
-                  <Icon name="do_not_disturb_on" />
-                </button>
-                <button
-                  class="clear"
-                  sensitive={list.as((l) => l.length > 0)}
-                  onClicked={() => list.get().forEach((n) => n.dismiss())}
-                >
-                  <label label="Clear" />
-                </button>
-              </box>
-              <label
-                class="empty"
-                vexpand
-                visible={list.as((l) => l.length === 0)}
-                label="No notifications"
-              />
-              <scrolledwindow
-                propagateNaturalHeight
-                maxContentHeight={420}
-                hscrollbarPolicy={Gtk.PolicyType.NEVER}
-                visible={list.as((l) => l.length > 0)}
-              >
-                <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
-                  <For each={groups}>
-                    {(g) => (
-                      <box class="notif-group" orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-                        <box class="group-head" spacing={8}>
-                          <label class="group-app" xalign={0} label={g.app} />
-                          <label
-                            class="group-time"
-                            hexpand
-                            xalign={0}
-                            label={now.as((t) => relTime(t, g.items[0].time))}
-                          />
-                          <button
-                            class="x"
-                            tooltipText="Clear"
-                            onClicked={() => g.items.forEach((n) => n.dismiss())}
-                          >
-                            <Icon name="close" />
-                          </button>
-                        </box>
-                        {g.items.map((n) => (
-                          <NotifRow n={n} showApp={false} />
-                        ))}
-                      </box>
-                    )}
-                  </For>
+          <GlassSurface mode="regular">
+            <box class="datemenu-panel" spacing={16}>
+              <box class="notif-list" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+                <box class="notif-head" spacing={8}>
+                  <label class="notif-title" hexpand xalign={0} label="Notifications" />
+                  <button
+                    class={dnd.as((d) => (d ? "dnd on" : "dnd"))}
+                    tooltipText="Do not disturb"
+                    onClicked={() => (notifd.dontDisturb = !notifd.dontDisturb)}
+                  >
+                    <Icon name="do_not_disturb_on" />
+                  </button>
+                  <button
+                    class="clear"
+                    sensitive={list.as((l) => l.length > 0)}
+                    onClicked={() => list.get().forEach((n) => n.dismiss())}
+                  >
+                    <label label="Clear" />
+                  </button>
                 </box>
-              </scrolledwindow>
+                <label
+                  class="empty"
+                  vexpand
+                  visible={list.as((l) => l.length === 0)}
+                  label="No notifications"
+                />
+                <scrolledwindow
+                  propagateNaturalHeight
+                  maxContentHeight={420}
+                  hscrollbarPolicy={Gtk.PolicyType.NEVER}
+                  visible={list.as((l) => l.length > 0)}
+                >
+                  <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+                    <For each={groups}>
+                      {(g) => (
+                        <box class="notif-group" orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+                          <box class="group-head" spacing={8}>
+                            <label class="group-app" xalign={0} label={g.app} />
+                            <label
+                              class="group-time"
+                              hexpand
+                              xalign={0}
+                              label={now.as((t) => relTime(t, g.items[0].time))}
+                            />
+                            <button
+                              class="x"
+                              tooltipText="Clear"
+                              onClicked={() => g.items.forEach((n) => n.dismiss())}
+                            >
+                              <Icon name="close" />
+                            </button>
+                          </box>
+                          {g.items.map((n) => (
+                            <NotifRow n={n} showApp={false} />
+                          ))}
+                        </box>
+                      )}
+                    </For>
+                  </box>
+                </scrolledwindow>
+              </box>
+              <box class="datemenu-sep" />
+              <DateCalendar onReady={(api) => (calendar = api)} />
             </box>
-            <box class="datemenu-sep" />
-            <DateCalendar onReady={(api) => (calendar = api)} />
-          </box>
+          </GlassSurface>
         </Motion>
       </popover>
     </menubutton>
