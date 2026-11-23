@@ -60,7 +60,7 @@ export default function DateMenu() {
       </box>
       <popover class="qs-pop" hasArrow={false} $={(self) => onShow(self, motion, ENTER.popover)}>
         <Motion origin="top" $={(self) => (motion = self)}>
-          <GlassSurface mode="regular">
+          <GlassSurface mode="regular" platters={{ notif: "ink", today: { tint: "accent", radius: 999 } }}>
             <box class="datemenu-panel" spacing={16}>
               <box class="notif-list" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
                 <box class="notif-head" spacing={8}>

@@ -43,8 +43,13 @@ type Highlight = {
   lens: Ramp
   energy: Ramp // open state
   ink: "light" | "dark" | null // content colour on an accent highlight
+  platter: boolean // static nested glass (a card, a tile, today), under the state highlights
 }
-type Item = { button: Gtk.Widget; menu: Gtk.MenuButton | null }
+// a platter: static nested glass on a surface, tinted with the content's ink or the accent
+// (radius: its corner radius, logical px; default concentric with the surface, 999 = round)
+export type PlatterKind = "ink" | "accent" | { tint: "ink" | "accent"; radius?: number }
+type Platter = { tint: "ink" | "accent"; radius?: number }
+type Item = { button: Gtk.Widget; menu: Gtk.MenuButton | null; platter?: Platter }
 
 type Pill = {
   name: string
@@ -90,6 +95,8 @@ export type GlassOptions = {
   kind?: "bar" | "surface"
   radius?: number // corner radius of the shapes, logical px (default GLASS.radius: a capsule)
   itemRadius?: number // highlight corner radius on a surface (default: concentric with radius)
+  // surface: widgets with one of these CSS classes are platters (static nested glass)
+  platters?: Record<string, PlatterKind>
 }
 
 // Wallpaper luminance under a screen rect (logical px), from the bar's backdrop (the bar sits
@@ -146,6 +153,9 @@ export class BarGlass {
   private hlQueued = false
   // reads the theme accent ($primary): Glass.Area only knows its own CSS colour
   probe = new Gtk.Box({ cssClasses: ["glass-accent"], canTarget: false })
+  // and the old glass-off fill ($glass-panel): regular glass is never heavier than it
+  private fillProbe = new Gtk.Box({ cssClasses: ["glass-fill"], canTarget: false })
+  private fill = { v: 0.12, a: 0.62 } // sRGB-encoded grey, alpha
   // frame stats for the last animation (glass stats)
   frames: number[] = []
   // the last animation's frames: counter → when it reached the screen (µs, wp_presentation), glass stats.
@@ -172,6 +182,7 @@ export class BarGlass {
   readonly kind: "bar" | "surface"
   private radius: number
   private itemRadius: number | undefined
+  private platters: [string, Platter][]
   host: Gtk.Widget | null = null // surface: the widget that takes the press (popovers get their own events)
 
   constructor(private connector: string, opts: GlassOptions = {}) {
@@ -179,6 +190,8 @@ export class BarGlass {
     this.kind = opts.kind ?? "bar"
     this.radius = opts.radius ?? GLASS.radius
     this.itemRadius = opts.itemRadius
+    this.platters = Object.entries(opts.platters ?? {}).map(([c, k]) => [c, typeof k === "string" ? { tint: k } : k])
+    this.probe.append(this.fillProbe)
     if (!lib) return
     const area = new lib.Area({ debug: GLASS.debug, hexpand: true, vexpand: true, canTarget: false })
     area.add_css_class("glass-base")
@@ -264,6 +277,7 @@ export class BarGlass {
     const a = this.area
     if (!a) return
     a.set_param("refract", this.mode === "full" ? 1 : 0)
+    a.set_param("rim-grow", this.kind === "surface" ? GLASS.surface.rimGrow : 0)
     for (const [k, v] of Object.entries({ ...GLASS.shader, ...PRESETS[this.preset].shader, ...this.overrides }))
       if (k !== "tint" && !a.set_param(k, v as number)) console.warn(`glass: unknown param ${k}`)
   }
@@ -277,6 +291,8 @@ export class BarGlass {
     const acc = this.probe.get_color()
     this.accent = { r: acc.red, g: acc.green, b: acc.blue }
     a.set_accent_color(acc.red, acc.green, acc.blue)
+    const f = this.fillProbe.get_color()
+    this.fill = { v: 0.2126 * f.red + 0.7152 * f.green + 0.0722 * f.blue, a: f.alpha }
   }
 
   private loadBackdrop(path: string | null) {
@@ -339,13 +355,12 @@ export class BarGlass {
   }
 
   // over windows: the hint is the wallpaper under the surface's window (best effort: a popover's
-  // own position isn't known, so it reads its parent window's); the tint holds the worst case
+  // own position isn't known, so it reads its parent window's); the body matches the old fill
   private measureRegular(p: Pill) {
-    const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, ...GLASS.surface.tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY }
     const o = this.win ? layerOrigin(this.win) : null
     const r = o && p.target ? { x: o.x + p.target.x, y: o.y + p.target.y, w: p.target.w, h: p.target.h } : null
     const hint = wallHint(r)
-    const t = regularGlass(hint < 0 ? GLASS.surface.hint : hint, spec)
+    const t = regularGlass(hint < 0 ? GLASS.surface.hint : hint, this.fill, GLASS.ink)
     p.frost = 0
     p.tint = this.overrides.tint ?? t.tint
     p.dim = this.overrides.tint !== undefined ? 0 : t.dim
@@ -432,7 +447,12 @@ export class BarGlass {
           const pop = w.get_popover()
           if (pop) wire(pop, "notify::visible")
         }
-        if (w instanceof Gtk.Button || (this.kind === "surface" && (w instanceof Gtk.ListBoxRow || w instanceof Gtk.FlowBoxChild))) {
+        const platter = this.platters.find(([c]) => w.has_css_class(c))?.[1]
+        if (platter) {
+          items.push({ button: w, menu: null, platter })
+          if (!this.wired.has(w)) w.connect("notify::css-classes", () => this.queueHighlights())
+          seen.add(w)
+        } else if (w instanceof Gtk.Button || (this.kind === "surface" && (w instanceof Gtk.ListBoxRow || w instanceof Gtk.FlowBoxChild))) {
           items.push({ button: w, menu })
           if (!this.wired.has(w)) (w as Gtk.Widget).connect("notify::css-classes", () => this.queueHighlights())
           wire(w, "state-flags-changed")
@@ -514,13 +534,21 @@ export class BarGlass {
   private wantedSurface() {
     const a = this.area!
     const H = { ...GLASS.highlight, selected: GLASS.surface.selected }
-    type Want = { item: Gtk.Widget; pill: Pill; rect: Rect; radius: number; accent: boolean; alpha: number; energy: number }
+    type Want = { item: Gtk.Widget; pill: Pill; rect: Rect; radius: number; accent: boolean; alpha: number; energy: number; platter?: boolean }
     const want = new Map<string, Want>()
     for (const p of this.pills) {
       rampTo(p.energy, 0)
       if (!p.shown || !p.target) continue
-      for (const { button: b, menu: m } of p.items) {
+      for (const { button: b, menu: m, platter: pl } of p.items) {
         if (!b.get_mapped() || !b.get_visible()) continue
+        if (pl) {
+          const rect = this.surfaceRect(b, p.target)
+          if (!rect) continue
+          const radius = Math.min(pl.radius ?? this.itemRadius ?? nestedRadius(this.radius, H.inset, rect), Math.min(rect.w, rect.h) / 2)
+          const accent = pl.tint === "accent"
+          want.set(`pl:${this.id(b)}`, { item: b, pill: p, rect, radius, accent, alpha: accent ? GLASS.surface.platterAccent : GLASS.surface.platter, energy: 0, platter: true })
+          continue
+        }
         const flags = b.get_state_flags()
         const open = !!m && ((m.get_popover()?.get_visible() ?? false) || m.has_css_class("open"))
         const hl = itemHighlight({
@@ -531,10 +559,8 @@ export class BarGlass {
           pressed: (flags & Gtk.StateFlags.ACTIVE) !== 0,
         }, H)
         if (!hl) continue
-        const [ok, bb] = b.compute_bounds(a)
-        if (!ok) continue
-        const rect = surfaceHighlightRect({ x: bb.get_x(), y: bb.get_y(), w: bb.get_width(), h: bb.get_height() }, p.target, H.inset)
-        if (rect.w <= 0 || rect.h <= 0) continue
+        const rect = this.surfaceRect(b, p.target)
+        if (!rect) continue
         const radius = Math.min(this.itemRadius ?? nestedRadius(this.radius, H.inset, rect), Math.min(rect.w, rect.h) / 2)
         const key = hl.kind === "on" ? `on:${this.id(b)}` : hl.kind
         // hover under the selection or an open menu is the same item: one highlight is enough
@@ -543,6 +569,21 @@ export class BarGlass {
       }
     }
     return want
+  }
+
+  // an item's highlight rect on a surface: its bounds inside the surface, and inside the
+  // scrolled viewport it's in (a card scrolled out of the list has no glass)
+  private surfaceRect(b: Gtk.Widget, pill: Rect): Rect | null {
+    const a = this.area!
+    const [ok, bb] = b.compute_bounds(a)
+    if (!ok) return null
+    let r = surfaceHighlightRect({ x: bb.get_x(), y: bb.get_y(), w: bb.get_width(), h: bb.get_height() }, pill, GLASS.highlight.inset)
+    const sw = b.get_ancestor(Gtk.ScrolledWindow.$gtype)
+    if (sw) {
+      const [vok, vb] = sw.compute_bounds(a)
+      if (vok) r = surfaceHighlightRect(r, { x: vb.get_x(), y: vb.get_y(), w: vb.get_width(), h: vb.get_height() }, 0)
+    }
+    return r.w > 0 && r.h > 0 ? r : null
   }
 
   private refreshHighlights() {
@@ -554,15 +595,17 @@ export class BarGlass {
       let h = this.highlights.find((x) => x.key === key)
       if (!h) {
         // appears: grows out of its own centre as the lens ramps in
+        // (a platter only ramps in where it is: cards don't all grow at once)
         const c = w.rect
-        const seed = { x: c.x + c.w * 0.25, y: c.y + c.h * 0.25, w: c.w * 0.5, h: c.h * 0.5 }
-        h = { key, item: w.item, radius: (w as { radius?: number }).radius ?? GLASS.radius, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: true, lens: ramp(0), energy: ramp(0), ink: null }
+        const platter = !!(w as { platter?: boolean }).platter
+        const seed = platter ? c : { x: c.x + c.w * 0.25, y: c.y + c.h * 0.25, w: c.w * 0.5, h: c.h * 0.5 }
+        h = { key, item: w.item, radius: (w as { radius?: number }).radius ?? GLASS.radius, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: !platter, lens: ramp(0), energy: ramp(0), ink: null, platter }
         this.highlights.push(h)
         moved = true
       } else if (!sameRect(h.target, w.rect)) {
         // a new item: the droplet travels there. The same item moved (layout): snap, unless
         // it's already on its way (the workspace pip still growing into place)
-        if (h.item !== w.item || h.moving || h.lens.to === 0) moved = true
+        if (!h.platter && (h.item !== w.item || h.moving || h.lens.to === 0)) moved = true
         else h.edges = edgesOf(w.rect)
         h.target = w.rect
       }
@@ -581,9 +624,9 @@ export class BarGlass {
         rampTo(h.lens, 0)
         rampTo(h.energy, 0)
         this.setInk(h.item, null)
-        // gathers back into its centre as it goes
+        // gathers back into its centre as it goes (a platter just fades where it is)
         const t = h.target
-        h.target = { x: t.x + t.w * 0.25, y: t.y + t.h * 0.25, w: t.w * 0.5, h: t.h * 0.5 }
+        if (!h.platter) h.target = { x: t.x + t.w * 0.25, y: t.y + t.h * 0.25, w: t.w * 0.5, h: t.h * 0.5 }
         moved = true
       }
     if (moved || this.pills.some((p) => p.energy.value !== p.energy.to)) this.animate("highlight")
@@ -797,13 +840,16 @@ export class BarGlass {
       a.set_glow(i, p.at ? Math.max(0, p.press.x) : 0, p.at?.x ?? 0, p.at?.y ?? 0)
     })
     a.set_shape_count(live.length)
-    const hls = this.hidden || this.plain ? [] : this.highlights.filter((h) => h.pill.shown && h.lens.value > 0).slice(0, 8)
+    // states first: past the shader's 24, platters go before a hover does
+    const hls = this.hidden || this.plain ? [] : this.highlights.filter((h) => h.pill.shown && h.lens.value > 0)
+      .sort((x, y) => +x.platter - +y.platter).slice(0, 24)
     hls.forEach((h, i) => {
       // stretched on its way, the droplet thins a little
       const r = dropletShape(rectOfEdges(h.edges), h.target.w)
       const ink = h.pill.ink === "light" ? 1 : 0
       const c = h.accent ? this.accent : { r: ink, g: ink, b: ink }
       a.set_highlight(i, r.x, r.y, r.w, r.h, h.radius, h.alpha, h.lens.value, h.energy.value, c.r, c.g, c.b)
+      a.set_highlight_platter(i, h.platter)
     })
     a.set_highlight_count(hls.length)
   }

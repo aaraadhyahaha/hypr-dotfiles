@@ -28,6 +28,7 @@ void glass_area_set_shape(GlassArea *self, int index, double x, double y, double
 void glass_area_set_glow(GlassArea *self, int index, double glow, double x, double y);
 void glass_area_set_shape_extra(GlassArea *self, int index, double frost, double energy);
 void glass_area_set_highlight_count(GlassArea *self, int n);
+void glass_area_set_highlight_platter(GlassArea *self, int index, gboolean platter);
 void glass_area_set_highlight(GlassArea *self, int index, double x, double y, double width, double height,
                               double radius, double alpha, double lens, double energy, double r, double g,
                               double b);

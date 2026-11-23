@@ -199,12 +199,17 @@ test("item highlight: on beats open beats selected beats hover; press adds", () 
   assert.equal(itemHighlight({ ...f, pressed: true }, H)?.alpha, 0.16)
 })
 
-test("regular glass holds the worst-case contrast over an unknown backdrop", () => {
-  const s = { contrast: 4.5, worst: 3, base: 0.14, max: 0.6, maxDim: 0.8, inkLight: 1, inkDark: 0.01, tint: 1 }
+test("regularGlass matches the old fill's darkness over every backdrop", () => {
+  const fill = { v: 0x1f / 255, a: 0.62 }
+  const ink = { light: 1, dark: 0.01 }
   for (const hint of [0.01, 0.2, 0.5, 0.9]) {
-    const g = regularGlass(hint, s)
-    const mixed = (y: number) => (y * (1 - g.tint) + g.tint) * (1 - g.dim)
-    const worst = g.ink === "dark" ? contrast(s.inkDark, mixed(0)) : contrast(s.inkLight, mixed(1))
-    assert.ok(worst >= s.worst - 1e-6, `hint ${hint}: ${g.ink} ink worst ${worst.toFixed(2)}`)
+    const g = regularGlass(hint, fill, ink)
+    for (const v of [0, 0.05, 0.3, 1]) {
+      const glass = (v * (1 - g.tint) + g.tint) * (1 - g.dim)
+      assert.ok(Math.abs(glass - (v * (1 - fill.a) + fill.v * fill.a)) < 1e-9, `hint ${hint}, backdrop ${v}`)
+    }
   }
+  assert.equal(regularGlass(0.01, fill, ink).ink, "light")
+  // a light theme's fill: dark ink over a bright wallpaper
+  assert.equal(regularGlass(0.9, { v: 0.9, a: 0.62 }, ink).ink, "dark")
 })

@@ -73,13 +73,15 @@ export const GLASS = {
     clear: { base: 0.03, max: 0.15, maxDim: 0.5 },
   },
   // Glass surfaces beyond the bar (GlassSurface, widget/common/GlassSurface.tsx; rollout in
-  // native/glass/HANDOFF.md › Glass rollout). Regular glass can sit over any window, so its tint
-  // holds `contrast`/`worst` against black and white alike (regularGlass): higher caps than the
-  // bar's. `base` stays above Hyprland's ignore_alpha 0.1, so the compositor blur shows behind it.
+  // native/glass/HANDOFF.md › Glass rollout). Regular glass can sit over any window, so it is
+  // never heavier than the old glass-off fill it replaces: its body matches `$glass-panel`'s
+  // darkness over every backdrop (regularGlass; the colour is read from `.glass-fill`).
   surface: {
-    tint: { base: 0.14, max: 0.6, maxDim: 0.8 },
     hint: 0.05, // ink hint when no wallpaper is measured yet (dark: light ink)
     selected: 0.12, // highlight alpha of a list's selected row (ink-coloured)
+    platter: 0.075, // a platter's ink tint (the old $glass-card on dark)
+    platterAccent: 0.95, // an accent platter (today): reads as the old solid accent disc
+    rimGrow: 1.2, // big panels: the rim widens up to 2.2x and is lit all round (shader rim-grow)
     radius: 16, // $radius-lg: panels and cards
   },
   // busy backdrops (stripes, surf, text: mean neighbour difference from `from` to `to`) get up to

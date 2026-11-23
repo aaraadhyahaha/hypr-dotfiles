@@ -54,12 +54,14 @@
 // as the ink rules above and after them, so it wins
 .glass-surface.live > .glass-content {
   .hl-ink-dark,
+  label.hl-ink-dark,
   .hl-ink-dark label,
   .hl-ink-dark image {
     color: $glass-ink-dark;
   }
 
   .hl-ink-light,
+  label.hl-ink-light,
   .hl-ink-light label,
   .hl-ink-light image {
     color: $glass-ink-light;

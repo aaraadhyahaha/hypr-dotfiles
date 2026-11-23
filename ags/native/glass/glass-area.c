@@ -37,7 +37,7 @@ typedef struct {
 
 #define POOL_SIZE 3
 #define MAX_SHAPES 8
-#define MAX_HL 8
+#define MAX_HL 24 /* states + platters (Control Center tiles, notification cards) */
 
 /* Tunables, in the order of the u_p[] uniform (N_VEC4 x vec4). Keep in sync with
  * the #defines in FRAG_SRC and with GLASS (widget/bar/glass/config.ts). */
@@ -72,9 +72,11 @@ static const char *PARAM_NAMES[] = {
     "energy-rim",   /* 27 open state: rim boost at full energy, fraction */
     "refract",      /* 28 1 = full glass: refract and composite over the wallpaper (opaque);
                      *    0 = regular glass: no wallpaper, premultiplied over the screen */
+    "rim-grow",     /* 29 regular glass: big surfaces get up to 1 + this x the rim width and a
+                     *    brighter rim all round (0 = fixed; pills stay as they are) */
 };
 #define N_PARAMS G_N_ELEMENTS(PARAM_NAMES)
-G_STATIC_ASSERT(N_PARAMS == 29);
+G_STATIC_ASSERT(N_PARAMS == 30);
 #define N_VEC4 ((N_PARAMS + 3) / 4) /* u_p[] length; the tail of the last vec4 is padding */
 
 struct _GlassArea {
@@ -120,7 +122,7 @@ struct _GlassArea {
   int n_hl;
   float hr[MAX_HL][4]; /* x, y, w, h (logical) */
   float ha[MAX_HL][4]; /* radius, tint alpha, lens 0..1, energy 0..1 */
-  float hb[MAX_HL][4]; /* tint colour r, g, b (sRGB), - */
+  float hb[MAX_HL][4]; /* tint colour r, g, b (sRGB), platter (1 = static nested glass) */
 
   gint64 gpu_us; /* GLASS_TIME=1: the previous frame's GPU draw time (else 0) */
   gboolean query_ok;
@@ -176,9 +178,9 @@ static const char *FRAG_SRC =
     "uniform vec3 u_tint;\n"
     "uniform vec3 u_accent;\n"
     "uniform int u_hn;\n"
-    "uniform vec4 u_hr[8];\n"
-    "uniform vec4 u_ha[8];\n"
-    "uniform vec4 u_hb[8];\n"
+    "uniform vec4 u_hr[24];\n"
+    "uniform vec4 u_ha[24];\n"
+    "uniform vec4 u_hb[24];\n"
     "out vec4 frag;\n"
     "#define BEZEL      (u_p[0].x * u_scale)\n"
     "#define THICK      (u_p[0].y * u_scale)\n"
@@ -209,6 +211,7 @@ static const char *FRAG_SRC =
     "#define ENERGY     u_p[6].z\n"
     "#define ENERGY_RIM u_p[6].w\n"
     "#define REFRACT    u_p[7].x\n"
+    "#define RIM_GROW   u_p[7].y\n"
     "\n"
     "/* half size of shape i after the press squish, physical px */\n"
     "vec2 shape_half(int i) {\n"
@@ -309,8 +312,9 @@ static const char *FRAG_SRC =
     "int hl_nearest(vec2 p, out float hd) {\n"
     "  int j = -1;\n"
     "  hd = 1e6;\n"
-    "  for (int i = 0; i < 8; i++) {\n"
+    "  for (int i = 0; i < 24; i++) {\n"
     "    if (i >= u_hn) break;\n"
+    "    if (u_hb[i].w > 0.5) continue; /* platters are drawn on their own, under it */\n"
     "    float di = sd_hl(p, i);\n"
     "    if (di < hd) { hd = di; j = i; }\n"
     "  }\n"
@@ -471,6 +475,24 @@ static const char *FRAG_SRC =
     "    float rcatch = 0.35 + 0.65 * (1.0 - smoothstep(0.0, max(bez, 1.0) * 1.6, u));\n"
     "    over(acc, energize(u_tint, rcatch), ENERGY * ren * rcatch);\n"
     "    if (GLOW > 0.0) over(acc, vec3(1.0), GLOW * glow_at(p) * lens);\n"
+    "    /* platters: static nested glass (cards, tiles, today), the highlights' look without\n"
+    "     * a state; any state highlight on an item inside one goes over it */\n"
+    "    for (int k = 0; k < 24; k++) {\n"
+    "      if (k >= u_hn) break;\n"
+    "      if (u_hb[k].w < 0.5) continue;\n"
+    "      vec2 pg;\n"
+    "      float pd = max(sd_hl_g(p, k, pg), d + u_scale);\n"
+    "      if (pd >= 0.5) continue;\n"
+    "      float pc = clamp(0.5 - pd, 0.0, 1.0), pl = u_ha[k].z * lens, pu = max(-pd, 0.0);\n"
+    "      float pbez = shape_bezel(u_hr[k].zw * u_scale * 0.5, HL_BEZEL);\n"
+    "      float psh = pbez > 0.0 ? 1.0 - smoothstep(0.0, pbez, pu) : 0.0;\n"
+    "      vec2 po = length(pg) > 1e-6 ? normalize(pg) : vec2(0.0);\n"
+    "      float ps = HL_RIM * pl * rim_of(pu) * (0.25 + 0.75 * lobe_of(po));\n"
+    "      over(acc, u_hb[k].rgb, u_ha[k].y * pl * pc);\n"
+    "      over(acc, vec3(1.0), HL_LIFT * pl * pc);\n"
+    "      over(acc, vec3(0.0), EDGE_SHADE * pl * psh * psh * pc);\n"
+    "      over(acc, vec3(1.0), min(ps, 1.0) * pc);\n"
+    "    }\n"
     "    if (j >= 0 && hd < 0.5) {\n"
     "      float hc = clamp(0.5 - hd, 0.0, 1.0);\n"
     "      float hl = hlens * lens, hen = u_ha[j].w * hl;\n"
@@ -489,7 +511,12 @@ static const char *FRAG_SRC =
     "    }\n"
     "    float rbz = bez > 0.0 ? 1.0 - smoothstep(0.0, bez, u) : 0.0;\n"
     "    over(acc, vec3(0.0), EDGE_SHADE * lens * rbz * rbz);\n"
-    "    float rspec = SPECULAR * lens * (1.0 + ENERGY_RIM * ren) * rim_of(u) * (0.15 + 0.85 * lobe_of(o));\n"
+    "    /* big panels: a wider rim, lit all round, so it reads at a normal viewing distance;\n"
+    "     * grows with the short side from 60 to 360 logical px (pills and OSDs stay thin) */\n"
+    "    float grow = RIM_GROW * clamp((min(u_rect[0].z, u_rect[0].w) - 60.0) / 300.0, 0.0, 1.0);\n"
+    "    float ru = u / (1.0 + grow);\n"
+    "    float rspec = SPECULAR * lens * (1.0 + ENERGY_RIM * ren) * rim_of(ru)\n"
+    "                * ((0.15 + 0.2 * grow) + (0.85 - 0.2 * grow) * lobe_of(o));\n"
     "    over(acc, vec3(1.0), min(rspec, 1.0));\n"
     "    acc *= cov;\n"
     "    float rsh = 0.0;\n"
@@ -1349,7 +1376,7 @@ void glass_area_set_shape_extra(GlassArea *self, int index, double frost, double
 /**
  * glass_area_set_highlight_count:
  * @self: a #GlassArea
- * @n: number of highlights in use (0..8)
+ * @n: number of highlights in use (0..24)
  */
 void glass_area_set_highlight_count(GlassArea *self, int n) {
   n = CLAMP(n, 0, MAX_HL);
@@ -1361,7 +1388,7 @@ void glass_area_set_highlight_count(GlassArea *self, int n) {
 /**
  * glass_area_set_highlight:
  * @self: a #GlassArea
- * @index: highlight index (0..7)
+ * @index: highlight index (0..23)
  * @x: logical x, relative to the area
  * @y: logical y
  * @width: logical width
@@ -1383,11 +1410,25 @@ void glass_area_set_highlight(GlassArea *self, int index, double x, double y, do
   if (index < 0 || index >= MAX_HL) return;
   float vr[4] = {(float)x, (float)y, (float)width, (float)height};
   float va[4] = {(float)radius, (float)alpha, (float)lens, (float)energy};
-  float vb[4] = {(float)r, (float)g, (float)b, 0.f};
+  float vb[4] = {(float)r, (float)g, (float)b, self->hb[index][3]};
   gboolean changed = set_floats(self->hr[index], vr, 4);
   changed |= set_floats(self->ha[index], va, 4);
   changed |= set_floats(self->hb[index], vb, 4);
   if (changed && index < self->n_hl) invalidate(self);
+}
+
+/**
+ * glass_area_set_highlight_platter:
+ * @self: a #GlassArea
+ * @index: highlight index (0..23)
+ * @platter: %TRUE: static nested glass (a card, a tile), drawn under the state highlights
+ *
+ * Regular glass only. Keeps its value across glass_area_set_highlight().
+ */
+void glass_area_set_highlight_platter(GlassArea *self, int index, gboolean platter) {
+  if (index < 0 || index >= MAX_HL) return;
+  float v = platter ? 1.f : 0.f;
+  if (set_floats(&self->hb[index][3], &v, 1) && index < self->n_hl) invalidate(self);
 }
 
 /**

@@ -223,6 +223,16 @@ export function itemHighlight(f: ItemFlags, H: HighlightAlphas): { kind: "on" | 
 }
 
 // Regular glass sits over windows: what's behind is unknown (the compositor's blur of any
-// window), so the ink is picked from a hint (the wallpaper under it) but the tint / dimming
-// must hold the contrast over the worst case: anything from black to white.
-export const regularGlass = (hint: number, s: GlassSpec) => lightGlass(hint, s, 0, 1)
+// window), so it is never heavier than the material it replaces: the old glass-off fill
+// (`fill`: its colour's sRGB-encoded grey v at alpha a, `$glass-panel`). GTK and Hyprland blend
+// encoded values, so the match is in encoded space: the shader's stack is a white lift then a
+// black dim, (V(1-t) + t)(1-d), and matching V(1-a) + v·a for every backdrop V gives
+// (1-t)(1-d) = 1-a and t(1-d) = v·a. The ink is picked from a hint (the wallpaper under it).
+export type Fill = { v: number; a: number }
+export const encode = (y: number) => (y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055)
+export function regularGlass(hint: number, fill: Fill, ink: { light: number; dark: number }): { ink: "light" | "dark"; tint: number; dim: number } {
+  const keep = 1 - fill.a + fill.v * fill.a // 1 - d
+  const tint = keep > 0 ? (fill.v * fill.a) / keep : 0
+  const over = lin(encode(hint) * (1 - fill.a) + fill.v * fill.a)
+  return { ink: contrast(ink.light, over) >= contrast(ink.dark, over) ? "light" : "dark", tint, dim: 1 - keep }
+}

@@ -168,6 +168,11 @@ window.Bar.liquid .glass-pill.ink-dark {
   color: $primary;
 }
 
+// the old glass-off panel fill, read by regular glass (its body is never heavier than this)
+.glass-fill {
+  color: $glass-panel;
+}
+
 // With live glass the active / hover / open / on states are drawn by the shader as glass
 // nested in the pill (glass.ts › highlights), so the flat CSS fills go. Their content keeps
 // the ink rules: hl-ink-* is set per item from the contrast against the highlight.
