@@ -5,6 +5,7 @@ import Icon from "../../common/Icon"
 import { batteryIcon } from "../../common/icons"
 import { Motion, ENTER, onShow } from "../../common/motion"
 import BatteryPanel, { refresh } from "./BatteryPanel"
+import GlassSurface from "../../common/GlassSurface"
 
 export default function Battery() {
   const bat = AstalBattery.get_default()
@@ -30,7 +31,9 @@ export default function Battery() {
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          <BatteryPanel />
+          <GlassSurface mode="regular">
+            <BatteryPanel />
+          </GlassSurface>
         </Motion>
       </popover>
     </menubutton>

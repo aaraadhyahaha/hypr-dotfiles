@@ -3,6 +3,7 @@ import { execAsync } from "ags/process"
 import { createState } from "ags"
 import { Motion, ENTER, onShow } from "../../common/motion"
 import Icon from "../../common/Icon"
+import GlassSurface from "../../common/GlassSurface"
 
 let menu: Gtk.MenuButton | null = null
 // the Control Center's power button opens this menu
@@ -67,9 +68,11 @@ export default function Power() {
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          <box orientation={Gtk.Orientation.VERTICAL} class="menu" spacing={2}>
-            {ITEMS.map(item)}
-          </box>
+          <GlassSurface mode="regular">
+            <box orientation={Gtk.Orientation.VERTICAL} class="menu" spacing={2}>
+              {ITEMS.map(item)}
+            </box>
+          </GlassSurface>
         </Motion>
       </popover>
     </menubutton>

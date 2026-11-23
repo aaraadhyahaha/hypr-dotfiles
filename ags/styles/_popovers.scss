@@ -435,3 +435,27 @@ progressbar.sys-track {
   color: $text-muted;
   font-feature-settings: "tnum";
 }
+
+// Liquid Glass (core.glass-surface) on the power, privacy, battery and system popovers: hover and
+// `.on` are shader highlights. The surface ink paints every label, so the muted ones step back
+// by opacity and the danger row keeps its red.
+.glass-surface.live > .glass-content {
+  button.menu-item.danger:hover label {
+    color: $error;
+  }
+
+  .menu-key,
+  .privacy-kinds,
+  .batt-status,
+  .batt-foot,
+  .sys-cpu,
+  .sys-icon,
+  .sys-val,
+  .sys-num {
+    opacity: 0.7;
+  }
+
+  button.batt-seg.on {
+    background-color: transparent;
+  }
+}

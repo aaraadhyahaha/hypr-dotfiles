@@ -392,7 +392,9 @@ $privacy-kinds: (screen: $error, camera: $tertiary, mic: $primary);
   }
 
   menubutton.privacy>button .icon.#{$kind},
-  .privacy-row .icon.#{$kind} {
+  .privacy-row .icon.#{$kind},
+  // on Liquid Glass too, past the surface ink
+  .glass-surface.live > .glass-content .privacy-row .icon.#{$kind} {
     color: $c;
   }
 }

@@ -7,6 +7,7 @@ import { pomodoro, type PomodoroState, type Settings } from "../../service/pomod
 import { Heatmap, Streak } from "./PomodoroStats"
 import Icon from "../common/Icon"
 import { sessionOf } from "./model"
+import GlassSurface from "../common/GlassSurface"
 
 const [state, setState] = createState<PomodoroState>({ ...pomodoro.state })
 pomodoro.subscribe(() => setState({ ...pomodoro.state }))
@@ -109,99 +110,110 @@ export default function PomodoroPill() {
         $={(self) => onShow(self, motion, ENTER.popover)}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          <box
-            class={state.as((s) => `pomo-card ${s.phase}`)}
-            orientation={Gtk.Orientation.VERTICAL}
-            spacing={12}
-          >
-            <box>
-              <label
-                class="pomo-phase"
-                xalign={0}
-                hexpand
-                label={state.as((s) => PHASE_NAME[s.phase])}
-              />
-              <label
-                class="pomo-session"
-                label={state.as(
-                  (s) =>
-                    `Session ${sessionOf(s.phase, s.cycle, pomodoro.settings.longEvery)} of ${pomodoro.settings.longEvery}`,
-                )}
-              />
-            </box>
-
-            <overlay halign={Gtk.Align.CENTER}>
-              <Ring size={150} line={7} />
-              <label
-                $type="overlay"
-                class="pomo-big"
-                halign={Gtk.Align.CENTER}
-                valign={Gtk.Align.CENTER}
-                label={state.as((s) => fmt(s.remaining))}
-              />
-            </overlay>
-
-            <box class="pomo-controls" halign={Gtk.Align.CENTER} spacing={10}>
-              <button
-                class="pomo-ctl"
-                valign={Gtk.Align.CENTER}
-                tooltipText="Reset"
-                onClicked={() => pomodoro.reset()}>
-                <Icon name="replay" />
-              </button>
-              <button class="pomo-ctl main" onClicked={() => pomodoro.toggle()}>
-                <Icon name={state.as((s) => (s.running ? "pause" : "play_arrow"))} fill />
-              </button>
-              <button
-                class="pomo-ctl"
-                valign={Gtk.Align.CENTER}
-                tooltipText="Skip"
-                onClicked={() => pomodoro.skip()}>
-                <Icon name="skip_next" fill />
-              </button>
-            </box>
-
-            <Gtk.Entry
-              class="pomo-task"
-              placeholderText="What are you focusing on?"
-              $={(self: Gtk.Entry) => {
-                self.set_text(pomodoro.state.task)
-                self.connect("changed", () => pomodoro.setTask(self.get_text()))
+          <GlassSurface mode="regular" itemRadius={999}>
+            <box
+              class="pomo-card"
+              // only the phase class toggles: a bound `class` would drop the glass's classes
+              $={(self: Gtk.Box) => {
+                const phase = () => {
+                  for (const k of ["focus", "short", "long"]) self.remove_css_class(k)
+                  self.add_css_class(state.get().phase)
+                }
+                phase()
+                state.subscribe(phase)
               }}
-            />
-
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+              orientation={Gtk.Orientation.VERTICAL}
+              spacing={12}
+            >
               <box>
                 <label
-                  class="pomo-goal-label"
+                  class="pomo-phase"
                   xalign={0}
                   hexpand
+                  label={state.as((s) => PHASE_NAME[s.phase])}
+                />
+                <label
+                  class="pomo-session"
                   label={state.as(
-                    () => `Today · ${pomodoro.today.sessions} / ${pomodoro.settings.goal} sessions`,
+                    (s) =>
+                      `Session ${sessionOf(s.phase, s.cycle, pomodoro.settings.longEvery)} of ${pomodoro.settings.longEvery}`,
                   )}
                 />
-                <Streak />
               </box>
-              <Gtk.ProgressBar
-                class="pomo-goal"
-                fraction={state.as(() =>
-                  Math.min(1, pomodoro.today.sessions / Math.max(1, pomodoro.settings.goal)),
-                )}
-              />
-              <Heatmap />
-            </box>
 
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
-              <box spacing={12} homogeneous>
-                <Stepper label="Focus" field="focus" min={1} max={120} />
-                <Stepper label="Short" field="short" min={1} max={60} />
+              <overlay halign={Gtk.Align.CENTER}>
+                <Ring size={150} line={7} />
+                <label
+                  $type="overlay"
+                  class="pomo-big"
+                  halign={Gtk.Align.CENTER}
+                  valign={Gtk.Align.CENTER}
+                  label={state.as((s) => fmt(s.remaining))}
+                />
+              </overlay>
+
+              <box class="pomo-controls" halign={Gtk.Align.CENTER} spacing={10}>
+                <button
+                  class="pomo-ctl"
+                  valign={Gtk.Align.CENTER}
+                  tooltipText="Reset"
+                  onClicked={() => pomodoro.reset()}>
+                  <Icon name="replay" />
+                </button>
+                <button class="pomo-ctl main" onClicked={() => pomodoro.toggle()}>
+                  <Icon name={state.as((s) => (s.running ? "pause" : "play_arrow"))} fill />
+                </button>
+                <button
+                  class="pomo-ctl"
+                  valign={Gtk.Align.CENTER}
+                  tooltipText="Skip"
+                  onClicked={() => pomodoro.skip()}>
+                  <Icon name="skip_next" fill />
+                </button>
               </box>
-              <box spacing={12} homogeneous>
-                <Stepper label="Long" field="long" min={1} max={60} />
-                <Stepper label="Goal" field="goal" min={1} max={24} />
+
+              <Gtk.Entry
+                class="pomo-task"
+                placeholderText="What are you focusing on?"
+                $={(self: Gtk.Entry) => {
+                  self.set_text(pomodoro.state.task)
+                  self.connect("changed", () => pomodoro.setTask(self.get_text()))
+                }}
+              />
+
+              <box orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+                <box>
+                  <label
+                    class="pomo-goal-label"
+                    xalign={0}
+                    hexpand
+                    label={state.as(
+                      () => `Today · ${pomodoro.today.sessions} / ${pomodoro.settings.goal} sessions`,
+                    )}
+                  />
+                  <Streak />
+                </box>
+                <Gtk.ProgressBar
+                  class="pomo-goal"
+                  fraction={state.as(() =>
+                    Math.min(1, pomodoro.today.sessions / Math.max(1, pomodoro.settings.goal)),
+                  )}
+                />
+                <Heatmap />
+              </box>
+
+              <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+                <box spacing={12} homogeneous>
+                  <Stepper label="Focus" field="focus" min={1} max={120} />
+                  <Stepper label="Short" field="short" min={1} max={60} />
+                </box>
+                <box spacing={12} homogeneous>
+                  <Stepper label="Long" field="long" min={1} max={60} />
+                  <Stepper label="Goal" field="goal" min={1} max={24} />
+                </box>
               </box>
             </box>
-          </box>
+          </GlassSurface>
         </Motion>
       </popover>
     </menubutton>

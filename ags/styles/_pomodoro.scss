@@ -156,3 +156,60 @@
     }
   }
 }
+
+// Liquid Glass (core.glass-surface): the phase colour still drives the rings and heatmap
+// (currentColor), the main control stays the solid phase button, muted text steps back.
+.glass-surface.live > .glass-content.pomo-card {
+  &.focus {
+    color: $primary;
+  }
+
+  &.short,
+  &.long {
+    color: $tertiary;
+  }
+
+  .pomo-phase,
+  .pomo-goal-label,
+  .pomo-step-label {
+    opacity: 0.7;
+  }
+
+  .pomo-session,
+  .pomo-streak {
+    opacity: 0.5;
+  }
+
+  button.pomo-ctl.main {
+    background-color: $on-bg;
+
+    &:hover {
+      background-color: color.mix($on-fg, $on-bg, $state-hover * 100%);
+    }
+
+    &:active {
+      background-color: color.mix($on-fg, $on-bg, $state-pressed * 100%);
+    }
+
+    label {
+      color: $on-fg;
+    }
+  }
+
+  &.short button.pomo-ctl.main,
+  &.long button.pomo-ctl.main {
+    background-color: $tertiary;
+
+    &:hover {
+      background-color: color.mix($on-tertiary, $tertiary, $state-hover * 100%);
+    }
+
+    &:active {
+      background-color: color.mix($on-tertiary, $tertiary, $state-pressed * 100%);
+    }
+
+    label {
+      color: $on-tertiary;
+    }
+  }
+}

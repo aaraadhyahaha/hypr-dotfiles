@@ -3,6 +3,7 @@ import { cpu, ramGb } from "../../../service/system"
 import Icon from "../../common/Icon"
 import { Motion, ENTER, onShow } from "../../common/motion"
 import SysPanel, { start, stop } from "./SysPanel"
+import GlassSurface from "../../common/GlassSurface"
 
 // CPU and RAM readout; opens the System stats popover
 export default function SysMini() {
@@ -30,7 +31,9 @@ export default function SysMini() {
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          <SysPanel />
+          <GlassSurface mode="regular">
+            <SysPanel />
+          </GlassSurface>
         </Motion>
       </popover>
     </menubutton>

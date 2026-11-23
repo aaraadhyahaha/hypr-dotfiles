@@ -5,6 +5,7 @@ import AstalMpris from "gi://AstalMpris"
 import { Motion, ENTER, MOTION, onShow } from "../common/motion"
 import { fmtTime, pickPlayer } from "./model"
 import Icon from "../common/Icon"
+import GlassSurface from "../common/GlassSurface"
 
 const playing = (p: AstalMpris.Player) =>
   createBinding(p, "playbackStatus").as((s) => s === AstalMpris.PlaybackStatus.PLAYING)
@@ -203,29 +204,31 @@ export default function Media() {
         </box>
         <popover class="qs-pop" hasArrow={false} $={(self) => onShow(self, motion, ENTER.popover)}>
           <Motion origin="top" $={(self) => (motion = self)}>
-            <box class="media-card" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-              {/* own box: With re-inserts its child, which would otherwise land after the chips */}
-              <box orientation={Gtk.Orientation.VERTICAL}>
-                <With value={current}>{(player) => player && <Card player={player} />}</With>
+            <GlassSurface mode="regular">
+              <box class="media-card" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
+                {/* own box: With re-inserts its child, which would otherwise land after the chips */}
+                <box orientation={Gtk.Orientation.VERTICAL}>
+                  <With value={current}>{(player) => player && <Card player={player} />}</With>
+                </box>
+                <box
+                  class="players"
+                  halign={Gtk.Align.START}
+                  spacing={6}
+                  visible={players.as((l) => l.length > 1)}
+                >
+                  <For each={players}>
+                    {(p) => (
+                      <button
+                        class={current.as((c) => (c === p ? "player-chip on" : "player-chip"))}
+                        onClicked={() => setPreferred(p.busName)}
+                      >
+                        <label label={p.identity} />
+                      </button>
+                    )}
+                  </For>
+                </box>
               </box>
-              <box
-                class="players"
-                halign={Gtk.Align.START}
-                spacing={6}
-                visible={players.as((l) => l.length > 1)}
-              >
-                <For each={players}>
-                  {(p) => (
-                    <button
-                      class={current.as((c) => (c === p ? "player-chip on" : "player-chip"))}
-                      onClicked={() => setPreferred(p.busName)}
-                    >
-                      <label label={p.identity} />
-                    </button>
-                  )}
-                </For>
-              </box>
-            </box>
+            </GlassSurface>
           </Motion>
         </popover>
       </menubutton>

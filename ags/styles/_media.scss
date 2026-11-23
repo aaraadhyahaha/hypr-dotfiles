@@ -161,3 +161,22 @@ button.player-chip {
     @include on-state;
   }
 }
+
+// Liquid Glass (core.glass-surface): the chosen player chip is an accent highlight; muted text
+// steps back by opacity under the surface ink. The cover stays opaque content.
+.glass-surface.live > .media-card {
+  button.player-chip.on {
+    background-color: transparent;
+  }
+
+  .media-artist,
+  .media-time,
+  .cover-fallback,
+  button.media-ctl.side:not(.on) {
+    opacity: 0.7;
+  }
+
+  .media-album {
+    opacity: 0.5;
+  }
+}

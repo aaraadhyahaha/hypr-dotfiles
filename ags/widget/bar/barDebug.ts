@@ -5,6 +5,8 @@ import { caffeineOn, setCaffeine } from "./modules/Caffeine"
 // `ags request bar-debug …`: drive bar states a script can't click (captures, comparisons).
 //   hover <css-class> on|off   prelight the first bar widget with that class
 //   caffeine on|off            the real toggle (stops/starts hypridle)
+//   popup <css-class> on|off   open / close the popover of the first bar menubutton with that class
+//   popup <css-class> bounds   the open popover's surface "x y w h" in logical px, relative to the bar
 export function barDebug(args: string[]): string {
   const [cmd, a, b] = args
   if (cmd === "caffeine") {
@@ -22,7 +24,19 @@ export function barDebug(args: string[]): string {
     else w.set_state_flags(Gtk.StateFlags.PRELIGHT, false)
     return "ok"
   }
-  return "bar-debug: hover <class> on|off | caffeine on|off"
+  if (cmd === "popup") {
+    const w = app.get_windows().filter((x) => x.name === "bar").map((x) => find(x, a)).find(Boolean)
+    if (!(w instanceof Gtk.MenuButton)) return `no bar menubutton with class ${a}`
+    if (b === "bounds") {
+      const pop = w.get_popover()
+      const surf = pop?.get_native()?.get_surface() as unknown as { get_position_x(): number; get_position_y(): number } | null
+      if (!pop?.get_visible() || !surf) return "closed"
+      return `${surf.get_position_x()} ${surf.get_position_y()} ${pop.get_width()} ${pop.get_height()}`
+    }
+    b === "off" ? w.popdown() : w.popup()
+    return "ok"
+  }
+  return "bar-debug: hover <class> on|off | caffeine on|off | popup <class> on|off"
 }
 
 function find(w: Gtk.Widget, cls: string): Gtk.Widget | null {

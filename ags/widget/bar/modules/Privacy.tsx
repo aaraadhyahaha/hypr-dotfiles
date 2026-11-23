@@ -4,6 +4,7 @@ import { privacy, toggleMicMute } from "../../../service/privacy"
 import type { Kind } from "../../../service/privacyModel"
 import Icon from "../../common/Icon"
 import { Motion, ENTER, onShow } from "../../common/motion"
+import GlassSurface from "../../common/GlassSurface"
 
 // Only exists while another app captures the mic, camera or screen. Tinted by the most
 // sensitive kind in use; the popover lists who uses what and mutes the mic.
@@ -41,27 +42,29 @@ export default function Privacy() {
         $={(self: Gtk.Popover) => onShow(self, motion, ENTER.popover)}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          <box orientation={Gtk.Orientation.VERTICAL} class="menu privacy-menu" spacing={2}>
-            <For each={privacy.as((p) => p.apps)}>
-              {(a) => (
-                <box class="privacy-row" spacing={12}>
-                  <Icon name={KIND[a.kinds[0]].icon} class={a.kinds[0]} />
-                  <label label={a.app} xalign={0} hexpand />
-                  <label class="privacy-kinds" label={a.kinds.map((k) => KIND[k].text).join(" · ")} />
+          <GlassSurface mode="regular">
+            <box orientation={Gtk.Orientation.VERTICAL} class="menu privacy-menu" spacing={2}>
+              <For each={privacy.as((p) => p.apps)}>
+                {(a) => (
+                  <box class="privacy-row" spacing={12}>
+                    <Icon name={KIND[a.kinds[0]].icon} class={a.kinds[0]} />
+                    <label label={a.app} xalign={0} hexpand />
+                    <label class="privacy-kinds" label={a.kinds.map((k) => KIND[k].text).join(" · ")} />
+                  </box>
+                )}
+              </For>
+              <button
+                class="menu-item"
+                visible={privacy.as((p) => p.mic)}
+                onClicked={toggleMicMute}
+              >
+                <box spacing={12}>
+                  <Icon name={privacy.as((p) => (p.micMuted ? "mic_off" : "mic"))} />
+                  <label label={privacy.as((p) => (p.micMuted ? "Unmute microphone" : "Mute microphone"))} xalign={0} hexpand />
                 </box>
-              )}
-            </For>
-            <button
-              class="menu-item"
-              visible={privacy.as((p) => p.mic)}
-              onClicked={toggleMicMute}
-            >
-              <box spacing={12}>
-                <Icon name={privacy.as((p) => (p.micMuted ? "mic_off" : "mic"))} />
-                <label label={privacy.as((p) => (p.micMuted ? "Unmute microphone" : "Mute microphone"))} xalign={0} hexpand />
-              </box>
-            </button>
-          </box>
+              </button>
+            </box>
+          </GlassSurface>
         </Motion>
       </popover>
     </menubutton>
