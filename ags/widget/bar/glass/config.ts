@@ -9,7 +9,7 @@ export const GLASS = {
   enabled: false,
 
   // the look: one of PRESETS (below). `ags request glass preset <name>` switches live.
-  preset: "balanced" as const, // a PresetName
+  preset: "bold-rim" as const, // a PresetName
 
   // "regular": the preset's tint. "clear": minimal tint, more dimming behind light content.
   variant: "regular" as "regular" | "clear",
@@ -28,7 +28,7 @@ export const GLASS = {
     "rim-width": 1.6, // how thin the highlight is
     secondary: 0.35, // faint highlight on the edge facing away from the light
     merge: 14, // smooth-min k: how far apart two pills start reaching for each other
-    shadow: 0.22,
+    shadow: 0.03, // near-invisible: neither Apple reference shows one
     "shadow-radius": 3,
     "shadow-y": 1,
     "edge-shade": 0.1, // inner darkening across the bezel
@@ -38,6 +38,28 @@ export const GLASS = {
     frost: 0, // light backdrop blur radius (0 = sharp lens)
     glow: 0.18, // press light at the press point
     "glow-radius": 28, // how far the press light spreads at full press
+    saturation: 1.3, // the refracted backdrop's saturation: the glass takes on the wallpaper's colour
+    "round-bezel": 0.9, // round shapes are almost all bezel (this x their radius): they read as lenses
+    "hl-bezel": 5, // highlight bezel for long highlights (round ones use round-bezel)
+    "hl-thickness": 6, // highlight lens: a lens inside the lens
+    "hl-rim": 0.55, // highlight rim light
+    "hl-lift": 0.04, // highlight body brightening
+    energy: 0.3, // open state: accent light at full energy (along the bezel; a third of it across the centre)
+    "energy-rim": 0.6, // open state: rim this much brighter
+  },
+
+  // Highlights: active / hover / open states as glass nested in the pill (glass.ts › highlights).
+  // Alphas are how much of the colour tints the glass: accent for active/on, the pill's ink
+  // colour for hover/open/anchor. Accent alphas grow if the content on them needs more contrast.
+  highlight: {
+    inset: 4, // capsule this far inside the pill, concentric with it
+    pipGrow: 2, // the active workspace droplet: the pip grown by this much
+    active: 0.85, // the active workspace
+    on: 0.86, // toggles that are on (caffeine)
+    hover: 0.1,
+    open: 0.14, // a menu button whose popover is open
+    anchor: 0.06, // the Control Center pill's resting well
+    press: 0.06, // added while pressed
   },
 
   // Light glass, adaptive content (lightGlass in glassModel.ts): the glass is a light lift of
@@ -65,6 +87,10 @@ export const GLASS = {
     pressResponse: MOTION.base, // spring period of the press squish
     morphResponse: MOTION.enter, // spring period of a pill changing size or splitting off
     damping: 1, // critically damped: no bounce (DESIGN.md › Motion)
+    // a highlight moving to a new item: its leading edge springs faster than its trailing edge,
+    // so it stretches like a droplet on the way (both critically damped)
+    dropLead: MOTION.base,
+    dropTrail: MOTION.slide,
   },
 
   wallpaper: {
@@ -86,7 +112,7 @@ export const PRESETS = {
   clear: {
     shader: {
       bezel: 9, thickness: 7, specular: 0.55, "rim-width": 1.0, secondary: 0.3,
-      shadow: 0.08, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.03, chroma: 0.01,
+      shadow: 0.03, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.03, chroma: 0.01,
     },
     tint: { base: 0.04, max: 0.2, maxDim: 0.3 },
   },
@@ -94,7 +120,7 @@ export const PRESETS = {
   balanced: {
     shader: {
       bezel: 11, thickness: 10, specular: 0.7, "rim-width": 1.1, secondary: 0.35,
-      shadow: 0.12, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.05, chroma: 0.015,
+      shadow: 0.03, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.05, chroma: 0.015,
     },
     tint: { base: 0.08, max: 0.3, maxDim: 0.35 },
   },
@@ -102,7 +128,7 @@ export const PRESETS = {
   "frosted-light": {
     shader: {
       bezel: 11, thickness: 9, specular: 0.6, "rim-width": 1.2, secondary: 0.35, frost: 1.2,
-      shadow: 0.12, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.04, chroma: 0.01,
+      shadow: 0.03, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.04, chroma: 0.01,
     },
     tint: { base: 0.16, max: 0.38, maxDim: 0.3 },
   },
@@ -110,7 +136,7 @@ export const PRESETS = {
   "bold-rim": {
     shader: {
       bezel: 15, thickness: 14, specular: 1.0, "rim-width": 1.4, secondary: 0.45,
-      shadow: 0.16, "shadow-radius": 5, "shadow-y": 2, "edge-shade": 0.1, chroma: 0.025,
+      shadow: 0.03, "shadow-radius": 5, "shadow-y": 2, "edge-shade": 0.1, chroma: 0.004,
     },
     tint: { base: 0.1, max: 0.32, maxDim: 0.35 },
   },

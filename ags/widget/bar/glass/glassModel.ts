@@ -128,3 +128,67 @@ export const sameRect = (a: Rect, b: Rect, eps = 0.01) =>
 
 // Remaining wait before the glass may sample a wallpaper whose transition started `age` ms ago.
 export const settleDelay = (age: number, transition: number, margin: number) => Math.max(0, transition + margin - age)
+
+// ---- highlights (active / hover / open states drawn as nested glass) ----
+
+// Where a highlight sits inside its pill. `button` is the item's bounds; `pill` its pill's rect.
+// Items get a capsule `inset` px inside the pill, concentric with it, at least round (so an icon
+// button is a circle, a lens); the active workspace pip is the pip itself, grown by `grow` px.
+export function highlightRect(kind: "item" | "pip", button: Rect, pill: Rect, inset: number, grow: number): Rect {
+  if (kind === "pip")
+    return { x: button.x - grow, y: button.y - grow, w: button.w + 2 * grow, h: button.h + 2 * grow }
+  const h = Math.max(0, pill.h - 2 * inset)
+  const w = Math.max(button.w, h)
+  const lo = pill.x + inset, hi = pill.x + pill.w - inset
+  const x = Math.min(Math.max(button.x + button.w / 2 - w / 2, lo), Math.max(lo, hi - w))
+  return { x, y: pill.y + inset, w: Math.min(w, hi - lo), h }
+}
+
+// Content on an accent highlight: the ink that reads better against the highlight (its colour
+// `color` at `alpha` over the backdrop `back`, linear light); if that still falls short of
+// `need`, more of the colour (up to `max`) until it passes.
+export function highlightInk(
+  back: number, color: number, alpha: number, ink: { light: number; dark: number }, need: number, max = 0.95,
+): { ink: "light" | "dark"; alpha: number } {
+  const at = (a: number) => back * (1 - a) + color * a
+  const pick = (a: number) => (contrast(ink.light, at(a)) >= contrast(ink.dark, at(a)) ? "light" : "dark")
+  const best = (a: number) => Math.max(contrast(ink.light, at(a)), contrast(ink.dark, at(a)))
+  if (best(alpha) >= need || best(max) <= best(alpha)) return { ink: pick(alpha), alpha }
+  let lo = alpha, hi = max
+  if (best(hi) < need) return { ink: pick(hi), alpha: hi }
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2
+    best(mid) >= need ? (hi = mid) : (lo = mid)
+  }
+  return { ink: pick(hi), alpha: hi }
+}
+
+// A droplet moving between items: its leading edge (toward the target) springs with `lead` ms,
+// the trailing edge with `trail` ms, so it stretches on the way and gathers up on arrival.
+// Both critically damped: no bounce. Edges are x0/x1 (left/right), y0/y1 (top/bottom).
+export type Edges = { x0: Spring; x1: Spring; y0: Spring; y1: Spring }
+export const edgesOf = (r: Rect): Edges => ({
+  x0: { x: r.x, v: 0 }, x1: { x: r.x + r.w, v: 0 }, y0: { x: r.y, v: 0 }, y1: { x: r.y + r.h, v: 0 },
+})
+export const rectOfEdges = (e: Edges): Rect => ({ x: e.x0.x, y: e.y0.x, w: e.x1.x - e.x0.x, h: e.y1.x - e.y0.x })
+export function stepDroplet(e: Edges, r: Rect, dtMs: number, lead: number, trail: number): { edges: Edges; moving: boolean } {
+  const tx0 = r.x, tx1 = r.x + r.w, ty0 = r.y, ty1 = r.y + r.h
+  const right = (tx0 + tx1) / 2 >= (e.x0.x + e.x1.x) / 2
+  const go = (s: Spring, t: number, resp: number) => (atRest(s, t) ? { x: t, v: 0 } : stepSpring(s, t, dtMs, resp, 1))
+  const edges = {
+    x0: go(e.x0, tx0, right ? trail : lead),
+    x1: go(e.x1, tx1, right ? lead : trail),
+    y0: go(e.y0, ty0, trail),
+    y1: go(e.y1, ty1, trail),
+  }
+  const moving = !(edges.x0.x === tx0 && edges.x1.x === tx1 && edges.y0.x === ty0 && edges.y1.x === ty1)
+  return { edges, moving }
+}
+
+// While stretched past its resting width the droplet thins (it keeps roughly its area), never
+// below `min` of its height; returns the rect to draw.
+export function dropletShape(r: Rect, restW: number, min = 0.7): Rect {
+  const k = r.w > restW && restW > 0 ? Math.max(min, Math.sqrt(restW / r.w)) : 1
+  const h = r.h * k
+  return { x: r.x, y: r.y + (r.h - h) / 2, w: r.w, h }
+}

@@ -108,6 +108,7 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
     >
       <overlay>
         {glass.area ?? <box class="glass-base" />}
+        {glass.area && <box $type="overlay" halign={Gtk.Align.START} valign={Gtk.Align.START} $={(self) => (self as Gtk.Box).append(glass.probe)} />}
         <box $type="overlay" class="scrim" canTarget={false} />
         <centerbox $type="overlay" class="body">
           <box $type="start" class="glass-pill" valign={Gtk.Align.CENTER} spacing={2} $={pill("start")}>

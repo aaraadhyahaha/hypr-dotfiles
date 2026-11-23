@@ -37,6 +37,7 @@ typedef struct {
 
 #define POOL_SIZE 3
 #define MAX_SHAPES 8
+#define MAX_HL 8
 
 /* Tunables, in the order of the u_p[] uniform (4 x vec4). Keep in sync with
  * the #defines in FRAG_SRC and with GLASS (widget/bar/glass/config.ts). */
@@ -61,9 +62,17 @@ static const char *PARAM_NAMES[] = {
     "frost",        /* 17 light backdrop blur radius, logical px (0 = sharp) */
     "glow",         /* 18 press light: brightness added at the press point 0..1 */
     "glow-radius",  /* 19 press light: spread at full press, logical px */
+    "saturation",   /* 20 refracted backdrop saturation (1 = as is): the glass takes on its colour */
+    "round-bezel",  /* 21 round shapes: bezel = this x half the short side (0 = fixed bezel) */
+    "hl-bezel",     /* 22 highlight bezel for long highlights, logical px (round ones use round-bezel) */
+    "hl-thickness", /* 23 highlight lens thickness, logical px */
+    "hl-rim",       /* 24 highlight rim intensity 0..1 */
+    "hl-lift",      /* 25 highlight body brightening (screen) 0..1 */
+    "energy",       /* 26 open state: accent brightening at full energy 0..1 */
+    "energy-rim",   /* 27 open state: rim boost at full energy, fraction */
 };
 #define N_PARAMS G_N_ELEMENTS(PARAM_NAMES)
-G_STATIC_ASSERT(N_PARAMS == 20);
+G_STATIC_ASSERT(N_PARAMS == 28);
 
 struct _GlassArea {
   GtkWidget parent_instance;
@@ -74,7 +83,7 @@ struct _GlassArea {
   GLuint vao;
   GLuint fbo;
   struct {
-    GLint fb_size, scale, origin, wall, wall_size, n, rect, sa, sb, sc, p, tint;
+    GLint fb_size, scale, origin, wall, wall_size, n, rect, sa, sb, sc, p, tint, hn, hr, ha, hb, accent;
   } u;
 
   GlassTex pool[POOL_SIZE];
@@ -100,9 +109,20 @@ struct _GlassArea {
   float rect[MAX_SHAPES][4]; /* x, y, w, h */
   float sa[MAX_SHAPES][4];   /* radius, press, lens, tint alpha */
   float sb[MAX_SHAPES][4];   /* dim, glow 0..1, glow x, glow y (logical) */
-  float sc[MAX_SHAPES][4];   /* frost (logical px), -, -, - */
+  float sc[MAX_SHAPES][4];   /* frost (logical px), energy 0..1, -, - */
   float params[N_PARAMS];
   float tint[3];
+  float accent[3];
+  /* highlights: nested glass shapes inside the pills (active/hover/open states) */
+  int n_hl;
+  float hr[MAX_HL][4]; /* x, y, w, h (logical) */
+  float ha[MAX_HL][4]; /* radius, tint alpha, lens 0..1, energy 0..1 */
+  float hb[MAX_HL][4]; /* tint colour r, g, b (sRGB), - */
+
+  gint64 gpu_us; /* GLASS_TIME=1: the previous frame's GPU draw time (else 0) */
+  gboolean query_ok;
+  GLuint query;
+  gboolean query_pending;
 
   gboolean debug;
   guint render_count;
@@ -117,6 +137,7 @@ enum {
   PROP_DEBUG,
   PROP_RENDER_COUNT,
   PROP_HAS_BACKDROP,
+  PROP_GPU_US,
   N_PROPS
 };
 static GParamSpec *props[N_PROPS];
@@ -134,7 +155,9 @@ static const char *VERT_SRC =
  * bezel with h(t) = (1 - (1 - t)^4)^(1/4) (t = 0 outer edge, 1 inner edge) and
  * is flat inside. A vertical view ray refracts at that surface (Snell, IOR) and
  * travels `thickness` to the backdrop, so the flat centre is undisplaced and
- * the rim pulls content inward (magnifies). Shapes merge by smooth-min. */
+ * the rim pulls content inward (magnifies). Shapes merge by smooth-min.
+ * Highlights (active/hover/open states) are capsules nested in the pills: tinted
+ * through the same refracted backdrop, with their own small lens and thin rim. */
 static const char *FRAG_SRC =
     "uniform vec2 u_fb_size;\n"
     "uniform float u_scale;\n"
@@ -146,8 +169,13 @@ static const char *FRAG_SRC =
     "uniform vec4 u_sa[8];\n"
     "uniform vec4 u_sb[8];\n"
     "uniform vec4 u_sc[8];\n"
-    "uniform vec4 u_p[5];\n"
+    "uniform vec4 u_p[7];\n"
     "uniform vec3 u_tint;\n"
+    "uniform vec3 u_accent;\n"
+    "uniform int u_hn;\n"
+    "uniform vec4 u_hr[8];\n"
+    "uniform vec4 u_ha[8];\n"
+    "uniform vec4 u_hb[8];\n"
     "out vec4 frag;\n"
     "#define BEZEL      (u_p[0].x * u_scale)\n"
     "#define THICK      (u_p[0].y * u_scale)\n"
@@ -169,38 +197,121 @@ static const char *FRAG_SRC =
     "#define FROST      (u_p[4].y * u_scale)\n"
     "#define GLOW       u_p[4].z\n"
     "#define GLOW_R     (u_p[4].w * u_scale)\n"
+    "#define SAT        u_p[5].x\n"
+    "#define ROUND_BEZ  u_p[5].y\n"
+    "#define HL_BEZEL   (u_p[5].z * u_scale)\n"
+    "#define HL_THICK   (u_p[5].w * u_scale)\n"
+    "#define HL_RIM     u_p[6].x\n"
+    "#define HL_LIFT    u_p[6].y\n"
+    "#define ENERGY     u_p[6].z\n"
+    "#define ENERGY_RIM u_p[6].w\n"
     "\n"
-    "float sd_shape(vec2 p, int i) {\n"
-    "  vec4 r = u_rect[i] * u_scale;\n"
-    "  vec2 b = r.zw * 0.5;\n"
-    "  vec2 c = r.xy + b;\n"
+    "/* half size of shape i after the press squish, physical px */\n"
+    "vec2 shape_half(int i) {\n"
     "  float press = u_sa[i].y;\n"
-    "  b *= vec2(1.0 + SQUISH * press, 1.0 - SQUISH * press);\n"
-    "  float rad = min(u_sa[i].x * u_scale, min(b.x, b.y));\n"
-    "  vec2 q = abs(p - c) - b + rad;\n"
-    "  vec2 m = max(q, 0.0);\n"
-    "  float n = SQUIRCLE;\n"
-    "  float corner = n <= 2.0 ? length(m) : pow(pow(m.x, n) + pow(m.y, n), 1.0 / n);\n"
-    "  return corner + min(max(q.x, q.y), 0.0) - rad;\n"
+    "  return u_rect[i].zw * u_scale * 0.5 * vec2(1.0 + SQUISH * press, 1.0 - SQUISH * press);\n"
     "}\n"
     "\n"
-    "/* smooth union of all shapes; a = blended (lens, tint, dim, press) */\n"
-    "float field(vec2 p, out vec4 a) {\n"
+    "/* rounded rect (corner exponent SQUIRCLE) centred at c with half size b: distance, and its\n"
+    " * gradient (the outward normal) analytically, so a refracted sample costs one evaluation\n"
+    " * instead of five */\n"
+    "float sd_box_g(vec2 p, vec2 c, vec2 b, float rad, out vec2 g) {\n"
+    "  vec2 dp = p - c;\n"
+    "  vec2 q = abs(dp) - b + rad;\n"
+    "  vec2 m = max(q, 0.0);\n"
+    "  float n = SQUIRCLE;\n"
+    "  float corner;\n"
+    "  vec2 gc;\n"
+    "  if (m.x > 0.0 && m.y > 0.0) {\n"
+    "    if (n <= 2.0) {\n"
+    "      corner = length(m);\n"
+    "      gc = m / corner;\n"
+    "    } else {\n"
+    "      corner = pow(pow(m.x, n) + pow(m.y, n), 1.0 / n);\n"
+    "      gc = normalize(pow(m, vec2(n - 1.0)));\n"
+    "    }\n"
+    "  } else {\n"
+    "    corner = max(m.x, m.y);\n"
+    "    gc = (m.x > 0.0 || (m.y <= 0.0 && q.x > q.y)) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);\n"
+    "  }\n"
+    "  g = gc * vec2(dp.x < 0.0 ? -1.0 : 1.0, dp.y < 0.0 ? -1.0 : 1.0);\n"
+    "  return corner + min(max(q.x, q.y), 0.0) - rad;\n"
+    "}\n"
+    "float sd_shape_g(vec2 p, int i, out vec2 g) {\n"
+    "  vec2 b = shape_half(i);\n"
+    "  vec2 c = u_rect[i].xy * u_scale + u_rect[i].zw * u_scale * 0.5;\n"
+    "  return sd_box_g(p, c, b, min(u_sa[i].x * u_scale, min(b.x, b.y)), g);\n"
+    "}\n"
+    "float sd_shape(vec2 p, int i) { vec2 g; return sd_shape_g(p, i, g); }\n"
+    "\n"
+    "/* bezel width of a shape with half size `hs`: `base` for long pills; round ones (aspect\n"
+    " * toward 1) are almost all bezel, ROUND_BEZ x their radius, so they read as lenses */\n"
+    "float shape_bezel(vec2 hs, float base) {\n"
+    "  float s = min(hs.x, hs.y);\n"
+    "  float aspect = max(hs.x, hs.y) / max(s, 1e-3);\n"
+    "  float round_ = clamp((2.2 - aspect) / 1.2, 0.0, 1.0);\n"
+    "  float b = ROUND_BEZ > 0.0 ? mix(base, max(base, ROUND_BEZ * s), round_) : base;\n"
+    "  return min(b, s);\n"
+    "}\n"
+    "\n"
+    "/* smooth union of all shapes, with its gradient g (the polynomial smooth-min's gradient is\n"
+    " * exactly the mix of the two gradients); a = blended (lens, tint, dim, press),\n"
+    " * e = blended (energy, bezel px, frost px, -) */\n"
+    "float field(vec2 p, out vec4 a, out vec4 e, out vec2 g) {\n"
     "  float d = 1e6;\n"
     "  a = vec4(0.0);\n"
+    "  e = vec4(0.0);\n"
+    "  g = vec2(0.0);\n"
     "  float k = MERGE;\n"
     "  for (int i = 0; i < 8; i++) {\n"
     "    if (i >= u_n) break;\n"
-    "    float di = sd_shape(p, i);\n"
+    "    vec2 gi;\n"
+    "    float di = sd_shape_g(p, i, gi);\n"
     "    vec4 ai = vec4(u_sa[i].z, u_sa[i].w, u_sb[i].x, u_sa[i].y);\n"
-    "    if (i == 0) { d = di; a = ai; continue; }\n"
+    "    vec4 ei = vec4(u_sc[i].y, shape_bezel(shape_half(i), BEZEL), u_sc[i].x * u_scale, 0.0);\n"
+    "    if (i == 0) { d = di; a = ai; e = ei; g = gi; continue; }\n"
     "    float h = k > 0.0 ? clamp(0.5 + 0.5 * (di - d) / k, 0.0, 1.0) : (d <= di ? 1.0 : 0.0);\n"
     "    d = mix(di, d, h) - k * h * (1.0 - h);\n"
     "    a = mix(ai, a, h);\n"
+    "    e = mix(ei, e, h);\n"
+    "    g = mix(gi, g, h);\n"
     "  }\n"
     "  return d;\n"
     "}\n"
-    "float field_d(vec2 p) { vec4 a; return field(p, a); }\n"
+    "float field_dg(vec2 p, out vec2 g) {\n"
+    "  float d = 1e6;\n"
+    "  g = vec2(0.0);\n"
+    "  float k = MERGE;\n"
+    "  for (int i = 0; i < 8; i++) {\n"
+    "    if (i >= u_n) break;\n"
+    "    vec2 gi;\n"
+    "    float di = sd_shape_g(p, i, gi);\n"
+    "    if (i == 0) { d = di; g = gi; continue; }\n"
+    "    float h = k > 0.0 ? clamp(0.5 + 0.5 * (di - d) / k, 0.0, 1.0) : (d <= di ? 1.0 : 0.0);\n"
+    "    d = mix(di, d, h) - k * h * (1.0 - h);\n"
+    "    g = mix(gi, g, h);\n"
+    "  }\n"
+    "  return d;\n"
+    "}\n"
+    "float field_d(vec2 p) { vec2 g; return field_dg(p, g); }\n"
+    "\n"
+    "/* highlight j: a capsule (rounded rect) nested in a pill */\n"
+    "float sd_hl_g(vec2 p, int j, out vec2 g) {\n"
+    "  vec2 b = u_hr[j].zw * u_scale * 0.5;\n"
+    "  vec2 c = u_hr[j].xy * u_scale + b;\n"
+    "  return sd_box_g(p, c, b, min(u_ha[j].x * u_scale, min(b.x, b.y)), g);\n"
+    "}\n"
+    "float sd_hl(vec2 p, int j) { vec2 g; return sd_hl_g(p, j, g); }\n"
+    "int hl_nearest(vec2 p, out float hd) {\n"
+    "  int j = -1;\n"
+    "  hd = 1e6;\n"
+    "  for (int i = 0; i < 8; i++) {\n"
+    "    if (i >= u_hn) break;\n"
+    "    float di = sd_hl(p, i);\n"
+    "    if (di < hd) { hd = di; j = i; }\n"
+    "  }\n"
+    "  return j;\n"
+    "}\n"
     "\n"
     "vec3 wall_at(vec2 p) {\n"
     "  return texelFetch(u_wall, ivec2(floor(u_origin * u_scale + p)), 0).rgb;\n"
@@ -220,38 +331,49 @@ static const char *FRAG_SRC =
     "  return vec4(v, v, v, 1.0);\n"
     "}\n"
     "\n"
-    "/* inward-pointing backdrop displacement of a vertical view ray at p (physical px):\n"
-    " * the ray refracts at the bezel surface (Snell, IOR) and travels `thick` to the\n"
-    " * backdrop. Zero in the flat centre and outside the shape. */\n"
-    "vec2 disp_at(vec2 p, float thick) {\n"
-    "  float d = field_d(p);\n"
-    "  float u = max(-d, 0.0);\n"
-    "  float t = BEZEL > 0.0 ? clamp(u / BEZEL, 0.0, 1.0) : 1.0;\n"
-    "  if (t >= 1.0 || thick <= 0.0) return vec2(0.0);\n"
-    "  const float e = 0.5;\n"
-    "  vec2 g = vec2(field_d(p + vec2(e, 0.0)) - field_d(p - vec2(e, 0.0)),\n"
-    "                field_d(p + vec2(0.0, e)) - field_d(p - vec2(0.0, e)));\n"
-    "  vec2 o = length(g) > 1e-6 ? normalize(g) : vec2(0.0);\n"
+    "/* a vertical view ray refracts at a bezel surface (outward normal o, t = 0 outer edge .. 1\n"
+    " * inner edge, Snell, IOR) and travels `thick` to the backdrop: the inward displacement */\n"
+    "vec2 bend(vec2 o, float t, float thick, float bez) {\n"
     "  float s = 1.0 - max(t, 1e-4);\n"
     "  /* h'(t): the squircle's slope is unbounded at the outer edge (the rim folds);\n"
     "   * 1-(1-t)^n starts at slope n and eases to 0, so the bend stays liquid */\n"
     "  float hp = PROFILE > 0.0 ? PROFILE * pow(s, PROFILE - 1.0)\n"
     "                           : s * s * s * pow(max(1.0 - s * s * s * s, 1e-6), -0.75);\n"
-    "  float slope = thick / BEZEL * hp;\n"
+    "  float slope = thick / bez * hp;\n"
     "  vec3 n = normalize(vec3(o * slope, 1.0));\n"
     "  vec3 r = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / IOR);\n"
     "  return r.xy / max(-r.z, 1e-3) * thick;\n"
     "}\n"
     "\n"
-    "/* backdrop at a displaced point, bilinear, with the chroma split and frost */\n"
+    "/* inward backdrop displacement at p (physical px) through the pills' bezel. Zero in the flat\n"
+    " * centre and outside. */\n"
+    "vec2 disp_at(vec2 p, float thick, float bez) {\n"
+    "  if (thick <= 0.0 || bez <= 0.0) return vec2(0.0);\n"
+    "  vec2 g;\n"
+    "  float d = field_dg(p, g);\n"
+    "  float t = clamp(max(-d, 0.0) / bez, 0.0, 1.0);\n"
+    "  if (t >= 1.0) return vec2(0.0);\n"
+    "  vec2 o = length(g) > 1e-6 ? normalize(g) : vec2(0.0);\n"
+    "  return bend(o, t, thick, bez);\n"
+    "}\n"
+    "/* the same through highlight j's own bezel (a lens inside the lens) */\n"
+    "vec2 hl_disp(vec2 p, int j, float thick, float bez) {\n"
+    "  if (j < 0 || thick <= 0.0 || bez <= 0.0) return vec2(0.0);\n"
+    "  vec2 g;\n"
+    "  float d = sd_hl_g(p, j, g);\n"
+    "  if (d >= 0.0) return vec2(0.0);\n"
+    "  float t = clamp(-d / bez, 0.0, 1.0);\n"
+    "  if (t >= 1.0) return vec2(0.0);\n"
+    "  vec2 o = length(g) > 1e-6 ? normalize(g) : vec2(0.0);\n"
+    "  return bend(o, t, thick, bez);\n"
+    "}\n"
+    "\n"
+    "/* backdrop at a displaced point, bilinear, with the chroma split */\n"
     "vec3 wall_disp(vec2 q, vec2 dv) {\n"
-    "  vec3 c;\n"
     "  if (CHROMA > 0.0)\n"
-    "    c = vec3(wall_lerp(q + dv * (1.0 - CHROMA)).r, wall_lerp(q + dv).g,\n"
-    "             wall_lerp(q + dv * (1.0 + CHROMA)).b);\n"
-    "  else\n"
-    "    c = wall_lerp(q + dv);\n"
-    "  return c;\n"
+    "    return vec3(wall_lerp(q + dv * (1.0 - CHROMA)).r, wall_lerp(q + dv).g,\n"
+    "                wall_lerp(q + dv * (1.0 + CHROMA)).b);\n"
+    "  return wall_lerp(q + dv);\n"
     "}\n"
     "vec3 frosted(vec2 q, float r) {\n"
     "  /* a disk blur: 16 bilinear taps on a golden-angle spiral, area-uniform, so a wide\n"
@@ -264,57 +386,88 @@ static const char *FRAG_SRC =
     "  }\n"
     "  return c / 16.0;\n"
     "}\n"
-    "/* per-shape frost (busy backdrops) of the shape nearest p, never below the preset's */\n"
-    "float frost_at(vec2 p) {\n"
-    "  float best = 1e6, f = 0.0;\n"
-    "  for (int i = 0; i < 8; i++) {\n"
-    "    if (i >= u_n) break;\n"
-    "    float di = sd_shape(p, i);\n"
-    "    if (di < best) { best = di; f = u_sc[i].x; }\n"
-    "  }\n"
-    "  return max(FROST, f * u_scale);\n"
+    "\n"
+    "/* specular lobe for an outward normal o: toward the light, a fainter counter-lobe */\n"
+    "float lobe_of(vec2 o) {\n"
+    "  vec2 L = vec2(cos(LIGHT), -sin(LIGHT));\n"
+    "  float f = dot(o, L);\n"
+    "  return pow(max(f, 0.0), 2.0) + SECONDARY * pow(max(-f, 0.0), 2.0);\n"
+    "}\n"
+    "float rim_of(float u) {\n"
+    "  if (RIM <= 0.0) return 0.0;\n"
+    "  float x = clamp(1.0 - u / RIM, 0.0, 1.0);\n"
+    "  return x * x * (3.0 - 2.0 * x);\n"
+    "}\n"
+    "\n"
+    "/* the colour an energized glass glows: its own hue at full value, toward the accent by w */\n"
+    "vec3 energize(vec3 c, float w) {\n"
+    "  vec3 own = c / max(max(c.r, max(c.g, c.b)), 0.05);\n"
+    "  return mix(clamp(own, 0.0, 1.0), u_accent, w);\n"
     "}\n"
     "\n"
     "void main() {\n"
     "  if (PATTERN > 0.5) { frag = pattern(); return; }\n"
     "  vec2 p = gl_FragCoord.xy;\n"
-    "  vec4 a;\n"
-    "  float d = field(p, a);\n"
+    "  vec4 a, e;\n"
+    "  vec2 g;\n"
+    "  float d = field(p, a, e, g);\n"
     "  float lens = a.x, tint = a.y, dim = a.z;\n"
+    "  float energy = e.x, bez = e.y;\n"
     "  float shadow = SHADOW * lens;\n"
     "  float reach = 1.0 + (shadow > 0.0 ? 3.0 * SHADOW_R + abs(SHADOW_Y) : 0.0);\n"
     "  if (u_n == 0 || d > reach) { frag = vec4(0.0); return; }\n"
     "  float cov = clamp(0.5 - d, 0.0, 1.0);\n"
     "\n"
     "  /* outward normal of the merged shape */\n"
-    "  const float e = 0.5;\n"
-    "  vec2 g = vec2(field_d(p + vec2(e, 0.0)) - field_d(p - vec2(e, 0.0)),\n"
-    "                field_d(p + vec2(0.0, e)) - field_d(p - vec2(0.0, e)));\n"
     "  vec2 o = length(g) > 1e-6 ? normalize(g) : vec2(0.0);\n"
     "  float u = max(-d, 0.0); /* px inside the edge */\n"
-    "  float t = BEZEL > 0.0 ? clamp(u / BEZEL, 0.0, 1.0) : 1.0;\n"
+    "  float t = bez > 0.0 ? clamp(u / bez, 0.0, 1.0) : 1.0;\n"
+    "\n"
+    "  /* the highlight here, if any: clipped 1px inside the pill so it always nests */\n"
+    "  float hd = 1e6;\n"
+    "  int j = u_hn > 0 && d < 0.0 ? hl_nearest(p, hd) : -1;\n"
+    "  hd = max(hd, d + u_scale);\n"
+    "  float hlens = j >= 0 ? u_ha[j].z : 0.0;\n"
+    "  float hbez = j >= 0 ? shape_bezel(u_hr[j].zw * u_scale * 0.5, HL_BEZEL) : 0.0;\n"
+    "  float hthick = HL_THICK * hlens * lens;\n"
+    "  bool in_hl = j >= 0 && hd < 0.5 && hthick > 0.0;\n"
     "\n"
     "  bool has_wall = u_wall_size.x > 0.0;\n"
     "  vec3 base = has_wall ? wall_at(p) : vec3(0.0);\n"
     "  vec3 col = base;\n"
     "  float thick = THICK * lens;\n"
-    "  float frost = frost_at(p) * lens;\n"
-    "  if (has_wall && thick > 0.0 && t < 1.0) {\n"
-    "    vec2 dv = disp_at(p, thick);\n"
+    "  float frost = max(FROST, e.z) * lens;\n"
+    "  if (has_wall && ((thick > 0.0 && t < 1.0) || in_hl)) {\n"
+    "    vec2 dv = disp_at(p, thick, bez) + hl_disp(p, j, hthick, hbez);\n"
     "    /* where the displacement changes fast the rim compresses the backdrop and one\n"
     "     * bilinear tap aliases (jagged diagonals): average 4 rotated-grid subsamples,\n"
-    "     * each refracted on its own. Blend in only by how much the map varies, so a\n"
-    "     * near-identity mapping stays a single exact-centred tap. */\n"
+    "     * each refracted on its own. Only where the map varies (the outer few px of a\n"
+    "     * bezel), so a near-identity mapping stays a single exact-centred tap. */\n"
     "    vec2 o1 = vec2(0.125, 0.375), o2 = vec2(-0.375, 0.125);\n"
-    "    vec2 q0 = p + o1, q1 = p - o1, q2 = p + o2, q3 = p - o2;\n"
-    "    vec2 d0 = disp_at(q0, thick), d1 = disp_at(q1, thick), d2 = disp_at(q2, thick), d3 = disp_at(q3, thick);\n"
-    "    float spread = max(max(length(d0 - d1), length(d2 - d3)), max(length(d0 - dv), length(d2 - dv)));\n"
+    "    vec2 q0 = p + o1, q1 = p - o1;\n"
+    "    vec2 d0 = disp_at(q0, thick, bez) + hl_disp(q0, j, hthick, hbez);\n"
+    "    vec2 d1 = disp_at(q1, thick, bez) + hl_disp(q1, j, hthick, hbez);\n"
+    "    float spread = max(length(d0 - d1), max(length(d0 - dv), length(d1 - dv)));\n"
+    "    float w = smoothstep(0.05, 0.4, spread);\n"
     "    vec3 one = wall_disp(p, dv);\n"
-    "    vec3 ss = 0.25 * (wall_disp(q0, d0) + wall_disp(q1, d1) + wall_disp(q2, d2) + wall_disp(q3, d3));\n"
-    "    col = mix(one, ss, smoothstep(0.05, 0.4, spread));\n"
+    "    if (w > 0.0) {\n"
+    "      vec2 q2 = p + o2, q3 = p - o2;\n"
+    "      vec2 d2 = disp_at(q2, thick, bez) + hl_disp(q2, j, hthick, hbez);\n"
+    "      vec2 d3 = disp_at(q3, thick, bez) + hl_disp(q3, j, hthick, hbez);\n"
+    "      vec3 ss = 0.25 * (wall_disp(q0, d0) + wall_disp(q1, d1) + wall_disp(q2, d2) + wall_disp(q3, d3));\n"
+    "      col = mix(one, ss, w);\n"
+    "    } else {\n"
+    "      col = one;\n"
+    "    }\n"
     "    if (frost > 0.0) col = frosted(p + dv, frost);\n"
     "  } else if (has_wall && frost > 0.0) {\n"
     "    col = frosted(p, frost);\n"
+    "  }\n"
+    "\n"
+    "  /* the glass takes on the backdrop's colour: saturation around its own luma */\n"
+    "  if (has_wall && SAT != 1.0) {\n"
+    "    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));\n"
+    "    col = clamp(mix(vec3(l), col, mix(1.0, SAT, lens)), 0.0, 1.0);\n"
     "  }\n"
     "\n"
     "  /* adaptive tint (alpha chosen per shape from the backdrop luminance) */\n"
@@ -324,6 +477,13 @@ static const char *FRAG_SRC =
     "    col = u_tint; /* no backdrop yet: plain material */\n"
     "  }\n"
     "  col *= 1.0 - dim * lens; /* dimming layer, only under light content over bright backdrops */\n"
+    "\n"
+    "  /* open state: the pill energizes: light caught in the glass, accent-tinted along the bezel\n"
+    "   * and in the glass's own hue across the centre (accent over a complementary backdrop, salmon\n"
+    "   * over teal, would mix to grey; a flat accent fill reads muddy over dark) */\n"
+    "  float en = energy * lens;\n"
+    "  float catch_ = 0.35 + 0.65 * (1.0 - smoothstep(0.0, max(bez, 1.0) * 1.6, u));\n"
+    "  col = col + (1.0 - col) * energize(col, catch_) * (ENERGY * en * catch_);\n"
     "\n"
     "  /* press light: a soft brightening that spreads from the press point */\n"
     "  if (GLOW > 0.0) {\n"
@@ -340,19 +500,33 @@ static const char *FRAG_SRC =
     "    col = 1.0 - (1.0 - col) * (1.0 - GLOW * gl * lens); /* screen */\n"
     "  }\n"
     "\n"
+    "  /* highlight: a nested glass capsule, tinted through the refracted backdrop, with its\n"
+    "   * own inner shade and thin rim; it energizes like a pill when its popover is open */\n"
+    "  if (j >= 0 && hd < 0.5) {\n"
+    "    float hc = clamp(0.5 - hd, 0.0, 1.0);\n"
+    "    float hl = hlens * lens, hen = u_ha[j].w * hl;\n"
+    "    vec3 c2 = mix(col, u_hb[j].rgb, u_ha[j].y * hl);\n"
+    "    float hcatch = 0.35 + 0.65 * (1.0 - smoothstep(0.0, max(hbez, 1.0) * 1.6, max(-hd, 0.0)));\n"
+    "    c2 = c2 + (1.0 - c2) * (HL_LIFT * hl + energize(c2, hcatch) * (ENERGY * hen * hcatch));\n"
+    "    float hu = max(-hd, 0.0);\n"
+    "    float hsh = hbez > 0.0 ? 1.0 - smoothstep(0.0, hbez, hu) : 0.0;\n"
+    "    c2 *= 1.0 - EDGE_SHADE * hl * hsh * hsh;\n"
+    "    vec2 hg;\n"
+    "    sd_hl_g(p, j, hg);\n"
+    "    vec2 ho = length(hg) > 1e-6 ? normalize(hg) : vec2(0.0);\n"
+    "    float hs = HL_RIM * hl * (1.0 + ENERGY_RIM * hen) * rim_of(hu) * (0.25 + 0.75 * lobe_of(ho));\n"
+    "    c2 = c2 + (1.0 - c2) * min(hs, 1.0);\n"
+    "    col = mix(col, c2, hc);\n"
+    "  }\n"
+    "\n"
     "  /* inner edge shading */\n"
-    "  float bez = BEZEL > 0.0 ? 1.0 - smoothstep(0.0, BEZEL, u) : 0.0;\n"
-    "  col *= 1.0 - EDGE_SHADE * lens * bez * bez;\n"
+    "  float bz = bez > 0.0 ? 1.0 - smoothstep(0.0, bez, u) : 0.0;\n"
+    "  col *= 1.0 - EDGE_SHADE * lens * bz * bz;\n"
     "\n"
     "  /* specular: a thin crisp line along the perimeter. A lobe toward the light, a\n"
     "   * fainter counter-lobe on the far edge, and a faint floor so the whole outline\n"
-    "   * reads; the lobes fade smoothly into the floor between them. */\n"
-    "  vec2 L = vec2(cos(LIGHT), -sin(LIGHT));\n"
-    "  float facing = dot(o, L);\n"
-    "  float rim = 0.0;\n"
-    "  if (RIM > 0.0) { float x = clamp(1.0 - u / RIM, 0.0, 1.0); rim = x * x * (3.0 - 2.0 * x); }\n"
-    "  float lobe = pow(max(facing, 0.0), 2.0) + SECONDARY * pow(max(-facing, 0.0), 2.0);\n"
-    "  float spec = SPECULAR * lens * rim * (0.15 + 0.85 * lobe);\n"
+    "   * reads; open pills get a brighter rim. */\n"
+    "  float spec = SPECULAR * lens * (1.0 + ENERGY_RIM * en) * rim_of(u) * (0.15 + 0.85 * lobe_of(o));\n"
     "  col = col + (1.0 - col) * min(spec, 1.0); /* screen: bright, never clips to a flat band */\n"
     "\n"
     "  /* soft outer shadow, below the glass */\n"
@@ -492,6 +666,13 @@ static gboolean trace(void) {
   return on;
 }
 
+/* GLASS_TIME=1: time each draw on the GPU (GL_EXT_disjoint_timer_query) */
+static gboolean gpu_timing(void) {
+  static int on = -1;
+  if (on < 0) on = g_getenv("GLASS_TIME") != NULL;
+  return on;
+}
+
 #define invalidate(self) invalidate_from(self, G_STRFUNC)
 static void invalidate_from(GlassArea *self, const char *why) {
   if (trace()) g_message("glass: dirty from %s", why);
@@ -554,11 +735,31 @@ static GdkTexture *render_frame(GlassArea *self, int fb_w, int fb_h, double scal
   glUniform4fv(self->u.sc, MAX_SHAPES, &self->sc[0][0]);
   glUniform4fv(self->u.p, N_PARAMS / 4, self->params);
   glUniform3fv(self->u.tint, 1, self->tint);
+  glUniform3fv(self->u.accent, 1, self->accent);
+  glUniform1i(self->u.hn, self->n_hl);
+  glUniform4fv(self->u.hr, MAX_HL, &self->hr[0][0]);
+  glUniform4fv(self->u.ha, MAX_HL, &self->ha[0][0]);
+  glUniform4fv(self->u.hb, MAX_HL, &self->hb[0][0]);
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, self->wall_tex);
   glUniform1i(self->u.wall, 0);
   glBindVertexArray(self->vao);
+  /* GLASS_TIME=1: the GPU's own time for the draw (timer query, read a frame later) */
+  gboolean timed = gpu_timing() && self->query_ok;
+  if (timed) {
+    if (!self->query) glGenQueriesEXT(1, &self->query);
+    else if (self->query_pending) {
+      GLuint64 ns = 0;
+      glGetQueryObjectui64vEXT(self->query, GL_QUERY_RESULT_EXT, &ns);
+      self->gpu_us = (gint64)(ns / 1000);
+    }
+    glBeginQueryEXT(GL_TIME_ELAPSED_EXT, self->query);
+  }
   glDrawArrays(GL_TRIANGLES, 0, 3);
+  if (timed) {
+    glEndQueryEXT(GL_TIME_ELAPSED_EXT);
+    self->query_pending = TRUE;
+  }
   glBindVertexArray(0);
   glBindTexture(GL_TEXTURE_2D, 0);
   glUseProgram(0);
@@ -653,6 +854,14 @@ static void glass_area_realize(GtkWidget *widget) {
   self->u.sc = glGetUniformLocation(p, "u_sc");
   self->u.p = glGetUniformLocation(p, "u_p");
   self->u.tint = glGetUniformLocation(p, "u_tint");
+  self->u.accent = glGetUniformLocation(p, "u_accent");
+  self->u.hn = glGetUniformLocation(p, "u_hn");
+  self->u.hr = glGetUniformLocation(p, "u_hr");
+  self->u.ha = glGetUniformLocation(p, "u_ha");
+  self->u.hb = glGetUniformLocation(p, "u_hb");
+  self->query_ok = epoxy_has_gl_extension("GL_EXT_disjoint_timer_query") ||
+                   epoxy_has_gl_extension("GL_ARB_timer_query");
+  if (gpu_timing() && !self->query_ok) g_warning("GlassArea: GLASS_TIME set but no timer queries");
   glGenVertexArrays(1, &self->vao);
   glGenFramebuffers(1, &self->fbo);
   self->wall_upload = self->wall_map != NULL;
@@ -677,6 +886,9 @@ static void glass_area_unrealize(GtkWidget *widget) {
     if (self->fbo) glDeleteFramebuffers(1, &self->fbo);
     if (self->vao) glDeleteVertexArrays(1, &self->vao);
     if (self->program) glDeleteProgram(self->program);
+    if (self->query) glDeleteQueriesEXT(1, &self->query);
+    self->query = 0;
+    self->query_pending = FALSE;
     gdk_gl_context_clear_current();
   }
   self->fbo = self->vao = self->program = self->wall_tex = 0;
@@ -706,6 +918,7 @@ static void glass_area_get_property(GObject *obj, guint id, GValue *value, GPara
     case PROP_DEBUG: g_value_set_boolean(value, self->debug); break;
     case PROP_RENDER_COUNT: g_value_set_uint(value, self->render_count); break;
     case PROP_HAS_BACKDROP: g_value_set_boolean(value, self->wall_map != NULL); break;
+    case PROP_GPU_US: g_value_set_int64(value, self->gpu_us); break;
     default: G_OBJECT_WARN_INVALID_PROPERTY_ID(obj, id, pspec);
   }
 }
@@ -780,6 +993,14 @@ static void glass_area_class_init(GlassAreaClass *klass) {
    */
   props[PROP_HAS_BACKDROP] = g_param_spec_boolean("has-backdrop", NULL, NULL, FALSE,
                                                   G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+  /**
+   * GlassArea:gpu-us:
+   *
+   * The GPU time of a recent frame's draw in microseconds (a timer query, read
+   * one frame later), only when the GLASS_TIME environment variable is set (else 0).
+   */
+  props[PROP_GPU_US] = g_param_spec_int64("gpu-us", NULL, NULL, 0, G_MAXINT64, 0,
+                                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
   g_object_class_install_properties(oc, N_PROPS, props);
 }
 
@@ -787,6 +1008,7 @@ static void glass_area_init(GlassArea *self) {
   /* neutral defaults: no optics until JS sends its config */
   self->params[2] = 1.5f;  /* ior */
   self->params[12] = 2.0f; /* squircle */
+  self->params[20] = 1.0f; /* saturation */
 }
 
 GtkWidget *glass_area_new(void) { return g_object_new(GLASS_TYPE_AREA, NULL); }
@@ -862,6 +1084,17 @@ static float srgb_to_linear(float c) {
   return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
 }
 
+/* sRGB byte -> linear, a table: the measures run over whole pills */
+static const float *linear_lut(void) {
+  static float lut[256];
+  static gsize init = 0;
+  if (g_once_init_enter(&init)) {
+    for (int i = 0; i < 256; i++) lut[i] = srgb_to_linear(i / 255.f);
+    g_once_init_leave(&init, 1);
+  }
+  return lut;
+}
+
 /**
  * glass_area_measure_detail:
  * @self: a #GlassArea
@@ -925,11 +1158,11 @@ double glass_area_measure_quantile(GlassArea *self, double x, double y, double w
   enum { BINS = 1024 };
   guint hist[BINS] = {0};
   const guint8 *px = (const guint8 *)g_mapped_file_get_contents(self->wall_map) + GLW_HEADER;
+  const float *lut = linear_lut();
   for (int yy = y0; yy < y1; yy++) {
     const guint8 *row = px + ((gsize)yy * self->wall_w + x0) * 4;
     for (int xx = x0; xx < x1; xx++, row += 4) {
-      double l = 0.2126 * srgb_to_linear(row[0] / 255.f) + 0.7152 * srgb_to_linear(row[1] / 255.f) +
-                 0.0722 * srgb_to_linear(row[2] / 255.f);
+      double l = 0.2126 * lut[row[0]] + 0.7152 * lut[row[1]] + 0.0722 * lut[row[2]];
       hist[CLAMP((int)(l * (BINS - 1) + 0.5), 0, BINS - 1)]++;
     }
   }
@@ -965,12 +1198,7 @@ double glass_area_measure_luminance(GlassArea *self, double x, double y, double 
   y0 = CLAMP(y0, 0, self->wall_h);
   y1 = CLAMP(y1, 0, self->wall_h);
   if (x1 <= x0 || y1 <= y0) return -1;
-  static float lut[256];
-  static gsize lut_init = 0;
-  if (g_once_init_enter(&lut_init)) {
-    for (int i = 0; i < 256; i++) lut[i] = srgb_to_linear(i / 255.f);
-    g_once_init_leave(&lut_init, 1);
-  }
+  const float *lut = linear_lut();
   const guint8 *px = (const guint8 *)g_mapped_file_get_contents(self->wall_map) + GLW_HEADER;
   double sum = 0;
   for (int yy = y0; yy < y1; yy++) {
@@ -1045,15 +1273,74 @@ void glass_area_set_glow(GlassArea *self, int index, double glow, double x, doub
 }
 
 /**
- * glass_area_set_frost:
+ * glass_area_set_shape_extra:
  * @self: a #GlassArea
  * @index: shape index (0..7)
  * @frost: backdrop blur radius for this shape, logical px (the preset's frost is the floor)
+ * @energy: open state 0..1: accent brightening and a brighter rim
  */
-void glass_area_set_frost(GlassArea *self, int index, double frost) {
+void glass_area_set_shape_extra(GlassArea *self, int index, double frost, double energy) {
   if (index < 0 || index >= MAX_SHAPES) return;
-  float v = (float)frost;
-  if (set_floats(&self->sc[index][0], &v, 1) && index < self->n_shapes) invalidate(self);
+  float v[2] = {(float)frost, (float)energy};
+  if (set_floats(&self->sc[index][0], v, 2) && index < self->n_shapes) invalidate(self);
+}
+
+/**
+ * glass_area_set_highlight_count:
+ * @self: a #GlassArea
+ * @n: number of highlights in use (0..8)
+ */
+void glass_area_set_highlight_count(GlassArea *self, int n) {
+  n = CLAMP(n, 0, MAX_HL);
+  if (n == self->n_hl) return;
+  self->n_hl = n;
+  invalidate(self);
+}
+
+/**
+ * glass_area_set_highlight:
+ * @self: a #GlassArea
+ * @index: highlight index (0..7)
+ * @x: logical x, relative to the area
+ * @y: logical y
+ * @width: logical width
+ * @height: logical height
+ * @radius: corner radius, logical px (clamped to half the short side)
+ * @alpha: how strongly its colour tints the glass 0..1
+ * @lens: strength 0..1 (ramps it in and out; 0 = invisible)
+ * @energy: open state 0..1
+ * @r: tint colour red 0..1 (sRGB)
+ * @g: green
+ * @b: blue
+ *
+ * A highlight is a capsule nested inside a pill (it is clipped 1px inside the
+ * pills' union): an active, hover or open state drawn as glass.
+ */
+void glass_area_set_highlight(GlassArea *self, int index, double x, double y, double width, double height,
+                              double radius, double alpha, double lens, double energy, double r, double g,
+                              double b) {
+  if (index < 0 || index >= MAX_HL) return;
+  float vr[4] = {(float)x, (float)y, (float)width, (float)height};
+  float va[4] = {(float)radius, (float)alpha, (float)lens, (float)energy};
+  float vb[4] = {(float)r, (float)g, (float)b, 0.f};
+  gboolean changed = set_floats(self->hr[index], vr, 4);
+  changed |= set_floats(self->ha[index], va, 4);
+  changed |= set_floats(self->hb[index], vb, 4);
+  if (changed && index < self->n_hl) invalidate(self);
+}
+
+/**
+ * glass_area_set_accent_color:
+ * @self: a #GlassArea
+ * @r: red 0..1 (sRGB)
+ * @g: green 0..1
+ * @b: blue 0..1
+ *
+ * The theme accent: open pills brighten toward it.
+ */
+void glass_area_set_accent_color(GlassArea *self, double r, double g, double b) {
+  float v[3] = {(float)r, (float)g, (float)b};
+  if (set_floats(self->accent, v, 3)) invalidate(self);
 }
 
 /**
@@ -1061,7 +1348,8 @@ void glass_area_set_frost(GlassArea *self, int index, double frost) {
  * @self: a #GlassArea
  * @name: tunable name (bezel, thickness, ior, specular, light-angle, rim-width,
  *   merge, shadow, shadow-radius, shadow-y, edge-shade, chroma, squircle,
- *   squish, secondary, pattern, profile, frost, glow, glow-radius)
+ *   squish, secondary, pattern, profile, frost, glow, glow-radius, saturation,
+ *   round-bezel, hl-bezel, hl-thickness, hl-rim, hl-lift, energy, energy-rim)
  * @value: its value
  *
  * Returns: %FALSE if @name is unknown

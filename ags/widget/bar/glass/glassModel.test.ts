@@ -2,6 +2,12 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   atRest,
+  dropletShape,
+  edgesOf,
+  highlightInk,
+  highlightRect,
+  rectOfEdges,
+  stepDroplet,
   busyFrost,
   contrast,
   lightGlass,
@@ -112,4 +118,53 @@ test("settleDelay waits out the rest of the transition", () => {
   assert.equal(settleDelay(0, 1600, 50), 1650)
   assert.equal(settleDelay(1000, 1600, 50), 650)
   assert.equal(settleDelay(5000, 1600, 50), 0)
+})
+
+
+test("highlightRect: an icon button becomes a circle concentric with its pill", () => {
+  const r = highlightRect("item", { x: 100, y: 5, w: 24, h: 40 }, { x: 0, y: 5, w: 400, h: 40 }, 4, 0)
+  assert.deepEqual(r, { x: 96, y: 9, w: 32, h: 32 })
+})
+
+test("highlightRect: a wide item keeps its width; stays inside the pill", () => {
+  const r = highlightRect("item", { x: 2, y: 5, w: 80, h: 40 }, { x: 0, y: 5, w: 400, h: 40 }, 4, 0)
+  assert.deepEqual(r, { x: 4, y: 9, w: 80, h: 32 })
+  const pip = highlightRect("pip", { x: 10, y: 21, w: 26, h: 8 }, { x: 0, y: 5, w: 400, h: 40 }, 4, 2)
+  assert.deepEqual(pip, { x: 8, y: 19, w: 30, h: 12 })
+})
+
+test("highlightInk: dark ink on a light accent; raises alpha when short", () => {
+  const ink = { light: 1, dark: 0.01 }
+  const r = highlightInk(0.01, 0.55, 0.8, ink, 4.5)
+  assert.equal(r.ink, "dark")
+  assert.ok(r.alpha >= 0.8)
+  // over a dark backdrop a weak tint can't carry dark ink: alpha grows until it passes
+  const weak = highlightInk(0.01, 0.55, 0.3, ink, 4.5)
+  const at = 0.01 * (1 - weak.alpha) + 0.55 * weak.alpha
+  const c = weak.ink === "dark" ? (at + 0.05) / (0.01 + 0.05) : (1 + 0.05) / (at + 0.05)
+  assert.ok(c >= 4.5 - 1e-3, `contrast ${c}`)
+})
+
+test("stepDroplet: stretches on the way, lands exactly, never overshoots", () => {
+  let e = edgesOf({ x: 0, y: 0, w: 30, h: 12 })
+  const target = { x: 100, y: 0, w: 30, h: 12 }
+  let maxW = 0, maxX1 = 0, frames = 0, moving = true
+  while (moving && frames < 600) {
+    ;({ edges: e, moving } = stepDroplet(e, target, 1000 / 60, 120, 250))
+    const r = rectOfEdges(e)
+    maxW = Math.max(maxW, r.w)
+    maxX1 = Math.max(maxX1, e.x1.x)
+    frames++
+  }
+  assert.ok(!moving, "settles")
+  assert.deepEqual(rectOfEdges(e), target)
+  assert.ok(maxW > 45, `stretched to ${maxW}`)
+  assert.ok(maxX1 <= 130 + 1e-6, "no overshoot")
+})
+
+test("dropletShape: thins while stretched, not at rest", () => {
+  assert.deepEqual(dropletShape({ x: 0, y: 0, w: 30, h: 12 }, 30), { x: 0, y: 0, w: 30, h: 12 })
+  const s = dropletShape({ x: 0, y: 0, w: 60, h: 12 }, 30)
+  assert.ok(s.h < 12 && s.h >= 12 * 0.7)
+  assert.equal(s.y + s.h / 2, 6)
 })

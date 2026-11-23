@@ -4,7 +4,10 @@ import { Gdk, Gtk } from "ags/gtk4"
 import { EASE, MOTION } from "../../common/motion"
 import { GLASS, PRESETS, SPLITS_FROM, type PresetName } from "./config"
 import { watchBackdrop } from "./backdrop"
-import { atRest, busyFrost, lightGlass, luminance, sameRect, stepSpring, type Rect, type Spring } from "./glassModel"
+import {
+  atRest, busyFrost, dropletShape, edgesOf, highlightInk, highlightRect, lightGlass, luminance, rectOfEdges, sameRect,
+  stepDroplet, stepSpring, type Edges, type Rect, type Spring,
+} from "./glassModel"
 
 // Liquid Glass for the bar (bar.glass). One Glass.Area spans the whole bar and draws every
 // pill as a smooth union of rounded-rect SDFs; the bar's content sits on top in an overlay
@@ -26,7 +29,11 @@ type GlassArea = Gtk.Widget & {
   measure_luminance(x: number, y: number, w: number, h: number): number
   measure_quantile(x: number, y: number, w: number, h: number, q: number): number
   measure_detail(x: number, y: number, w: number, h: number): number
-  set_frost(i: number, frost: number): void
+  set_shape_extra(i: number, frost: number, energy: number): void
+  set_highlight_count(n: number): void
+  set_highlight(i: number, x: number, y: number, w: number, h: number, radius: number, alpha: number, lens: number, energy: number, r: number, g: number, b: number): void
+  set_accent_color(r: number, g: number, b: number): void
+  gpuUs: number
   set_origin(x: number, y: number): void
   set_shape_count(n: number): void
   set_shape(i: number, x: number, y: number, w: number, h: number, radius: number, press: number, lens: number, tint: number, dim: number): void
@@ -49,6 +56,28 @@ export const glassAvailable = () => lib !== null
 
 // ---- state ----
 
+type Ramp = { from: number; to: number; t0: number; value: number } // eased over GLASS.motion.lensIn
+const ramp = (v: number): Ramp => ({ from: v, to: v, t0: 0, value: v })
+const rampTo = (r: Ramp, to: number) => {
+  if (r.to !== to) Object.assign(r, { from: r.value, to, t0: -1 })
+}
+
+// An active / hover / open state, drawn by the shader as glass nested in its pill
+type Highlight = {
+  key: string // "ws" | "hover" | "open" | "cc" | "on:<n>"
+  item: Gtk.Widget // the button it marks (a new item = the droplet travels)
+  pill: Pill
+  accent: boolean // accent tint (active, on) or the pill's ink (hover, open, anchor)
+  alpha: number
+  target: Rect
+  edges: Edges
+  moving: boolean
+  lens: Ramp
+  energy: Ramp // open state
+  ink: "light" | "dark" | null // content colour on an accent highlight
+}
+type Item = { button: Gtk.Button; menu: Gtk.MenuButton | null }
+
 type Pill = {
   name: string
   widget: Gtk.Widget | null // null: a demo ghost
@@ -64,6 +93,8 @@ type Pill = {
   ink: "light" | "dark" // content colour over this pill (light glass flips the content, not the glass)
   at: { x: number; y: number } | null // press point, area coords (the press light spreads from it)
   merging?: boolean // hidden, flowing back into its source pill
+  energy: Ramp // open state (the date menu's popover): accent brightening + a brighter rim
+  items: Item[] // its buttons, for highlights
 }
 
 const spring = (x: number): Spring => ({ x, v: 0 })
@@ -92,10 +123,34 @@ export class BarGlass {
   private hidden = false
   private reload: (() => void) | null = null
   private monitor: unknown = null
+  private highlights: Highlight[] = []
+  private plain = false // identity: no highlights or energy
+  private accent = { r: 1, g: 1, b: 1 }
+  private wired = new Set<Gtk.Widget>()
+  private ids = new Map<Gtk.Widget, number>()
+  private hlQueued = false
+  // reads the theme accent ($primary): Glass.Area only knows its own CSS colour
+  probe = new Gtk.Box({ cssClasses: ["glass-accent"], canTarget: false })
   // frame stats for the last animation (glass stats)
   frames: number[] = []
+  // the last animation's frames: counter → when it reached the screen (µs, wp_presentation), glass stats.
+  // GTK keeps only ~16 frames of timings, so they're read while the animation runs.
+  private shown: { c: number; t: number }[] = []
+  private gpu: number[] = []
   snaps = 0 // content-driven resizes (one render each), for glass stats
   causes: Record<string, number> = {} // what started animations, for glass stats
+  probeResult: unknown = null
+  cost: Record<string, { n: number; ms: number; max: number }> = {} // main-loop time spent here, glass stats
+  private timed<T>(name: string, f: () => T): T {
+    const t0 = GLib.get_monotonic_time()
+    const r = f()
+    const ms = (GLib.get_monotonic_time() - t0) / 1000
+    const c = (this.cost[name] ??= { n: 0, ms: 0, max: 0 })
+    c.n++
+    c.ms += ms
+    c.max = Math.max(c.max, ms)
+    return r
+  }
 
   private win!: Gtk.Window
 
@@ -115,7 +170,7 @@ export class BarGlass {
       // the bar window realizes while JSX is still building it, before attach() runs
       this.win ??= area.get_root() as Gtk.Window
       this.readColors()
-      area.get_frame_clock()?.connect_after("layout", () => this.layout())
+      area.get_frame_clock()?.connect_after("layout", () => this.timed("layout", () => this.layout()))
       GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => (this.layout(), GLib.SOURCE_REMOVE))
       const w = watchBackdrop(this.connector, (p) => this.loadBackdrop(p?.path ?? null))
       this.monitor = w.monitor // keep the file monitor alive
@@ -138,6 +193,7 @@ export class BarGlass {
     return {
       name, widget, shown: false, target: null, rect: null,
       lens: { from: 0, to: 0, t0: 0, value: 0 }, press: spring(0), pressed: 0, tint: 0, dim: 0, frost: 0, ink: "light", at: null,
+      energy: ramp(0), items: [],
     }
   }
 
@@ -154,6 +210,9 @@ export class BarGlass {
     const tint = a.get_color()
     this.tintY = luminance({ r: tint.red, g: tint.green, b: tint.blue })
     a.set_tint_color(tint.red, tint.green, tint.blue)
+    const acc = this.probe.get_color()
+    this.accent = { r: acc.red, g: acc.green, b: acc.blue }
+    a.set_accent_color(acc.red, acc.green, acc.blue)
   }
 
   private loadBackdrop(path: string | null) {
@@ -173,6 +232,21 @@ export class BarGlass {
 
   // adaptive tint for a pill's resting rect: measured once per wallpaper/layout, not per frame
   private measure(p: Pill) {
+    this.timed("measure", () => this.measureNow(p))
+  }
+  private toMeasure = new Set<Pill>()
+  private measureLater(p: Pill) {
+    if (this.toMeasure.size === 0)
+      GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        const ps = [...this.toMeasure]
+        this.toMeasure.clear()
+        for (const q of ps) this.measure(q)
+        this.push()
+        return GLib.SOURCE_REMOVE
+      })
+    this.toMeasure.add(p)
+  }
+  private measureNow(p: Pill) {
     const a = this.area
     if (!a || !p.target) return
     const tint = this.variant === "clear" ? GLASS.tint.clear : (PRESETS[this.preset].tint ?? GLASS.tint.regular)
@@ -231,12 +305,186 @@ export class BarGlass {
           p.rect = toRect(r)
           this.snaps++
         }
-        this.measure(p)
+        // the backdrop under it changed: re-measured after this frame, never inside it
+        this.measureLater(p)
         if (resting) this.push()
         else moved = true
       }
     }
     if (moved) this.animate("layout")
+    this.scanLater()
+    this.queueHighlights()
+  }
+
+  // the item walk is off the frame: buttons come and go rarely (workspaces, tray), and a
+  // highlight a frame late is invisible next to a dropped frame
+  private scanQueued = false
+  private scanLater() {
+    if (this.scanQueued) return
+    this.scanQueued = true
+    GLib.idle_add(GLib.PRIORITY_LOW, () => {
+      this.scanQueued = false
+      this.timed("scan", () => this.scan())
+      this.queueHighlights()
+      return GLib.SOURCE_REMOVE
+    })
+  }
+
+  // ---- highlights: active / hover / open states as nested glass ----
+
+  // each pill's buttons, wired once to whatever changes their state
+  private scan() {
+    const seen = new Set<Gtk.Widget>()
+    const wire = (w: Gtk.Widget, sig: string) => {
+      seen.add(w)
+      if (!this.wired.has(w)) (w as unknown as { connect(s: string, f: () => void): number }).connect(sig, () => this.queueHighlights())
+    }
+    for (const p of this.pills) {
+      if (!p.widget) continue
+      const items: Item[] = []
+      const walk = (w: Gtk.Widget, menu: Gtk.MenuButton | null) => {
+        if (w instanceof Gtk.Popover) return
+        if (w instanceof Gtk.MenuButton) {
+          menu = w
+          wire(w, "notify::css-classes")
+          const pop = w.get_popover()
+          if (pop) wire(pop, "notify::visible")
+        }
+        if (w instanceof Gtk.Button) {
+          items.push({ button: w, menu })
+          if (!this.wired.has(w)) w.connect("notify::css-classes", () => this.queueHighlights())
+          wire(w, "state-flags-changed")
+        }
+        for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c, menu)
+      }
+      walk(p.widget, null)
+      p.items = items
+    }
+    this.wired = seen
+  }
+
+  private queueHighlights() {
+    if (this.hlQueued || !this.area) return
+    this.hlQueued = true
+    GLib.idle_add(GLib.PRIORITY_HIGH_IDLE, () => {
+      this.hlQueued = false
+      this.timed("highlights", () => this.refreshHighlights())
+      return GLib.SOURCE_REMOVE
+    })
+  }
+
+  private id(w: Gtk.Widget) {
+    if (!this.ids.has(w)) this.ids.set(w, this.ids.size)
+    return this.ids.get(w)!
+  }
+
+  // what each item's state asks for right now
+  private wanted() {
+    const a = this.area!
+    const H = GLASS.highlight
+    const want = new Map<string, { item: Gtk.Widget; pill: Pill; rect: Rect; accent: boolean; alpha: number; energy: number }>()
+    const bounds = (w: Gtk.Widget): Rect | null => {
+      const [ok, b] = w.compute_bounds(a)
+      return ok ? { x: b.get_x(), y: b.get_y(), w: b.get_width(), h: b.get_height() } : null
+    }
+    for (const p of this.pills) {
+      let open = 0
+      if (!p.shown || !p.target) {
+        rampTo(p.energy, 0)
+        continue
+      }
+      for (const { button: b, menu: m } of p.items) {
+        if (!b.get_mapped() || !b.get_visible()) continue
+        const flags = b.get_state_flags()
+        const hover = (flags & Gtk.StateFlags.PRELIGHT) !== 0
+        const press = (flags & Gtk.StateFlags.ACTIVE) !== 0 ? H.press : 0
+        const shown = !!m && ((m.get_popover()?.get_visible() ?? false) || m.has_css_class("open"))
+        const r = bounds(b)
+        if (!r) continue
+        const item = (alpha: number) => ({ item: b, pill: p, rect: highlightRect("item", r, p.target!, H.inset, 0), accent: false, alpha, energy: 0 })
+        if (b.has_css_class("ws-btn")) {
+          const pip = b.has_css_class("active") ? b.get_first_child() : null
+          const pr = pip && bounds(pip)
+          if (pr) want.set("ws", { item: b, pill: p, rect: highlightRect("pip", pr, p.target, H.inset, H.pipGrow), accent: true, alpha: H.active, energy: 0 })
+        } else if (m?.has_css_class("datemenu")) {
+          // the clock pill is the date menu: open, the whole pill energizes
+          if (shown) open = 1
+          else if (hover) want.set("hover", item(H.hover + press))
+        } else if (m?.has_css_class("cc-btn")) {
+          // the Control Center pill rests on a faint well; open, it energizes
+          want.set("cc", { ...item(H.anchor + (hover ? H.hover / 2 : 0) + press), energy: shown ? 1 : 0 })
+        } else if (b.has_css_class("on")) {
+          want.set(`on:${this.id(b)}`, { ...item(H.on + press), accent: true })
+        } else if (shown) {
+          want.set("open", item(H.open + press))
+        } else if (hover) {
+          want.set("hover", item(H.hover + press))
+        }
+      }
+      rampTo(p.energy, open)
+    }
+    return want
+  }
+
+  private refreshHighlights() {
+    const a = this.area
+    if (!a) return
+    const want = this.wanted()
+    let moved = false
+    for (const [key, w] of want) {
+      let h = this.highlights.find((x) => x.key === key)
+      if (!h) {
+        // appears: grows out of its own centre as the lens ramps in
+        const c = w.rect
+        const seed = { x: c.x + c.w * 0.25, y: c.y + c.h * 0.25, w: c.w * 0.5, h: c.h * 0.5 }
+        h = { key, item: w.item, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: true, lens: ramp(0), energy: ramp(0), ink: null }
+        this.highlights.push(h)
+        moved = true
+      } else if (!sameRect(h.target, w.rect)) {
+        // a new item: the droplet travels there. The same item moved (layout): snap, unless
+        // it's already on its way (the workspace pip still growing into place)
+        if (h.item !== w.item || h.moving || h.lens.to === 0) moved = true
+        else h.edges = edgesOf(w.rect)
+        h.target = w.rect
+      }
+      if (h.lens.to !== 1 || h.energy.to !== w.energy || h.alpha !== w.alpha) moved = true
+      h.item = w.item
+      h.pill = w.pill
+      h.accent = w.accent
+      h.alpha = w.alpha
+      rampTo(h.lens, 1)
+      rampTo(h.energy, w.energy)
+      this.inkFor(h)
+    }
+    for (const h of this.highlights)
+      if (!want.has(h.key) && h.lens.to !== 0) {
+        rampTo(h.lens, 0)
+        rampTo(h.energy, 0)
+        this.setInk(h.item, null)
+        // gathers back into its centre as it goes
+        const t = h.target
+        h.target = { x: t.x + t.w * 0.25, y: t.y + t.h * 0.25, w: t.w * 0.5, h: t.h * 0.5 }
+        moved = true
+      }
+    if (moved || this.pills.some((p) => p.energy.value !== p.energy.to)) this.animate("highlight")
+    else this.push()
+  }
+
+  // content on an accent highlight reads against the highlight, not the pill
+  private inkFor(h: Highlight) {
+    const a = this.area!
+    if (!h.accent) return this.setInk(h.item, null)
+    const r = h.target
+    const back = a.measure_luminance(r.x, r.y, r.w, r.h)
+    const res = highlightInk(back < 0 ? 0 : back, luminance(this.accent), h.alpha, GLASS.ink, GLASS.tint.contrast)
+    h.alpha = res.alpha
+    h.ink = res.ink
+    this.setInk(h.item, res.ink)
+  }
+
+  private setInk(w: Gtk.Widget, ink: "light" | "dark" | null) {
+    for (const k of ["light", "dark"]) if (k !== ink) w.remove_css_class(`hl-ink-${k}`)
+    if (ink) w.add_css_class(`hl-ink-${ink}`)
   }
 
   private show(p: Pill, r: Rect) {
@@ -319,19 +567,36 @@ export class BarGlass {
     if (!a || this.tick) return
     this.lastFrame = 0
     this.frames = []
+    this.shown = []
+    this.gpu = []
     this.tick = a.add_tick_callback((_w, clock) => {
       const now = clock.get_frame_time() / 1000
-      const dt = this.lastFrame ? now - this.lastFrame : 1000 / 60
+      // the first frame after an idle clock is stamped "now", not on a vblank, so the next
+      // interval reads up to two refreshes although nothing was dropped (presentation times
+      // stay 16.7 ms apart). Step that one by a single refresh, or the springs skip a frame.
+      const refresh = clock.get_refresh_info(clock.get_frame_time())[0] / 1000 || 1000 / 60
+      const dt = this.lastFrame && this.frames.length ? now - this.lastFrame : refresh
       if (this.lastFrame) this.frames.push(dt)
+      if (this.lastFrame) this.gpu.push(a.gpuUs) // the previous frame's draw (GLASS_TIME=1)
+      this.shown.push({ c: clock.get_frame_counter(), t: 0 })
+      this.resolveShown(clock)
       this.lastFrame = now
-      const busy = this.step(now, dt)
-      this.push()
+      const busy = this.timed("step", () => this.step(now, dt))
+      this.timed("push", () => this.push())
       if (!busy) {
         this.tick = 0
         return GLib.SOURCE_REMOVE
       }
       return GLib.SOURCE_CONTINUE
     })
+  }
+
+  private resolveShown(clock: Gdk.FrameClock) {
+    for (const x of this.shown)
+      if (!x.t) {
+        const t = clock.get_timings(x.c)
+        if (t?.get_complete()) x.t = t.get_presentation_time()
+      }
   }
 
   // advances every pill; returns whether anything is still moving
@@ -370,6 +635,25 @@ export class BarGlass {
         busy = true
       }
     }
+    const stepRamp = (r: Ramp) => {
+      if (r.value === r.to) return false
+      if (r.t0 < 0) r.t0 = now
+      const k = Math.min(1, (now - r.t0) / lensIn)
+      r.value = k >= 1 ? r.to : r.from + (r.to - r.from) * EASE.out(k)
+      return true
+    }
+    for (const p of this.pills) busy = stepRamp(p.energy) || busy
+    const { dropLead, dropTrail } = GLASS.motion
+    for (const h of this.highlights) {
+      const d = stepDroplet(h.edges, h.target, dt, dropLead, dropTrail)
+      h.edges = d.edges
+      h.moving = d.moving
+      const l = stepRamp(h.lens)
+      const e = stepRamp(h.energy)
+      busy = l || e || d.moving || busy
+    }
+    this.highlights = this.highlights.filter((h) => h.lens.to !== 0 || h.lens.value > 0)
+
     // a pill that has flowed back into its source is gone
     for (const p of this.pills)
       if (p.merging && p.target && sameRect(rectOf(p)!, p.target)) {
@@ -388,10 +672,19 @@ export class BarGlass {
     live.forEach((p, i) => {
       const r = rectOf(p)!
       a.set_shape(i, r.x, r.y, r.w, r.h, GLASS.radius, p.press.x, p.lens.value, p.tint, p.dim)
-      a.set_frost(i, p.frost)
+      a.set_shape_extra(i, p.frost, this.plain ? 0 : p.energy.value)
       a.set_glow(i, p.at ? Math.max(0, p.press.x) : 0, p.at?.x ?? 0, p.at?.y ?? 0)
     })
     a.set_shape_count(live.length)
+    const hls = this.hidden || this.plain ? [] : this.highlights.filter((h) => h.pill.shown && h.lens.value > 0).slice(0, 8)
+    hls.forEach((h, i) => {
+      // stretched on its way, the droplet thins a little
+      const r = dropletShape(rectOfEdges(h.edges), h.target.w)
+      const ink = h.pill.ink === "light" ? 1 : 0
+      const c = h.accent ? this.accent : { r: ink, g: ink, b: ink }
+      a.set_highlight(i, r.x, r.y, r.w, r.h, GLASS.radius, h.alpha, h.lens.value, h.energy.value, c.r, c.g, c.b)
+    })
+    a.set_highlight_count(hls.length)
   }
 
   // ---- debug requests: `ags request glass <cmd>` ----
@@ -403,10 +696,12 @@ export class BarGlass {
     switch (cmd) {
       case "identity":
         // no optics at all: a capture must equal the bare wallpaper
-        this.overrides = { thickness: 0, specular: 0, shadow: 0, "edge-shade": 0, chroma: 0, squish: 0, frost: 0, glow: 0, tint: 0 }
+        this.overrides = { thickness: 0, specular: 0, shadow: 0, "edge-shade": 0, chroma: 0, squish: 0, frost: 0, glow: 0, saturation: 1, tint: 0 }
+        this.plain = true
         break
       case "reset":
         this.overrides = {}
+        this.plain = false
         break
       case "param": {
         const [k, v] = rest
@@ -418,6 +713,7 @@ export class BarGlass {
         if (!(rest[0] in PRESETS)) return `presets: ${Object.keys(PRESETS).join(" | ")}`
         this.preset = rest[0] as PresetName
         this.overrides = {}
+        this.plain = false
         break
       }
       case "variant":
@@ -484,19 +780,45 @@ export class BarGlass {
         }
         break
       }
+      case "probe": {
+        // probe [ms]: how long the main loop was ever blocked over the next ms (default 2000):
+        // tells a stalled AGS from a compositor that sent no frame callbacks
+        const until = GLib.get_monotonic_time() + +(rest[0] ?? 2000) * 1000
+        let last = GLib.get_monotonic_time()
+        const gaps: number[] = []
+        GLib.timeout_add(GLib.PRIORITY_HIGH, 2, () => {
+          const now = GLib.get_monotonic_time()
+          gaps.push((now - last) / 1000)
+          last = now
+          if (now < until) return GLib.SOURCE_CONTINUE
+          this.probeResult = { maxMs: +Math.max(...gaps).toFixed(1), over10: gaps.filter((g) => g > 10).map((g) => +g.toFixed(1)) }
+          return GLib.SOURCE_REMOVE
+        })
+        return "probing"
+      }
       case "stats": {
+        // when each animation frame actually reached the screen (wp_presentation), µs → ms
+        const clock = a.get_frame_clock()
+        if (clock) this.resolveShown(clock)
+        const shown = this.shown.map((x) => x.t).filter((t) => t > 0)
+        const pres = shown.slice(1).map((t, i) => Math.round((t - shown[i]) / 100) / 10)
         const f = this.frames
         const mean = f.length ? f.reduce((x, y) => x + y, 0) / f.length : 0
         return JSON.stringify({
           renders: a.renderCount,
+          gpu: this.gpu.length ? { meanUs: Math.round(this.gpu.reduce((x, y) => x + y, 0) / this.gpu.length), maxUs: Math.max(...this.gpu) } : null,
+          highlights: this.highlights.map((h) => ({ key: h.key, rect: rectOfEdges(h.edges), alpha: +h.alpha.toFixed(3), lens: +h.lens.value.toFixed(3), energy: +h.energy.value.toFixed(3), ink: h.ink })),
           snaps: this.snaps,
           causes: this.causes,
+          probe: this.probeResult,
+          cost: Object.fromEntries(Object.entries(this.cost).map(([k, c]) => [k, { n: c.n, meanMs: +(c.ms / c.n).toFixed(2), maxMs: +c.max.toFixed(2) }])),
           backdrop: a.hasBackdrop,
           ticking: this.tick !== 0,
           scale: a.surfaceScale,
           preset: this.preset,
           overrides: this.overrides,
           pills: this.pills.map((p) => ({ name: p.name, rect: rectOf(p), tint: +p.tint.toFixed(3), dim: +p.dim.toFixed(3), frost: +p.frost.toFixed(2), ink: p.ink, lens: p.lens.value })),
+          presented: { intervals: pres, frames: pres.length, meanMs: pres.length ? +(pres.reduce((x, y) => x + y, 0) / pres.length).toFixed(2) : 0, late: pres.filter((x) => x > 20).length },
           lastAnimation: { intervals: f.map((x) => Math.round(x * 10) / 10), frames: f.length, meanMs: +mean.toFixed(2), maxMs: +Math.max(0, ...f).toFixed(2), fps: mean ? +(1000 / mean).toFixed(1) : 0 },
         })
       }

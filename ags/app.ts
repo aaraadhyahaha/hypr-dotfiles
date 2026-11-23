@@ -15,6 +15,7 @@ import { toggleCC } from "./widget/bar/quicksettings/cc"
 import Desktop, { toggleEditWidgets } from "./widget/desktop/Desktop"
 import { restoreTimers } from "./service/timer"
 import { glasses } from "./widget/bar/glass/glass"
+import { barDebug } from "./widget/bar/barDebug"
 
 app.start({
   css: style,
@@ -43,6 +44,7 @@ app.start({
     if (argv[0] === "toggle-datemenu") { toggleDateMenu(); return response("ok") }
     if (argv[0] === "toggle-cc") { toggleCC(); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
+    if (argv[0] === "bar-debug") return response(barDebug(argv.slice(1)))
     if (argv[0] === "glass")
       return response(glasses.length ? glasses.map((g) => g.request(argv.slice(1))).join("\n") : "glass disabled (GLASS.enabled in widget/bar/glass/config.ts)")
     response("unknown request")

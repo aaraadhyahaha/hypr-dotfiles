@@ -163,6 +163,50 @@ window.Bar.liquid .glass-pill.ink-dark {
   @include glass-ink($glass-ink-dark);
 }
 
+// the theme accent, read by the glass (open pills and accent highlights are tinted with it)
+.glass-accent {
+  color: $primary;
+}
+
+// With live glass the active / hover / open / on states are drawn by the shader as glass
+// nested in the pill (glass.ts › highlights), so the flat CSS fills go. Their content keeps
+// the ink rules: hl-ink-* is set per item from the contrast against the highlight.
+window.Bar.liquid.glass .glass-pill {
+
+  button.edge,
+  button.icon-btn,
+  button.icon-btn.on,
+  menubutton>button,
+  .tray menubutton>button,
+  menubutton.datemenu>button,
+  menubutton.cc-btn>button,
+  menubutton.cc-btn.open>button {
+    &,
+    &:hover,
+    &:checked,
+    &:active {
+      background-color: transparent;
+    }
+  }
+
+  // the active workspace pip is the highlight droplet itself
+  button.ws-btn.active .pip {
+    background-color: transparent;
+  }
+
+  .hl-ink-dark,
+  .hl-ink-dark label,
+  .hl-ink-dark image {
+    color: $glass-ink-dark;
+  }
+
+  .hl-ink-light,
+  .hl-ink-light label,
+  .hl-ink-light image {
+    color: $glass-ink-light;
+  }
+}
+
 // regular material (no gi://Glass): tint + hairline rim + soft shadow, no refraction
 window.Bar.material .glass-pill {
   background: $bar-bg;
