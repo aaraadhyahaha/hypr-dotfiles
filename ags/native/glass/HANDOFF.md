@@ -5,7 +5,7 @@ Goal: a GPU Liquid Glass surface on the AGS bar that refracts the **wallpaper**.
 
 Approach chosen by the user, option (b): a small C helper `Glass` (GObject Introspection typelib) that AGS imports as `gi://Glass`. JS only sends uniforms per frame; the shader does all the work.
 
-**Phase: PARKED.** The glass is finished and verified (steps 1–5 passed; commits 9942581, 505dbe4, 4e7084a, d4469dc, tagged **`liquid-glass-v1`** at 3fe92fd). The user went back to the classic bar for now: `GLASS.enabled` in `widget/bar/glass/config.ts` is **false**. See **Re-enabling** below to bring it back, then **Tuning notes**. Tune live with `ags request glass param <name> <value>`, then copy the values into `config.ts`.
+**Phase: LOOK TUNING, waiting on the user.** The glass works and is verified (tag **`liquid-glass-v1`** at 3fe92fd). Commit 70883cd added four presets, light glass with flipping content ink, busy-frost and the press light. The committed default is `GLASS.enabled = false`; the user keeps `true` as an **uncommitted local change** (leave it). **Next:** the user picks a preset from the comparison sheet and gives feedback. Iterate with `ags request glass preset <name>` / `ags request glass param <name> <value>`. After approval: write the final values into `config.ts`, re-run identity (0 px) and frame timing, restore the wallpaper, update these notes, commit, and **ask** whether to switch the `enabled` default to true.
 
 ## Feature flag (`GLASS.enabled`)
 - **false (current):** `Bar.tsx` renders `ClassicBar`, the pre-glass bar (48px, one `.body` under Hyprland's `ags-blur` layer rule). `glass.ts` skips `import("gi://Glass")`, no `BarGlass` is built, so no Glass.Area, GL context, file monitor or wallprep run. `WindowTitle` goes back to `hexpand` + `maxWidthChars={0}`. `ags request glass` answers "glass disabled". The bar CSS for the classic bar is scoped `window.Bar:not(.liquid)`.
@@ -23,10 +23,24 @@ Approach chosen by the user, option (b): a small C helper `Glass` (GObject Intro
 5. Restart with `agsr` (or Super+Shift+R). Check: `ags request glass stats` shows `"backdrop":true`, and `native/glass/tests/live/identity.sh` prints `mismatched 0` twice.
 
 ## Tuning notes
-- **`squircle: 4` makes the capsules a bit boxy; `squircle: 2` gives true capsules.** Try 2 first.
-- **Tint goes too dark over white:** the adaptive tint (`GLASS.tint.regular`, base 0.32 → max 0.82) mixes in more `$surface` to hold 4.5:1 text contrast against a bright backdrop, so over white the pills read as dark slabs (not re-measured since parking). Options: lower `max`, a lower `contrast` target, or the "clear" variant with its dimming layer.
-- **Occasional single dropped frame on animation start:** press/split/merge run at 16.67–16.70 ms mean, but the first frame after the frame clock wakes is sometimes 20–33 ms.
-- **Magnified rim pixels come from the 1080p prepped wallpaper:** the bezel magnifies the backdrop, and the backdrop is the 1920×1080 wallprep output (exactly what's on screen), so at the rim single wallpaper pixels get stretched and look blocky on high-detail wallpapers. A fix would sample a higher-res prep only for the refracted lookups (identity still needs the 1:1 one).
+- **Latest comparison sheet:** `~/.cache/ags-glass/glass-presets.png` (7120×1130, made 2026-11-23). Rows are presets; columns are the real wallpaper (dark_silk_fold), the light photo `~/Pictures/Wallpapers/aerial_beach.jpg` and the stripes test wallpaper, each bar at native 1920×60. The last two columns are 4× rim crops: the stripes with busy-frost off (left cap of the start pill), and the beach clock pill. Recapture with `tests/live/capture-presets.sh OUTDIR`. That script sets wallpapers with `awww img --transition-type none`, so matugen doesn't re-theme or restart AGS. It only captures; the sheet was assembled with `magick` by hand (label column, +append per row, -append rows).
+- **Presets** (`PRESETS` in `widget/bar/glass/config.ts`; each overrides `GLASS.shader` and the regular tint):
+  - **Clear** (bezel 9, thickness 7, specular 0.55, rim 1.0, shadow 0.08, chroma 0.01, tint base 0.04): barely there. Nearly invisible on the silk except for a thin rim line. The narrow lens squeezes the stripes into small fragments at the caps.
+  - **Balanced** (default; bezel 11, thickness 10, specular 0.7, rim 1.1, shadow 0.12, edge-shade 0.05, chroma 0.015, base 0.08): a calm clear centre, a liquid bezel and a crisp 1px lit rim. On the silk it reads through the rim plus a slight lift.
+  - **Frosted-light** (frost 1.2 always, base 0.16, max 0.38): a whiter, softly blurred body. On the silk the brighter glass flips the start/status pills to dark ink over the lighter purple, and some muted text (CPU %, timer) gets low-contrast there.
+  - **Bold rim** (bezel 15, thickness 14, specular 1.0, rim 1.4, secondary 0.45, shadow 0.16, edge-shade 0.1, chroma 0.025): the most visible: a wider, stronger lens and a brighter rim. A blue fringe shows at the 4× crop where stripes cross the rim (chroma).
+- **Differences vs the Apple references** (`native/glass/reference/`, untracked, watermarked press shots), biggest first:
+  1. **Colour:** Apple's glass takes on the backdrop's hue and is brighter and more saturated (luminous blue over blue). Ours is a neutral white lift. Possible fix: a saturation-boost param on the refracted backdrop.
+  2. **Bezel width:** Apple's round buttons are almost all bezel and magnify most of their body. Ours bends only in an ~11 px band.
+  3. **Rim:** Apple's rim is a broader bright band (~2–4 px) with strong glints on round shapes. Ours is a deliberately thin 1px line (user's spec); Bold rim is the closest.
+  4. **Blur:** the iOS Control Center panels are heavily blurred. Ours are sharp except over busy backdrops.
+  5. **Shadow:** neither reference shows a visible shadow; ours is faint but present.
+- **Frame timing (2026-11-23, after this work):** press and split average **16.4–17.6 ms** (balanced press 17.63 mean because of one 33 ms first frame; balanced split 16.67; bold-rim press 16.70, split 16.41). The known occasional 20–33 ms first frame after the clock wakes is still there. Measure with `ags request glass press clock` or `split clock`, then `stats` → `lastAnimation`.
+- **Content ink (lightGlass, glassModel.ts):** the ink is chosen from the mean luminance under the pill. The pill then needs 4.5:1 (`tint.contrast`) against the mean and 3:1 (`tint.worst`) against the backdrop's darkest/brightest tenth (`measure_quantile` 0.1/0.9). If that falls short, dark ink gets up to `max` of white tint and light ink up to `maxDim` of dimming. The first version used 4.5:1 against the tenth and dimmed the silk by 0.25, which was wrong for a dark wallpaper.
+- **Busy-frost (busyFrost):** `measure_detail` is the mean neighbour difference of sRGB luma, taken in ~60px slices with the max used. It maps `GLASS.busy` from 0.015 to 0.06 → 0 to 3.5 px of frost per pill. Silk ≈ 0 and the beach start pill ≈ 1.6; all stripes pills hit 3.5. Frost also pulls the worst-tenth values toward the mean (`evens`). `param frost 0` overrides it to 0 (and the identity test sets that).
+- **Press light:** `glow` 0.18 (screen blend) and `glow-radius` 28, spreading with the press spring from the press point (`set_glow`).
+- Old notes, now resolved: squircle is 2 (true capsules). The dark tint over white is replaced by light glass plus ink flipping. The rim is no longer blocky: bezel lookups were already bilinear at texel centres, but the squircle profile's infinite edge slope folded the rim. Now `profile` 3 is used, plus 4-tap supersampling where the displacement varies (identity still 0 px).
+- Seen once, not chased: mid-press on the silk, a faint vertical seam at the inner edge of the clock pill's bezel.
 
 ## Done (verified)
 - **Layout:** the bar is a transparent 50px strip (exclusive zone 50) with three glass pills (start/workspaces, clock, status). The media pill splits off the clock. One full-bar Glass.Area draws them as a smooth-min union, and content sits above it in an overlay (FEATURE_MAP `bar.glass`, `bar.shell`).
@@ -44,9 +58,10 @@ Approach chosen by the user, option (b): a small C helper `Glass` (GObject Intro
 None known.
 
 ## Remaining
-1. When re-enabled: tune the look with the user (bezel 14, thickness 9, specular 0.5, tint base 0.32; see Tuning notes).
+1. The user picks a preset and gives feedback (see Phase). Candidate next step: a saturation boost (difference 1 vs the references).
 2. Optional: crossfade old → new backdrop instead of the swap after the transition.
 3. Popups/notifications stay on the regular material (decision below).
+4. FEATURE_MAP `bar.glass` line ranges are stale after 70883cd (glass.ts, config.ts, glass-area.c grew).
 
 ## How to verify
 - Build and install: `~/.config/ags/native/glass/rebuild.sh` (wipes `build/`, meson setup `--prefix ~/.local --libdir lib`, compile, install; then `cargo build --release` of wallprep and install to `~/.local/bin/glass-wallprep`). Restart AGS afterwards.
@@ -59,7 +74,7 @@ None known.
 - AGS tests (TS side): `cd ~/.config/ags && npm test`.
 
 ## Cleanup / state
-- The wallpaper is restored (dark_silk_fold.jpg via wallpaper-set.sh). AGS is running normally with `GLASS.enabled = false` (classic bar).
+- The wallpaper is restored (dark_silk_fold.jpg). AGS runs with the glass on (local uncommitted `enabled: true`), preset balanced. `native/glass/reference/` (the user's two Apple screenshots) is untracked.
 - Installed outside the repo (left in place while parked; unused with the flag off): `~/.local/lib/libglass-1.so*`, `~/.local/lib/girepository-1.0/Glass-1.typelib`, `~/.local/bin/glass-wallprep`, the launcher `~/.local/bin/ags` (copy in `native/glass/ags-launcher.sh`) and the cache `~/.cache/ags-glass/`. Remove the first three and the cache to uninstall; keep the launcher (it also carries the blur and font env).
 - `native/glass/build/` and `wallprep/target/` are gitignored.
 - Everything else is committed.
