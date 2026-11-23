@@ -1,12 +1,14 @@
 import app from "ags/gtk4/app"
 import { Gtk } from "ags/gtk4"
 import { caffeineOn, setCaffeine } from "./modules/Caffeine"
+import { setPage } from "./quicksettings/cc"
 
 // `ags request bar-debug …`: drive bar states a script can't click (captures, comparisons).
 //   hover <css-class> on|off   prelight the first bar widget with that class
 //   caffeine on|off            the real toggle (stops/starts hypridle)
 //   popup <css-class> on|off   open / close the popover of the first bar menubutton with that class
 //   popup <css-class> bounds   the open popover's surface "x y w h" in logical px, relative to the bar
+//   cc-page cc|wifi|bt|audio  which page the Control Center shows
 export function barDebug(args: string[]): string {
   const [cmd, a, b] = args
   if (cmd === "caffeine") {
@@ -24,6 +26,10 @@ export function barDebug(args: string[]): string {
     else w.set_state_flags(Gtk.StateFlags.PRELIGHT, false)
     return "ok"
   }
+  if (cmd === "cc-page") {
+    setPage(a as Parameters<typeof setPage>[0])
+    return "ok"
+  }
   if (cmd === "popup") {
     const w = app.get_windows().filter((x) => x.name === "bar").map((x) => find(x, a)).find(Boolean)
     if (!(w instanceof Gtk.MenuButton)) return `no bar menubutton with class ${a}`
@@ -36,7 +42,7 @@ export function barDebug(args: string[]): string {
     b === "off" ? w.popdown() : w.popup()
     return "ok"
   }
-  return "bar-debug: hover <class> on|off | caffeine on|off | popup <class> on|off"
+  return "bar-debug: hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>"
 }
 
 function find(w: Gtk.Widget, cls: string): Gtk.Widget | null {

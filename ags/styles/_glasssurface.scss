@@ -12,9 +12,10 @@
   box-shadow: none;
 }
 
-// hover / press / open / selected are highlights drawn by the shader (glass.ts › wantedSurface)
+// hover / press / open / selected are highlights drawn by the shader (glass.ts › wantedSurface);
+// `.glass-solid` controls (switches, a play button) keep their own fills
 .glass-surface.live .glass-content {
-  button,
+  button:not(.glass-solid),
   row,
   flowboxchild {
     &:hover,

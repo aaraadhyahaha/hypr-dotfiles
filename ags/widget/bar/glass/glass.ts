@@ -447,11 +447,16 @@ export class BarGlass {
           const pop = w.get_popover()
           if (pop) wire(pop, "notify::visible")
         }
+        // a platter can also be an item (a tile: its on / hover state goes over it)
         const platter = this.platters.find(([c]) => w.has_css_class(c))?.[1]
         if (platter) {
           items.push({ button: w, menu: null, platter })
           if (!this.wired.has(w)) w.connect("notify::css-classes", () => this.queueHighlights())
           seen.add(w)
+        }
+        // solid controls (switches, a play button) keep their CSS fill and get no highlight
+        if (w.has_css_class("glass-solid")) {
+          // (still walked: nothing inside one is an item)
         } else if (w instanceof Gtk.Button || (this.kind === "surface" && (w instanceof Gtk.ListBoxRow || w instanceof Gtk.FlowBoxChild))) {
           items.push({ button: w, menu })
           if (!this.wired.has(w)) (w as Gtk.Widget).connect("notify::css-classes", () => this.queueHighlights())
@@ -545,7 +550,8 @@ export class BarGlass {
           const rect = this.surfaceRect(b, p.target)
           if (!rect) continue
           const radius = Math.min(pl.radius ?? this.itemRadius ?? nestedRadius(this.radius, H.inset, rect), Math.min(rect.w, rect.h) / 2)
-          const accent = pl.tint === "accent"
+          // an ink platter that is on (the Wi-Fi / Bluetooth halves) turns accent
+          const accent = pl.tint === "accent" || b.has_css_class("on")
           want.set(`pl:${this.id(b)}`, { item: b, pill: p, rect, radius, accent, alpha: accent ? GLASS.surface.platterAccent : GLASS.surface.platter, energy: 0, platter: true })
           continue
         }
@@ -564,7 +570,7 @@ export class BarGlass {
         const radius = Math.min(this.itemRadius ?? nestedRadius(this.radius, H.inset, rect), Math.min(rect.w, rect.h) / 2)
         const key = hl.kind === "on" ? `on:${this.id(b)}` : hl.kind
         // hover under the selection or an open menu is the same item: one highlight is enough
-        if (hl.kind === "hover" && [...want.values()].some((x) => x.item === b)) continue
+        if (hl.kind === "hover" && [...want.values()].some((x) => x.item === b && !x.platter)) continue
         want.set(key, { item: b, pill: p, rect, radius, accent: hl.accent, alpha: hl.alpha, energy: hl.kind === "open" ? 1 : 0 })
       }
     }
@@ -623,7 +629,7 @@ export class BarGlass {
       if (!want.has(h.key) && h.lens.to !== 0) {
         rampTo(h.lens, 0)
         rampTo(h.energy, 0)
-        this.setInk(h.item, null)
+        if (!h.platter || h.accent) this.setInk(h.item, null)
         // gathers back into its centre as it goes (a platter just fades where it is)
         const t = h.target
         if (!h.platter) h.target = { x: t.x + t.w * 0.25, y: t.y + t.h * 0.25, w: t.w * 0.5, h: t.h * 0.5 }
@@ -636,7 +642,8 @@ export class BarGlass {
   // content on an accent highlight reads against the highlight, not the pill
   private inkFor(h: Highlight) {
     const a = this.area!
-    if (!h.accent) return this.setInk(h.item, null)
+    // (an ink platter leaves the ink of its item's own state highlight alone)
+    if (!h.accent) return h.platter ? undefined : this.setInk(h.item, null)
     const r = h.target
     const back = a.measure_luminance(r.x, r.y, r.w, r.h)
     const res = highlightInk(back < 0 ? 0 : back, luminance(this.accent), h.alpha, GLASS.ink, GLASS.tint.contrast)

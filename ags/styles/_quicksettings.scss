@@ -287,3 +287,63 @@ button.cc-seg {
     transform: rotate(90deg);
   }
 }
+
+// Liquid Glass (core.glass-surface) on the Control Center and its panels (one surface: the
+// page Stack). Cards, split buttons, tiles and the round header buttons are platters (static
+// nested glass, QuickSettings.tsx › CC_PLATTERS); a split button that's on is an accent platter
+// and a tile or segment that's on is an accent highlight over it. So their CSS fills go (no
+// second tint under the glass). Switches, sliders, the avatar and the play button stay solid.
+// The surface ink paints every label, so muted text steps back by opacity and accent ink is
+// restored past it.
+.glass-surface.live > .glass-content {
+  .cc,
+  .pnl {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .cc-card,
+  .cc-half,
+  .cc-half.on,
+  button.cc-tile,
+  button.cc-tile.on,
+  button.cc-round,
+  button.cc-seg.on,
+  .pnl-app-tile,
+  button.pnl-row.selected {
+    background-color: transparent;
+  }
+
+  .cc-half button.cc-half-chev {
+    border-left-color: transparent;
+  }
+
+  .cc-sub,
+  .cc-slider-val,
+  button.cc-slider-chev,
+  .cc-media-artist,
+  button.cc-media-btn,
+  .cc-cover-fallback,
+  .cc-stat-name,
+  .cc-footer,
+  .pnl-section,
+  .pnl-empty,
+  button.pnl-link {
+    opacity: 0.7;
+  }
+
+  // on an accent platter / highlight the sub line reads at the highlight's ink, a step back
+  .cc-half.on .cc-sub,
+  button.cc-tile .cc-sub {
+    opacity: 0.8;
+  }
+
+  label.cc-avatar {
+    color: $on-primary;
+  }
+
+  button.cc-media-play,
+  button.cc-media-play label {
+    color: $on-fg;
+  }
+}

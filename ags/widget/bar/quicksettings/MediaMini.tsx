@@ -41,7 +41,7 @@ function Mini({ player }: { player: AstalMpris.Player }) {
       <button class="cc-media-btn" valign={Gtk.Align.CENTER} onClicked={() => player.previous()}>
         <Icon name="skip_previous" fill />
       </button>
-      <button class="cc-media-play" valign={Gtk.Align.CENTER} onClicked={() => player.play_pause()}>
+      <button class="cc-media-play glass-solid" valign={Gtk.Align.CENTER} onClicked={() => player.play_pause()}>
         <Icon name={playing.as((p) => (p ? "pause" : "play_arrow"))} fill />
       </button>
       <button class="cc-media-btn" valign={Gtk.Align.CENTER} onClicked={() => player.next()}>

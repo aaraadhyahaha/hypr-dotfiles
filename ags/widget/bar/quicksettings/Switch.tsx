@@ -5,7 +5,7 @@ import { Accessor } from "ags"
 export default function Switch({ on, onToggle }: { on: Accessor<boolean>; onToggle: () => void }) {
   return (
     <button
-      class={on.as((o) => (o ? "switch on" : "switch"))}
+      class={on.as((o) => (o ? "switch glass-solid on" : "switch glass-solid"))}
       valign={Gtk.Align.CENTER}
       onClicked={onToggle}
     >
