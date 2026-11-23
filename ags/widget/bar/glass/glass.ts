@@ -2,9 +2,9 @@ import GLib from "gi://GLib"
 import Graphene from "gi://Graphene"
 import { Gdk, Gtk } from "ags/gtk4"
 import { EASE, MOTION } from "../../common/motion"
-import { GLASS, SPLITS_FROM } from "./config"
+import { GLASS, PRESETS, SPLITS_FROM, type PresetName } from "./config"
 import { watchBackdrop } from "./backdrop"
-import { adaptiveTint, atRest, luminance, sameRect, stepSpring, type Rect, type Spring } from "./glassModel"
+import { atRest, busyFrost, lightGlass, luminance, sameRect, stepSpring, type Rect, type Spring } from "./glassModel"
 
 // Liquid Glass for the bar (bar.glass). One Glass.Area spans the whole bar and draws every
 // pill as a smooth union of rounded-rect SDFs; the bar's content sits on top in an overlay
@@ -24,10 +24,14 @@ type GlassArea = Gtk.Widget & {
   load_backdrop(path: string): boolean
   clear_backdrop(): void
   measure_luminance(x: number, y: number, w: number, h: number): number
+  measure_quantile(x: number, y: number, w: number, h: number, q: number): number
+  measure_detail(x: number, y: number, w: number, h: number): number
+  set_frost(i: number, frost: number): void
   set_origin(x: number, y: number): void
   set_shape_count(n: number): void
   set_shape(i: number, x: number, y: number, w: number, h: number, radius: number, press: number, lens: number, tint: number, dim: number): void
   set_param(name: string, value: number): boolean
+  set_glow(i: number, glow: number, x: number, y: number): void
   set_tint_color(r: number, g: number, b: number): void
 }
 type GlassLib = { Area: new (props: Partial<Gtk.Widget.ConstructorProps> & { debug?: boolean }) => GlassArea }
@@ -56,6 +60,9 @@ type Pill = {
   pressed: number // frame time (ms) the press started, 0 = up
   tint: number
   dim: number
+  frost: number // backdrop blur under this pill, logical px (busy backdrops)
+  ink: "light" | "dark" // content colour over this pill (light glass flips the content, not the glass)
+  at: { x: number; y: number } | null // press point, area coords (the press light spreads from it)
   merging?: boolean // hidden, flowing back into its source pill
 }
 
@@ -78,8 +85,8 @@ export class BarGlass {
   pills: Pill[] = []
   private tick = 0
   private lastFrame = 0
-  private textY = 1
-  private tintY = 0
+  private tintY = 1
+  private preset: PresetName = GLASS.preset
   private overrides: Overrides = {}
   private variant = GLASS.variant
   private hidden = false
@@ -130,23 +137,21 @@ export class BarGlass {
   private newPill(name: string, widget: Gtk.Widget | null): Pill {
     return {
       name, widget, shown: false, target: null, rect: null,
-      lens: { from: 0, to: 0, t0: 0, value: 0 }, press: spring(0), pressed: 0, tint: 0, dim: 0,
+      lens: { from: 0, to: 0, t0: 0, value: 0 }, press: spring(0), pressed: 0, tint: 0, dim: 0, frost: 0, ink: "light", at: null,
     }
   }
 
   private applyParams() {
     const a = this.area
     if (!a) return
-    for (const [k, v] of Object.entries({ ...GLASS.shader, ...this.overrides }))
+    for (const [k, v] of Object.entries({ ...GLASS.shader, ...PRESETS[this.preset].shader, ...this.overrides }))
       if (k !== "tint" && !a.set_param(k, v as number)) console.warn(`glass: unknown param ${k}`)
   }
 
   private readColors() {
     const a = this.area
     if (!a) return
-    const text = (this.pills.find((p) => p.widget)?.widget ?? this.win).get_color()
     const tint = a.get_color()
-    this.textY = luminance({ r: text.red, g: text.green, b: text.blue })
     this.tintY = luminance({ r: tint.red, g: tint.green, b: tint.blue })
     a.set_tint_color(tint.red, tint.green, tint.blue)
   }
@@ -170,12 +175,27 @@ export class BarGlass {
   private measure(p: Pill) {
     const a = this.area
     if (!a || !p.target) return
-    const spec = { contrast: GLASS.tint.contrast, ...GLASS.tint[this.variant] }
+    const tint = this.variant === "clear" ? GLASS.tint.clear : (PRESETS[this.preset].tint ?? GLASS.tint.regular)
+    const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, ...tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY }
     const r = p.target
     const back = a.measure_luminance(r.x, r.y, r.w, r.h)
-    const t = back < 0 ? { tint: spec.base, dim: 0 } : adaptiveTint(back, this.textY, this.tintY, spec, this.variant === "clear")
+    // a busy backdrop (stripes, surf) is judged by its darkest and brightest tenth, not the mean
+    // frost evens a busy backdrop out, pulling its worst parts toward the mean
+    // in slices: a pill half over a checker is as hard to read there as one fully over it
+    const n = Math.max(1, Math.round(r.w / 60))
+    let detail = -1
+    for (let i = 0; i < n; i++) detail = Math.max(detail, a.measure_detail(r.x + (r.w * i) / n, r.y, r.w / n, r.h))
+    const busy = busyFrost(detail, GLASS.busy)
+    const even = (y: number) => y + (back - y) * busy.evens
+    const dark = even(a.measure_quantile(r.x, r.y, r.w, r.h, 0.1))
+    const bright = even(a.measure_quantile(r.x, r.y, r.w, r.h, 0.9))
+    const t = back < 0 ? { ink: "light" as const, tint: spec.base, dim: 0 } : lightGlass(back, spec, dark, bright)
+    p.frost = this.overrides.frost !== undefined ? 0 : busy.frost
     p.tint = this.overrides.tint ?? t.tint
     p.dim = this.overrides.tint !== undefined ? 0 : t.dim
+    p.ink = t.ink
+    p.widget?.remove_css_class(t.ink === "dark" ? "ink-light" : "ink-dark")
+    p.widget?.add_css_class(`ink-${t.ink}`)
   }
 
   // ---- layout: runs after GTK allocated, only on frames where GTK relayouts anyway ----
@@ -259,7 +279,10 @@ export class BarGlass {
           const [ok, b] = p.widget.compute_bounds(this.win)
           return ok && x >= b.get_x() && x < b.get_x() + b.get_width() && y >= b.get_y() && y < b.get_y() + b.get_height()
         })
-        if (hit) this.pressDown(hit)
+        if (hit) {
+          const [, q] = this.win.compute_point(this.area!, new Graphene.Point({ x, y }))
+          this.pressDown(hit, { x: q.x, y: q.y })
+        }
       } else if (
         t === Gdk.EventType.BUTTON_RELEASE || t === Gdk.EventType.TOUCH_END ||
         t === Gdk.EventType.TOUCH_CANCEL || t === Gdk.EventType.LEAVE_NOTIFY
@@ -271,7 +294,9 @@ export class BarGlass {
     this.win.add_controller(legacy)
   }
 
-  private pressDown(p: Pill) {
+  private pressDown(p: Pill, at?: { x: number; y: number }) {
+    const r = p.target
+    p.at = at ?? (r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null)
     p.pressed = GLib.get_monotonic_time() / 1000
     this.animate("press")
   }
@@ -363,6 +388,8 @@ export class BarGlass {
     live.forEach((p, i) => {
       const r = rectOf(p)!
       a.set_shape(i, r.x, r.y, r.w, r.h, GLASS.radius, p.press.x, p.lens.value, p.tint, p.dim)
+      a.set_frost(i, p.frost)
+      a.set_glow(i, p.at ? Math.max(0, p.press.x) : 0, p.at?.x ?? 0, p.at?.y ?? 0)
     })
     a.set_shape_count(live.length)
   }
@@ -376,7 +403,7 @@ export class BarGlass {
     switch (cmd) {
       case "identity":
         // no optics at all: a capture must equal the bare wallpaper
-        this.overrides = { thickness: 0, specular: 0, shadow: 0, "edge-shade": 0, chroma: 0, squish: 0, tint: 0 }
+        this.overrides = { thickness: 0, specular: 0, shadow: 0, "edge-shade": 0, chroma: 0, squish: 0, frost: 0, glow: 0, tint: 0 }
         break
       case "reset":
         this.overrides = {}
@@ -385,6 +412,12 @@ export class BarGlass {
         const [k, v] = rest
         if (k === "tint") this.overrides.tint = +v
         else (this.overrides as Record<string, number>)[k] = +v
+        break
+      }
+      case "preset": {
+        if (!(rest[0] in PRESETS)) return `presets: ${Object.keys(PRESETS).join(" | ")}`
+        this.preset = rest[0] as PresetName
+        this.overrides = {}
         break
       }
       case "variant":
@@ -420,6 +453,7 @@ export class BarGlass {
         g.target = { x: s.x + s.w + 10, y: s.y, w: Math.min(s.w, 90), h: s.h }
         g.tint = src.tint
         g.dim = src.dim
+        g.frost = src.frost
         this.ramp(g, 1)
         this.pills.push(g)
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, MOTION.enter * 4, () => {
@@ -445,6 +479,7 @@ export class BarGlass {
           g.lens = { from: 1, to: 1, t0: 0, value: 1 }
           g.tint = src.tint
           g.dim = src.dim
+          g.frost = src.frost
           this.pills.push(g)
         }
         break
@@ -459,12 +494,14 @@ export class BarGlass {
           backdrop: a.hasBackdrop,
           ticking: this.tick !== 0,
           scale: a.surfaceScale,
-          pills: this.pills.map((p) => ({ name: p.name, rect: rectOf(p), tint: +p.tint.toFixed(3), dim: +p.dim.toFixed(3), lens: p.lens.value })),
+          preset: this.preset,
+          overrides: this.overrides,
+          pills: this.pills.map((p) => ({ name: p.name, rect: rectOf(p), tint: +p.tint.toFixed(3), dim: +p.dim.toFixed(3), frost: +p.frost.toFixed(2), ink: p.ink, lens: p.lens.value })),
           lastAnimation: { intervals: f.map((x) => Math.round(x * 10) / 10), frames: f.length, meanMs: +mean.toFixed(2), maxMs: +Math.max(0, ...f).toFixed(2), fps: mean ? +(1000 / mean).toFixed(1) : 0 },
         })
       }
       default:
-        return "glass: identity | reset | param <name> <v> | variant regular|clear | hide | show | content on|off | reload | press [pill] | split [pill] | stats"
+        return "glass: identity | reset | preset <name> | param <name> <v> | variant regular|clear | hide | show | content on|off | reload | press [pill] | split [pill] | stats"
     }
     this.applyParams()
     for (const p of this.pills) this.measure(p)

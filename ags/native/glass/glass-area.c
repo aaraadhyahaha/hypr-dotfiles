@@ -57,9 +57,13 @@ static const char *PARAM_NAMES[] = {
     "squish",       /* 13 max press stretch, fraction of size */
     "secondary",    /* 14 opposite-edge highlight, fraction of specular */
     "pattern",      /* 15 debug: 1 = physical-pixel test pattern (smoke test) */
+    "profile",      /* 16 bezel height profile: 0 = squircle (1-(1-t)^4)^(1/4), n > 0 = 1-(1-t)^n */
+    "frost",        /* 17 light backdrop blur radius, logical px (0 = sharp) */
+    "glow",         /* 18 press light: brightness added at the press point 0..1 */
+    "glow-radius",  /* 19 press light: spread at full press, logical px */
 };
 #define N_PARAMS G_N_ELEMENTS(PARAM_NAMES)
-G_STATIC_ASSERT(N_PARAMS == 16);
+G_STATIC_ASSERT(N_PARAMS == 20);
 
 struct _GlassArea {
   GtkWidget parent_instance;
@@ -70,7 +74,7 @@ struct _GlassArea {
   GLuint vao;
   GLuint fbo;
   struct {
-    GLint fb_size, scale, origin, wall, wall_size, n, rect, sa, sb, p, tint;
+    GLint fb_size, scale, origin, wall, wall_size, n, rect, sa, sb, sc, p, tint;
   } u;
 
   GlassTex pool[POOL_SIZE];
@@ -95,7 +99,8 @@ struct _GlassArea {
   int n_shapes;
   float rect[MAX_SHAPES][4]; /* x, y, w, h */
   float sa[MAX_SHAPES][4];   /* radius, press, lens, tint alpha */
-  float sb[MAX_SHAPES][4];   /* dim, -, -, - */
+  float sb[MAX_SHAPES][4];   /* dim, glow 0..1, glow x, glow y (logical) */
+  float sc[MAX_SHAPES][4];   /* frost (logical px), -, -, - */
   float params[N_PARAMS];
   float tint[3];
 
@@ -140,7 +145,8 @@ static const char *FRAG_SRC =
     "uniform vec4 u_rect[8];\n"
     "uniform vec4 u_sa[8];\n"
     "uniform vec4 u_sb[8];\n"
-    "uniform vec4 u_p[4];\n"
+    "uniform vec4 u_sc[8];\n"
+    "uniform vec4 u_p[5];\n"
     "uniform vec3 u_tint;\n"
     "out vec4 frag;\n"
     "#define BEZEL      (u_p[0].x * u_scale)\n"
@@ -159,6 +165,10 @@ static const char *FRAG_SRC =
     "#define SQUISH     u_p[3].y\n"
     "#define SECONDARY  u_p[3].z\n"
     "#define PATTERN    u_p[3].w\n"
+    "#define PROFILE    u_p[4].x\n"
+    "#define FROST      (u_p[4].y * u_scale)\n"
+    "#define GLOW       u_p[4].z\n"
+    "#define GLOW_R     (u_p[4].w * u_scale)\n"
     "\n"
     "float sd_shape(vec2 p, int i) {\n"
     "  vec4 r = u_rect[i] * u_scale;\n"
@@ -210,6 +220,61 @@ static const char *FRAG_SRC =
     "  return vec4(v, v, v, 1.0);\n"
     "}\n"
     "\n"
+    "/* inward-pointing backdrop displacement of a vertical view ray at p (physical px):\n"
+    " * the ray refracts at the bezel surface (Snell, IOR) and travels `thick` to the\n"
+    " * backdrop. Zero in the flat centre and outside the shape. */\n"
+    "vec2 disp_at(vec2 p, float thick) {\n"
+    "  float d = field_d(p);\n"
+    "  float u = max(-d, 0.0);\n"
+    "  float t = BEZEL > 0.0 ? clamp(u / BEZEL, 0.0, 1.0) : 1.0;\n"
+    "  if (t >= 1.0 || thick <= 0.0) return vec2(0.0);\n"
+    "  const float e = 0.5;\n"
+    "  vec2 g = vec2(field_d(p + vec2(e, 0.0)) - field_d(p - vec2(e, 0.0)),\n"
+    "                field_d(p + vec2(0.0, e)) - field_d(p - vec2(0.0, e)));\n"
+    "  vec2 o = length(g) > 1e-6 ? normalize(g) : vec2(0.0);\n"
+    "  float s = 1.0 - max(t, 1e-4);\n"
+    "  /* h'(t): the squircle's slope is unbounded at the outer edge (the rim folds);\n"
+    "   * 1-(1-t)^n starts at slope n and eases to 0, so the bend stays liquid */\n"
+    "  float hp = PROFILE > 0.0 ? PROFILE * pow(s, PROFILE - 1.0)\n"
+    "                           : s * s * s * pow(max(1.0 - s * s * s * s, 1e-6), -0.75);\n"
+    "  float slope = thick / BEZEL * hp;\n"
+    "  vec3 n = normalize(vec3(o * slope, 1.0));\n"
+    "  vec3 r = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / IOR);\n"
+    "  return r.xy / max(-r.z, 1e-3) * thick;\n"
+    "}\n"
+    "\n"
+    "/* backdrop at a displaced point, bilinear, with the chroma split and frost */\n"
+    "vec3 wall_disp(vec2 q, vec2 dv) {\n"
+    "  vec3 c;\n"
+    "  if (CHROMA > 0.0)\n"
+    "    c = vec3(wall_lerp(q + dv * (1.0 - CHROMA)).r, wall_lerp(q + dv).g,\n"
+    "             wall_lerp(q + dv * (1.0 + CHROMA)).b);\n"
+    "  else\n"
+    "    c = wall_lerp(q + dv);\n"
+    "  return c;\n"
+    "}\n"
+    "vec3 frosted(vec2 q, float r) {\n"
+    "  /* a disk blur: 16 bilinear taps on a golden-angle spiral, area-uniform, so a wide\n"
+    "   * radius washes detail out evenly instead of ghosting it on a ring */\n"
+    "  vec3 c = vec3(0.0);\n"
+    "  for (int i = 0; i < 16; i++) {\n"
+    "    float a = float(i) * 2.39996;\n"
+    "    float rr = r * sqrt((float(i) + 0.5) / 16.0);\n"
+    "    c += wall_lerp(q + rr * vec2(cos(a), sin(a)));\n"
+    "  }\n"
+    "  return c / 16.0;\n"
+    "}\n"
+    "/* per-shape frost (busy backdrops) of the shape nearest p, never below the preset's */\n"
+    "float frost_at(vec2 p) {\n"
+    "  float best = 1e6, f = 0.0;\n"
+    "  for (int i = 0; i < 8; i++) {\n"
+    "    if (i >= u_n) break;\n"
+    "    float di = sd_shape(p, i);\n"
+    "    if (di < best) { best = di; f = u_sc[i].x; }\n"
+    "  }\n"
+    "  return max(FROST, f * u_scale);\n"
+    "}\n"
+    "\n"
     "void main() {\n"
     "  if (PATTERN > 0.5) { frag = pattern(); return; }\n"
     "  vec2 p = gl_FragCoord.xy;\n"
@@ -231,24 +296,25 @@ static const char *FRAG_SRC =
     "\n"
     "  bool has_wall = u_wall_size.x > 0.0;\n"
     "  vec3 base = has_wall ? wall_at(p) : vec3(0.0);\n"
-    "  vec3 col;\n"
+    "  vec3 col = base;\n"
     "  float thick = THICK * lens;\n"
+    "  float frost = frost_at(p) * lens;\n"
     "  if (has_wall && thick > 0.0 && t < 1.0) {\n"
-    "    /* slope of the bezel surface: dz/du = thick / bezel * h'(t) */\n"
-    "    float tt = max(t, 1e-4);\n"
-    "    float s = 1.0 - tt;\n"
-    "    float hp = s * s * s * pow(max(1.0 - s * s * s * s, 1e-6), -0.75);\n"
-    "    float slope = thick / BEZEL * hp;\n"
-    "    vec3 n = normalize(vec3(o * slope, 1.0));\n"
-    "    vec3 r = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / IOR);\n"
-    "    vec2 disp = r.xy / max(-r.z, 1e-3) * thick; /* points inward */\n"
-    "    if (CHROMA > 0.0)\n"
-    "      col = vec3(wall_lerp(p + disp * (1.0 - CHROMA)).r, wall_lerp(p + disp).g,\n"
-    "                 wall_lerp(p + disp * (1.0 + CHROMA)).b);\n"
-    "    else\n"
-    "      col = wall_lerp(p + disp);\n"
-    "  } else {\n"
-    "    col = base;\n"
+    "    vec2 dv = disp_at(p, thick);\n"
+    "    /* where the displacement changes fast the rim compresses the backdrop and one\n"
+    "     * bilinear tap aliases (jagged diagonals): average 4 rotated-grid subsamples,\n"
+    "     * each refracted on its own. Blend in only by how much the map varies, so a\n"
+    "     * near-identity mapping stays a single exact-centred tap. */\n"
+    "    vec2 o1 = vec2(0.125, 0.375), o2 = vec2(-0.375, 0.125);\n"
+    "    vec2 q0 = p + o1, q1 = p - o1, q2 = p + o2, q3 = p - o2;\n"
+    "    vec2 d0 = disp_at(q0, thick), d1 = disp_at(q1, thick), d2 = disp_at(q2, thick), d3 = disp_at(q3, thick);\n"
+    "    float spread = max(max(length(d0 - d1), length(d2 - d3)), max(length(d0 - dv), length(d2 - dv)));\n"
+    "    vec3 one = wall_disp(p, dv);\n"
+    "    vec3 ss = 0.25 * (wall_disp(q0, d0) + wall_disp(q1, d1) + wall_disp(q2, d2) + wall_disp(q3, d3));\n"
+    "    col = mix(one, ss, smoothstep(0.05, 0.4, spread));\n"
+    "    if (frost > 0.0) col = frosted(p + dv, frost);\n"
+    "  } else if (has_wall && frost > 0.0) {\n"
+    "    col = frosted(p, frost);\n"
     "  }\n"
     "\n"
     "  /* adaptive tint (alpha chosen per shape from the backdrop luminance) */\n"
@@ -257,19 +323,37 @@ static const char *FRAG_SRC =
     "  } else {\n"
     "    col = u_tint; /* no backdrop yet: plain material */\n"
     "  }\n"
-    "  col *= 1.0 - dim * lens; /* clear variant's dimming layer */\n"
+    "  col *= 1.0 - dim * lens; /* dimming layer, only under light content over bright backdrops */\n"
+    "\n"
+    "  /* press light: a soft brightening that spreads from the press point */\n"
+    "  if (GLOW > 0.0) {\n"
+    "    float gl = 0.0;\n"
+    "    for (int i = 0; i < 8; i++) {\n"
+    "      if (i >= u_n) break;\n"
+    "      float gi = u_sb[i].y;\n"
+    "      if (gi <= 0.0) continue;\n"
+    "      float rr = max(GLOW_R * (0.35 + 0.65 * gi), 1.0);\n"
+    "      vec2 dp = p - u_sb[i].zw * u_scale;\n"
+    "      float inside = clamp(0.5 - sd_shape(p, i), 0.0, 1.0);\n"
+    "      gl = max(gl, gi * inside * exp(-dot(dp, dp) / (2.0 * rr * rr)));\n"
+    "    }\n"
+    "    col = 1.0 - (1.0 - col) * (1.0 - GLOW * gl * lens); /* screen */\n"
+    "  }\n"
     "\n"
     "  /* inner edge shading */\n"
     "  float bez = BEZEL > 0.0 ? 1.0 - smoothstep(0.0, BEZEL, u) : 0.0;\n"
     "  col *= 1.0 - EDGE_SHADE * lens * bez * bez;\n"
     "\n"
-    "  /* thin directional specular rim */\n"
+    "  /* specular: a thin crisp line along the perimeter. A lobe toward the light, a\n"
+    "   * fainter counter-lobe on the far edge, and a faint floor so the whole outline\n"
+    "   * reads; the lobes fade smoothly into the floor between them. */\n"
     "  vec2 L = vec2(cos(LIGHT), -sin(LIGHT));\n"
     "  float facing = dot(o, L);\n"
-    "  float rim = RIM > 0.0 ? 1.0 - smoothstep(0.0, RIM, u) : 0.0;\n"
-    "  float spec = SPECULAR * lens * rim *\n"
-    "      (pow(max(facing, 0.0), 1.5) + SECONDARY * pow(max(-facing, 0.0), 1.5));\n"
-    "  col = min(col + spec, vec3(1.0));\n"
+    "  float rim = 0.0;\n"
+    "  if (RIM > 0.0) { float x = clamp(1.0 - u / RIM, 0.0, 1.0); rim = x * x * (3.0 - 2.0 * x); }\n"
+    "  float lobe = pow(max(facing, 0.0), 2.0) + SECONDARY * pow(max(-facing, 0.0), 2.0);\n"
+    "  float spec = SPECULAR * lens * rim * (0.15 + 0.85 * lobe);\n"
+    "  col = col + (1.0 - col) * min(spec, 1.0); /* screen: bright, never clips to a flat band */\n"
     "\n"
     "  /* soft outer shadow, below the glass */\n"
     "  vec3 outside = base;\n"
@@ -467,6 +551,7 @@ static GdkTexture *render_frame(GlassArea *self, int fb_w, int fb_h, double scal
   glUniform4fv(self->u.rect, MAX_SHAPES, &self->rect[0][0]);
   glUniform4fv(self->u.sa, MAX_SHAPES, &self->sa[0][0]);
   glUniform4fv(self->u.sb, MAX_SHAPES, &self->sb[0][0]);
+  glUniform4fv(self->u.sc, MAX_SHAPES, &self->sc[0][0]);
   glUniform4fv(self->u.p, N_PARAMS / 4, self->params);
   glUniform3fv(self->u.tint, 1, self->tint);
   glActiveTexture(GL_TEXTURE0);
@@ -565,6 +650,7 @@ static void glass_area_realize(GtkWidget *widget) {
   self->u.rect = glGetUniformLocation(p, "u_rect");
   self->u.sa = glGetUniformLocation(p, "u_sa");
   self->u.sb = glGetUniformLocation(p, "u_sb");
+  self->u.sc = glGetUniformLocation(p, "u_sc");
   self->u.p = glGetUniformLocation(p, "u_p");
   self->u.tint = glGetUniformLocation(p, "u_tint");
   glGenVertexArrays(1, &self->vao);
@@ -777,6 +863,86 @@ static float srgb_to_linear(float c) {
 }
 
 /**
+ * glass_area_measure_detail:
+ * @self: a #GlassArea
+ * @x: logical x, relative to the area
+ * @y: logical y
+ * @width: logical width
+ * @height: logical height
+ *
+ * How busy the backdrop is over a logical rect: the mean absolute difference
+ * between neighbouring pixels' sRGB luma (0 = flat or a smooth gradient,
+ * ~0.5 = 1px black/white stripes).
+ *
+ * Returns: the detail level, or -1 without a backdrop
+ */
+double glass_area_measure_detail(GlassArea *self, double x, double y, double width, double height) {
+  if (!self->wall_map) return -1;
+  double s = self->surface ? gdk_surface_get_scale(self->surface) : 1.0;
+  int x0 = CLAMP((int)floor((self->origin[0] + x) * s), 0, self->wall_w);
+  int y0 = CLAMP((int)floor((self->origin[1] + y) * s), 0, self->wall_h);
+  int x1 = CLAMP((int)ceil((self->origin[0] + x + width) * s), 0, self->wall_w);
+  int y1 = CLAMP((int)ceil((self->origin[1] + y + height) * s), 0, self->wall_h);
+  if (x1 - x0 < 2 || y1 - y0 < 2) return -1;
+  const guint8 *px = (const guint8 *)g_mapped_file_get_contents(self->wall_map) + GLW_HEADER;
+#define LUMA(p) ((0.2126 * (p)[0] + 0.7152 * (p)[1] + 0.0722 * (p)[2]) / 255.0)
+  double sum = 0;
+  for (int yy = y0; yy < y1 - 1; yy++) {
+    const guint8 *row = px + ((gsize)yy * self->wall_w + x0) * 4;
+    const guint8 *below = row + (gsize)self->wall_w * 4;
+    for (int xx = x0; xx < x1 - 1; xx++, row += 4, below += 4) {
+      double l = LUMA(row);
+      sum += fabs(LUMA(row + 4) - l) + fabs(LUMA(below) - l);
+    }
+  }
+#undef LUMA
+  return sum / (2.0 * (x1 - x0 - 1) * (y1 - y0 - 1));
+}
+
+/**
+ * glass_area_measure_quantile:
+ * @self: a #GlassArea
+ * @x: logical x, relative to the area
+ * @y: logical y
+ * @width: logical width
+ * @height: logical height
+ * @q: quantile 0..1 (0.1 = the luminance the darkest 10% of pixels stay under)
+ *
+ * Linear luminance of the backdrop at quantile @q over a logical rect: what
+ * content over a busy backdrop has to stand out against, where the mean hides
+ * the dark and bright parts.
+ *
+ * Returns: the luminance (0..1), or -1 without a backdrop
+ */
+double glass_area_measure_quantile(GlassArea *self, double x, double y, double width, double height, double q) {
+  if (!self->wall_map) return -1;
+  double s = self->surface ? gdk_surface_get_scale(self->surface) : 1.0;
+  int x0 = CLAMP((int)floor((self->origin[0] + x) * s), 0, self->wall_w);
+  int y0 = CLAMP((int)floor((self->origin[1] + y) * s), 0, self->wall_h);
+  int x1 = CLAMP((int)ceil((self->origin[0] + x + width) * s), 0, self->wall_w);
+  int y1 = CLAMP((int)ceil((self->origin[1] + y + height) * s), 0, self->wall_h);
+  if (x1 <= x0 || y1 <= y0) return -1;
+  enum { BINS = 1024 };
+  guint hist[BINS] = {0};
+  const guint8 *px = (const guint8 *)g_mapped_file_get_contents(self->wall_map) + GLW_HEADER;
+  for (int yy = y0; yy < y1; yy++) {
+    const guint8 *row = px + ((gsize)yy * self->wall_w + x0) * 4;
+    for (int xx = x0; xx < x1; xx++, row += 4) {
+      double l = 0.2126 * srgb_to_linear(row[0] / 255.f) + 0.7152 * srgb_to_linear(row[1] / 255.f) +
+                 0.0722 * srgb_to_linear(row[2] / 255.f);
+      hist[CLAMP((int)(l * (BINS - 1) + 0.5), 0, BINS - 1)]++;
+    }
+  }
+  guint64 want = (guint64)(CLAMP(q, 0.0, 1.0) * (double)(x1 - x0) * (y1 - y0));
+  guint64 acc = 0;
+  for (int i = 0; i < BINS; i++) {
+    acc += hist[i];
+    if (acc > want || i == BINS - 1) return (double)i / (BINS - 1);
+  }
+  return 1;
+}
+
+/**
  * glass_area_measure_luminance:
  * @self: a #GlassArea
  * @x: logical x, relative to the area
@@ -857,7 +1023,7 @@ void glass_area_set_shape(GlassArea *self, int index, double x, double y, double
   if (index < 0 || index >= MAX_SHAPES) return;
   float r[4] = {(float)x, (float)y, (float)width, (float)height};
   float a[4] = {(float)radius, (float)press, (float)lens, (float)tint};
-  float b[4] = {(float)dim, 0, 0, 0};
+  float b[4] = {(float)dim, self->sb[index][1], self->sb[index][2], self->sb[index][3]};
   gboolean changed = set_floats(self->rect[index], r, 4);
   changed |= set_floats(self->sa[index], a, 4);
   changed |= set_floats(self->sb[index], b, 4);
@@ -865,11 +1031,37 @@ void glass_area_set_shape(GlassArea *self, int index, double x, double y, double
 }
 
 /**
+ * glass_area_set_glow:
+ * @self: a #GlassArea
+ * @index: shape index (0..7)
+ * @glow: press light 0..1 (0 = none)
+ * @x: logical x of the press point, relative to the area
+ * @y: logical y
+ */
+void glass_area_set_glow(GlassArea *self, int index, double glow, double x, double y) {
+  if (index < 0 || index >= MAX_SHAPES) return;
+  float b[3] = {(float)glow, (float)x, (float)y};
+  if (set_floats(&self->sb[index][1], b, 3) && index < self->n_shapes) invalidate(self);
+}
+
+/**
+ * glass_area_set_frost:
+ * @self: a #GlassArea
+ * @index: shape index (0..7)
+ * @frost: backdrop blur radius for this shape, logical px (the preset's frost is the floor)
+ */
+void glass_area_set_frost(GlassArea *self, int index, double frost) {
+  if (index < 0 || index >= MAX_SHAPES) return;
+  float v = (float)frost;
+  if (set_floats(&self->sc[index][0], &v, 1) && index < self->n_shapes) invalidate(self);
+}
+
+/**
  * glass_area_set_param:
  * @self: a #GlassArea
  * @name: tunable name (bezel, thickness, ior, specular, light-angle, rim-width,
  *   merge, shadow, shadow-radius, shadow-y, edge-shade, chroma, squircle,
- *   squish, secondary, pattern)
+ *   squish, secondary, pattern, profile, frost, glow, glow-radius)
  * @value: its value
  *
  * Returns: %FALSE if @name is unknown

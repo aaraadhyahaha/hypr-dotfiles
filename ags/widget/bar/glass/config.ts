@@ -8,17 +8,21 @@ export const GLASS = {
   // On: the Liquid Glass pills. See native/glass/HANDOFF.md › Re-enabling.
   enabled: false,
 
-  // "regular": more tint, for legibility. "clear": minimal tint plus a dimming layer
-  // that only grows over bright backdrops.
+  // the look: one of PRESETS (below). `ags request glass preset <name>` switches live.
+  preset: "balanced" as const, // a PresetName
+
+  // "regular": the preset's tint. "clear": minimal tint, more dimming behind light content.
   variant: "regular" as "regular" | "clear",
 
   // Glass.Area.texture is only readable with this on (tests/live/smoke_both.js)
   debug: false,
 
+  // defaults under every preset
   shader: {
     bezel: 14, // width of the curved rim
     thickness: 9, // 0 = flat glass, no refraction
     ior: 1.5,
+    profile: 3, // bezel height 1-(1-t)^n: finite slope at the edge, so the bend never folds; 0 = squircle
     specular: 0.5, // rim highlight intensity
     "light-angle": 120, // degrees, 90 = light from straight above, 180 = from the left
     "rim-width": 1.6, // how thin the highlight is
@@ -29,18 +33,29 @@ export const GLASS = {
     "shadow-y": 1,
     "edge-shade": 0.1, // inner darkening across the bezel
     chroma: 0.03, // chromatic aberration, R/B displacement spread; >0.06 starts to read as a rainbow
-    squircle: 4, // corner exponent: 2 = circular, 4 = squircle
+    squircle: 2, // corner exponent: 2 = circular (true capsules), 4 = squircle
     squish: 0.05, // press stretch: width +5%, height -5% at full press
+    frost: 0, // light backdrop blur radius (0 = sharp lens)
+    glow: 0.18, // press light at the press point
+    "glow-radius": 28, // how far the press light spreads at full press
   },
 
-  // Adaptive tint: the smallest tint (or, for "clear", dimming) that keeps the bar text at
-  // `contrast` against the backdrop under each pill, never below `base` or above `max`.
+  // Light glass, adaptive content (lightGlass in glassModel.ts): the glass is a light lift of
+  // `base`; the content flips to dark ink over bright backdrops. If the ink still falls short of
+  // `contrast` (or `worst` over a busy backdrop), dark ink gets up to `max` tint, light ink up to `maxDim` dimming.
   // Backdrop luminance is measured once per wallpaper/layout, never per frame.
   tint: {
     contrast: 4.5,
-    regular: { base: 0.32, max: 0.82 },
-    clear: { base: 0.06, max: 0.12, maxDim: 0.55 },
+    worst: 3, // against the backdrop's worst tenth: bold bar text over busy wallpapers
+    regular: { base: 0.08, max: 0.3, maxDim: 0.35 },
+    clear: { base: 0.03, max: 0.15, maxDim: 0.5 },
   },
+  // busy backdrops (stripes, surf, text: mean neighbour difference from `from` to `to`) get up to
+  // `frost` px of blur under each pill so its content stays readable; smooth ones stay sharp
+  busy: { from: 0.015, to: 0.06, frost: 3.5 },
+  // luminance of the two content colours ($glass-ink-light / $glass-ink-dark in _tokens.scss;
+  // the dark ink is 85% black, so a little backdrop shows through)
+  ink: { light: 1, dark: 0.01 },
 
   // pill geometry (keep in sync with .glass-pill in styles/_bar.scss)
   radius: 999, // clamped to half the pill height: a capsule
@@ -61,6 +76,46 @@ export const GLASS = {
     debounce: MOTION.fast, // one cache write fires several file events
   },
 }
+
+type Shader = Partial<Record<keyof typeof GLASS.shader, number>>
+export type Preset = { shader: Shader; tint?: { base: number; max: number; maxDim: number } }
+
+// Named looks. Each overrides GLASS.shader (and the regular tint) for this preset.
+export const PRESETS = {
+  // barely there: thin rim light, a narrow lens, almost no tint
+  clear: {
+    shader: {
+      bezel: 9, thickness: 7, specular: 0.55, "rim-width": 1.0, secondary: 0.3,
+      shadow: 0.08, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.03, chroma: 0.01,
+    },
+    tint: { base: 0.04, max: 0.2, maxDim: 0.3 },
+  },
+  // the default: a calm centre, a liquid bezel, a crisp lit rim
+  balanced: {
+    shader: {
+      bezel: 11, thickness: 10, specular: 0.7, "rim-width": 1.1, secondary: 0.35,
+      shadow: 0.12, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.05, chroma: 0.015,
+    },
+    tint: { base: 0.08, max: 0.3, maxDim: 0.35 },
+  },
+  // a whiter, slightly frosted body (1px blur) for busy wallpapers
+  "frosted-light": {
+    shader: {
+      bezel: 11, thickness: 9, specular: 0.6, "rim-width": 1.2, secondary: 0.35, frost: 1.2,
+      shadow: 0.12, "shadow-radius": 4, "shadow-y": 1.5, "edge-shade": 0.04, chroma: 0.01,
+    },
+    tint: { base: 0.16, max: 0.38, maxDim: 0.3 },
+  },
+  // the most visible: a wider, stronger lens and a brighter rim
+  "bold-rim": {
+    shader: {
+      bezel: 15, thickness: 14, specular: 1.0, "rim-width": 1.4, secondary: 0.45,
+      shadow: 0.16, "shadow-radius": 5, "shadow-y": 2, "edge-shade": 0.1, chroma: 0.025,
+    },
+    tint: { base: 0.1, max: 0.32, maxDim: 0.35 },
+  },
+} satisfies Record<string, Preset>
+export type PresetName = keyof typeof PRESETS
 
 // Which pill a newly shown pill splits off from (and merges back into when it hides).
 export const SPLITS_FROM: Record<string, string> = { media: "clock" }

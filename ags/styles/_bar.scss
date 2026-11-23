@@ -48,9 +48,9 @@ window.Bar:not(.liquid) .body {
   min-height: 50px;
 }
 
-// the shader's tint colour (Glass.Area reads its own CSS colour)
+// the shader's tint colour (Glass.Area reads its own CSS colour): light glass
 .glass-area {
-  color: $surface;
+  color: $glass-tint;
 }
 
 // desktop edit mode: the scrim sits over the glass (the glass is opaque near the pills) and
@@ -78,6 +78,89 @@ window.Bar.glass-nocontent .body {
   min-height: 40px;
   padding: 0 $spacing-2;
   border-radius: $radius-full;
+}
+
+// Content ink over the glass: the glass stays light and the content flips, dark over bright
+// backdrops and light over dark ones (GlassBar sets ink-light / ink-dark per pill from the
+// backdrop under it). Popovers are the menubuttons' CSS children, so they're reset to $text.
+@mixin glass-ink($ink) {
+  color: $ink;
+  transition: color $dur-enter $ease;
+
+  button,
+  menubutton>button {
+    color: $ink;
+    transition: color $dur-enter $ease, background-color $dur $ease;
+  }
+
+  .wintitle,
+  .date,
+  menubutton.sysmini>button {
+    color: rgba($ink, 0.72);
+  }
+
+  button.edge,
+  button.icon-btn,
+  menubutton>button,
+  .tray menubutton>button {
+    &:hover,
+    &:checked {
+      background-color: rgba($ink, $state-hover);
+    }
+
+    &:active {
+      background-color: rgba($ink, $state-pressed);
+    }
+  }
+
+  menubutton.datemenu>button,
+  menubutton.cc-btn>button {
+    background-color: rgba($ink, $state-hover);
+
+    &:hover,
+    &:checked {
+      background-color: rgba($ink, $state-pressed);
+    }
+
+    &:active {
+      background-color: rgba($ink, $state-selected);
+    }
+  }
+
+  menubutton.cc-btn.open>button {
+    background-color: rgba($ink, $state-pressed);
+  }
+
+  button.ws-btn {
+    .pip {
+      background-color: rgba($ink, 0.3);
+    }
+
+    &:hover .pip,
+    &.occupied .pip {
+      background-color: rgba($ink, 0.65);
+    }
+
+    &.active .pip {
+      background-color: $primary;
+    }
+
+    &.urgent .pip {
+      background-color: $error;
+    }
+  }
+
+  popover {
+    color: $text;
+  }
+}
+
+window.Bar.liquid .glass-pill.ink-light {
+  @include glass-ink($glass-ink-light);
+}
+
+window.Bar.liquid .glass-pill.ink-dark {
+  @include glass-ink($glass-ink-dark);
 }
 
 // regular material (no gi://Glass): tint + hairline rim + soft shadow, no refraction

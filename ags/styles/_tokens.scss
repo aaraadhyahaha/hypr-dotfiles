@@ -83,6 +83,12 @@ $panel-shadow: 0 16px 48px rgba($shadow, 0.28);
   $panel-shadow: 0 16px 48px rgba($shadow, 0.4);
 }
 
+// Liquid Glass bar (bar.glass): the glass is a light lift, and the content over each pill flips
+// between these two inks with the backdrop's brightness (lightGlass in glassModel.ts)
+$glass-tint: #fff;
+$glass-ink-light: #fff;
+$glass-ink-dark: rgba(#000, 0.85);
+
 // desktop edit mode: dims (and, through Hyprland's blur, softens) everything behind
 $edit-scrim: rgba($scrim, 0.35);
 

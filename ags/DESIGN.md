@@ -76,7 +76,7 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - Bar logical sizes stay multiples of 5 so they land on whole pixels at scale 1.2.
-- Every glass tunable lives in `widget/bar/glass/config.ts`; colours come from tokens (`.glass-area { color: $surface }` is the tint).
+- Every glass tunable lives in `widget/bar/glass/config.ts`; colours come from tokens (`.glass-area { color: $glass-tint }` is the tint: light glass, white). The content flips instead of the glass darkening: each pill gets `ink-light` or `ink-dark` (`$glass-ink-light` / `$glass-ink-dark`) from the backdrop under it.
 
 Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`.
 

@@ -19,10 +19,14 @@ const GError *glass_area_get_error(GlassArea *self);
 gboolean glass_area_load_backdrop(GlassArea *self, const char *path, GError **error);
 void glass_area_clear_backdrop(GlassArea *self);
 double glass_area_measure_luminance(GlassArea *self, double x, double y, double width, double height);
+double glass_area_measure_quantile(GlassArea *self, double x, double y, double width, double height, double q);
+double glass_area_measure_detail(GlassArea *self, double x, double y, double width, double height);
 void glass_area_set_origin(GlassArea *self, double x, double y);
 void glass_area_set_shape_count(GlassArea *self, int n);
 void glass_area_set_shape(GlassArea *self, int index, double x, double y, double width, double height,
                           double radius, double press, double lens, double tint, double dim);
+void glass_area_set_glow(GlassArea *self, int index, double glow, double x, double y);
+void glass_area_set_frost(GlassArea *self, int index, double frost);
 gboolean glass_area_set_param(GlassArea *self, const char *name, double value);
 void glass_area_set_tint_color(GlassArea *self, double r, double g, double b);
 

@@ -1,9 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  adaptiveTint,
   atRest,
+  busyFrost,
   contrast,
+  lightGlass,
   luminance,
   parseAwwwCache,
   parseAwwwQuery,
@@ -43,32 +44,52 @@ test("luminance and contrast follow WCAG", () => {
   assert.equal(Math.round(contrast(1, 0)), 21)
 })
 
-const REG = { contrast: 4.5, base: 0.32, max: 0.82 }
-const CLEAR = { contrast: 4.5, base: 0.06, max: 0.12, maxDim: 0.55 }
+const SPEC = { contrast: 4.5, worst: 3, base: 0.08, max: 0.3, maxDim: 0.4, inkLight: 1, inkDark: 0.003, tint: 1 }
 
-test("regular tint stays at base over a dark backdrop with light text", () => {
-  assert.deepEqual(adaptiveTint(0.02, 0.85, 0.01, REG, false), { tint: 0.32, dim: 0 })
+test("light glass over a dark backdrop: light ink, base tint, no dimming", () => {
+  assert.deepEqual(lightGlass(0.02, SPEC), { ink: "light", tint: 0.08, dim: 0 })
 })
 
-test("regular tint grows over a bright backdrop until the text passes", () => {
-  const { tint } = adaptiveTint(0.7, 0.85, 0.01, REG, false)
-  assert.ok(tint > 0.32 && tint <= 0.82)
-  const y = 0.7 * (1 - tint) + 0.01 * tint
-  assert.ok(contrast(0.85, y) >= 4.5 - 1e-3)
-  assert.ok(contrast(0.85, 0.7 * (1 - (tint - 0.01)) + 0.01 * (tint - 0.01)) < 4.5) // least such tint
+test("light glass over a bright backdrop flips the content to dark ink, glass stays light", () => {
+  assert.deepEqual(lightGlass(0.8, SPEC), { ink: "dark", tint: 0.08, dim: 0 })
 })
 
-test("regular tint caps at max when nothing passes", () => {
-  assert.equal(adaptiveTint(1, 0.85, 0.9, REG, false).tint, 0.82)
+test("mid backdrop: the chosen ink gets just enough help to pass", () => {
+  for (let back = 0.1; back <= 0.4; back += 0.01) {
+    const g = lightGlass(back, SPEC)
+    const y = (back * (1 - g.tint) + g.tint) * (1 - g.dim)
+    const ink = g.ink === "light" ? SPEC.inkLight : SPEC.inkDark
+    assert.ok(contrast(ink, y) >= 4.5 - 1e-3, `back ${back.toFixed(2)}: ${JSON.stringify(g)}`)
+    assert.ok(g.tint <= SPEC.max && g.dim <= SPEC.maxDim)
+  }
 })
 
-test("clear keeps the tint minimal and dims only over bright backdrops", () => {
-  assert.deepEqual(adaptiveTint(0.02, 0.85, 0.01, CLEAR, true), { tint: 0.06, dim: 0 })
-  const bright = adaptiveTint(0.6, 0.85, 0.01, CLEAR, true)
-  assert.equal(bright.tint, 0.06)
-  assert.ok(bright.dim > 0 && bright.dim <= 0.55)
-  // dark text: dimming can't help, so none
-  assert.equal(adaptiveTint(0.3, 0.02, 0.9, CLEAR, true).dim, 0)
+test("a busy backdrop is judged by its worst part, not its mean", () => {
+  // stripes: mean 0.5, but dark ink must still read over the black stripes
+  const busy = lightGlass(0.5, SPEC, 0, 1)
+  assert.equal(busy.ink, "dark")
+  assert.ok(contrast(SPEC.inkDark, busy.tint) >= 3 - 1e-3)
+  assert.ok(busy.tint > lightGlass(0.5, SPEC).tint)
+  // light ink over a dark backdrop with bright specks: dimmed for the specks
+  const specks = lightGlass(0.03, SPEC, 0.01, 0.6)
+  assert.equal(specks.ink, "light")
+  assert.ok(specks.dim > 0)
+})
+
+test("only a busy backdrop gets frost, smoothly", () => {
+  const B = { from: 0.015, to: 0.1, frost: 3.5 }
+  assert.deepEqual(busyFrost(0.004, B), { frost: 0, evens: 0 }) // silk
+  assert.deepEqual(busyFrost(-1, B), { frost: 0, evens: 0 }) // no backdrop
+  assert.equal(busyFrost(0.4, B).frost, 3.5) // stripes
+  const mid = busyFrost(0.05, B).frost
+  assert.ok(mid > 0 && mid < 3.5)
+  assert.ok(busyFrost(0.0151, B).frost < 0.01)
+})
+
+test("tint and dimming cap at their max", () => {
+  const strict = { ...SPEC, contrast: 21, worst: 21 }
+  assert.equal(lightGlass(0.5, strict).tint, 0.3)
+  assert.equal(lightGlass(0.1, strict).dim, 0.4)
 })
 
 test("a critically damped spring reaches its target without overshoot", () => {
