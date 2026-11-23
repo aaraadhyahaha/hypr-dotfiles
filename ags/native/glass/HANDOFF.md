@@ -5,9 +5,7 @@ Goal: a GPU Liquid Glass surface on the AGS bar that refracts the **wallpaper**.
 
 Approach chosen by the user, option (b): a small C helper `Glass` (GObject Introspection typelib) that AGS imports as `gi://Glass`. JS only sends uniforms per frame; the shader does all the work.
 
-**Phase: HIGHLIGHTS + BOLD-RIM TUNING, waiting on the user's review** (session of 2026-11-23). The user asked for: Bold rim preset, a saturation boost, less chroma, wider bezel on round shapes, near-invisible shadow, a steady 16.7 ms, and, most important, active/hover/open highlights moved into the shader as nested glass. All are implemented and verified (below). **Next:** the user reviews `~/.cache/ags-glass/glass-highlights.png` plus `glass-highlights.mp4`/`.gif` and gives feedback. Don't start new work before that.
-
-The committed default stays `GLASS.enabled = false`. The user keeps `true` as an **uncommitted local change** (leave it; when committing `config.ts`, flip it to false, commit, then flip it back).
+**Phase: DONE (2026-11-23).** The user reviewed the highlights sheet and recording and approved the glass as it is. `GLASS.enabled = true` is now the committed default (commit `2e5e050`, "Liquid Glass on by default"), with the preset `bold-rim`. The final check passed after that commit: identity gives `mismatched 0` on both comparisons, and `npm test` passes 234/234. Nothing is in progress. Everything below is reference for future tuning or bug fixes.
 
 ## This session (2026-11-23): what changed
 - **Preset:** default is now `bold-rim`, with chroma 0.025 → **0.004** (at 8× on the stripes the blue fringe is gone at 0.004 and still faint at 0.008). Shadow is **0.03** in every preset (near-invisible).
@@ -23,11 +21,10 @@ The committed default stays `GLASS.enabled = false`. The user keeps `true` as an
 - **Workspace switches to a browser workspace drop 1–3 frames** (droplet stalls then jumps). Cause measured: the AGS main loop is blocked 21–31 ms once per switch (`glass probe`). Our code is ≤3 ms a frame (`stats` › `cost`). While Hyprland animates the slide, a socket request takes 10–22 ms (4 ms idle), and AstalHyprland syncs synchronously on workspace/focus events. Switching between two empty workspaces drops 0. Not glass-specific (it also hitches the classic pip's CSS transition). The fix is outside this task: track focus/workspaces from Hyprland's event socket asynchronously instead of AstalHyprland's sync (Workspaces.tsx, WindowTitle.tsx, desktop/state.ts, Overview.tsx subscribe), or ask upstream. Also, `WindowTitle` rebuilds its subtree via `<With>` on each focus change.
 - Seen once, not chased: a faint vertical seam at the clock pill's inner bezel mid-press on the silk.
 
-## Remaining
-1. **The user reviews** the sheet and recording. Likely knobs: caffeine lens reads dustier than the classic tile (`highlight.on` 0.86, `hl-lift`); droplet size (`pipGrow` 2 → 30×12 vs the classic 26×8 pip); energy strength (`energy`, `energy-rim`); saturation 1.2–1.5. Iterate live: `ags request glass param <name> <v>`; `GLASS.highlight` alphas need a restart.
-2. After approval: write the final values, re-run identity and `frames.sh`, restore the wallpaper, update these notes, commit, and **ask** whether to make `enabled: true` the default.
-3. Hover/press on real pointer input is a manual check (no clicks from scripts): hover slides between buttons, press adds `highlight.press`.
-4. Optional: async Hyprland tracking (open bug 1); crossfade old → new backdrop; popups stay on the regular material.
+## Remaining (optional, nothing required)
+- The user approved the values as they are. If they want to tune further, these are the likely knobs: the caffeine lens reads dustier than the classic tile (`highlight.on` 0.86, `hl-lift`); droplet size (`pipGrow` 2 → 30×12 vs the classic 26×8 pip); energy strength (`energy`, `energy-rim`); saturation 1.2–1.5. Iterate live with `ags request glass param <name> <v>`. `GLASS.highlight` alphas need a restart.
+- Hover/press on real pointer input is a manual check (scripts don't click): hover slides between buttons, and press adds `highlight.press`.
+- Async Hyprland tracking (open bug 1); crossfade old → new backdrop; popups stay on the regular material.
 
 ## Tuning notes
 - **Latest sheets:** highlights: `~/.cache/ags-glass/glass-highlights.png` (rows = 5 states × silk/beach, columns = glass off | new glass, 2× crops), recording `glass-highlights.mp4` (+ `.gif`: two workspace switches, CC open/close, date menu open/close). Made with `tests/live/capture-highlights.sh OUTDIR TAG` per wallpaper/mode (glass off needs `enabled: false` + restart), labelled/appended with `magick`. Older presets sheet: `~/.cache/ags-glass/glass-presets.png` (7120×1130, made 2026-11-23). Rows are presets; columns are the real wallpaper (dark_silk_fold), the light photo `~/Pictures/Wallpapers/aerial_beach.jpg` and the stripes test wallpaper, each bar at native 1920×60. The last two columns are 4× rim crops: the stripes with busy-frost off (left cap of the start pill), and the beach clock pill. Recapture with `tests/live/capture-presets.sh OUTDIR`. That script sets wallpapers with `awww img --transition-type none`, so matugen doesn't re-theme or restart AGS. It only captures; the sheet was assembled with `magick` by hand (label column, +append per row, -append rows).
@@ -75,10 +72,10 @@ The committed default stays `GLASS.enabled = false`. The user keeps `true` as an
 - Highlight captures: `tests/live/capture-highlights.sh OUTDIR TAG` (restores caffeine).
 
 ## Cleanup / state
-- The wallpaper is restored (dark_silk_fold.jpg, via `awww img --transition-type none`, so no re-theme). AGS runs with the glass on (local uncommitted `enabled: true`), preset bold-rim. Caffeine is in the user's state (on: hypridle not running), as before the session. The user is back on workspace 1. `native/glass/reference/` (the user's two Apple screenshots) is untracked.
-- Installed outside the repo (left in place while parked; unused with the flag off): `~/.local/lib/libglass-1.so*`, `~/.local/lib/girepository-1.0/Glass-1.typelib`, `~/.local/bin/glass-wallprep`, the launcher `~/.local/bin/ags` (copy in `native/glass/ags-launcher.sh`) and the cache `~/.cache/ags-glass/`. Remove the first three and the cache to uninstall; keep the launcher (it also carries the blur and font env).
+- The wallpaper is restored (dark_silk_fold.jpg, via `awww img --transition-type none`, so no re-theme). AGS runs with the glass on (`enabled: true`, now committed as the default), preset bold-rim. Caffeine is in the user's state (on: hypridle not running), as before the session. The user is back on workspace 1. `native/glass/reference/` (the user's two Apple screenshots) is untracked.
+- Installed outside the repo (required now that glass is the default; without the typelib the bar falls back to the regular material): `~/.local/lib/libglass-1.so*`, `~/.local/lib/girepository-1.0/Glass-1.typelib`, `~/.local/bin/glass-wallprep`, the launcher `~/.local/bin/ags` (copy in `native/glass/ags-launcher.sh`) and the cache `~/.cache/ags-glass/`. Remove the first three and the cache to uninstall; keep the launcher (it also carries the blur and font env).
 - `native/glass/build/` and `wallprep/target/` are gitignored.
-- Everything else is committed.
+- Everything else is committed (`widget/bar/glass/config.ts` has no local change any more).
 
 ## Machine facts (checked 2026-11-22)
 - AGS 3.1 (`aylurs-gtk-shell-git 3.1.2`), GJS 1.90.1, GTK 4.24.1, gtk4-layer-shell 1.3.0, Hyprland 0.57.2, Mesa 26.3.1, libepoxy 1.5.10.
