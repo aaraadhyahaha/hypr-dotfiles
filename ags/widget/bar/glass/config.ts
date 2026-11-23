@@ -4,9 +4,9 @@ import { MOTION } from "../../common/motion"
 // Lengths are LOGICAL px; the shader converts with the surface scale (1.2 on eDP-1).
 // Names under `shader` are Glass.Area params (glass-area.c PARAM_NAMES) and are sent as-is.
 export const GLASS = {
+  // On (default): the Liquid Glass pills; needs the installed helper (native/glass/HANDOFF.md › How to verify).
   // Off: the classic bar (48px, one blurred body, no gi://Glass, no wallprep).
-  // On: the Liquid Glass pills. See native/glass/HANDOFF.md › Re-enabling.
-  enabled: false,
+  enabled: true,
 
   // the look: one of PRESETS (below). `ags request glass preset <name>` switches live.
   preset: "bold-rim" as const, // a PresetName
