@@ -17,6 +17,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 |---|---|---|
 | `core.app` | Startup, IPC requests, window list | `app.ts` |
 | `core.motion` | `<Motion>`, `ENTER`/`LEAVE` presets, easing; motion token source | `widget/common/motion.ts`, `motionTokens.ts` |
+| `core.glass-surface` | Liquid Glass wrapper for any panel/popover (regular/full) | `widget/common/GlassSurface.tsx` |
 | `core.icons` | Material Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
 | `core.filedrag` | Drag a file row into any window | `widget/common/fileDrag.ts` |
 | `core.styles` | Tokens, mixins, globals, matugen colors | `styles/_tokens.scss`, `_mixins.scss`, `_tracking.scss` |
@@ -65,7 +66,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `core.app` — startup & IPC
 - **Code:** `app.ts` (70 lines). `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Files, Screenshot, ShotPreview, Clipboard, Overview).
-- **IPC commands:** `toggle-launcher`, `osd-brightness`, `toggle-wallpapers`, `toggle-files`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-clipboard`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-widgets`, `glass …` (`bar.glass`), `bar-debug hover <class> on|off | caffeine on|off` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
+- **IPC commands:** `toggle-launcher`, `osd-brightness`, `toggle-wallpapers`, `toggle-files`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-clipboard`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-widgets`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland 0.56 Lua):**
@@ -85,6 +86,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `core.icons`
 - **Code:** `widget/common/Icon.tsx` (ligature label, `fill` variant) · `widget/common/icons.ts` (`wifiIcon`, `btIcon`, `volumeIcon`, `batteryIcon`).
 - **Used by:** bar pill (`cc.pill`), battery, OSD, CC panels.
+
+### `core.glass-surface`: Liquid Glass beyond the bar
+- **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` with `{ kind: "surface" }` (`wantedSurface`, `measureRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
+- **Rollout:** `native/glass/HANDOFF.md` › Glass rollout (one element per step).
 
 ### `core.surface`
 - **Code:** `widget/common/surface.ts` — `surfaceTop()`: top margin (16% of monitor height) for launcher, files, clipboard.

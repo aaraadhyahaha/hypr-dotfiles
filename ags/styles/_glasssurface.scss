@@ -1,0 +1,86 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// GlassSurface (core.glass-surface, widget/common/GlassSurface.tsx): Liquid Glass beyond the bar.
+// `.live` only when the shader runs; without gi://Glass the content keeps its own material.
+
+// the glass draws the body: the content's own fill, hairline and shadow go
+.glass-surface.live > .glass-content {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+// hover / press / open / selected are highlights drawn by the shader (glass.ts › wantedSurface)
+.glass-surface.live .glass-content {
+  button,
+  row,
+  flowboxchild {
+    &:hover,
+    &:active,
+    &:checked,
+    &:selected {
+      background-color: transparent;
+    }
+  }
+}
+
+// content ink: the glass picks light or dark per surface (regularGlass / lightGlass).
+// Conversions add their own muted-text rules with this mixin's colour.
+@mixin surface-ink($ink) {
+  color: $ink;
+  transition: color $dur-enter $ease;
+
+  label,
+  image {
+    color: $ink;
+  }
+
+  popover {
+    color: $text;
+  }
+}
+
+.glass-surface.live > .glass-content.ink-light {
+  @include surface-ink($glass-ink-light);
+}
+
+.glass-surface.live > .glass-content.ink-dark {
+  @include surface-ink($glass-ink-dark);
+}
+
+// content on an accent highlight (a toggle that's on) reads against the highlight; as specific
+// as the ink rules above and after them, so it wins
+.glass-surface.live > .glass-content {
+  .hl-ink-dark,
+  .hl-ink-dark label,
+  .hl-ink-dark image {
+    color: $glass-ink-dark;
+  }
+
+  .hl-ink-light,
+  .hl-ink-light label,
+  .hl-ink-light image {
+    color: $glass-ink-light;
+  }
+}
+
+// glass-surface demo (debug request only)
+window.GlassDemo {
+  background: transparent;
+}
+
+.glass-demo {
+  padding: $spacing-4;
+  border-radius: $radius-lg;
+
+  button {
+    @include glass-tile($radius-full);
+    padding: $spacing-2 $spacing-3;
+  }
+}
+
+.glass-demo-title {
+  font-weight: 700;
+}

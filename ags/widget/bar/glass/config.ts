@@ -72,6 +72,16 @@ export const GLASS = {
     regular: { base: 0.08, max: 0.3, maxDim: 0.35 },
     clear: { base: 0.03, max: 0.15, maxDim: 0.5 },
   },
+  // Glass surfaces beyond the bar (GlassSurface, widget/common/GlassSurface.tsx; rollout in
+  // native/glass/HANDOFF.md › Glass rollout). Regular glass can sit over any window, so its tint
+  // holds `contrast`/`worst` against black and white alike (regularGlass): higher caps than the
+  // bar's. `base` stays above Hyprland's ignore_alpha 0.1, so the compositor blur shows behind it.
+  surface: {
+    tint: { base: 0.14, max: 0.6, maxDim: 0.8 },
+    hint: 0.05, // ink hint when no wallpaper is measured yet (dark: light ink)
+    selected: 0.12, // highlight alpha of a list's selected row (ink-coloured)
+    radius: 16, // $radius-lg: panels and cards
+  },
   // busy backdrops (stripes, surf, text: mean neighbour difference from `from` to `to`) get up to
   // `frost` px of blur under each pill so its content stays readable; smooth ones stay sharp
   busy: { from: 0.015, to: 0.06, frost: 3.5 },

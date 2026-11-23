@@ -1,12 +1,13 @@
 import GLib from "gi://GLib"
 import Graphene from "gi://Graphene"
-import { Gdk, Gtk } from "ags/gtk4"
+import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { EASE, MOTION } from "../../common/motion"
 import { GLASS, PRESETS, SPLITS_FROM, type PresetName } from "./config"
 import { watchBackdrop } from "./backdrop"
+import { lib, type GlassArea } from "./lib"
 import {
-  atRest, busyFrost, dropletShape, edgesOf, highlightInk, highlightRect, lightGlass, luminance, rectOfEdges, sameRect,
-  stepDroplet, stepSpring, type Edges, type Rect, type Spring,
+  atRest, busyFrost, dropletShape, edgesOf, highlightInk, highlightRect, itemHighlight, lightGlass, luminance, nestedRadius,
+  rectOfEdges, regularGlass, sameRect, stepDroplet, stepSpring, surfaceHighlightRect, type Edges, type Rect, type Spring,
 } from "./glassModel"
 
 // Liquid Glass for the bar (bar.glass). One Glass.Area spans the whole bar and draws every
@@ -17,42 +18,8 @@ import {
 // (which only runs when GTK relayouts for its own reasons), and a tick callback exists only
 // while a spring or lens ramp is moving. Glass.Area renders only when a uniform changed.
 
-// ---- the native helper, imported guarded: without it the bar uses the regular material ----
-
-type GlassArea = Gtk.Widget & {
-  renderCount: number
-  hasBackdrop: boolean
-  surfaceScale: number
-  get_error(): GLib.Error | null
-  load_backdrop(path: string): boolean
-  clear_backdrop(): void
-  measure_luminance(x: number, y: number, w: number, h: number): number
-  measure_quantile(x: number, y: number, w: number, h: number, q: number): number
-  measure_detail(x: number, y: number, w: number, h: number): number
-  set_shape_extra(i: number, frost: number, energy: number): void
-  set_highlight_count(n: number): void
-  set_highlight(i: number, x: number, y: number, w: number, h: number, radius: number, alpha: number, lens: number, energy: number, r: number, g: number, b: number): void
-  set_accent_color(r: number, g: number, b: number): void
-  gpuUs: number
-  set_origin(x: number, y: number): void
-  set_shape_count(n: number): void
-  set_shape(i: number, x: number, y: number, w: number, h: number, radius: number, press: number, lens: number, tint: number, dim: number): void
-  set_param(name: string, value: number): boolean
-  set_glow(i: number, glow: number, x: number, y: number): void
-  set_tint_color(r: number, g: number, b: number): void
-}
-type GlassLib = { Area: new (props: Partial<Gtk.Widget.ConstructorProps> & { debug?: boolean }) => GlassArea }
-
-// GLASS.enabled off: gi://Glass is never loaded, so no Glass.Area, GL context or wallprep
-let lib: GlassLib | null = null
-if (GLASS.enabled) {
-  try {
-    lib = (await import("gi://Glass")).default as unknown as GlassLib
-  } catch (e) {
-    console.warn(`glass: gi://Glass unavailable, bar uses the regular material (${e})`)
-  }
-}
-export const glassAvailable = () => lib !== null
+// ---- the native helper: lib.ts (guarded import, shared with GlassSurface) ----
+export { glassAvailable } from "./lib"
 
 // ---- state ----
 
@@ -66,6 +33,7 @@ const rampTo = (r: Ramp, to: number) => {
 type Highlight = {
   key: string // "ws" | "hover" | "open" | "cc" | "on:<n>"
   item: Gtk.Widget // the button it marks (a new item = the droplet travels)
+  radius: number
   pill: Pill
   accent: boolean // accent tint (active, on) or the pill's ink (hover, open, anchor)
   alpha: number
@@ -76,7 +44,7 @@ type Highlight = {
   energy: Ramp // open state
   ink: "light" | "dark" | null // content colour on an accent highlight
 }
-type Item = { button: Gtk.Button; menu: Gtk.MenuButton | null }
+type Item = { button: Gtk.Widget; menu: Gtk.MenuButton | null }
 
 type Pill = {
   name: string
@@ -110,6 +78,53 @@ const rectOf = (p: Pill): Rect | null =>
   p.rect ? { x: p.rect.x.x, y: p.rect.y.x, w: p.rect.w.x, h: p.rect.h.x } : null
 
 type Overrides = Partial<Record<keyof typeof GLASS.shader, number>> & { tint?: number }
+
+// "full": refracts the wallpaper, composited opaque in the shader (only for surfaces that are
+// only ever over the wallpaper). "regular": may sit over windows, so no wallpaper and no
+// refraction; tint, rim, specular, highlights and the lens ramp over the compositor's blur.
+export type GlassMode = "full" | "regular"
+export type GlassOptions = {
+  mode?: GlassMode
+  // "bar": the bar's pills and highlight rules (ws pip, date menu, CC well).
+  // "surface": one panel/card (GlassSurface): generic rules, highlights on the items' own bounds.
+  kind?: "bar" | "surface"
+  radius?: number // corner radius of the shapes, logical px (default GLASS.radius: a capsule)
+  itemRadius?: number // highlight corner radius on a surface (default: concentric with radius)
+}
+
+// Wallpaper luminance under a screen rect (logical px), from the bar's backdrop (the bar sits
+// at the monitor's origin, so its area coordinates are screen coordinates); -1 = unknown.
+// Regular glass uses it only as the hint for which ink to start from.
+export function wallHint(r: Rect | null): number {
+  const a = glasses.find((g) => g.area?.hasBackdrop)?.area
+  if (!a) return -1
+  const m = (r && r.w > 0 && r.h > 0) ? r : { x: 0, y: 0, w: a.get_width(), h: 1080 }
+  return a.measure_luminance(m.x, m.y, m.w, m.h)
+}
+// a new wallpaper (the bar's backdrop reloaded): regular surfaces re-measure their hint
+const backdropListeners = new Set<() => void>()
+export const onBackdrop = (f: () => void) => (backdropListeners.add(f), () => backdropListeners.delete(f))
+
+// the bar's exclusive zone: a NORMAL window anchored to the top starts below it
+const topZone = (win: Gtk.Window) =>
+  Gtk.Window.list_toplevels().find((t) => t !== win && (t as Gtk.Window & { namespace?: string }).namespace === "bar")?.get_height() ?? 0
+
+// Where a layer window sits on its monitor (logical px), from its anchors and margins.
+// Assumes the only exclusive zone is the bar's, at the top (eDP-1). Popovers: unknown, so
+// their parent window's position is used (only regular glass, which uses it as a hint).
+function layerOrigin(win: Gtk.Window): { x: number; y: number } {
+  const w = win as Gtk.Window & Partial<Astal.Window>
+  const ml = w.marginLeft ?? 0, mt = w.marginTop ?? 0
+  if (w.anchor === undefined) return { x: ml, y: mt }
+  const A = Astal.WindowAnchor
+  const geo = w.gdkmonitor?.get_geometry()
+  const mw = geo?.width ?? 0, mh = geo?.height ?? 0
+  const has = (f: number) => (w.anchor! & f) !== 0
+  const x = has(A.LEFT) ? ml : has(A.RIGHT) ? mw - win.get_width() - (w.marginRight ?? 0) : (mw - win.get_width()) / 2
+  const y = has(A.TOP) && has(A.BOTTOM) ? mh - win.get_height() - (w.marginBottom ?? 0)
+    : has(A.TOP) ? mt + (w.exclusivity === Astal.Exclusivity.NORMAL ? topZone(win) : 0) : has(A.BOTTOM) ? mh - win.get_height() - (w.marginBottom ?? 0) : (mh - win.get_height()) / 2
+  return { x, y }
+}
 
 export class BarGlass {
   area: GlassArea | null = null
@@ -153,8 +168,17 @@ export class BarGlass {
   }
 
   private win!: Gtk.Window
+  readonly mode: GlassMode
+  readonly kind: "bar" | "surface"
+  private radius: number
+  private itemRadius: number | undefined
+  host: Gtk.Widget | null = null // surface: the widget that takes the press (popovers get their own events)
 
-  constructor(private connector: string) {
+  constructor(private connector: string, opts: GlassOptions = {}) {
+    this.mode = opts.mode ?? "full"
+    this.kind = opts.kind ?? "bar"
+    this.radius = opts.radius ?? GLASS.radius
+    this.itemRadius = opts.itemRadius
     if (!lib) return
     const area = new lib.Area({ debug: GLASS.debug, hexpand: true, vexpand: true, canTarget: false })
     area.add_css_class("glass-base")
@@ -172,9 +196,18 @@ export class BarGlass {
       this.readColors()
       area.get_frame_clock()?.connect_after("layout", () => this.timed("layout", () => this.layout()))
       GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => (this.layout(), GLib.SOURCE_REMOVE))
-      const w = watchBackdrop(this.connector, (p) => this.loadBackdrop(p?.path ?? null))
-      this.monitor = w.monitor // keep the file monitor alive
-      this.reload = w.reload
+      if (this.mode === "full") {
+        const w = watchBackdrop(this.connector, (p) => this.loadBackdrop(p?.path ?? null))
+        this.monitor = w.monitor // keep the file monitor alive
+        this.reload = w.reload
+      } else {
+        const off = onBackdrop(() => {
+          this.readColors()
+          for (const p of this.pills) this.measure(p)
+          this.push()
+        })
+        area.connect("unrealize", () => off())
+      }
       this.watchPress()
     })
   }
@@ -197,9 +230,40 @@ export class BarGlass {
     }
   }
 
+  // a surface's window went away (popover closed, layer hidden): forget it at once, so the
+  // next show ramps the lens in from 0 again (the compositor fades the surface out itself)
+  reset() {
+    for (const p of this.pills) {
+      p.shown = false
+      p.target = null
+      p.rect = null
+      p.lens = { from: 0, to: 0, t0: 0, value: 0 }
+      p.energy = ramp(0)
+      p.press = spring(0)
+      p.pressed = 0
+    }
+    this.highlights = []
+    this.push()
+  }
+
+  // regular ⇄ full while shown (the desktop cards go regular in edit mode, over windows)
+  setMode(mode: GlassMode) {
+    if (mode === this.mode || !this.area) return
+    ;(this as { mode: GlassMode }).mode = mode
+    if (mode === "full" && !this.reload) {
+      const w = watchBackdrop(this.connector, (p) => this.loadBackdrop(p?.path ?? null))
+      this.monitor = w.monitor
+      this.reload = w.reload
+    }
+    this.applyParams()
+    for (const p of this.pills) this.measure(p)
+    this.push()
+  }
+
   private applyParams() {
     const a = this.area
     if (!a) return
+    a.set_param("refract", this.mode === "full" ? 1 : 0)
     for (const [k, v] of Object.entries({ ...GLASS.shader, ...PRESETS[this.preset].shader, ...this.overrides }))
       if (k !== "tint" && !a.set_param(k, v as number)) console.warn(`glass: unknown param ${k}`)
   }
@@ -228,6 +292,7 @@ export class BarGlass {
     this.readColors() // a new wallpaper comes with a new matugen theme
     for (const p of this.pills) this.measure(p)
     this.push()
+    if (this.kind === "bar") for (const f of backdropListeners) f()
   }
 
   // adaptive tint for a pill's resting rect: measured once per wallpaper/layout, not per frame
@@ -249,6 +314,7 @@ export class BarGlass {
   private measureNow(p: Pill) {
     const a = this.area
     if (!a || !p.target) return
+    if (this.mode === "regular") return this.measureRegular(p)
     const tint = this.variant === "clear" ? GLASS.tint.clear : (PRESETS[this.preset].tint ?? GLASS.tint.regular)
     const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, ...tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY }
     const r = p.target
@@ -272,14 +338,30 @@ export class BarGlass {
     p.widget?.add_css_class(`ink-${t.ink}`)
   }
 
+  // over windows: the hint is the wallpaper under the surface's window (best effort: a popover's
+  // own position isn't known, so it reads its parent window's); the tint holds the worst case
+  private measureRegular(p: Pill) {
+    const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, ...GLASS.surface.tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY }
+    const o = this.win ? layerOrigin(this.win) : null
+    const r = o && p.target ? { x: o.x + p.target.x, y: o.y + p.target.y, w: p.target.w, h: p.target.h } : null
+    const hint = wallHint(r)
+    const t = regularGlass(hint < 0 ? GLASS.surface.hint : hint, spec)
+    p.frost = 0
+    p.tint = this.overrides.tint ?? t.tint
+    p.dim = this.overrides.tint !== undefined ? 0 : t.dim
+    p.ink = t.ink
+    p.widget?.remove_css_class(t.ink === "dark" ? "ink-light" : "ink-dark")
+    p.widget?.add_css_class(`ink-${t.ink}`)
+  }
+
   // ---- layout: runs after GTK allocated, only on frames where GTK relayouts anyway ----
 
   private layout() {
     const a = this.area
     if (!a) return
     const [, o] = a.compute_point(this.win, new Graphene.Point({ x: 0, y: 0 }))
-    const win = this.win as Gtk.Window & { marginLeft?: number; marginTop?: number }
-    a.set_origin((win.marginLeft ?? 0) + o.x, (win.marginTop ?? 0) + o.y)
+    const w = layerOrigin(this.win)
+    a.set_origin(w.x + o.x, w.y + o.y)
 
     let moved = false
     for (const p of this.pills) {
@@ -350,9 +432,9 @@ export class BarGlass {
           const pop = w.get_popover()
           if (pop) wire(pop, "notify::visible")
         }
-        if (w instanceof Gtk.Button) {
+        if (w instanceof Gtk.Button || (this.kind === "surface" && (w instanceof Gtk.ListBoxRow || w instanceof Gtk.FlowBoxChild))) {
           items.push({ button: w, menu })
-          if (!this.wired.has(w)) w.connect("notify::css-classes", () => this.queueHighlights())
+          if (!this.wired.has(w)) (w as Gtk.Widget).connect("notify::css-classes", () => this.queueHighlights())
           wire(w, "state-flags-changed")
         }
         for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c, menu)
@@ -380,6 +462,7 @@ export class BarGlass {
 
   // what each item's state asks for right now
   private wanted() {
+    if (this.kind === "surface") return this.wantedSurface()
     const a = this.area!
     const H = GLASS.highlight
     const want = new Map<string, { item: Gtk.Widget; pill: Pill; rect: Rect; accent: boolean; alpha: number; energy: number }>()
@@ -426,6 +509,42 @@ export class BarGlass {
     return want
   }
 
+  // a surface's items: generic rules (glassModel itemHighlight). Hover, open and the selected
+  // row are one droplet each, travelling between items; toggles that are on are their own.
+  private wantedSurface() {
+    const a = this.area!
+    const H = { ...GLASS.highlight, selected: GLASS.surface.selected }
+    type Want = { item: Gtk.Widget; pill: Pill; rect: Rect; radius: number; accent: boolean; alpha: number; energy: number }
+    const want = new Map<string, Want>()
+    for (const p of this.pills) {
+      rampTo(p.energy, 0)
+      if (!p.shown || !p.target) continue
+      for (const { button: b, menu: m } of p.items) {
+        if (!b.get_mapped() || !b.get_visible()) continue
+        const flags = b.get_state_flags()
+        const open = !!m && ((m.get_popover()?.get_visible() ?? false) || m.has_css_class("open"))
+        const hl = itemHighlight({
+          on: b.has_css_class("on") || (!m && b instanceof Gtk.ToggleButton && (flags & Gtk.StateFlags.CHECKED) !== 0),
+          open,
+          selected: (flags & Gtk.StateFlags.SELECTED) !== 0 || b.has_css_class("selected"),
+          hover: (flags & Gtk.StateFlags.PRELIGHT) !== 0,
+          pressed: (flags & Gtk.StateFlags.ACTIVE) !== 0,
+        }, H)
+        if (!hl) continue
+        const [ok, bb] = b.compute_bounds(a)
+        if (!ok) continue
+        const rect = surfaceHighlightRect({ x: bb.get_x(), y: bb.get_y(), w: bb.get_width(), h: bb.get_height() }, p.target, H.inset)
+        if (rect.w <= 0 || rect.h <= 0) continue
+        const radius = Math.min(this.itemRadius ?? nestedRadius(this.radius, H.inset, rect), Math.min(rect.w, rect.h) / 2)
+        const key = hl.kind === "on" ? `on:${this.id(b)}` : hl.kind
+        // hover under the selection or an open menu is the same item: one highlight is enough
+        if (hl.kind === "hover" && [...want.values()].some((x) => x.item === b)) continue
+        want.set(key, { item: b, pill: p, rect, radius, accent: hl.accent, alpha: hl.alpha, energy: hl.kind === "open" ? 1 : 0 })
+      }
+    }
+    return want
+  }
+
   private refreshHighlights() {
     const a = this.area
     if (!a) return
@@ -437,7 +556,7 @@ export class BarGlass {
         // appears: grows out of its own centre as the lens ramps in
         const c = w.rect
         const seed = { x: c.x + c.w * 0.25, y: c.y + c.h * 0.25, w: c.w * 0.5, h: c.h * 0.5 }
-        h = { key, item: w.item, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: true, lens: ramp(0), energy: ramp(0), ink: null }
+        h = { key, item: w.item, radius: (w as { radius?: number }).radius ?? GLASS.radius, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: true, lens: ramp(0), energy: ramp(0), ink: null }
         this.highlights.push(h)
         moved = true
       } else if (!sameRect(h.target, w.rect)) {
@@ -449,6 +568,7 @@ export class BarGlass {
       }
       if (h.lens.to !== 1 || h.energy.to !== w.energy || h.alpha !== w.alpha) moved = true
       h.item = w.item
+      h.radius = (w as { radius?: number }).radius ?? GLASS.radius
       h.pill = w.pill
       h.accent = w.accent
       h.alpha = w.alpha
@@ -522,13 +642,14 @@ export class BarGlass {
       const t = ev.get_event_type()
       if (t === Gdk.EventType.BUTTON_PRESS || t === Gdk.EventType.TOUCH_BEGIN) {
         const [, x, y] = ev.get_position()
+        const host = this.host ?? this.win
         const hit = this.pills.find((p) => {
           if (!p.widget || !p.shown) return false
-          const [ok, b] = p.widget.compute_bounds(this.win)
+          const [ok, b] = p.widget.compute_bounds(host)
           return ok && x >= b.get_x() && x < b.get_x() + b.get_width() && y >= b.get_y() && y < b.get_y() + b.get_height()
         })
         if (hit) {
-          const [, q] = this.win.compute_point(this.area!, new Graphene.Point({ x, y }))
+          const [, q] = host.compute_point(this.area!, new Graphene.Point({ x, y }))
           this.pressDown(hit, { x: q.x, y: q.y })
         }
       } else if (
@@ -539,7 +660,7 @@ export class BarGlass {
       }
       return false
     })
-    this.win.add_controller(legacy)
+    ;(this.host ?? this.win).add_controller(legacy)
   }
 
   private pressDown(p: Pill, at?: { x: number; y: number }) {
@@ -671,7 +792,7 @@ export class BarGlass {
     const live = this.hidden ? [] : this.pills.filter((p) => p.rect && (p.shown || p.merging || p.lens.value > 0))
     live.forEach((p, i) => {
       const r = rectOf(p)!
-      a.set_shape(i, r.x, r.y, r.w, r.h, GLASS.radius, p.press.x, p.lens.value, p.tint, p.dim)
+      a.set_shape(i, r.x, r.y, r.w, r.h, this.radius, p.press.x, p.lens.value, p.tint, p.dim)
       a.set_shape_extra(i, p.frost, this.plain ? 0 : p.energy.value)
       a.set_glow(i, p.at ? Math.max(0, p.press.x) : 0, p.at?.x ?? 0, p.at?.y ?? 0)
     })
@@ -682,7 +803,7 @@ export class BarGlass {
       const r = dropletShape(rectOfEdges(h.edges), h.target.w)
       const ink = h.pill.ink === "light" ? 1 : 0
       const c = h.accent ? this.accent : { r: ink, g: ink, b: ink }
-      a.set_highlight(i, r.x, r.y, r.w, r.h, GLASS.radius, h.alpha, h.lens.value, h.energy.value, c.r, c.g, c.b)
+      a.set_highlight(i, r.x, r.y, r.w, r.h, h.radius, h.alpha, h.lens.value, h.energy.value, c.r, c.g, c.b)
     })
     a.set_highlight_count(hls.length)
   }

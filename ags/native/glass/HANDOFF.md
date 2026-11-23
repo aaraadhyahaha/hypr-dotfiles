@@ -5,9 +5,43 @@ Goal: a GPU Liquid Glass surface on the AGS bar that refracts the **wallpaper**.
 
 Approach chosen by the user, option (b): a small C helper `Glass` (GObject Introspection typelib) that AGS imports as `gi://Glass`. JS only sends uniforms per frame; the shader does all the work.
 
-**Phase: DONE (2026-11-23).** The user reviewed the highlights sheet and recording and approved the glass as it is. `GLASS.enabled = true` is now the committed default (commit `2e5e050`, "Liquid Glass on by default"), with the preset `bold-rim`. The final check passed after that commit: identity gives `mismatched 0` on both comparisons, and `npm test` passes 234/234. Nothing is in progress. Everything below is reference for future tuning or bug fixes.
+**Bar phase: DONE (2026-11-23).** Now in progress: the **Glass rollout** below (the wrapper is done, no element is converted yet). The user reviewed the highlights sheet and recording and approved the glass as it is. `GLASS.enabled = true` is now the committed default (commit `2e5e050`, "Liquid Glass on by default"), with the preset `bold-rim`. The final check passed after that commit: identity gives `mismatched 0` on both comparisons, and `npm test` passes 234/234. Nothing is in progress. Everything below is reference for future tuning or bug fixes.
 
-## This session (2026-11-23): what changed
+## Glass rollout (started 2026-11-23): every surface gets the glass look
+
+**State:** the shared wrapper is built and verified; **no element is converted yet**. Next session: do step 1, then stop for review. One element per step: wrap it, pick the mode, remove its old fill (the wrapper already clears the content root's background, border and shadow), check it live (open it, `grim` the region; no workspace switch), `npm test`, commit.
+
+**How to convert:** `<GlassSurface mode="regular">{content}</GlassSurface>` (`widget/common/GlassSurface.tsx`). The one child is the content and the shape (its bounds, `radius` default 16 = `$radius-lg`; pass `radius={999}` for capsules, `itemRadius` for row/tile highlights). Its items' hover, press, open (MenuButton), `.on` / checked toggle (accent) and selected row (`:selected` / `.selected`) states become nested glass capsules (`glass.ts` › `wantedSurface`, `glassModel` › `itemHighlight`/`surfaceHighlightRect`). The shader replaces the CSS state fills (`styles/_glasssurface.scss`). Ink: the content root gets `ink-light|dark`, and items on accent get `hl-ink-*`; muted text needs per-element rules (`surface-ink` mixin). Live surfaces: `ags request glass-surface stats`. Test window: `glass-surface demo on|off` (top layer, no keyboard).
+
+**Modes:** *regular* = can appear over windows: same shader with `refract 0`; tint, dim, energy, press light, nested highlights, edge shade and rim are composited as premultiplied layers over Hyprland's blur (the namespace must be in `ags-blur`, `~/.config/hypr/conf/shell.lua`; bar popovers get `blur_popups` + `xray` from `bar`). The ink starts from the wallpaper under the window (`wallHint`, via the bar's backdrop) and the tint/dim hold 4.5:1 / 3:1 against black *and* white (`regularGlass`, `GLASS.surface.tint`). *Full* = only ever over the wallpaper: refracts like the bar (own Glass.Area plus backdrop, origin from `layerOrigin`).
+
+1. **OSD** (`osd`, `widget/osd/Osd.tsx`, `_osd.scss`): regular. One panel, no items. Over windows (overlay layer).
+2. **Toasts** (`toasts`, `Toasts.tsx`, `_toasts.scss`): regular. Each toast is its own surface; action buttons → highlights.
+3. **Screenshot preview toast** (`shotpreview`, `Screenshot.tsx`): regular.
+4. **Screenshot toolbar** (`shotmenu`, `Toolbar.tsx`, `_screenshot.scss`): regular, capsule (`radius={999}`); the mode buttons' `.on` → accent capsules.
+5. **Power menu** (`bar.power`, `Power.tsx` popover `.menu`): regular; rows → hover droplet.
+6. **Battery popover** (`bar.battery`, `BatteryPanel.tsx`): regular.
+7. **Privacy popover** (`bar.privacy`, `Privacy.tsx`): regular.
+8. **System popover** (`bar.sysmini`, `SysPanel.tsx`): regular.
+9. **Pomodoro popover** (`bar.pomodoro`, `PomodoroPill.tsx`): regular; capsule tiles (`itemRadius` 999), heatmap untouched.
+10. **Media popover** (`bar.media`, `Media.tsx` `qs-pop`): regular; the album art stays opaque content.
+11. **Date menu** (`bar.datemenu`, notification center + calendar): regular. The notification rows (`notif.row`) are items; the calendar's selected day → accent (`.selected`/`.on`).
+12. **Control Center** (`cc.*`, `QuickSettings.tsx`, `_quicksettings.scss`): regular. Many `.on` tiles: if more than 8 highlights show, raise `MAX_HL` (`glass-area.c`, 8 → 16, and the `u_hr/u_ha/u_hb[8]` arrays). Sub-panels (wifi/bt lists) are the same surface.
+13. **Clipboard** (`clipboard`): regular; the selected row is the travelling droplet.
+14. **Files** (`files`): regular; same as clipboard.
+15. **Launcher** (`launcher`, `Launcher.tsx`, `_launcher.scss`): regular; the search field stays a field; the selected result is the droplet.
+16. **Wallpaper picker** (`wallpapers`, still on the solid `panel` mixin): regular; thumbnails stay opaque.
+17. **Overview** (`overview.*`): regular. Fullscreen over windows; the workspace cards are items, and the window previews stay opaque.
+18. **Desktop widget cards** (`desktop.frame`, `.dw-card`): **full**: bottom layer, only ever over the wallpaper. In edit mode the window moves to the TOP layer over windows → pass `mode={editing.as(on => on ? "regular" : "full")}`. Cost: each full surface uploads the wallpaper texture (~8 MB GPU). If that adds up, share one Glass.Area per desktop window (like the bar's pills, ≤ 8 shapes) instead of one per card.
+19. **Desktop popovers** (`desktop.frame.menu`, `desktop.editor`, the add menu in `Desktop.tsx`): regular. They can overlap cards, not just the wallpaper.
+20. **Widget gallery sheet** (`desktop.gallery`, `.dw-gallery`): regular (edit mode, top layer).
+21. **Tooltips** (~30 `tooltip*` uses): regular, optional. GTK draws them, so this needs a custom tooltip widget (`query-tooltip` + `set_custom`) holding a GlassSurface.
+
+Not converted: tray menus (DBus menu models GTK builds itself; CSS only), the `shot` region overlay (must vanish instantly and stay unblurred).
+
+Wrapper notes: a popover's screen position isn't known, so its ink hint reads its parent window's position (a hint only; contrast holds anyway). `reset()` on unmap means every show ramps the lens in from 0. Not live-tested: `GLASS.enabled = false`. By code, GlassSurface then returns the content untouched (its existing material CSS).
+
+## Previous session (2026-11-23): what changed
 - **Preset:** default is now `bold-rim`, with chroma 0.025 → **0.004** (at 8× on the stripes the blue fringe is gone at 0.004 and still faint at 0.008). Shadow is **0.03** in every preset (near-invisible).
 - **New shader params** (`PARAM_NAMES` 20–27, `GLASS.shader`): `saturation` 1.3, `round-bezel` 0.9 (the bezel grows to 0.9 × radius as a shape's aspect goes toward 1, so round shapes are almost all lens; long pills keep the preset bezel), `hl-bezel` 5, `hl-thickness` 6, `hl-rim` 0.55, `hl-lift` 0.04, `energy` 0.3, `energy-rim` 0.6.
 - **Highlights in the shader** (glass.ts › `// ---- highlights`, DESIGN.md › Bar): the active ws pip (an accent droplet), caffeine `.on` (an accent round lens), hover and open menu buttons (ink-coloured lenses), and the CC pill's resting well (+ energy when open). The date menu open energizes the whole clock pill. These are up to 8 capsules (`set_highlight`), clipped 1px inside the union, tinted through the refracted backdrop, each with its own lens and rim. The CSS fills are transparent under `window.Bar.liquid.glass`. Content on accent highlights gets `hl-ink-dark|light` (`highlightInk`, ≥4.5:1, raising alpha if needed). Motion: a new item means a droplet travel (`stepDroplet`: leading edge `MOTION.base`, trailing `MOTION.slide`, critically damped, thins while stretched). Appearing and leaving means growing from or gathering into the centre plus the lens ramp. Energy uses the lens ramp.
@@ -127,7 +161,7 @@ Approach chosen by the user, option (b): a small C helper `Glass` (GObject Intro
 - Identity mode also zeroes shadow, edge shade, chroma and squish (not only thickness/tint/specular). Otherwise those would differ from the bare wallpaper by design.
 - Native helper in **C** (libepoxy), option (b). No LD_PRELOAD or libwayland shim (one turned out to be unnecessary).
 - Bar height **50** approved.
-- **Popups/notifications: regular material only** (tint + rim + shadow, no refraction) for now. If option 2 (refract only over an empty desktop) is added later, the overlap check must re-run on Hyprland window/workspace events, not only when the popup maps.
+- **Popups/notifications: regular glass** (same shader, `refract 0`, over Hyprland blur), via GlassSurface; see Glass rollout. Full refraction only for surfaces that are only ever over the wallpaper (desktop cards). If refraction over an empty desktop is wanted later, the overlap check must re-run on Hyprland window/workspace events, not only when the popup maps.
 - Install to `~/.local` via meson; set `GI_TYPELIB_PATH`/`LD_LIBRARY_PATH` in the AGS launch line; keep one rebuild script for GTK ABI updates; the bar falls back to the regular material if `gi://Glass` fails to import.
 
 ## User requirements (verbatim)

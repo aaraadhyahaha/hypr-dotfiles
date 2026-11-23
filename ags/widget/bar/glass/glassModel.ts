@@ -192,3 +192,37 @@ export function dropletShape(r: Rect, restW: number, min = 0.7): Rect {
   const h = r.h * k
   return { x: r.x, y: r.y + (r.h - h) / 2, w: r.w, h }
 }
+
+// ---- glass surfaces (GlassSurface: popovers, panels, cards) ----
+
+// A highlight on a surface is the item's own bounds (rows, tiles, buttons), kept `inset` px
+// inside the surface so it always nests. The bar's items use highlightRect instead (capsules
+// spanning the pill's height).
+export function surfaceHighlightRect(button: Rect, pill: Rect, inset: number): Rect {
+  const x0 = Math.max(button.x, pill.x + inset), y0 = Math.max(button.y, pill.y + inset)
+  const x1 = Math.min(button.x + button.w, pill.x + pill.w - inset), y1 = Math.min(button.y + button.h, pill.y + pill.h - inset)
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
+}
+
+// Corner radius of a shape nested `inset` px inside one of radius `outer`: concentric with it,
+// and never more than a capsule (half its short side).
+export const nestedRadius = (outer: number, inset: number, r: Rect) =>
+  Math.max(0, Math.min(outer - inset, Math.min(r.w, r.h) / 2))
+
+// Which highlight an item on a surface asks for, from its state. Accent for toggles that are
+// on; the content's ink for an open menu, a selected row, hover. Press adds to whichever.
+export type ItemFlags = { on: boolean; open: boolean; selected: boolean; hover: boolean; pressed: boolean }
+export type HighlightAlphas = { on: number; open: number; hover: number; press: number; selected: number }
+export function itemHighlight(f: ItemFlags, H: HighlightAlphas): { kind: "on" | "open" | "selected" | "hover"; accent: boolean; alpha: number } | null {
+  const press = f.pressed ? H.press : 0
+  if (f.on) return { kind: "on", accent: true, alpha: H.on + press }
+  if (f.open) return { kind: "open", accent: false, alpha: H.open + press }
+  if (f.selected) return { kind: "selected", accent: false, alpha: H.selected + press }
+  if (f.hover || f.pressed) return { kind: "hover", accent: false, alpha: H.hover + press }
+  return null
+}
+
+// Regular glass sits over windows: what's behind is unknown (the compositor's blur of any
+// window), so the ink is picked from a hint (the wallpaper under it) but the tint / dimming
+// must hold the contrast over the worst case: anything from black to white.
+export const regularGlass = (hint: number, s: GlassSpec) => lightGlass(hint, s, 0, 1)

@@ -39,7 +39,7 @@ typedef struct {
 #define MAX_SHAPES 8
 #define MAX_HL 8
 
-/* Tunables, in the order of the u_p[] uniform (4 x vec4). Keep in sync with
+/* Tunables, in the order of the u_p[] uniform (N_VEC4 x vec4). Keep in sync with
  * the #defines in FRAG_SRC and with GLASS (widget/bar/glass/config.ts). */
 static const char *PARAM_NAMES[] = {
     "bezel",        /* 0  bezel width, logical px */
@@ -70,9 +70,12 @@ static const char *PARAM_NAMES[] = {
     "hl-lift",      /* 25 highlight body brightening (screen) 0..1 */
     "energy",       /* 26 open state: accent brightening at full energy 0..1 */
     "energy-rim",   /* 27 open state: rim boost at full energy, fraction */
+    "refract",      /* 28 1 = full glass: refract and composite over the wallpaper (opaque);
+                     *    0 = regular glass: no wallpaper, premultiplied over the screen */
 };
 #define N_PARAMS G_N_ELEMENTS(PARAM_NAMES)
-G_STATIC_ASSERT(N_PARAMS == 28);
+G_STATIC_ASSERT(N_PARAMS == 29);
+#define N_VEC4 ((N_PARAMS + 3) / 4) /* u_p[] length; the tail of the last vec4 is padding */
 
 struct _GlassArea {
   GtkWidget parent_instance;
@@ -110,7 +113,7 @@ struct _GlassArea {
   float sa[MAX_SHAPES][4];   /* radius, press, lens, tint alpha */
   float sb[MAX_SHAPES][4];   /* dim, glow 0..1, glow x, glow y (logical) */
   float sc[MAX_SHAPES][4];   /* frost (logical px), energy 0..1, -, - */
-  float params[N_PARAMS];
+  float params[N_VEC4 * 4];
   float tint[3];
   float accent[3];
   /* highlights: nested glass shapes inside the pills (active/hover/open states) */
@@ -169,7 +172,7 @@ static const char *FRAG_SRC =
     "uniform vec4 u_sa[8];\n"
     "uniform vec4 u_sb[8];\n"
     "uniform vec4 u_sc[8];\n"
-    "uniform vec4 u_p[7];\n"
+    "uniform vec4 u_p[8];\n"
     "uniform vec3 u_tint;\n"
     "uniform vec3 u_accent;\n"
     "uniform int u_hn;\n"
@@ -205,6 +208,7 @@ static const char *FRAG_SRC =
     "#define HL_LIFT    u_p[6].y\n"
     "#define ENERGY     u_p[6].z\n"
     "#define ENERGY_RIM u_p[6].w\n"
+    "#define REFRACT    u_p[7].x\n"
     "\n"
     "/* half size of shape i after the press squish, physical px */\n"
     "vec2 shape_half(int i) {\n"
@@ -405,6 +409,29 @@ static const char *FRAG_SRC =
     "  return mix(clamp(own, 0.0, 1.0), u_accent, w);\n"
     "}\n"
     "\n"
+    "/* press light at p: the strongest shape's soft spot spreading from its press point */\n"
+    "float glow_at(vec2 p) {\n"
+    "  float gl = 0.0;\n"
+    "  for (int i = 0; i < 8; i++) {\n"
+    "    if (i >= u_n) break;\n"
+    "    float gi = u_sb[i].y;\n"
+    "    if (gi <= 0.0) continue;\n"
+    "    float rr = max(GLOW_R * (0.35 + 0.65 * gi), 1.0);\n"
+    "    vec2 dp = p - u_sb[i].zw * u_scale;\n"
+    "    float inside = clamp(0.5 - sd_shape(p, i), 0.0, 1.0);\n"
+    "    gl = max(gl, gi * inside * exp(-dot(dp, dp) / (2.0 * rr * rr)));\n"
+    "  }\n"
+    "  return gl;\n"
+    "}\n"
+    "\n"
+    "/* regular glass: one layer composited over a premultiplied stack. The full glass's\n"
+    " * screen / mix / darken steps are each exactly \"over\" with white / a colour / black,\n"
+    " * so the stack reads the same over any backdrop the compositor puts behind it. */\n"
+    "void over(inout vec4 acc, vec3 c, float a) {\n"
+    "  a = clamp(a, 0.0, 1.0);\n"
+    "  acc = vec4(c * a, a) + acc * (1.0 - a);\n"
+    "}\n"
+    "\n"
     "void main() {\n"
     "  if (PATTERN > 0.5) { frag = pattern(); return; }\n"
     "  vec2 p = gl_FragCoord.xy;\n"
@@ -431,6 +458,48 @@ static const char *FRAG_SRC =
     "  float hbez = j >= 0 ? shape_bezel(u_hr[j].zw * u_scale * 0.5, HL_BEZEL) : 0.0;\n"
     "  float hthick = HL_THICK * hlens * lens;\n"
     "  bool in_hl = j >= 0 && hd < 0.5 && hthick > 0.0;\n"
+    "\n"
+    "  if (REFRACT < 0.5) {\n"
+    "    /* regular glass: may sit over windows, so no wallpaper and no refraction. The\n"
+    "     * compositor's blur is the backdrop; tint, dim, energy, press light, the nested\n"
+    "     * highlight capsules, edge shade and the rim go over it as layers, each at its own\n"
+    "     * strength (the rim is never scaled down by a thin body). */\n"
+    "    vec4 acc = vec4(0.0);\n"
+    "    over(acc, u_tint, tint * lens);\n"
+    "    over(acc, vec3(0.0), dim * lens);\n"
+    "    float ren = energy * lens;\n"
+    "    float rcatch = 0.35 + 0.65 * (1.0 - smoothstep(0.0, max(bez, 1.0) * 1.6, u));\n"
+    "    over(acc, energize(u_tint, rcatch), ENERGY * ren * rcatch);\n"
+    "    if (GLOW > 0.0) over(acc, vec3(1.0), GLOW * glow_at(p) * lens);\n"
+    "    if (j >= 0 && hd < 0.5) {\n"
+    "      float hc = clamp(0.5 - hd, 0.0, 1.0);\n"
+    "      float hl = hlens * lens, hen = u_ha[j].w * hl;\n"
+    "      float hu = max(-hd, 0.0);\n"
+    "      float hcatch = 0.35 + 0.65 * (1.0 - smoothstep(0.0, max(hbez, 1.0) * 1.6, hu));\n"
+    "      float hsh = hbez > 0.0 ? 1.0 - smoothstep(0.0, hbez, hu) : 0.0;\n"
+    "      vec2 hg;\n"
+    "      sd_hl_g(p, j, hg);\n"
+    "      vec2 ho = length(hg) > 1e-6 ? normalize(hg) : vec2(0.0);\n"
+    "      float hs = HL_RIM * hl * (1.0 + ENERGY_RIM * hen) * rim_of(hu) * (0.25 + 0.75 * lobe_of(ho));\n"
+    "      over(acc, u_hb[j].rgb, u_ha[j].y * hl * hc);\n"
+    "      over(acc, vec3(1.0), HL_LIFT * hl * hc);\n"
+    "      over(acc, energize(u_hb[j].rgb, hcatch), ENERGY * hen * hcatch * hc);\n"
+    "      over(acc, vec3(0.0), EDGE_SHADE * hl * hsh * hsh * hc);\n"
+    "      over(acc, vec3(1.0), min(hs, 1.0) * hc);\n"
+    "    }\n"
+    "    float rbz = bez > 0.0 ? 1.0 - smoothstep(0.0, bez, u) : 0.0;\n"
+    "    over(acc, vec3(0.0), EDGE_SHADE * lens * rbz * rbz);\n"
+    "    float rspec = SPECULAR * lens * (1.0 + ENERGY_RIM * ren) * rim_of(u) * (0.15 + 0.85 * lobe_of(o));\n"
+    "    over(acc, vec3(1.0), min(rspec, 1.0));\n"
+    "    acc *= cov;\n"
+    "    float rsh = 0.0;\n"
+    "    if (shadow > 0.0) {\n"
+    "      float ds = max(field_d(p - vec2(0.0, SHADOW_Y)), 0.0);\n"
+    "      rsh = shadow * exp(-(ds * ds) / max(2.0 * SHADOW_R * SHADOW_R, 1e-3));\n"
+    "    }\n"
+    "    frag = acc + vec4(0.0, 0.0, 0.0, rsh) * (1.0 - acc.a);\n"
+    "    return;\n"
+    "  }\n"
     "\n"
     "  bool has_wall = u_wall_size.x > 0.0;\n"
     "  vec3 base = has_wall ? wall_at(p) : vec3(0.0);\n"
@@ -487,16 +556,7 @@ static const char *FRAG_SRC =
     "\n"
     "  /* press light: a soft brightening that spreads from the press point */\n"
     "  if (GLOW > 0.0) {\n"
-    "    float gl = 0.0;\n"
-    "    for (int i = 0; i < 8; i++) {\n"
-    "      if (i >= u_n) break;\n"
-    "      float gi = u_sb[i].y;\n"
-    "      if (gi <= 0.0) continue;\n"
-    "      float rr = max(GLOW_R * (0.35 + 0.65 * gi), 1.0);\n"
-    "      vec2 dp = p - u_sb[i].zw * u_scale;\n"
-    "      float inside = clamp(0.5 - sd_shape(p, i), 0.0, 1.0);\n"
-    "      gl = max(gl, gi * inside * exp(-dot(dp, dp) / (2.0 * rr * rr)));\n"
-    "    }\n"
+    "    float gl = glow_at(p);\n"
     "    col = 1.0 - (1.0 - col) * (1.0 - GLOW * gl * lens); /* screen */\n"
     "  }\n"
     "\n"
@@ -733,7 +793,7 @@ static GdkTexture *render_frame(GlassArea *self, int fb_w, int fb_h, double scal
   glUniform4fv(self->u.sa, MAX_SHAPES, &self->sa[0][0]);
   glUniform4fv(self->u.sb, MAX_SHAPES, &self->sb[0][0]);
   glUniform4fv(self->u.sc, MAX_SHAPES, &self->sc[0][0]);
-  glUniform4fv(self->u.p, N_PARAMS / 4, self->params);
+  glUniform4fv(self->u.p, N_VEC4, self->params);
   glUniform3fv(self->u.tint, 1, self->tint);
   glUniform3fv(self->u.accent, 1, self->accent);
   glUniform1i(self->u.hn, self->n_hl);
@@ -1009,6 +1069,7 @@ static void glass_area_init(GlassArea *self) {
   self->params[2] = 1.5f;  /* ior */
   self->params[12] = 2.0f; /* squircle */
   self->params[20] = 1.0f; /* saturation */
+  self->params[28] = 1.0f; /* refract: full glass, as the bar has always been */
 }
 
 GtkWidget *glass_area_new(void) { return g_object_new(GLASS_TYPE_AREA, NULL); }
@@ -1349,7 +1410,7 @@ void glass_area_set_accent_color(GlassArea *self, double r, double g, double b) 
  * @name: tunable name (bezel, thickness, ior, specular, light-angle, rim-width,
  *   merge, shadow, shadow-radius, shadow-y, edge-shade, chroma, squircle,
  *   squish, secondary, pattern, profile, frost, glow, glow-radius, saturation,
- *   round-bezel, hl-bezel, hl-thickness, hl-rim, hl-lift, energy, energy-rim)
+ *   round-bezel, hl-bezel, hl-thickness, hl-rim, hl-lift, energy, energy-rim, refract)
  * @value: its value
  *
  * Returns: %FALSE if @name is unknown

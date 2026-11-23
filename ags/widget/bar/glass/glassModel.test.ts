@@ -17,6 +17,10 @@ import {
   physicalDim,
   settleDelay,
   stepSpring,
+  itemHighlight,
+  nestedRadius,
+  regularGlass,
+  surfaceHighlightRect,
 } from "./glassModel.ts"
 
 test("parseAwwwQuery reads awww 0.12 output (empty namespace prefix)", () => {
@@ -167,4 +171,40 @@ test("dropletShape: thins while stretched, not at rest", () => {
   const s = dropletShape({ x: 0, y: 0, w: 60, h: 12 }, 30)
   assert.ok(s.h < 12 && s.h >= 12 * 0.7)
   assert.equal(s.y + s.h / 2, 6)
+})
+
+// ---- glass surfaces ----
+
+
+test("a surface highlight is the item's bounds, kept inside the surface", () => {
+  const pill = { x: 0, y: 0, w: 200, h: 100 }
+  assert.deepEqual(surfaceHighlightRect({ x: 20, y: 30, w: 50, h: 20 }, pill, 4), { x: 20, y: 30, w: 50, h: 20 })
+  assert.deepEqual(surfaceHighlightRect({ x: 0, y: 0, w: 200, h: 30 }, pill, 4), { x: 4, y: 4, w: 192, h: 26 })
+  assert.deepEqual(surfaceHighlightRect({ x: 300, y: 0, w: 10, h: 10 }, pill, 4).w, 0)
+})
+
+test("nested radius is concentric and at most a capsule", () => {
+  assert.equal(nestedRadius(16, 4, { x: 0, y: 0, w: 100, h: 40 }), 12)
+  assert.equal(nestedRadius(999, 4, { x: 0, y: 0, w: 100, h: 30 }), 15)
+  assert.equal(nestedRadius(2, 4, { x: 0, y: 0, w: 10, h: 10 }), 0)
+})
+
+test("item highlight: on beats open beats selected beats hover; press adds", () => {
+  const H = { on: 0.8, open: 0.14, hover: 0.1, press: 0.06, selected: 0.12 }
+  const f = { on: false, open: false, selected: false, hover: false, pressed: false }
+  assert.equal(itemHighlight(f, H), null)
+  assert.deepEqual(itemHighlight({ ...f, hover: true }, H), { kind: "hover", accent: false, alpha: 0.1 })
+  assert.deepEqual(itemHighlight({ ...f, hover: true, selected: true }, H)?.kind, "selected")
+  assert.deepEqual(itemHighlight({ ...f, on: true, open: true, pressed: true }, H), { kind: "on", accent: true, alpha: 0.8600000000000001 })
+  assert.equal(itemHighlight({ ...f, pressed: true }, H)?.alpha, 0.16)
+})
+
+test("regular glass holds the worst-case contrast over an unknown backdrop", () => {
+  const s = { contrast: 4.5, worst: 3, base: 0.14, max: 0.6, maxDim: 0.8, inkLight: 1, inkDark: 0.01, tint: 1 }
+  for (const hint of [0.01, 0.2, 0.5, 0.9]) {
+    const g = regularGlass(hint, s)
+    const mixed = (y: number) => (y * (1 - g.tint) + g.tint) * (1 - g.dim)
+    const worst = g.ink === "dark" ? contrast(s.inkDark, mixed(0)) : contrast(s.inkLight, mixed(1))
+    assert.ok(worst >= s.worst - 1e-6, `hint ${hint}: ${g.ink} ink worst ${worst.toFixed(2)}`)
+  }
 })
