@@ -5,6 +5,7 @@ import { timeout } from "ags/time"
 import { Motion, ENTER, LEAVE, MOTION } from "../common/motion"
 import AstalNotifd from "gi://AstalNotifd"
 import NotifRow from "../notifications/NotifRow"
+import GlassSurface from "../common/GlassSurface"
 import { toastTimeout } from "../notifications/model"
 
 export default function Toasts() {
@@ -65,7 +66,7 @@ export default function Toasts() {
     // the toast slides in from past the screen edge: the window clips it there.
     // No fade, so the compositor blur travels with the glass instead of popping in.
     const motion = new Motion()
-    motion.append(w)
+    motion.append(GlassSurface({ mode: "regular", children: w as unknown as JSX.Element }) as unknown as Gtk.Widget)
     const slot = new Gtk.Revealer({
       transitionType: Gtk.RevealerTransitionType.SLIDE_UP,
       transitionDuration: MOTION.base,

@@ -3,6 +3,7 @@ import { Astal } from "ags/gtk4"
 import { Motion, ENTER } from "../common/motion"
 import { closeShot, openShot } from "./Screenshot"
 import Toolbar from "./Toolbar"
+import GlassSurface from "../common/GlassSurface"
 
 // opens / closes the whole session (the `toggle-shotmenu` IPC, the Print bind, the launcher)
 export const toggleShotMenu = () => (app.get_window("shot")?.visible ? closeShot() : openShot())
@@ -28,7 +29,9 @@ export default function ShotMenu() {
       application={app}
     >
       <Motion $={(self) => (motion = self)}>
-        <Toolbar />
+        <GlassSurface mode="regular" radius={999}>
+          <Toolbar />
+        </GlassSurface>
       </Motion>
     </window>
   )

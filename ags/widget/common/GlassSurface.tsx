@@ -29,7 +29,7 @@ export type GlassSurfaceProps = {
   children: JSX.Element
 }
 
-// live surfaces, for `ags request glass-surface …`
+// mapped surfaces, for `ags request glass-surface …`
 export const surfaces = new Set<BarGlass>()
 
 export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, class: cls = "", children }: GlassSurfaceProps) {
@@ -52,13 +52,16 @@ export default function GlassSurface({ mode = "regular", radius = GLASS.surface.
 
   glass.host = overlay // a popover's events never reach its parent window
   glass.track("surface", content)
-  overlay.connect("unmap", () => glass.reset())
+  // only mapped surfaces are listed: a removed toast must not stay referenced here
+  overlay.connect("map", () => surfaces.add(glass))
+  overlay.connect("unmap", () => {
+    glass.reset()
+    surfaces.delete(glass)
+  })
   if (typeof mode !== "string") {
     const off = mode.subscribe(() => glass.setMode(mode.get()))
     overlay.connect("destroy", () => off())
   }
-  surfaces.add(glass)
-  overlay.connect("destroy", () => surfaces.delete(glass))
   return overlay
 }
 

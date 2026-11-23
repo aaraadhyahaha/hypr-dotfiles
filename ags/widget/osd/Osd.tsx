@@ -7,6 +7,7 @@ import { readFile } from "ags/file"
 import GLib from "gi://GLib"
 import AstalWp from "gi://AstalWp"
 import { ledEvents, type Leds } from "./model"
+import GlassSurface from "../common/GlassSurface"
 
 // Material Symbols names (filled), see widget/common/Icon.tsx
 const G = {
@@ -172,11 +173,13 @@ export default function Osd() {
       application={app}
     >
       <Motion $={(self) => (motion = self)}>
-        <box $={(self) => (card = self)} class="osd-card">
-          <label $={(self) => (icon = self)} class="icon fill osd-icon" />
-          <Gtk.ProgressBar $={(self) => (bar = self)} class="osd-bar" hexpand valign={Gtk.Align.CENTER} />
-          <label $={(self) => (pct = self)} class="osd-pct" widthChars={3} xalign={1} />
-        </box>
+        <GlassSurface mode="regular">
+          <box $={(self) => (card = self)} class="osd-card">
+            <label $={(self) => (icon = self)} class="icon fill osd-icon" />
+            <Gtk.ProgressBar $={(self) => (bar = self)} class="osd-bar" hexpand valign={Gtk.Align.CENTER} />
+            <label $={(self) => (pct = self)} class="osd-pct" widthChars={3} xalign={1} />
+          </box>
+        </GlassSurface>
       </Motion>
     </window>
   )

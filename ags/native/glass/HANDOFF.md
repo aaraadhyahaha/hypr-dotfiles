@@ -5,20 +5,20 @@ Goal: a GPU Liquid Glass surface on the AGS bar that refracts the **wallpaper**.
 
 Approach chosen by the user, option (b): a small C helper `Glass` (GObject Introspection typelib) that AGS imports as `gi://Glass`. JS only sends uniforms per frame; the shader does all the work.
 
-**Bar phase: DONE (2026-11-23).** Now in progress: the **Glass rollout** below (the wrapper is done, no element is converted yet). The user reviewed the highlights sheet and recording and approved the glass as it is. `GLASS.enabled = true` is now the committed default (commit `2e5e050`, "Liquid Glass on by default"), with the preset `bold-rim`. The final check passed after that commit: identity gives `mismatched 0` on both comparisons, and `npm test` passes 234/234. Nothing is in progress. Everything below is reference for future tuning or bug fixes.
+**Bar phase: DONE (2026-11-23).** Now in progress: the **Glass rollout** below (batch A, steps 1–4, done 2026-11-23). The user reviewed the highlights sheet and recording and approved the glass as it is. `GLASS.enabled = true` is now the committed default (commit `2e5e050`, "Liquid Glass on by default"), with the preset `bold-rim`. The final check passed after that commit: identity gives `mismatched 0` on both comparisons, and `npm test` passes 234/234. Nothing is in progress. Everything below is reference for future tuning or bug fixes.
 
 ## Glass rollout (started 2026-11-23): every surface gets the glass look
 
-**State:** the shared wrapper is built and verified; **no element is converted yet**. Next session: do step 1, then stop for review. One element per step: wrap it, pick the mode, remove its old fill (the wrapper already clears the content root's background, border and shadow), check it live (open it, `grim` the region; no workspace switch), `npm test`, commit.
+**State:** batch A (steps 1–4) is **done** (2026-11-23): OSD, toasts, screenshot preview and toolbar are on regular glass. Next is batch B (steps 5–10). Sheet: `~/.cache/ags-glass/glass-rollout-A.png` (rows = element; columns = glass off/on over the wallpaper, off/on over a window, native px). The glass-off fallback was launch-tested: it renders the old material unchanged. Glass-on regular panels read darker than the old material because the tint holds 4.5:1 against black and white. `surfaces` now lists only mapped surfaces (so a removed toast isn't retained). One element per step: wrap it, pick the mode, remove its old fill (the wrapper already clears the content root's background, border and shadow), check it live (open it, `grim` the region; no workspace switch), `npm test`, commit.
 
 **How to convert:** `<GlassSurface mode="regular">{content}</GlassSurface>` (`widget/common/GlassSurface.tsx`). The one child is the content and the shape (its bounds, `radius` default 16 = `$radius-lg`; pass `radius={999}` for capsules, `itemRadius` for row/tile highlights). Its items' hover, press, open (MenuButton), `.on` / checked toggle (accent) and selected row (`:selected` / `.selected`) states become nested glass capsules (`glass.ts` › `wantedSurface`, `glassModel` › `itemHighlight`/`surfaceHighlightRect`). The shader replaces the CSS state fills (`styles/_glasssurface.scss`). Ink: the content root gets `ink-light|dark`, and items on accent get `hl-ink-*`; muted text needs per-element rules (`surface-ink` mixin). Live surfaces: `ags request glass-surface stats`. Test window: `glass-surface demo on|off` (top layer, no keyboard).
 
 **Modes:** *regular* = can appear over windows: same shader with `refract 0`; tint, dim, energy, press light, nested highlights, edge shade and rim are composited as premultiplied layers over Hyprland's blur (the namespace must be in `ags-blur`, `~/.config/hypr/conf/shell.lua`; bar popovers get `blur_popups` + `xray` from `bar`). The ink starts from the wallpaper under the window (`wallHint`, via the bar's backdrop) and the tint/dim hold 4.5:1 / 3:1 against black *and* white (`regularGlass`, `GLASS.surface.tint`). *Full* = only ever over the wallpaper: refracts like the bar (own Glass.Area plus backdrop, origin from `layerOrigin`).
 
-1. **OSD** (`osd`, `widget/osd/Osd.tsx`, `_osd.scss`): regular. One panel, no items. Over windows (overlay layer).
-2. **Toasts** (`toasts`, `Toasts.tsx`, `_toasts.scss`): regular. Each toast is its own surface; action buttons → highlights.
-3. **Screenshot preview toast** (`shotpreview`, `Screenshot.tsx`): regular.
-4. **Screenshot toolbar** (`shotmenu`, `Toolbar.tsx`, `_screenshot.scss`): regular, capsule (`radius={999}`); the mode buttons' `.on` → accent capsules.
+1. ✅ **OSD** (`osd`, `widget/osd/Osd.tsx`, `_osd.scss`): regular. One panel, no items. Over windows (overlay layer).
+2. ✅ **Toasts** (`toasts`, `Toasts.tsx`, `_toasts.scss`): regular. Each toast is its own surface; action buttons → highlights.
+3. ✅ **Screenshot preview toast** (`shotpreview`, `Screenshot.tsx`): regular.
+4. ✅ **Screenshot toolbar** (`shotmenu`, `Toolbar.tsx`, `_screenshot.scss`): regular, capsule (`radius={999}`); the mode buttons' `.on` → accent capsules. Done: groups/segments go capsule under glass; Capture keeps its solid `$on-bg` fill (the generic `button:hover` clear would otherwise blank it); a critical toast keeps its `$error` edge.
 5. **Power menu** (`bar.power`, `Power.tsx` popover `.menu`): regular; rows → hover droplet.
 6. **Battery popover** (`bar.battery`, `BatteryPanel.tsx`): regular.
 7. **Privacy popover** (`bar.privacy`, `Privacy.tsx`): regular.
@@ -39,7 +39,7 @@ Approach chosen by the user, option (b): a small C helper `Glass` (GObject Intro
 
 Not converted: tray menus (DBus menu models GTK builds itself; CSS only), the `shot` region overlay (must vanish instantly and stay unblurred).
 
-Wrapper notes: a popover's screen position isn't known, so its ink hint reads its parent window's position (a hint only; contrast holds anyway). `reset()` on unmap means every show ramps the lens in from 0. Not live-tested: `GLASS.enabled = false`. By code, GlassSurface then returns the content untouched (its existing material CSS).
+Wrapper notes: a popover's screen position isn't known, so its ink hint reads its parent window's position (a hint only; contrast holds anyway). `reset()` on unmap means every show ramps the lens in from 0. `GLASS.enabled = false` was live-tested in batch A: GlassSurface returns the content untouched (its existing material CSS).
 
 ## Previous session (2026-11-23): what changed
 - **Preset:** default is now `bold-rim`, with chroma 0.025 → **0.004** (at 8× on the stripes the blue fringe is gone at 0.004 and still faint at 0.008). Shadow is **0.03** in every preset (near-invisible).

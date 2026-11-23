@@ -68,3 +68,8 @@ window.Toasts {
 .toast.critical {
   border-color: $error;
 }
+
+// Liquid Glass (core.glass-surface) clears the hairline; a critical toast keeps its error edge
+.glass-surface.live > .glass-content.toast.critical {
+  border-color: $error;
+}

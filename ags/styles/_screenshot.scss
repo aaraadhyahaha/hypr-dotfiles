@@ -1,3 +1,4 @@
+@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
@@ -112,4 +113,35 @@ button.tb-capture {
   border-radius: $radius-md;
   @include text-size($font-size-2xl);
   font-weight: 700;
+}
+
+// Liquid Glass (core.glass-surface, ShotMenu.tsx): a capsule. The mode / kind `.on` segments and
+// the mic toggle are accent highlights drawn by the shader; Capture stays the solid primary action.
+.glass-surface.live > .tb {
+  .tb-group,
+  button.tb-seg,
+  button.tb-btn {
+    border-radius: $radius-full;
+  }
+
+  button.tb-seg.on {
+    background-color: transparent;
+  }
+
+  button.tb-capture {
+    border-radius: $radius-full;
+    background-color: $on-bg;
+
+    &:hover {
+      background-color: color.mix($on-fg, $on-bg, $state-hover * 100%);
+    }
+
+    &:active {
+      background-color: color.mix($on-fg, $on-bg, $state-pressed * 100%);
+    }
+
+    label {
+      color: $on-fg;
+    }
+  }
 }
