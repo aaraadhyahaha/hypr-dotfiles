@@ -4,8 +4,11 @@
 
 $win-shadow: 0 24px 60px rgba($shadow, 0.5);
 
+$overview-dim: rgba($surface, 0.55);
+
 window.Overview {
-  background-color: rgba($surface, 0.55);
+  // the dim lives on .content (the glass's content root), so live glass clears it
+  background-color: transparent;
   color: $text;
 
   button {
@@ -14,6 +17,7 @@ window.Overview {
 
   .content {
     padding-top: 56px;
+    background-color: $overview-dim;
   }
 
   .ws {
@@ -100,6 +104,68 @@ window.Overview {
   .win-body {
     &:hover {
       background-color: rgba($on-surface, 0.05);
+    }
+  }
+}
+
+// Liquid Glass (GlassSurface, rollout step 17): one regular surface over the whole screen. Its
+// dim is the old one (the fill probe below), the cards are ink platters, and the keyboard /
+// hover selection is one ink droplet (`.selected`) sliding between workspace cards and window
+// previews. Previews sit above the glass: no tint or dim over them. The old fills, rings and
+// shadows go (no second tint); glass-off keeps the rules above.
+window.Overview {
+  // regular glass dims exactly as much as the old overview did (regularGlass reads this)
+  .glass-fill {
+    color: $overview-dim;
+  }
+
+  .glass-surface.live > .glass-content {
+    .ws,
+    .ws:hover,
+    .ws.sel,
+    .win,
+    .win:hover,
+    .win.sel,
+    .win-head {
+      background-color: transparent;
+      box-shadow: none;
+    }
+
+    .ws {
+      label {
+        opacity: 0.7;
+      }
+
+      // the focused workspace: accent text and the old accent outline, no tinted fill
+      &.active {
+        border-color: $primary;
+
+        label {
+          color: $primary;
+          opacity: 1;
+        }
+      }
+    }
+
+    .win,
+    .win:hover,
+    .win.sel {
+      border-color: transparent;
+    }
+
+    // room for the platter (margin) and the droplet (padding: the button's own bounds) to
+    // frame the preview
+    .win-body {
+      margin: 0 $spacing-1 $spacing-1;
+      padding: $spacing-1;
+    }
+
+    .win-empty {
+      opacity: 0.5;
+    }
+
+    .win-close:hover label {
+      color: $on-error;
     }
   }
 }

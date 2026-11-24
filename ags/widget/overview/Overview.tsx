@@ -4,6 +4,7 @@ import { createBinding, createComputed, createState, For, Accessor } from "ags"
 import { execAsync } from "ags/process"
 import { timeout, type Timer } from "ags/time"
 import { Motion, ENTER } from "../common/motion"
+import GlassSurface from "../common/GlassSurface"
 import Gio from "gi://Gio"
 import Hyprland from "gi://AstalHyprland"
 import Pango from "gi://Pango"
@@ -29,6 +30,12 @@ const PREVIEW_MAX_H = 300
 const SHOT_DIR = "/tmp/ags-overview"
 // After a workspace switch, wait out Hyprland's slide animation (speed 6) before capturing.
 const CAPTURE_DELAY_MS = 800
+
+// Glass (step 17): the old cards' fills become static nested glass ($radius-md / $radius-lg)
+const OVERVIEW_PLATTERS = {
+  ws: { tint: "ink" as const, radius: 12 },
+  win: { tint: "ink" as const, radius: 16 },
+}
 
 // ---------- hyprland helpers ----------
 
@@ -216,7 +223,8 @@ function WorkspaceCard({ id, name, index }: { id: number; name: string; index: n
   const cls = createComputed(
     [focused, sel],
     (w: Hyprland.Workspace, s: Sel) =>
-      ["ws", w?.id === id ? "active" : "", s.row === "ws" && s.ws === index ? "sel" : ""]
+      // "selected" is the glass's travelling droplet (shared with the window row)
+      ["ws", w?.id === id ? "active" : "", s.row === "ws" && s.ws === index ? "sel selected" : ""]
         .filter(Boolean)
         .join(" "),
   )
@@ -249,6 +257,11 @@ function WindowCard({ client, index }: { client: Hyprland.Client; index: Accesso
     [sel, index],
     (s: Sel, ix: number) => (s.row === "win" && s.win === ix ? "win sel" : "win"),
   )
+  // under glass the selection is the droplet framing the preview (win-body), not a ring
+  const bodyCls = createComputed(
+    [sel, index],
+    (s: Sel, ix: number) => (s.row === "win" && s.win === ix ? "win-body selected" : "win-body"),
+  )
 
   return (
     <box
@@ -268,12 +281,13 @@ function WindowCard({ client, index }: { client: Hyprland.Client; index: Accesso
           ellipsize={Pango.EllipsizeMode.END}
           label={title((t) => t || client.class)}
         />
-        <button class="win-close" onClicked={() => closeWindow(client)}>
+        {/* solid: its red hover is a danger cue, not a glass highlight */}
+        <button class="win-close glass-solid" onClicked={() => closeWindow(client)}>
           <label label="✕" />
         </button>
       </box>
       <button
-        class="win-body"
+        class={bodyCls}
         onClicked={() => {
           focusWindow(client)
           close()
@@ -358,28 +372,38 @@ export default function Overview() {
       }}
     >
       <Motion $={(self) => (motion = self)}>
-        {/* fills the screen so a click on empty space closes the overview */}
-        <box
-          class="content"
-          orientation={Gtk.Orientation.VERTICAL}
-          $={(self) => {
-            const click = new Gtk.GestureClick()
-            click.connect("pressed", () => close())
-            self.add_controller(click)
-          }}
+        {/* regular glass, full screen: the cards are platters and the selection is one droplet
+            sliding between them; the previews sit above the glass, untinted */}
+        <GlassSurface
+          mode="regular"
+          radius={0}
+          itemRadius={12}
+          platters={OVERVIEW_PLATTERS}
+          snapIn
         >
-          <box class="ws-strip" halign={Gtk.Align.CENTER}>
-            {WORKSPACES.map((w, i) => (
-              <WorkspaceCard id={w.id} name={w.name} index={i} />
-            ))}
+          {/* fills the screen so a click on empty space closes the overview */}
+          <box
+            class="content"
+            orientation={Gtk.Orientation.VERTICAL}
+            $={(self) => {
+              const click = new Gtk.GestureClick()
+              click.connect("pressed", () => close())
+              self.add_controller(click)
+            }}
+          >
+            <box class="ws-strip" halign={Gtk.Align.CENTER}>
+              {WORKSPACES.map((w, i) => (
+                <WorkspaceCard id={w.id} name={w.name} index={i} />
+              ))}
+            </box>
+            <box class="win-row" halign={Gtk.Align.CENTER} valign={Gtk.Align.START}>
+              <For each={windows}>
+                {(client, index) => <WindowCard client={client} index={index} />}
+              </For>
+              <label class="win-empty" label="No windows" visible={windows((l) => l.length === 0)} />
+            </box>
           </box>
-          <box class="win-row" halign={Gtk.Align.CENTER} valign={Gtk.Align.START}>
-            <For each={windows}>
-              {(client, index) => <WindowCard client={client} index={index} />}
-            </For>
-            <label class="win-empty" label="No windows" visible={windows((l) => l.length === 0)} />
-          </box>
-        </box>
+        </GlassSurface>
       </Motion>
     </window>
   )

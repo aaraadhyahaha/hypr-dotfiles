@@ -103,6 +103,10 @@ export type GlassOptions = {
   // which are controls. A surface (a panel, popover, OSD, toast) never does: only its pressed
   // controls squish (their highlights). Opt in only for a surface that is itself one control.
   pressable?: boolean
+  // a full-screen surface (the overview) appears at full strength: no lens ramp or droplet
+  // growth while it opens. Re-rendering that much glass every frame during the compositor's
+  // fade-in drops it to 30 fps; its own entry motion and the fade carry the open instead.
+  snapIn?: boolean
 }
 
 // Wallpaper luminance under a screen rect (logical px), from the bar's backdrop (the bar sits
@@ -187,6 +191,8 @@ export class BarGlass {
   readonly mode: GlassMode
   readonly kind: "bar" | "surface"
   readonly pressable: boolean
+  private readonly snapIn: boolean
+  private snapUntil = 0 // ms (monotonic): highlights appearing before this snap in too
   private radius: number
   private itemRadius: number | undefined
   private platters: [string, Platter][]
@@ -196,6 +202,7 @@ export class BarGlass {
     this.mode = opts.mode ?? "full"
     this.kind = opts.kind ?? "bar"
     this.pressable = opts.pressable ?? this.kind === "bar"
+    this.snapIn = opts.snapIn ?? false
     this.radius = opts.radius ?? GLASS.radius
     this.itemRadius = opts.itemRadius
     this.platters = Object.entries(opts.platters ?? {}).map(([c, k]) => [c, typeof k === "string" ? { tint: k } : k])
@@ -277,6 +284,7 @@ export class BarGlass {
       this.reload = w.reload
     }
     this.applyParams()
+    this.pushOrigin()
     for (const p of this.pills) this.measure(p)
     this.push()
   }
@@ -379,12 +387,21 @@ export class BarGlass {
 
   // ---- layout: runs after GTK allocated, only on frames where GTK relayouts anyway ----
 
-  private layout() {
+  // where the area sits on the monitor: only full glass samples the wallpaper by it. Regular
+  // glass never reads it, and a transformed ancestor (the overview's zoom) moves it every frame,
+  // which would re-render a full-screen surface each frame for nothing.
+  private pushOrigin() {
     const a = this.area
-    if (!a) return
+    if (!a || this.mode !== "full") return
     const [, o] = a.compute_point(this.win, new Graphene.Point({ x: 0, y: 0 }))
     const w = layerOrigin(this.win)
     a.set_origin(w.x + o.x, w.y + o.y)
+  }
+
+  private layout() {
+    const a = this.area
+    if (!a) return
+    this.pushOrigin()
 
     let moved = false
     for (const p of this.pills) {
@@ -613,8 +630,10 @@ export class BarGlass {
         // (a platter only ramps in where it is: cards don't all grow at once)
         const c = w.rect
         const platter = !!(w as { platter?: boolean }).platter
-        const seed = platter ? c : { x: c.x + c.w * 0.25, y: c.y + c.h * 0.25, w: c.w * 0.5, h: c.h * 0.5 }
-        h = { key, item: w.item, radius: (w as { radius?: number }).radius ?? GLASS.radius, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: !platter, lens: ramp(0), energy: ramp(0), ink: null, platter, press: spring(0), pressed: 0 }
+        const opening = GLib.get_monotonic_time() / 1000 < this.snapUntil // snapIn: no growth
+        const snap = platter || opening
+        const seed = snap ? c : { x: c.x + c.w * 0.25, y: c.y + c.h * 0.25, w: c.w * 0.5, h: c.h * 0.5 }
+        h = { key, item: w.item, radius: (w as { radius?: number }).radius ?? GLASS.radius, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: !snap, lens: ramp(opening ? 1 : 0), energy: ramp(0), ink: null, platter, press: spring(0), pressed: 0 }
         this.highlights.push(h)
         moved = true
       } else if (!sameRect(h.target, w.rect)) {
@@ -675,7 +694,10 @@ export class BarGlass {
     // shown again while still flowing back: turn around from where it is
     if (!(p.merging && p.rect)) p.rect = toRect(src?.target ? core(src.target) : r)
     p.merging = false
-    this.ramp(p, 1)
+    if (this.snapIn) {
+      p.lens = ramp(1)
+      this.snapUntil = GLib.get_monotonic_time() / 1000 + MOTION.enter
+    } else this.ramp(p, 1)
     this.measure(p)
   }
 

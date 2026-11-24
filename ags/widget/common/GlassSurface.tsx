@@ -33,6 +33,8 @@ export type GlassSurfaceProps = {
   // (buttons, tiles, toggles, rows) squish, through their highlights. A press on an empty
   // area does nothing. `pressable` opts in only a surface that is itself one control.
   pressable?: boolean
+  // full-screen surfaces: appear at full strength, no lens ramp while opening (glass.ts › snapIn)
+  snapIn?: boolean
   class?: string
   children: JSX.Element
 }
@@ -40,13 +42,13 @@ export type GlassSurfaceProps = {
 // mapped surfaces, for `ags request glass-surface …`
 export const surfaces = new Set<BarGlass>()
 
-export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, pressable = false, class: cls = "", children }: GlassSurfaceProps) {
+export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, pressable = false, snapIn = false, class: cls = "", children }: GlassSurfaceProps) {
   const content = children as unknown as Gtk.Widget
   if (!glassAvailable()) return content
 
   const initial = typeof mode === "string" ? mode : mode.get()
   const connector = app.get_monitors()[0]?.get_connector() ?? ""
-  const glass = new BarGlass(connector, { mode: initial, kind: "surface", radius, itemRadius, platters, pressable })
+  const glass = new BarGlass(connector, { mode: initial, kind: "surface", radius, itemRadius, platters, pressable, snapIn })
   if (!glass.area) return content
 
   const overlay = new Gtk.Overlay({ cssClasses: ["glass-surface", "live", ...cls.split(" ").filter(Boolean)] })
