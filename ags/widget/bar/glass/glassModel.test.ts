@@ -21,6 +21,7 @@ import {
   nestedRadius,
   regularGlass,
   surfaceHighlightRect,
+  squishRect,
 } from "./glassModel.ts"
 
 test("parseAwwwQuery reads awww 0.12 output (empty namespace prefix)", () => {
@@ -212,4 +213,15 @@ test("regularGlass matches the old fill's darkness over every backdrop", () => {
   assert.equal(regularGlass(0.01, fill, ink).ink, "light")
   // a light theme's fill: dark ink over a bright wallpaper
   assert.equal(regularGlass(0.9, { v: 0.9, a: 0.62 }, ink).ink, "dark")
+})
+
+test("squishRect: wider and shorter about the centre, never past the surface", () => {
+  assert.deepEqual(squishRect({ x: 10, y: 10, w: 100, h: 40 }, 0, 0.05), { x: 10, y: 10, w: 100, h: 40 })
+  const r = squishRect({ x: 10, y: 10, w: 100, h: 40 }, 1, 0.05)
+  assert.deepEqual(r, { x: 7.5, y: 11, w: 105, h: 38 })
+  // a full-width row: the growth is clipped to the surface's inset bounds, the row never shrinks
+  const c = squishRect({ x: 4, y: 10, w: 292, h: 40 }, 1, 0.05, { x: 4, y: 4, w: 292, h: 300 })
+  assert.equal(c.x, 4)
+  assert.equal(c.w, 292)
+  assert.equal(c.h, 38)
 })

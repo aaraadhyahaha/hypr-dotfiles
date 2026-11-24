@@ -204,6 +204,19 @@ export function surfaceHighlightRect(button: Rect, pill: Rect, inset: number): R
   return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
 }
 
+// Press squish of one control on a surface (its highlight), the shader's shape squish in JS:
+// width +s·press, height -s·press about the centre. The surface itself never squishes
+// (GlassSurface: only controls react to a press), so the grown width stays inside `bounds`.
+export function squishRect(r: Rect, press: number, s: number, bounds?: Rect): Rect {
+  const w = r.w * (1 + s * press), h = r.h * (1 - s * press)
+  let x = r.x + (r.w - w) / 2
+  const y = r.y + (r.h - h) / 2
+  if (!bounds) return { x, y, w, h }
+  const x0 = Math.max(x, Math.min(r.x, bounds.x)), x1 = Math.min(x + w, Math.max(r.x + r.w, bounds.x + bounds.w))
+  x = x0
+  return { x, y, w: Math.max(0, x1 - x0), h }
+}
+
 // Corner radius of a shape nested `inset` px inside one of radius `outer`: concentric with it,
 // and never more than a capsule (half its short side).
 export const nestedRadius = (outer: number, inset: number, r: Rect) =>

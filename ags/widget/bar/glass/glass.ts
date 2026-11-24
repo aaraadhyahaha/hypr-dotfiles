@@ -7,7 +7,7 @@ import { watchBackdrop } from "./backdrop"
 import { lib, type GlassArea } from "./lib"
 import {
   atRest, busyFrost, dropletShape, edgesOf, highlightInk, highlightRect, itemHighlight, lightGlass, luminance, nestedRadius,
-  rectOfEdges, regularGlass, sameRect, stepDroplet, stepSpring, surfaceHighlightRect, type Edges, type Rect, type Spring,
+  rectOfEdges, regularGlass, sameRect, squishRect, stepDroplet, stepSpring, surfaceHighlightRect, type Edges, type Rect, type Spring,
 } from "./glassModel"
 
 // Liquid Glass for the bar (bar.glass). One Glass.Area spans the whole bar and draws every
@@ -44,6 +44,8 @@ type Highlight = {
   energy: Ramp // open state
   ink: "light" | "dark" | null // content colour on an accent highlight
   platter: boolean // static nested glass (a card, a tile, today), under the state highlights
+  press: Spring // surface: its control is pressed (the control squishes, never the surface)
+  pressed: number // like Pill.pressed: press start (ms), negative once released, 0 = up
 }
 // a platter: static nested glass on a surface, tinted with the content's ink or the accent
 // (radius: its corner radius, logical px; default concentric with the surface, 999 = round)
@@ -97,6 +99,10 @@ export type GlassOptions = {
   itemRadius?: number // highlight corner radius on a surface (default: concentric with radius)
   // surface: widgets with one of these CSS classes are platters (static nested glass)
   platters?: Record<string, PlatterKind>
+  // a press on the shape squishes and lights the whole shape. Default: only the bar's pills,
+  // which are controls. A surface (a panel, popover, OSD, toast) never does: only its pressed
+  // controls squish (their highlights). Opt in only for a surface that is itself one control.
+  pressable?: boolean
 }
 
 // Wallpaper luminance under a screen rect (logical px), from the bar's backdrop (the bar sits
@@ -180,6 +186,7 @@ export class BarGlass {
   private win!: Gtk.Window
   readonly mode: GlassMode
   readonly kind: "bar" | "surface"
+  readonly pressable: boolean
   private radius: number
   private itemRadius: number | undefined
   private platters: [string, Platter][]
@@ -188,6 +195,7 @@ export class BarGlass {
   constructor(private connector: string, opts: GlassOptions = {}) {
     this.mode = opts.mode ?? "full"
     this.kind = opts.kind ?? "bar"
+    this.pressable = opts.pressable ?? this.kind === "bar"
     this.radius = opts.radius ?? GLASS.radius
     this.itemRadius = opts.itemRadius
     this.platters = Object.entries(opts.platters ?? {}).map(([c, k]) => [c, typeof k === "string" ? { tint: k } : k])
@@ -221,7 +229,7 @@ export class BarGlass {
         })
         area.connect("unrealize", () => off())
       }
-      this.watchPress()
+      if (this.pressable) this.watchPress()
     })
   }
 
@@ -597,6 +605,7 @@ export class BarGlass {
     if (!a) return
     const want = this.wanted()
     let moved = false
+    const pressed = this.pressedControls()
     for (const [key, w] of want) {
       let h = this.highlights.find((x) => x.key === key)
       if (!h) {
@@ -605,7 +614,7 @@ export class BarGlass {
         const c = w.rect
         const platter = !!(w as { platter?: boolean }).platter
         const seed = platter ? c : { x: c.x + c.w * 0.25, y: c.y + c.h * 0.25, w: c.w * 0.5, h: c.h * 0.5 }
-        h = { key, item: w.item, radius: (w as { radius?: number }).radius ?? GLASS.radius, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: !platter, lens: ramp(0), energy: ramp(0), ink: null, platter }
+        h = { key, item: w.item, radius: (w as { radius?: number }).radius ?? GLASS.radius, pill: w.pill, accent: w.accent, alpha: w.alpha, target: w.rect, edges: edgesOf(seed), moving: !platter, lens: ramp(0), energy: ramp(0), ink: null, platter, press: spring(0), pressed: 0 }
         this.highlights.push(h)
         moved = true
       } else if (!sameRect(h.target, w.rect)) {
@@ -621,6 +630,7 @@ export class BarGlass {
       h.pill = w.pill
       h.accent = w.accent
       h.alpha = w.alpha
+      if (this.pressItem(h, pressed)) moved = true
       rampTo(h.lens, 1)
       rampTo(h.energy, w.energy)
       this.inkFor(h)
@@ -685,6 +695,46 @@ export class BarGlass {
   }
 
   // ---- press squish ----
+
+  // a surface's control: its highlight follows the widget's :active (a tap still squishes for
+  // MOTION.fast). Returns whether it changed. The bar's highlights ride their pill's squish.
+  private pressItem(h: Highlight, pressed: Set<Gtk.Widget>): boolean {
+    if (this.kind !== "surface") return false
+    const down = pressed.has(h.item)
+    if (down && h.pressed <= 0) h.pressed = GLib.get_monotonic_time() / 1000
+    else if (!down && h.pressed > 0) h.pressed = -h.pressed
+    else return false
+    return true
+  }
+
+  // the control under the press: GTK sets :active on the whole ancestor chain of the pressed
+  // widget, so only the innermost active control counts. Containers (cards, groups, the panel)
+  // never do: a platter squishes only when it is itself a button / row / tile.
+  private pressedControls(): Set<Gtk.Widget> {
+    const active = new Set<Gtk.Widget>()
+    if (this.kind !== "surface") return active
+    for (const p of this.pills)
+      for (const { button: b, platter } of p.items)
+        if (!platter && (b.get_state_flags() & Gtk.StateFlags.ACTIVE) !== 0) active.add(b)
+    for (const b of [...active])
+      for (let w = b.get_parent(); w; w = w.get_parent()) active.delete(w)
+    return active
+  }
+
+  private stepPress(h: { press: Spring; pressed: number }, now: number, dt: number): boolean {
+    if (h.pressed < 0 && now + h.pressed >= MOTION.fast) h.pressed = 0
+    const want = h.pressed !== 0 ? 1 : 0
+    if (atRest(h.press, want, 1e-3)) {
+      h.press = spring(want)
+      return h.pressed < 0
+    }
+    h.press = stepSpring(h.press, want, dt, GLASS.motion.pressResponse, GLASS.motion.damping)
+    return true
+  }
+
+  private squish(): number {
+    return this.overrides.squish ?? (PRESETS[this.preset].shader as { squish?: number }).squish ?? GLASS.shader.squish
+  }
 
   private watchPress() {
     const legacy = new Gtk.EventControllerLegacy({ propagationPhase: Gtk.PropagationPhase.CAPTURE })
@@ -821,7 +871,7 @@ export class BarGlass {
       h.moving = d.moving
       const l = stepRamp(h.lens)
       const e = stepRamp(h.energy)
-      busy = l || e || d.moving || busy
+      busy = this.stepPress(h, now, dt) || l || e || d.moving || busy
     }
     this.highlights = this.highlights.filter((h) => h.lens.to !== 0 || h.lens.value > 0)
 
@@ -852,7 +902,15 @@ export class BarGlass {
       .sort((x, y) => +x.platter - +y.platter).slice(0, 24)
     hls.forEach((h, i) => {
       // stretched on its way, the droplet thins a little
-      const r = dropletShape(rectOfEdges(h.edges), h.target.w)
+      let r = dropletShape(rectOfEdges(h.edges), h.target.w)
+      // a pressed control squishes on its own, kept inside its surface
+      if (h.press.x > 0 && h.pill.target) {
+        const t = h.pill.target, i = GLASS.highlight.inset
+        // inside the card / group around it (a segment in its group), else the surface
+        const around = h.platter ? null : this.highlights.find((x) => x.platter && x.item !== h.item && h.item.is_ancestor(x.item))
+        const o = around?.target, j = i / 2 // within a group: off its rim, half the rest inset
+        r = squishRect(r, h.press.x, this.squish(), o ? { x: o.x + j, y: o.y + j, w: o.w - 2 * j, h: o.h - 2 * j } : { x: t.x + i, y: t.y + i, w: t.w - 2 * i, h: t.h - 2 * i })
+      }
       const ink = h.pill.ink === "light" ? 1 : 0
       const c = h.accent ? this.accent : { r: ink, g: ink, b: ink }
       a.set_highlight(i, r.x, r.y, r.w, r.h, h.radius, h.alpha, h.lens.value, h.energy.value, c.r, c.g, c.b)

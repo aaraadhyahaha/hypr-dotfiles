@@ -29,6 +29,10 @@ export type GlassSurfaceProps = {
   // CSS class → platter: static nested glass on those widgets (cards, tiles, today), tinted
   // with the content's ink or the accent; their own CSS fill should go under glass
   platters?: Record<string, PlatterKind>
+  // Press rule: a surface never squishes or lights up as a whole; only its pressed controls
+  // (buttons, tiles, toggles, rows) squish, through their highlights. A press on an empty
+  // area does nothing. `pressable` opts in only a surface that is itself one control.
+  pressable?: boolean
   class?: string
   children: JSX.Element
 }
@@ -36,13 +40,13 @@ export type GlassSurfaceProps = {
 // mapped surfaces, for `ags request glass-surface …`
 export const surfaces = new Set<BarGlass>()
 
-export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, class: cls = "", children }: GlassSurfaceProps) {
+export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, pressable = false, class: cls = "", children }: GlassSurfaceProps) {
   const content = children as unknown as Gtk.Widget
   if (!glassAvailable()) return content
 
   const initial = typeof mode === "string" ? mode : mode.get()
   const connector = app.get_monitors()[0]?.get_connector() ?? ""
-  const glass = new BarGlass(connector, { mode: initial, kind: "surface", radius, itemRadius, platters })
+  const glass = new BarGlass(connector, { mode: initial, kind: "surface", radius, itemRadius, platters, pressable })
   if (!glass.area) return content
 
   const overlay = new Gtk.Overlay({ cssClasses: ["glass-surface", "live", ...cls.split(" ").filter(Boolean)] })
