@@ -1,6 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { Motion, ENTER, LEAVE, MOTION } from "../common/motion"
+import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
 import { attachFileDrag } from "../common/fileDrag"
 import Pango from "gi://Pango"
@@ -110,6 +111,8 @@ const INDEXING: Item = { name: "Indexing your files…", description: "Matches s
 const noMatch = (q: string): Item => ({ name: `No files match “${q}”`, description: "Try fewer or different letters", symbol: "search_off" })
 
 const MAX = 40
+// glass: the preview pane's old card fill becomes static nested glass ($radius-sm)
+const LAUNCHER_PLATTERS = { "lnch-preview": { tint: "ink" as const, radius: 8 } }
 // the list's max height; the preview pane is exactly this tall, so the card never jumps
 const LIST_H = 380
 // the recent list is read once per open, newest first
@@ -233,7 +236,8 @@ export default function Launcher() {
         if (!rows.length) return
         sel = (i + rows.length) % rows.length
         rows.forEach((r, idx) =>
-            idx === sel ? r.add_css_class("sel") : r.remove_css_class("sel"))
+            // "selected": the glass's droplet, sliding to the new row
+            idx === sel ? (r.add_css_class("sel"), r.add_css_class("selected")) : (r.remove_css_class("sel"), r.remove_css_class("selected")))
         showPreview(results[sel])
         const a = rows[sel].get_allocation()
         const adj = scroller.get_vadjustment()
@@ -265,6 +269,7 @@ export default function Launcher() {
         results.forEach((a, i) => {
             const row = new Gtk.Box({ spacing: 12 })
             row.add_css_class("lnch-row")
+            row.add_css_class("glass-item")
             // 32px tile holding the app's own icon
             const tile = new Gtk.Box({ valign: Gtk.Align.CENTER, homogeneous: true })
             tile.add_css_class("lnch-tile")
@@ -598,6 +603,9 @@ export default function Launcher() {
             application={app}
         >
             <Motion $={(self) => (motion = self)}>
+                {/* regular glass: the selected result is the one droplet; the preview pane is a
+                    platter; the search field stays a field */}
+                <GlassSurface mode="regular" itemRadius={8} platters={LAUNCHER_PLATTERS} snapIn>
                 <box class="lnch" orientation={Gtk.Orientation.VERTICAL}>
                     <box class="lnch-search" spacing={12}>
                         <label class="icon lnch-search-icon" label="search" />
@@ -641,6 +649,7 @@ export default function Launcher() {
                         </box>
                     </box>
                 </box>
+                </GlassSurface>
             </Motion>
         </window>
     )

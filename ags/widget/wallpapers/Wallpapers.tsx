@@ -2,6 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { timeout } from "ags/time"
 import { Motion, ENTER } from "../common/motion"
+import GlassSurface from "../common/GlassSurface"
 import { readFile } from "ags/file"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
@@ -116,7 +117,11 @@ export default function Wallpapers() {
     render()
     motion.animate(ENTER.card)
     win.visible = true
-    timeout(16, () => flow.get_child_at_index(currentIdx)?.grab_focus())
+    timeout(16, () => {
+      const c = flow.get_child_at_index(currentIdx)
+      if (!c) return
+      c.grab_focus() // selects it too (notify::focus-widget below)
+    })
   }
 
   const apply = (path?: string) => {
@@ -148,6 +153,12 @@ export default function Wallpapers() {
           return false
         })
         self.add_controller(key)
+        // arrow keys move focus, not the selection: select what's focused, so the glass
+        // droplet (the selected tile) travels with the keyboard
+        self.connect("notify::focus-widget", () => {
+          const f = self.get_focus()
+          if (f instanceof Gtk.FlowBoxChild && f.get_parent() === flow) flow.select_child(f)
+        })
       }}
       visible={false}
       name="wallpapers"
@@ -159,6 +170,9 @@ export default function Wallpapers() {
       application={app}
     >
       <Motion $={(self) => (motion = self)}>
+        {/* regular glass: the focused/selected thumbnail is the droplet framing it, hover a
+            second one; thumbnails are content above the glass, never tinted */}
+        <GlassSurface mode="regular" itemRadius={12} snapIn>
         <box class="wp-card" orientation={Gtk.Orientation.VERTICAL}>
           <label class="wp-title" label="Wallpapers" xalign={0} />
           <scrolledwindow
@@ -178,6 +192,7 @@ export default function Wallpapers() {
             />
           </scrolledwindow>
         </box>
+        </GlassSurface>
       </Motion>
     </window>
   )

@@ -287,3 +287,98 @@ window.Files {
 .lnch-row.sel .lnch-tile .symbol {
   color: $on-secondary-container;
 }
+
+// Liquid Glass (GlassSurface, rollout steps 13–15): clipboard, files and the launcher are
+// regular glass with the old panel fill matched. The selected row is one ink droplet
+// (`.selected`, glass.ts › wantedSurface) sliding between rows; hover selects, so it is the
+// hover too. The rows' old selection/hover fills and the icon tiles' card fill go (no second
+// tint); the tiles keep their hairline. The search field stays a field. Glass-off keeps the
+// rules above.
+window.Clip,
+window.Files,
+window.Launcher {
+  .glass-surface.live > .glass-content {
+    .row,
+    .row:hover,
+    .row.sel,
+    .lnch-row.sel,
+    .lnch-row.info.sel {
+      background-color: transparent;
+      color: inherit;
+    }
+
+    .lnch-tile,
+    .clip-thumb {
+      background-color: transparent;
+    }
+
+    .desc {
+      opacity: 0.7;
+    }
+
+    .empty,
+    .clip-count,
+    .ffsearch-icon,
+    .lnch-search-icon {
+      opacity: 0.7;
+    }
+
+    .lnch-hint {
+      opacity: 0.5;
+    }
+
+    // the selected row's key hints show, at the faint step (they used to be hidden)
+    .lnch-row .lnch-hint {
+      opacity: 0;
+    }
+
+    .lnch-row.sel .lnch-hint {
+      color: inherit;
+      opacity: 0.5;
+    }
+
+    // accent text keeps its colour past the surface ink: quick-action symbols, the mode tab
+    .lnch-tile .symbol,
+    .lnch-row.sel .lnch-tile .symbol,
+    .lnch-mode {
+      color: $primary;
+    }
+
+    // the mode tab: accent text, no tinted chip
+    .lnch-mode {
+      background-color: transparent;
+      padding-left: 0;
+    }
+
+    .lnch-row.sel .lnch-level progress {
+      background-color: $primary;
+    }
+
+    .lnch-row.sel .lnch-level trough {
+      background-color: rgba($on-surface, $state-selected);
+    }
+
+    // the preview pane is an ink platter: its card fill and inner wells go
+    .lnch-preview {
+      background-color: transparent;
+      border-color: transparent;
+
+      .lnch-preview-visual.text,
+      .lnch-preview-visual.dir {
+        background-color: transparent;
+      }
+
+      .code,
+      .entry,
+      .meta {
+        opacity: 0.7;
+      }
+
+      .hint,
+      .where,
+      .empty .symbol {
+        opacity: 0.5;
+      }
+    }
+  }
+}

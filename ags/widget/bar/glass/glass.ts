@@ -435,7 +435,10 @@ export class BarGlass {
     }
     if (moved) this.animate("layout")
     this.scanLater()
-    this.queueHighlights()
+    // a surface's rows move with its scroll: their highlights follow in this same frame (an
+    // idle refresh would paint them one frame behind the content)
+    if (this.kind === "surface") this.refreshHighlights()
+    else this.queueHighlights()
   }
 
   // the item walk is off the frame: buttons come and go rarely (workspaces, tray), and a
@@ -447,7 +450,10 @@ export class BarGlass {
     GLib.idle_add(GLib.PRIORITY_LOW, () => {
       this.scanQueued = false
       this.timed("scan", () => this.scan())
-      this.queueHighlights()
+      // (a surface's bounds are fresh here, after its layout: queueing would ask for another
+      // layout, which scans again, every frame)
+      if (this.kind === "surface") this.refreshHighlights()
+      else this.queueHighlights()
       return GLib.SOURCE_REMOVE
     })
   }
@@ -482,7 +488,7 @@ export class BarGlass {
         // solid controls (switches, a play button) keep their CSS fill and get no highlight
         if (w.has_css_class("glass-solid")) {
           // (still walked: nothing inside one is an item)
-        } else if (w instanceof Gtk.Button || (this.kind === "surface" && (w instanceof Gtk.ListBoxRow || w instanceof Gtk.FlowBoxChild))) {
+        } else if (w instanceof Gtk.Button || (this.kind === "surface" && (w instanceof Gtk.ListBoxRow || w instanceof Gtk.FlowBoxChild || w.has_css_class("glass-item")))) {
           items.push({ button: w, menu })
           if (!this.wired.has(w)) (w as Gtk.Widget).connect("notify::css-classes", () => this.queueHighlights())
           wire(w, "state-flags-changed")
@@ -497,6 +503,10 @@ export class BarGlass {
 
   private queueHighlights() {
     if (this.hlQueued || !this.area) return
+    // a surface reads its items' bounds after GTK's next allocation (layout() refreshes them):
+    // a selection that also scrolls its list would otherwise aim at the row's pre-scroll spot
+    const clock = this.kind === "surface" ? this.area.get_frame_clock() : null
+    if (clock) return clock.request_phase(Gdk.FrameClockPhase.LAYOUT)
     this.hlQueued = true
     GLib.idle_add(GLib.PRIORITY_HIGH_IDLE, () => {
       this.hlQueued = false
@@ -582,12 +592,15 @@ export class BarGlass {
         }
         const flags = b.get_state_flags()
         const open = !!m && ((m.get_popover()?.get_visible() ?? false) || m.has_css_class("open"))
+        // a list row (`.glass-item`, the launcher family) is selection-only: hovering it selects
+        // it, so the selection droplet is the hover too, never a second one
+        const rowItem = b.has_css_class("glass-item")
         const hl = itemHighlight({
           on: b.has_css_class("on") || (!m && b instanceof Gtk.ToggleButton && (flags & Gtk.StateFlags.CHECKED) !== 0),
           open,
           selected: (flags & Gtk.StateFlags.SELECTED) !== 0 || b.has_css_class("selected"),
-          hover: (flags & Gtk.StateFlags.PRELIGHT) !== 0,
-          pressed: (flags & Gtk.StateFlags.ACTIVE) !== 0,
+          hover: !rowItem && (flags & Gtk.StateFlags.PRELIGHT) !== 0,
+          pressed: !rowItem && (flags & Gtk.StateFlags.ACTIVE) !== 0,
         }, H)
         if (!hl) continue
         const rect = this.surfaceRect(b, p.target)
@@ -620,6 +633,9 @@ export class BarGlass {
   private refreshHighlights() {
     const a = this.area
     if (!a) return
+    // a list rebuilt its rows (a search re-rendered): rescan now, or the selection would fade
+    // out for the frame between the old rows going and the idle scan finding the new ones
+    if (this.kind === "surface" && this.pills.some((p) => p.items.some((i) => !i.button.get_root()))) this.scan()
     const want = this.wanted()
     let moved = false
     const pressed = this.pressedControls()

@@ -47,3 +47,23 @@ flowboxchild:focus .tile,
 flowboxchild:selected .tile {
   border-color: $primary;
 }
+
+// Liquid Glass (GlassSurface, rollout step 16): regular glass with the shell's panel fill
+// matched (the solid `panel` stays for glass-off). The selected / focused thumbnail is an ink
+// droplet framing it and hover a second one, instead of the primary border; the current
+// wallpaper keeps its outline. Thumbnails are content above the glass: no tint over them.
+window.Wallpapers .glass-surface.live > .glass-content {
+  flowboxchild:hover .tile,
+  flowboxchild:focus .tile,
+  flowboxchild:selected .tile {
+    border-color: transparent;
+  }
+
+  flowboxchild .tile.current {
+    border-color: $outline;
+  }
+
+  .wp-empty {
+    opacity: 0.5;
+  }
+}

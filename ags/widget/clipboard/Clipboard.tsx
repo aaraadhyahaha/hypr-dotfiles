@@ -1,6 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { Motion, ENTER } from "../common/motion"
+import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
@@ -106,7 +107,8 @@ export default function Clipboard() {
         if (!rows.length) return
         sel = (i + rows.length) % rows.length
         rows.forEach((r, idx) =>
-            idx === sel ? r.add_css_class("sel") : r.remove_css_class("sel"))
+            // "selected": the glass's droplet, sliding to the new row
+            idx === sel ? (r.add_css_class("sel"), r.add_css_class("selected")) : (r.remove_css_class("sel"), r.remove_css_class("selected")))
     }
 
     const pick = (it?: Item) => {
@@ -156,6 +158,7 @@ export default function Clipboard() {
         results.forEach((it, i) => {
             const row = new Gtk.Box({ spacing: 10 })
             row.add_css_class("row")
+            row.add_css_class("glass-item")
 
             const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
             if (it.image) {
@@ -260,6 +263,8 @@ export default function Clipboard() {
             application={app}
         >
             <Motion $={(self) => (motion = self)}>
+                {/* regular glass; the selected row is the one droplet, sliding between rows */}
+                <GlassSurface mode="regular" itemRadius={12} snapIn>
                 <box class="card" orientation={Gtk.Orientation.VERTICAL}>
                     <box class="clip-header">
                         <label class="clip-title" label="Clipboard" hexpand xalign={0} />
@@ -278,6 +283,7 @@ export default function Clipboard() {
                     <box $={(self) => (list = self)} class="list" orientation={Gtk.Orientation.VERTICAL} />
                     <label $={(self) => (status = self)} class="empty" visible={false} />
                 </box>
+                </GlassSurface>
             </Motion>
         </window>
     )
