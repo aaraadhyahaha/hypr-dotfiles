@@ -250,7 +250,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `Pair.tsx` — `Half` (toggle + chevron → panel) L10–41, `Wifi` L43–67, `Bluetooth` L68–91. **Style:** `_quicksettings.scss` L66–118.
 
 ### `cc.tiles` — 3×2 toggle tiles
-- **Code:** `Tiles.tsx` — Night Light, Do Not Disturb, Airplane (`rfkill`), Mic Mute, Screenshot, Record. `afterClose()` L36–39 hides the CC and waits `LAYER_GONE` before capturing. Night/airplane logic lives in `cc.ts`. **Style:** `_quicksettings.scss` L119–138.
+- **Code:** `Tiles.tsx` — Night Light, Do Not Disturb, Airplane (`rfkill`), Mic Mute, Screenshot, Record. `afterClose()` L36–39 hides the CC and waits `LAYER_GONE` before capturing. Night/airplane/grayscale logic lives in `cc.ts`. **Style:** `_quicksettings.scss` L119–138.
 
 ### `cc.sliders` — volume / brightness
 - **Code:** `Sliders.tsx` — `SliderRow` L8–46, `Volume` (+ chevron → audio panel) L48–62, `Brightness` (read from sysfs, set with `brightnessctl`, hidden without backlight) below; exported `readBrightness()` L67 (null without backlight or brightnessctl) / `setBrightness(pct)` L76 (clamped 1–100; callers pop the OSD themselves via `showBrightness`) are shared with the launcher. **Style:** `_quicksettings.scss` L139–195.
@@ -263,7 +263,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Note:** `quicksettings/Stat.tsx` + `styles/_stat.scss` is a *different* component, used only by `desktop.w.system`.
 
 ### `cc.theme` — Dark / Light segment
-- **Code:** `ThemeMode.tsx` — the segment. `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` L22 (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. **Style:** `_quicksettings.scss` L264–279.
+- **Code:** `ThemeMode.tsx` — the segment, plus an icon-only Grayscale toggle at its end (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`, re-read on open since a config reload clears it). `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` L22 (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. **Style:** `_quicksettings.scss` L264–279.
 
 
 ### `cc.footer`

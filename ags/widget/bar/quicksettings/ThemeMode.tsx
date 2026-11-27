@@ -1,4 +1,6 @@
 import { Gtk } from "ags/gtk4"
+import { onCleanup } from "ags"
+import { open, grayOn, checkGray, toggleGray } from "./cc"
 import { themeMode, setTheme } from "./theme"
 import Icon from "../../common/Icon"
 
@@ -16,10 +18,22 @@ function Segment({ mode, icon, label }: { mode: "dark" | "light"; icon: string; 
 }
 
 export default function ThemeMode() {
+  // grayscale rides in this row (an independent toggle, not a third mode) so the CC stays its height;
+  // re-read on open since a Hyprland config reload clears the shader
+  onCleanup(open.subscribe(() => open.get() && checkGray()))
   return (
-    <box class="cc-card cc-mode" homogeneous>
-      <Segment mode="dark" icon="dark_mode" label="Dark" />
-      <Segment mode="light" icon="light_mode" label="Light" />
+    <box class="cc-card cc-mode">
+      <box homogeneous hexpand>
+        <Segment mode="dark" icon="dark_mode" label="Dark" />
+        <Segment mode="light" icon="light_mode" label="Light" />
+      </box>
+      <button
+        class={grayOn.as((o) => (o ? "cc-seg cc-seg-icon on" : "cc-seg cc-seg-icon"))}
+        tooltipText="Grayscale"
+        onClicked={toggleGray}
+      >
+        <Icon name="filter_b_and_w" fill />
+      </button>
     </box>
   )
 }

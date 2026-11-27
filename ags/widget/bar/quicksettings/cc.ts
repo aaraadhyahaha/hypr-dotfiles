@@ -78,6 +78,25 @@ export const toggleNight = () => setNight(!nightOn.get())
 
 checkNight()
 
+// grayscale: a Hyprland screen shader, set live with `hyprctl eval`. A config reload clears it,
+// so the state is read back from Hyprland on open rather than trusted.
+const GRAY_SHADER = `${GLib.get_home_dir()}/.config/hypr/shaders/grayscale.frag`
+export const [grayOn, setGrayOn] = createState(false)
+
+export const checkGray = () =>
+  run(["hyprctl", "getoption", "decoration:screen_shader"]).then((o) =>
+    setGrayOn(o.includes("grayscale.frag")),
+  )
+
+export function setGray(on: boolean) {
+  setGrayOn(on)
+  run(["hyprctl", "eval", `hl.config({ decoration = { screen_shader = '${on ? GRAY_SHADER : ""}' } })`])
+}
+
+export const toggleGray = () => setGray(!grayOn.get())
+
+checkGray()
+
 // airplane = every radio soft-blocked (read from sysfs: cheap enough to run as the CC opens)
 export const [planeOn, setPlaneOn] = createState(false)
 

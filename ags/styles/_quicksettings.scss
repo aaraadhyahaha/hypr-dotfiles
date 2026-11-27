@@ -275,6 +275,12 @@ button.cc-seg {
   &.on {
     @include on-state;
   }
+
+  // icon-only grayscale toggle at the row's end
+  &.cc-seg-icon {
+    padding: $spacing-2 $spacing-4;
+    margin-left: $spacing-1;
+  }
 }
 
 // battery · time left · power profile
