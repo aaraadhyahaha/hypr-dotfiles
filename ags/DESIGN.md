@@ -68,7 +68,7 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
   - A later explicit `letter-spacing` (uppercase eyebrows, the desktop clock) overrides it on purpose.
   - Never on icon glyphs (`.icon`, `.glyph`, `*-icon`, `$font-symbols`) or mono text: those keep a bare `font-size`. If a rule also carries `.glyph`, restate `font-family: $font-icon` and `letter-spacing: 0` (see `.dw-count-big.glyph`).
 - Rendering: system-wide autohinter + stem darkening + GTK manual hinting (fontconfig `conf.d/10-autohint.conf`, `environment.d/60-font-render.conf`), picked for crispness with `hypr/scripts/fontbench`. Compare any type change there first.
-- Icons: everything is 16px (`$icon-size`; `$glyph-size` aliases it). Glyphs use `$font-icon` (JetBrainsMono Nerd Font **Propo**): in the plain Nerd Font variant the glyph's ink is wider than its advance, which pushes icons off-centre in their highlight.
+- Icons: everything is 16px (`$icon-size`; `$glyph-size` aliases it), except bar tray icons at 20px. Glyphs use `$font-icon` (JetBrainsMono Nerd Font **Propo**): in the plain Nerd Font variant the glyph's ink is wider than its advance, which pushes icons off-centre in their highlight.
 
 ## Bar
 

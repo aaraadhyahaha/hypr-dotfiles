@@ -33,6 +33,11 @@ window.Bar:not(.liquid) .body {
     -gtk-icon-size: $icon-size;
   }
 
+  // app icons read smaller than the font glyphs at the same box size
+  .tray image {
+    -gtk-icon-size: 20px;
+  }
+
   // launcher, screenshot, battery, power, caffeine: a size up from the 16px status icons
   .icon.lg {
     font-size: 17px;

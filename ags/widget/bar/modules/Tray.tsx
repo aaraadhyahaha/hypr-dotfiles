@@ -6,13 +6,13 @@ import GLib from "gi://GLib"
 import Sep from "../common/Sep"
 
 const HIDDEN = /nm-applet|network|blueman/i
-const SIZE = 16 // matches $icon-size
+const SIZE = 20 // matches `.tray image` in _bar.scss
 
 // Pixmap-only items (Electron apps like Claude) send one large edge-to-edge bitmap, which
 // GTK downscales in one linear pass (jagged) and draws louder than the bar's font glyphs.
 // Resample it once at device size, inset it to the glyphs' optical size, and tint
 // single-colour ones with the bar's text colour, as GTK does for symbolic icons.
-const INSET = 0.85
+const INSET = 0.9
 
 function renderPixmap(src: GdkPixbuf.Pixbuf, px: number, fg: Gdk.RGBA) {
   const inner = Math.round(px * INSET)
