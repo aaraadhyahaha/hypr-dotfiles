@@ -277,6 +277,12 @@ window.Files {
     font-size: $font-size-2xl;
   }
 
+  // app/file icons fill the tile edge to edge; their own outline is the frame
+  &.bare {
+    border-color: transparent;
+    background-color: transparent;
+  }
+
   // quick actions: a Material Symbol at app-icon size (20px)
   .symbol {
     font-size: $font-size-5xl;

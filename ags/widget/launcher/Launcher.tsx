@@ -270,7 +270,7 @@ export default function Launcher() {
             const row = new Gtk.Box({ spacing: 12 })
             row.add_css_class("lnch-row")
             row.add_css_class("glass-item")
-            // 32px tile holding the app's own icon
+            // 32px tile: a framed glyph/symbol, or the app's own icon at full size
             const tile = new Gtk.Box({ valign: Gtk.Align.CENTER, homogeneous: true })
             tile.add_css_class("lnch-tile")
             if (a.glyph) {
@@ -283,10 +283,12 @@ export default function Launcher() {
                 s.add_css_class("fill")
                 s.add_css_class("symbol")
                 tile.append(s)
-            } else if (a.preview) {
-                tile.append(new Gtk.Image({ gicon: fileIcon(a.preview), pixelSize: 20 }))
             } else {
-                tile.append(new Gtk.Image({ iconName: a.iconName ?? "application-x-executable", pixelSize: 20 }))
+                // app/file icons carry their own shape: fill the whole tile, no frame
+                tile.add_css_class("bare")
+                tile.append(a.preview
+                    ? new Gtk.Image({ gicon: fileIcon(a.preview), pixelSize: 32 })
+                    : new Gtk.Image({ iconName: a.iconName ?? "application-x-executable", pixelSize: 32 }))
             }
             const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
             // file rows take the width they're given, so a long name can't widen the card;
