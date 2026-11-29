@@ -92,6 +92,10 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
   const media = Media() as Gtk.Widget
   media.add_css_class("glass-pill")
   media.valign = Gtk.Align.CENTER
+  // beside the clock but outside the centre slot: the clock stays put when media appears,
+  // and the window title gives up the room
+  media.halign = Gtk.Align.END
+  media.hexpand = true
   glass.track("media", media)
 
   return (
@@ -111,14 +115,14 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
         {glass.area && <box $type="overlay" halign={Gtk.Align.START} valign={Gtk.Align.START} $={(self) => (self as Gtk.Box).append(glass.probe)} />}
         <box $type="overlay" class="scrim" canTarget={false} />
         <centerbox $type="overlay" class="body">
-          <box $type="start" class="glass-pill" valign={Gtk.Align.CENTER} spacing={2} $={pill("start")}>
-            {startItems()}
-          </box>
-          <box $type="center" spacing={8}>
-            <box class="glass-pill" valign={Gtk.Align.CENTER} $={pill("clock")}>
-              <DateMenu />
+          <box $type="start" spacing={8} marginEnd={8}>
+            <box class="glass-pill" valign={Gtk.Align.CENTER} spacing={2} $={pill("start")}>
+              {startItems()}
             </box>
             {media}
+          </box>
+          <box $type="center" class="glass-pill" valign={Gtk.Align.CENTER} $={pill("clock")}>
+            <DateMenu />
           </box>
           <box $type="end" class="glass-pill end" valign={Gtk.Align.CENTER} spacing={2} $={pill("status")}>
             {endItems()}
