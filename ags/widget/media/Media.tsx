@@ -4,6 +4,7 @@ import Pango from "gi://Pango"
 import AstalMpris from "gi://AstalMpris"
 import { Motion, ENTER, MOTION, onShow } from "../common/motion"
 import { fmtTime, pickPlayer } from "./model"
+import { coverCss } from "./coverCss"
 import Icon from "../common/Icon"
 import GlassSurface from "../common/GlassSurface"
 
@@ -24,11 +25,7 @@ function Card({ player }: { player: AstalMpris.Player }) {
     <box orientation={Gtk.Orientation.VERTICAL} spacing={12}>
       <box spacing={14}>
         <box class="cover" valign={Gtk.Align.START} overflow={Gtk.Overflow.HIDDEN} homogeneous>
-          <image
-            pixelSize={72}
-            file={cover.as((c) => c || "")}
-            visible={cover.as(Boolean)}
-          />
+          <box visible={cover.as(Boolean)} css={cover.as(coverCss)} />
           <image
             class="cover-fallback"
             visible={cover.as((c) => !c)}

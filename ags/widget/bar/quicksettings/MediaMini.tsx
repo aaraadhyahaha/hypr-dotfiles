@@ -3,6 +3,7 @@ import { createBinding, createComputed, With } from "ags"
 import Pango from "gi://Pango"
 import AstalMpris from "gi://AstalMpris"
 import { pickPlayer } from "../../media/model"
+import { coverCss } from "../../media/coverCss"
 import Icon from "../../common/Icon"
 
 function Mini({ player }: { player: AstalMpris.Player }) {
@@ -17,7 +18,7 @@ function Mini({ player }: { player: AstalMpris.Player }) {
   return (
     <box class="cc-card cc-media" spacing={12}>
       <box class="cc-cover" valign={Gtk.Align.CENTER} overflow={Gtk.Overflow.HIDDEN}>
-        <image pixelSize={44} file={cover.as((c) => c || "")} visible={cover.as(Boolean)} />
+        <box widthRequest={44} visible={cover.as(Boolean)} css={cover.as(coverCss)} />
         <box hexpand halign={Gtk.Align.CENTER} visible={cover.as((c) => !c)}>
           <Icon name="music_note" fill class="cc-cover-fallback" />
         </box>

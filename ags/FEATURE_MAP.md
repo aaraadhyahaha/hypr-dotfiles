@@ -184,7 +184,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `styles/_notifications.scss` — date menu panel L65–180, calendar L181–end; clock in `_bar.scss` L156–162.
 
 ### `bar.media` — media pill & popover
-- **Code:** `widget/media/Media.tsx` — `Card` (cover, title/artist, seek slider, shuffle/prev/play/next/repeat) L12–136; bar pill + persistent popover, re-picks player on status change L137–234.
+- **Code:** `widget/media/Media.tsx` — `Card` (cover, title/artist, seek slider, shuffle/prev/play/next/repeat) L14–133; bar pill + persistent popover, re-picks player on status change L135–234. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).
 - **Model:** `widget/media/model.ts` (`fmtTime`, `pickPlayer`). **Test:** `model.test.ts`.
 - **Style:** `styles/_media.scss` — pill L5–24, card L25–71, seek L72–108, controls L109–end.
 - **Related:** CC mini player is separate → `cc.media`.
