@@ -1,11 +1,13 @@
 import { Gtk } from "ags/gtk4"
 import { createBinding, createComputed, createState, For, onCleanup, With } from "ags"
 import Pango from "gi://Pango"
+import Gio from "gi://Gio"
 import AstalMpris from "gi://AstalMpris"
 import { Motion, ENTER, MOTION, onShow } from "../common/motion"
 import { fmtTime, pickPlayer } from "./model"
 import { coverCss } from "./coverCss"
 import Icon from "../common/Icon"
+import { appIcon } from "../common/appIcon"
 import GlassSurface from "../common/GlassSurface"
 
 const playing = (p: AstalMpris.Player) =>
@@ -29,7 +31,10 @@ function Card({ player }: { player: AstalMpris.Player }) {
           <image
             class="cover-fallback"
             visible={cover.as((c) => !c)}
-            iconName={player.entry || "audio-x-generic-symbolic"}
+            gicon={
+              appIcon(player.entry, player.identity) ??
+              new Gio.ThemedIcon({ name: "audio-x-generic-symbolic" })
+            }
           />
         </box>
         <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>

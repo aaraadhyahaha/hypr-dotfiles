@@ -36,9 +36,13 @@ const saveFrecency = () => {
 const copy = (text: string) => execAsync(["wl-copy", text]).catch(console.error)
 const openUrl = (url: string) => execAsync(["xdg-open", url]).catch(console.error)
 
+// quick actions wear the icon of the app that carries them out
+const BROWSER_ICON =
+    Gio.AppInfo.get_default_for_uri_scheme("https")?.get_icon()?.to_string() ?? "web-browser"
+
 const webItem = (q: string): Item => ({
     name: `Search Google for "${q}"`,
-    iconName: "web-browser",
+    iconName: BROWSER_ICON,
     launch: () => openUrl(webUrl(q)),
 })
 
@@ -69,14 +73,14 @@ const shellItems = (cmd: string): Item[] => [
     {
         name: `Run ${cmd}`,
         description: "Shift+Enter: run in terminal",
-        iconName: "utilities-terminal",
+        iconName: "kitty",
         launch: () => runDetached(cmd),
         alt: () => runInTerminal(cmd),
     },
     {
         name: "Run in terminal",
         description: cmd,
-        iconName: "utilities-terminal",
+        iconName: "kitty",
         launch: () => runInTerminal(cmd),
     },
 ]
@@ -84,14 +88,14 @@ const shellItems = (cmd: string): Item[] => [
 const WALLPAPER_ITEM: Item = {
     name: "Wallpapers",
     description: "Pick a wallpaper",
-    iconName: "preferences-desktop-wallpaper",
+    iconName: "preferences-desktop-theme",
     launch: () => toggleWallpapers(),
 }
 
 const FILES_ITEM: Item = {
     name: "Search Files",
     description: "Fuzzy find files and folders",
-    iconName: "system-file-manager",
+    iconName: "org.gnome.Nautilus",
     launch: () => toggleFiles(),
 }
 

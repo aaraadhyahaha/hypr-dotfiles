@@ -5,6 +5,8 @@ import { execAsync } from "ags/process"
 import { timeout, type Timer } from "ags/time"
 import { Motion, ENTER } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
+import { appIcon } from "../common/appIcon"
+import Icon from "../common/Icon"
 import Gio from "gi://Gio"
 import Hyprland from "gi://AstalHyprland"
 import Pango from "gi://Pango"
@@ -101,13 +103,7 @@ export async function toggleOverview() {
   win.visible = true
 }
 
-// Use the window class as icon name only if the theme has it, else a generic icon.
-function iconFor(cls: string): string {
-  const display = Gdk.Display.get_default()
-  const name = cls.toLowerCase()
-  if (display && Gtk.IconTheme.get_for_display(display).has_icon(name)) return name
-  return "application-x-executable"
-}
+const GENERIC_APP = new Gio.ThemedIcon({ name: "application-x-executable" })
 
 // Preview size that fits the window's aspect ratio inside the max box.
 function fit(g?: WinInfo): { w: number; h: number } {
@@ -283,7 +279,7 @@ function WindowCard({ client, index }: { client: Hyprland.Client; index: Accesso
         />
         {/* solid: its red hover is a danger cue, not a glass highlight */}
         <button class="win-close glass-solid" onClicked={() => closeWindow(client)}>
-          <label label="✕" />
+          <Icon name="close" />
         </button>
       </box>
       <button
@@ -309,7 +305,7 @@ function WindowCard({ client, index }: { client: Hyprland.Client; index: Accesso
             $type="overlay"
             visible={shot((p) => !p)}
             pixelSize={64}
-            iconName={appClass((c) => iconFor(c))}
+            gicon={appClass((c) => appIcon(c) ?? GENERIC_APP)}
           />
         </overlay>
       </button>

@@ -29,7 +29,7 @@ button {
   font-size: $glyph-size;
 }
 
-// Material Symbols: 1em square glyphs, outline unless .fill
+// Symbol ligatures: 1em square glyphs, outline unless .fill (variation settings are Material's)
 .icon {
   font-family: $font-symbols;
   font-size: $icon-size;
@@ -38,6 +38,7 @@ button {
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
 
   &.fill {
+    font-family: $font-symbols-fill;
     font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
   }
 }

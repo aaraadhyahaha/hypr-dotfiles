@@ -10,10 +10,13 @@ $font: "SF Pro Text", sans-serif;
 $font-display: "SF Pro Display", "SF Pro Text", sans-serif;
 $display-from: 20px;
 $font-mono: "JetBrainsMono Nerd Font", sans-serif;
-// Propo: glyph advance matches its ink, so icons centre inside their box
-$font-icon: "JetBrainsMono Nerd Font Propo", "Symbols Nerd Font", sans-serif;
-// Material Symbols Rounded (variable): the shell's icon set, see widget/common/Icon.tsx
-$font-symbols: "Material Symbols Rounded";
+// Propo: glyph advance matches its ink, so icons centre inside their box.
+// Inlay Glyphs holds only the code points the shell uses, drawn as Inlay; text falls through.
+$font-icon: "Inlay Glyphs", "JetBrainsMono Nerd Font Propo", "Symbols Nerd Font", sans-serif;
+// Inlay Symbols (~/Projects/inlay-icons): the shell's icon set, see widget/common/Icon.tsx.
+// Material Symbols stands in only where Inlay's fonts aren't installed.
+$font-symbols: "Inlay Symbols", "Material Symbols Rounded";
+$font-symbols-fill: "Inlay Symbols Fill", "Material Symbols Rounded";
 
 // spacing (4px grid)
 $spacing-0: 0px;

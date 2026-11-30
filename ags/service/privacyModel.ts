@@ -17,7 +17,7 @@ export type Stream = {
   source?: Source | null // the source node the stream is linked to, when known
 }
 
-export type AppUse = { app: string; kinds: Kind[] }
+export type AppUse = { app: string; binary?: string; kinds: Kind[] }
 
 export type Privacy = {
   mic: boolean
@@ -60,6 +60,7 @@ export function classify(s: Stream, ownPid?: number): Kind | null {
 export function summarize(streams: Stream[], ownPid?: number): Privacy {
   const byApp = new Map<string, Set<Kind>>()
   const mics: Stream[] = []
+  const binaries = new Map<string, string>()
   for (const s of streams) {
     const kind = classify(s, ownPid)
     if (!kind) continue
@@ -67,10 +68,14 @@ export function summarize(streams: Stream[], ownPid?: number): Privacy {
     const app = s.app || s.binary || "Unknown"
     if (!byApp.has(app)) byApp.set(app, new Set())
     byApp.get(app)!.add(kind)
+    if (s.binary && s.binary !== app) binaries.set(app, s.binary)
   }
 
   const apps = [...byApp]
-    .map(([app, kinds]) => ({ app, kinds: ORDER.filter((k) => kinds.has(k)) }))
+    .map(([app, kinds]): AppUse => {
+      const binary = binaries.get(app)
+      return { app, ...(binary && { binary }), kinds: ORDER.filter((k) => kinds.has(k)) }
+    })
     .sort((a, b) => ORDER.indexOf(a.kinds[0]) - ORDER.indexOf(b.kinds[0]) || a.app.localeCompare(b.app))
 
   const has = (k: Kind) => apps.some((a) => a.kinds.includes(k))

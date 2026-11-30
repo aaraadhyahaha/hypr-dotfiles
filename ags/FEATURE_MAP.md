@@ -18,7 +18,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `core.app` | Startup, IPC requests, window list | `app.ts` |
 | `core.motion` | `<Motion>`, `ENTER`/`LEAVE` presets, easing; motion token source | `widget/common/motion.ts`, `motionTokens.ts` |
 | `core.glass-surface` | Liquid Glass wrapper for any panel/popover (regular/full) | `widget/common/GlassSurface.tsx` |
-| `core.icons` | Material Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
+| `core.icons` | Inlay Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
+| `core.appicon` | App identity → themed app icon | `widget/common/appIcon.ts`, `appIconModel.ts` |
 | `core.filedrag` | Drag a file row into any window | `widget/common/fileDrag.ts` |
 | `core.styles` | Tokens, mixins, globals, matugen colors | `styles/_tokens.scss`, `_mixins.scss`, `_tracking.scss` |
 | `svc.system` | CPU/RAM/disk/temp polls | `service/system.ts` |
@@ -84,8 +85,13 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Touches:** every popover and layer window.
 
 ### `core.icons`
+- **Fonts:** Inlay Symbols / Symbols Fill / Glyphs, built by `~/Projects/inlay-icons/symbols.py` (Material Symbols names; installed by its `build.py`); tokens `$font-symbols`, `$font-symbols-fill`, `$font-icon`. **Add a new icon name there first.**
 - **Code:** `widget/common/Icon.tsx` (ligature label, `fill` variant) · `widget/common/icons.ts` (`wifiIcon`, `btIcon`, `volumeIcon`, `batteryIcon`).
 - **Used by:** bar pill (`cc.pill`), battery, OSD, CC panels.
+
+### `core.appicon` — whose app is this (themed Inlay icon)
+- **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback). Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
+- **Used by:** `notif.row`/`toasts`, `overview.ui`, `cc.audio` mixer, `bar.privacy` rows, `bar.media` + `cc.media` cover fallback. Launcher quick actions name app icons directly. Theme: `~/Projects/inlay-icons` (set by `theme-apply.sh`); `bar.tray` uses `inlayAppIcon` (Inlay tiles only). File-type icons come from the theme itself.
 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` with `{ kind: "surface" }` (`wantedSurface`, `measureRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
@@ -377,7 +383,7 @@ All three share the card/field/row look in `styles/_launcher.scss` and use `surf
 - **Model:** `widget/overview/nav.ts` (`initialSel`, `step`, `reconcile`, `hoverSel`, `pointerMoved`). **Test:** `nav.test.ts`.
 
 ### `overview.ui`
-- `Overview.tsx` — `toggleOverview` (captures before mapping) L88–109, `iconFor`/`fit` L110–125, `WorkspaceCard` L228–254, `WindowCard` L255–318, window (`namespace="overview"`, full screen) L331–398.
+- `Overview.tsx` — `toggleOverview` (captures before mapping) L88–109, `GENERIC_APP`/`fit`, `WorkspaceCard` L228–254, `WindowCard` L255–318, window (`namespace="overview"`, full screen) L331–398.
 - **Style:** `styles/_overview.scss`.
 
 ---

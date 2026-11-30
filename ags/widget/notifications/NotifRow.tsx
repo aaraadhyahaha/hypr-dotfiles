@@ -3,6 +3,7 @@ import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import AstalNotifd from "gi://AstalNotifd"
 import Icon from "../common/Icon"
+import { appIcon } from "../common/appIcon"
 import { relTime } from "./model"
 
 const CRITICAL = 2
@@ -19,18 +20,22 @@ function safeMarkup(text: string) {
   }
 }
 
-// 32px tile: the notification's image or app icon, else a symbol on the secondary container
+// 32px tile: the notification's image, else the sending app's icon, else a symbol on the
+// secondary container. An app's icon has its own shape, so it fills the tile (`bare`).
 function Tile({ n }: { n: AstalNotifd.Notification }) {
-  const src = n.image || n.appIcon || n.desktopEntry
-  const inner = !src ? (
-    <Icon name={n.urgency === CRITICAL ? "warning" : "notifications"} fill halign={Gtk.Align.CENTER} />
-  ) : isFile(src) ? (
-    <image class="notif-image" file={src.replace(/^file:\/\//, "")} halign={Gtk.Align.CENTER} />
+  const picture = n.image || (isFile(n.appIcon) ? n.appIcon : "")
+  const app = picture ? null : appIcon(n.desktopEntry, n.appIcon, n.appName)
+  const inner = isFile(picture) ? (
+    <image class="notif-image" file={picture.replace(/^file:\/\//, "")} halign={Gtk.Align.CENTER} />
+  ) : picture ? (
+    <image class="notif-app-icon" iconName={picture} halign={Gtk.Align.CENTER} />
+  ) : app ? (
+    <image class="notif-image" gicon={app} halign={Gtk.Align.CENTER} />
   ) : (
-    <image class="notif-app-icon" iconName={src} halign={Gtk.Align.CENTER} />
+    <Icon name={n.urgency === CRITICAL ? "warning" : "notifications"} fill halign={Gtk.Align.CENTER} />
   )
   return (
-    <box class="notif-tile" valign={Gtk.Align.START} homogeneous>
+    <box class={app ? "notif-tile bare" : "notif-tile"} valign={Gtk.Align.START} homogeneous>
       {inner}
     </box>
   )

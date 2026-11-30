@@ -5,9 +5,11 @@ import AstalMpris from "gi://AstalMpris"
 import { pickPlayer } from "../../media/model"
 import { coverCss } from "../../media/coverCss"
 import Icon from "../../common/Icon"
+import { appIcon } from "../../common/appIcon"
 
 function Mini({ player }: { player: AstalMpris.Player }) {
   const cover = createBinding(player, "coverArt")
+  const icon = appIcon(player.entry, player.identity)
   const playing = createBinding(player, "playbackStatus").as(
     (s) => s === AstalMpris.PlaybackStatus.PLAYING,
   )
@@ -20,7 +22,11 @@ function Mini({ player }: { player: AstalMpris.Player }) {
       <box class="cc-cover" valign={Gtk.Align.CENTER} overflow={Gtk.Overflow.HIDDEN}>
         <box widthRequest={44} visible={cover.as(Boolean)} css={cover.as(coverCss)} />
         <box hexpand halign={Gtk.Align.CENTER} visible={cover.as((c) => !c)}>
-          <Icon name="music_note" fill class="cc-cover-fallback" />
+          {icon ? (
+            <image gicon={icon} pixelSize={32} />
+          ) : (
+            <Icon name="music_note" fill class="cc-cover-fallback" />
+          )}
         </box>
       </box>
       <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand spacing={3}>

@@ -1,13 +1,15 @@
 import { Gtk } from "ags/gtk4"
 import { For } from "ags"
 import { privacy, toggleMicMute } from "../../../service/privacy"
-import type { Kind } from "../../../service/privacyModel"
+import type { AppUse, Kind } from "../../../service/privacyModel"
 import Icon from "../../common/Icon"
+import { appIcon } from "../../common/appIcon"
 import { Motion, ENTER, onShow } from "../../common/motion"
 import GlassSurface from "../../common/GlassSurface"
 
 // Only exists while another app captures the mic, camera or screen. Tinted by the most
-// sensitive kind in use; the popover lists who uses what and mutes the mic.
+// sensitive kind in use; the popover lists who uses what (app icon, else the kind's glyph)
+// and mutes the mic.
 
 const KIND: Record<Kind, { icon: string; text: string }> = {
   screen: { icon: "screen_share", text: "Screen" },
@@ -45,13 +47,20 @@ export default function Privacy() {
           <GlassSurface mode="regular">
             <box orientation={Gtk.Orientation.VERTICAL} class="menu privacy-menu" spacing={2}>
               <For each={privacy.as((p) => p.apps)}>
-                {(a) => (
-                  <box class="privacy-row" spacing={12}>
-                    <Icon name={KIND[a.kinds[0]].icon} class={a.kinds[0]} />
-                    <label label={a.app} xalign={0} hexpand />
-                    <label class="privacy-kinds" label={a.kinds.map((k) => KIND[k].text).join(" · ")} />
-                  </box>
-                )}
+                {(a: AppUse) => {
+                  const icon = appIcon(a.binary, a.app)
+                  return (
+                    <box class="privacy-row" spacing={12}>
+                      {icon ? (
+                        <image gicon={icon} pixelSize={20} />
+                      ) : (
+                        <Icon name={KIND[a.kinds[0]].icon} class={a.kinds[0]} />
+                      )}
+                      <label label={a.app} xalign={0} hexpand />
+                      <label class="privacy-kinds" label={a.kinds.map((k) => KIND[k].text).join(" · ")} />
+                    </box>
+                  )
+                }}
               </For>
               <button
                 class="menu-item"

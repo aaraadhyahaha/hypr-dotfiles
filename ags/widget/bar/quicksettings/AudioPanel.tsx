@@ -3,6 +3,7 @@ import { Accessor, createBinding, createComputed, For, onCleanup } from "ags"
 import Pango from "gi://Pango"
 import AstalWp from "gi://AstalWp?version=0.1"
 import Icon from "../../common/Icon"
+import { appIcon } from "../../common/appIcon"
 import { Panel, Row, Section } from "./Panel"
 
 type Endpoint = AstalWp.Endpoint
@@ -47,13 +48,24 @@ function DeviceRow({ e, icon, names }: { e: Endpoint; icon: string; names: Acces
   )
 }
 
-// app tile · name / 6px volume track
+// app icon (else its initial) · name / 6px volume track
 function AppRow({ s }: { s: Stream }) {
   const volume = createBinding(s, "volume")
   const name = s.get_pw_property("application.name") || s.name || s.description || "App"
+  const icon = appIcon(
+    s.get_pw_property("application.icon-name"),
+    s.get_pw_property("pipewire.access.portal.app_id"),
+    s.get_pw_property("application.id"),
+    s.get_pw_property("application.process.binary"),
+    name,
+  )
   return (
     <box class="pnl-app" spacing={12}>
-      <label class="pnl-app-tile" valign={Gtk.Align.CENTER} label={name.charAt(0).toUpperCase()} />
+      {icon ? (
+        <image gicon={icon} pixelSize={24} valign={Gtk.Align.CENTER} />
+      ) : (
+        <label class="pnl-app-tile" valign={Gtk.Align.CENTER} label={name.charAt(0).toUpperCase()} />
+      )}
       <box orientation={Gtk.Orientation.VERTICAL} hexpand spacing={6}>
         <label class="pnl-app-name" xalign={0} ellipsize={Pango.EllipsizeMode.END} label={name} />
         <Gtk.Scale
