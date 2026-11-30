@@ -91,9 +91,9 @@ export default function Files() {
             row.add_css_class("glass-item")
             const tile = new Gtk.Box({ valign: Gtk.Align.CENTER, hexpand: false, homogeneous: true })
             tile.add_css_class("lnch-tile")
-            const icon = new Gtk.Image({ gicon, pixelSize: 18, halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER })
-            icon.add_css_class("icon")
-            tile.append(icon)
+            // as in the launcher: file icons carry their own shape, so fill the tile, no frame
+            tile.add_css_class("bare")
+            tile.append(new Gtk.Image({ gicon, pixelSize: 32 }))
             const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
             const name = new Gtk.Label({
                 label: GLib.path_get_basename(path), xalign: 0,
