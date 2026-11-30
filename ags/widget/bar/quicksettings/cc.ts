@@ -78,8 +78,10 @@ export const toggleNight = () => setNight(!nightOn.get())
 
 checkNight()
 
-// grayscale: a Hyprland screen shader, set live with `hyprctl eval`. A config reload clears it,
-// so the state is read back from Hyprland on open rather than trusted.
+// grayscale: a Hyprland screen shader, set live with `hyprctl eval`. The choice persists in
+// GRAY_FILE, which hypr/conf/look.lua reads so reloads and reboots keep it; the live state is
+// still read back from Hyprland on open rather than trusted.
+const GRAY_FILE = `${GLib.get_home_dir()}/.cache/grayscale`
 const GRAY_SHADER = `${GLib.get_home_dir()}/.config/hypr/shaders/grayscale.frag`
 export const [grayOn, setGrayOn] = createState(false)
 
@@ -90,6 +92,7 @@ export const checkGray = () =>
 
 export function setGray(on: boolean) {
   setGrayOn(on)
+  GLib.file_set_contents(GRAY_FILE, on ? "1" : "0")
   run(["hyprctl", "eval", `hl.config({ decoration = { screen_shader = '${on ? GRAY_SHADER : ""}' } })`])
 }
 

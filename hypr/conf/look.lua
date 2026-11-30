@@ -1,5 +1,16 @@
 -- Look & layouts: https://wiki.hypr.land/Configuring/Basics/Variables/
 
+-- grayscale persists in ~/.cache/grayscale ("1"/"0", written by the AGS Control Center),
+-- so a config reload or reboot keeps it
+local home = os.getenv("HOME")
+local function grayscale_on()
+    local f = io.open(home .. "/.cache/grayscale", "r")
+    if not f then return false end
+    local v = f:read("*l")
+    f:close()
+    return v == "1"
+end
+
 hl.config({
     general = {
         gaps_in     = 6,
@@ -18,6 +29,8 @@ hl.config({
     decoration = {
         rounding       = 10,
         rounding_power = 2,
+
+        screen_shader = grayscale_on() and (home .. "/.config/hypr/shaders/grayscale.frag") or "",
 
         active_opacity   = 0.9,
         inactive_opacity = 0.8,
