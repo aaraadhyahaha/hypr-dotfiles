@@ -207,7 +207,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:**
   - `bar/modules/SysMini.tsx` — readout (`cpu`, `ramGb`), popover starts/stops sampling on show/hide.
   - `bar/modules/SysPanel.tsx` — own sampler (`start`/`stop`/`step`) L79–118: CPU history sparkline (32 bars), memory, temperature, disk meters, top 3 processes.
-- **Model:** `service/systemModel.ts`.
+- **Model:** `service/systemModel.ts` (`barPercent`: the bar's fixed-width CPU value).
 - **Style:** `_popovers.scss` L330–end (`.sys*`); readout `_bar.scss` L168–174.
 
 ### `bar.screenshot` — screenshot button + session toolbar

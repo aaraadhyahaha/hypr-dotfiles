@@ -85,6 +85,7 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 - Icon-only buttons (launcher, caffeine, power, tray) are 24×24 squares with the icon centred.
 - Text or composite buttons (bell, pomodoro, QS pill) use `padding: 0 $spacing-2`. Static items (clock, battery, window title) use the same padding with no hover.
 - Gaps inside an item: `$spacing-1` between sibling icons (QS pill, tray) and `$spacing-2` between an icon and its text (battery, bell count, clock date).
+- Live numbers must not move their icon: tabular figures and a value of constant width (`barPercent`: two digits, dimmed leading zero), never a reserved `widthChars` slot, which leaves a hole beside the icon.
 - Clock and bell are one item (`DateMenu`): its popover holds grouped notifications and a calendar.
 - The media pill (`widget/media`) sits after the date menu and only exists while an MPRIS player does.
 - Workspaces: at least five pips, growing to the highest workspace in use; `.occupied`, `.active` and `.urgent` (pulsing `$error`) states, plus a ring for the scratchpad. Each button fills the bar height with `$spacing-1` side padding, and the 8px `.pip` inside is only the visual. This keeps the click target large.

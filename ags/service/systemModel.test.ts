@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  barPercent,
   cpuName,
   cpuSample,
   cpuUsage,
@@ -79,4 +80,10 @@ test("sparkHeights stretches a flat window around its value and keeps a floor", 
   assert.deepEqual(sparkHeights([0.5, 0.5], 36, 0.1, 0.1), [20, 20])
   const h = sparkHeights([0, 0.5, 1], 36, 0.1, 0.1)
   assert.deepEqual(h, [4, 20, 36])
+})
+
+test("barPercent keeps two digits, dimming a leading zero and capping at 99", () => {
+  assert.equal(barPercent(0.03), '<span alpha="40%">0</span>3%')
+  assert.equal(barPercent(0.13), "13%")
+  assert.equal(barPercent(1), "99%")
 })

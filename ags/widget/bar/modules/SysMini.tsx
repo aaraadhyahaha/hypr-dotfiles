@@ -1,5 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { cpu, ramGb } from "../../../service/system"
+import { barPercent } from "../../../service/systemModel"
 import Icon from "../../common/Icon"
 import { Motion, ENTER, onShow } from "../../common/motion"
 import SysPanel, { start, stop } from "./SysPanel"
@@ -11,10 +12,10 @@ export default function SysMini() {
 
   return (
     <menubutton class="sysmini">
-      <box spacing={10}>
+      <box spacing={14}>
         <box spacing={6}>
           <Icon name="memory" />
-          <label widthChars={4} xalign={1} label={cpu.as((v) => `${Math.round(v * 100)}%`)} />
+          <label useMarkup label={cpu.as(barPercent)} />
         </box>
         <box spacing={6}>
           <Icon name="memory_alt" />

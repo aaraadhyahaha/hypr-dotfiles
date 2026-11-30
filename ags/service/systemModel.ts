@@ -27,6 +27,13 @@ export function memUsedGb(meminfo: string) {
   return `${((kb("MemTotal") - kb("MemAvailable")) / 1048576).toFixed(1)}G`
 }
 
+// The bar's CPU readout as Pango markup, always two digits plus "%" so nothing beside it
+// moves (with tabular figures). Under 10% the leading zero is dimmed; 100% reads as 99%.
+export function barPercent(v: number) {
+  const n = String(Math.min(99, Math.max(0, Math.round(v * 100))))
+  return n.length < 2 ? `<span alpha="40%">0</span>${n}%` : `${n}%`
+}
+
 // millidegrees from each thermal zone; 1 = 100°C
 export function tempFraction(zones: string[]) {
   const t = zones.map((z) => Number(z.trim())).filter(Number.isFinite)

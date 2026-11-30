@@ -82,7 +82,7 @@ export default function Tray() {
   )
 
   return (
-    <box class="tray" spacing={4} visible={items.as((l) => l.length > 0)}>
+    <box class="tray" spacing={2} visible={items.as((l) => l.length > 0)}>
       {/* For appends its children to the end of its parent, so it gets a box of its own
           to keep the separator after the icons */}
       <box spacing={4}>
