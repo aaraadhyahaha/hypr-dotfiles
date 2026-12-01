@@ -12,7 +12,7 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 - Test one: `node --test service/motionModel.test.ts`
 
 ## Finding code — don't explore, look it up
-- `FEATURE_MAP.md` maps feature IDs (e.g. `cc.wifi`, `bar.pomodoro`) to exact files and line ranges.
+- `FEATURE_MAP.md` maps feature IDs (e.g. `cc.wifi`, `bar.pomodoro`) to exact files and symbol names.
   It's large: read only its index (`## 0. Index`) or grep for the one section you need, then open just those files.
 - `DESIGN.md` holds visual rules (tokens, motion, on-state, gotchas). Grep the relevant heading; don't read it whole.
 - `@girs/` and `node_modules/` are generated type stubs: never read or search them.
@@ -29,6 +29,8 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 - Never hardcode hex or `rgba(<number>…)`; use tokens. Never hardcode durations; use `MOTION.*`/`ENTER.*`.
 - Delegate test runs, log reading and doc lookups to the `runner` subagent.
 - Small changes, test after each.
+- A commit that adds, moves, renames or removes a feature (or a symbol, selector or file the map names)
+  updates its `FEATURE_MAP.md` entry in the same commit. Anchor by name, never by line number.
 
 # Compact instructions
 When compacting, keep: the current plan, FEATURE_MAP IDs involved, files changed, open test
