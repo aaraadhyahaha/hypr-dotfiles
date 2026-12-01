@@ -1,7 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk } from "ags/gtk4"
 import { timeout } from "ags/time"
-import { Motion, ENTER, MOTION, EASE } from "../common/motion"
+import { MOTION, EASE } from "../common/motion"
 import { execAsync } from "ags/process"
 import { readFile } from "ags/file"
 import GLib from "gi://GLib"
@@ -36,7 +36,6 @@ export const showBrightness = () => showBrightnessFn()
 export default function Osd() {
   let win: Astal.Window
   let card: Gtk.Box
-  let motion: Motion
   let icon: Gtk.Label
   let pct: Gtk.Label
   let bar: Gtk.ProgressBar
@@ -97,7 +96,6 @@ export default function Osd() {
         cur = value
         bar.fraction = value // appear at the right value, no sweep from the old one
       }
-      motion.animate(ENTER.rise)
       win.visible = true
     } else if (value !== null) {
       animateTo(value)
@@ -172,15 +170,13 @@ export default function Osd() {
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}
     >
-      <Motion $={(self) => (motion = self)}>
-        <GlassSurface mode="regular">
-          <box $={(self) => (card = self)} class="osd-card">
-            <label $={(self) => (icon = self)} class="icon fill osd-icon" />
-            <Gtk.ProgressBar $={(self) => (bar = self)} class="osd-bar" hexpand valign={Gtk.Align.CENTER} />
-            <label $={(self) => (pct = self)} class="osd-pct" widthChars={3} xalign={1} />
-          </box>
-        </GlassSurface>
-      </Motion>
+      <GlassSurface mode="regular">
+        <box $={(self) => (card = self)} class="osd-card">
+          <label $={(self) => (icon = self)} class="icon fill osd-icon" />
+          <Gtk.ProgressBar $={(self) => (bar = self)} class="osd-bar" hexpand valign={Gtk.Align.CENTER} />
+          <label $={(self) => (pct = self)} class="osd-pct" widthChars={3} xalign={1} />
+        </box>
+      </GlassSurface>
     </window>
   )
 }

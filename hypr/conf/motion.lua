@@ -5,15 +5,15 @@ return {
   ms = {
     fast = 90,
     base = 160,
-    enter = 260,
-    exit = 140,
+    enter = 320,
+    exit = 200,
     slide = 320,
-    window = 250,
-    workspace = 300,
+    window = 320,
+    workspace = 320,
   },
   curves = {
     ease = { {0.25, 0.1}, {0.25, 1} },
-    easeOut = { {0.16, 1}, {0.3, 1} },
+    easeOut = { {0.32, 0.72}, {0, 1} },
     easeIn = { {0.4, 0}, {1, 1} },
   },
 }

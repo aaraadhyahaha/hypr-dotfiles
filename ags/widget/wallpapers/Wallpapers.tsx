@@ -1,7 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { timeout } from "ags/time"
-import { Motion, ENTER } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
 import { readFile } from "ags/file"
 import { execAsync } from "ags/process"
@@ -22,7 +21,6 @@ export const toggleWallpapers = () => toggleFn()
 
 export default function Wallpapers() {
   let win: Astal.Window
-  let motion: Motion
   let flow: Gtk.FlowBox
   let paths: string[] = []
   let currentIdx = 0
@@ -115,7 +113,6 @@ export default function Wallpapers() {
 
   const open = () => {
     render()
-    motion.animate(ENTER.card)
     win.visible = true
     timeout(16, () => {
       const c = flow.get_child_at_index(currentIdx)
@@ -169,31 +166,29 @@ export default function Wallpapers() {
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}
     >
-      <Motion $={(self) => (motion = self)}>
-        {/* regular glass: the focused/selected thumbnail is the droplet framing it, hover a
-            second one; thumbnails are content above the glass, never tinted */}
-        <GlassSurface mode="regular" itemRadius={12} snapIn>
-        <box class="wp-card" orientation={Gtk.Orientation.VERTICAL}>
-          <label class="wp-title" label="Wallpapers" xalign={0} />
-          <scrolledwindow
-            propagateNaturalHeight
-            propagateNaturalWidth
-            maxContentHeight={440}
-            hscrollbarPolicy={Gtk.PolicyType.NEVER}
-          >
-            <Gtk.FlowBox
-              $={(self) => (flow = self)}
-              class="wp-grid"
-              homogeneous
-              minChildrenPerLine={3}
-              maxChildrenPerLine={3}
-              selectionMode={Gtk.SelectionMode.SINGLE}
-              onChildActivated={(_, child) => apply(paths[child.get_index()])}
-            />
-          </scrolledwindow>
-        </box>
-        </GlassSurface>
-      </Motion>
+      {/* regular glass: the focused/selected thumbnail is the droplet framing it, hover a
+          second one; thumbnails are content above the glass, never tinted */}
+      <GlassSurface mode="regular" itemRadius={12} snapIn>
+      <box class="wp-card" orientation={Gtk.Orientation.VERTICAL}>
+        <label class="wp-title" label="Wallpapers" xalign={0} />
+        <scrolledwindow
+          propagateNaturalHeight
+          propagateNaturalWidth
+          maxContentHeight={440}
+          hscrollbarPolicy={Gtk.PolicyType.NEVER}
+        >
+          <Gtk.FlowBox
+            $={(self) => (flow = self)}
+            class="wp-grid"
+            homogeneous
+            minChildrenPerLine={3}
+            maxChildrenPerLine={3}
+            selectionMode={Gtk.SelectionMode.SINGLE}
+            onChildActivated={(_, child) => apply(paths[child.get_index()])}
+          />
+        </scrolledwindow>
+      </box>
+      </GlassSurface>
     </window>
   )
 }

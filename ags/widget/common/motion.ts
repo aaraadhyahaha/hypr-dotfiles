@@ -7,9 +7,11 @@ import { CURVES, DURATIONS } from "./motionTokens"
 // Motion model (see DESIGN.md › Motion):
 // - Hyprland owns opacity of every AGS layer and popup, so the blur behind a panel
 //   fades with its tint instead of snapping on/off at the ignore_alpha threshold.
-// - AGS owns geometry: a <Motion> wrapper transforms its content at paint time,
+// - Every surface has a home edge. Hyprland slides whole layers from it (hypr/conf/shell.lua);
+//   AGS moves what the compositor can't (popovers, toasts, content inside a panel).
+// - AGS owns that geometry: a <Motion> wrapper transforms its content at paint time,
 //   driven by the frame clock. No relayout, no CSS-animation start races, interruptible.
-// - Surfaces leave by hiding at once; the compositor fades the last frame out.
+// - Surfaces leave by hiding at once; the compositor slides or fades the last frame out.
 
 // durations in ms. Defined once in motionTokens.ts, which also generates the SCSS $dur-* tokens
 // and Hyprland's layer and popup fades (`npm run motion`)
@@ -17,7 +19,7 @@ export const MOTION = DURATIONS
 
 // how long Hyprland's fade-out keeps a hidden layer on screen: wait this long before a
 // capture so the panel that started it isn't in the shot
-export const LAYER_GONE = 250
+export const LAYER_GONE = DURATIONS.exit + 100
 
 export type Ease = (t: number) => number
 
@@ -54,7 +56,7 @@ function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
 const curve = (c: readonly [number, number, number, number]) => bezier(...c)
 export const EASE = {
   standard: curve(CURVES.standard),
-  out: curve(CURVES.out), // fast arrival, long quiet settle
+  out: curve(CURVES.out), // sheet glide with a soft stop
   in: curve(CURVES.in),
 }
 
@@ -192,15 +194,15 @@ export const Motion = GObject.registerClass(
 )
 export type Motion = InstanceType<typeof Motion>
 
-// presets: geometry only for layer surfaces and popups (Hyprland fades those)
+// presets: geometry only for layer surfaces and popups (Hyprland fades those).
+// Sheets, the OSD and the screenshot toolbar have none: Hyprland slides their whole layer.
 export const ENTER = {
-  // centred cards: settle from slightly small
-  card: { from: { scale: 0.96 }, duration: MOTION.enter, ease: EASE.out },
-  // bar popovers: drop out of the bar. No scale: re-rasterizing their icon glyphs and text at a
-  // new fractional scale every frame cost 20–55ms per frame in the Control Center (about 33fps)
-  popover: { from: { y: -4 }, duration: MOTION.enter, ease: EASE.out },
-  // OSD: rise from below
-  rise: { from: { y: 14, scale: 0.97 }, duration: MOTION.enter, ease: EASE.out },
+  // bar popovers: drop out of the bar (xdg popups can't be slid by the compositor). No scale:
+  // re-rasterizing their icon glyphs and text at a new fractional scale every frame cost
+  // 20–55ms per frame in the Control Center (about 33fps)
+  popover: { from: { y: -24 }, duration: MOTION.enter, ease: EASE.out },
+  // menus opened in place on the desktop: no edge to come from, so only a small settle
+  menu: { from: { y: -4 }, duration: MOTION.enter, ease: EASE.out },
   // overview: zoom out from the desktop
   zoom: { from: { scale: 1.04 }, duration: MOTION.enter, ease: EASE.out },
   // toasts: arrive from the screen edge (no fade, so the blur travels with the glass)

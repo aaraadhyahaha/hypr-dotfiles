@@ -15,7 +15,7 @@ export function editorPopover(anchor: Gtk.Widget, title: string, fields: Gtk.Wid
   done.connect("clicked", () => pop.popdown())
   m.append(box("dw-editor", true, 10, [label(title, "dw-editor-title"), ...fields, done]))
   pop.set_child(m)
-  onShow(pop, m, ENTER.popover)
+  onShow(pop, m, ENTER.menu)
   // an editor is built per open; it goes away with its popover
   pop.connect("closed", () => queueMicrotask(() => pop.unparent()))
   pop.popup()

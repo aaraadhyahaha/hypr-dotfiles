@@ -152,7 +152,6 @@ export default function Launcher() {
         if (win?.visible && mode === "apps") search(idOf(results[sel]) ?? "")
     })
     let win: Astal.Window
-    let motion: Motion
     let list: Gtk.Box
     let entry: Gtk.Entry
     let results: Item[] = []
@@ -355,7 +354,6 @@ export default function Launcher() {
                     // without open()'s reset; hover stays off until the pointer really moves
                     if (later) render(path)
                     armed = false; lastX = null; lastY = null
-                    motion.animate(ENTER.card)
                     win.visible = true
                     entry.grab_focus()
                 },
@@ -543,7 +541,6 @@ export default function Launcher() {
         recent = null
         indexed = false
         setQuery(prefill, false)
-        motion.animate(ENTER.card)
         win.visible = true
         entry.grab_focus()
         // refreshing the quick actions' state spawns processes (~10ms), which the first frame
@@ -608,55 +605,53 @@ export default function Launcher() {
             marginTop={surfaceTop()}
             application={app}
         >
-            <Motion $={(self) => (motion = self)}>
-                {/* regular glass: the selected result is the one droplet; the preview pane is a
-                    platter; the search field stays a field */}
-                <GlassSurface mode="regular" itemRadius={8} platters={LAUNCHER_PLATTERS} snapIn>
-                <box class="lnch" orientation={Gtk.Orientation.VERTICAL}>
-                    <box class="lnch-search" spacing={12}>
-                        <label class="icon lnch-search-icon" label="search" />
-                        <box hexpand>
-                            <revealer
-                                $={(self) => (modeTab = self)}
-                                transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
-                                valign={Gtk.Align.CENTER}
-                            >
-                                <Motion $={(self) => (modeMotion = self)}>
-                                    <label $={(self) => (modeChip = self)} class="lnch-mode" />
-                                </Motion>
-                            </revealer>
-                            <entry
-                                $={(self) => (entry = self)}
-                                hexpand
-                                placeholderText="Search apps…"
-                                onNotifyText={onText}
-                                onActivate={() => launch(results[sel])}
-                            />
-                        </box>
-                    </box>
-                    <box $={(self) => (body = self)} class="lnch-body" spacing={8}>
-                        <scrolledwindow
-                            $={(self) => (scroller = self)}
+            {/* regular glass: the selected result is the one droplet; the preview pane is a
+                platter; the search field stays a field */}
+            <GlassSurface mode="regular" itemRadius={8} platters={LAUNCHER_PLATTERS} snapIn>
+            <box class="lnch" orientation={Gtk.Orientation.VERTICAL}>
+                <box class="lnch-search" spacing={12}>
+                    <label class="icon lnch-search-icon" label="search" />
+                    <box hexpand>
+                        <revealer
+                            $={(self) => (modeTab = self)}
+                            transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
+                            valign={Gtk.Align.CENTER}
+                        >
+                            <Motion $={(self) => (modeMotion = self)}>
+                                <label $={(self) => (modeChip = self)} class="lnch-mode" />
+                            </Motion>
+                        </revealer>
+                        <entry
+                            $={(self) => (entry = self)}
                             hexpand
-                            propagateNaturalHeight
-                            maxContentHeight={LIST_H}
-                            hscrollbarPolicy={Gtk.PolicyType.NEVER}
-                        >
-                            <box $={(self) => (list = self)} class="lnch-list" orientation={Gtk.Orientation.VERTICAL} />
-                        </scrolledwindow>
-                        <box
-                            $={(self) => (pane = self)}
-                            class="lnch-preview"
-                            visible={false}
-                            valign={Gtk.Align.START}
-                            heightRequest={LIST_H}
-                        >
-                            <Motion $={(self) => (paneMotion = self)} widthRequest={PREVIEW_W} hexpand={false} />
-                        </box>
+                            placeholderText="Search apps…"
+                            onNotifyText={onText}
+                            onActivate={() => launch(results[sel])}
+                        />
                     </box>
                 </box>
-                </GlassSurface>
-            </Motion>
+                <box $={(self) => (body = self)} class="lnch-body" spacing={8}>
+                    <scrolledwindow
+                        $={(self) => (scroller = self)}
+                        hexpand
+                        propagateNaturalHeight
+                        maxContentHeight={LIST_H}
+                        hscrollbarPolicy={Gtk.PolicyType.NEVER}
+                    >
+                        <box $={(self) => (list = self)} class="lnch-list" orientation={Gtk.Orientation.VERTICAL} />
+                    </scrolledwindow>
+                    <box
+                        $={(self) => (pane = self)}
+                        class="lnch-preview"
+                        visible={false}
+                        valign={Gtk.Align.START}
+                        heightRequest={LIST_H}
+                    >
+                        <Motion $={(self) => (paneMotion = self)} widthRequest={PREVIEW_W} hexpand={false} />
+                    </box>
+                </box>
+            </box>
+            </GlassSurface>
         </window>
     )
 }

@@ -1,6 +1,5 @@
 import app from "ags/gtk4/app"
 import { Astal } from "ags/gtk4"
-import { Motion, ENTER } from "../common/motion"
 import { closeShot, openShot } from "./Screenshot"
 import Toolbar from "./Toolbar"
 import GlassSurface from "../common/GlassSurface"
@@ -13,11 +12,9 @@ export const toggleShotMenu = () => (app.get_window("shot")?.visible ? closeShot
 // doesn't hold. `shot` has the keyboard (ON_DEMAND), so this takes none and a click here
 // leaves the focus on `shot`.
 export default function ShotMenu() {
-  let motion: Motion
 
   return (
     <window
-      $={(self: Astal.Window) => self.connect("notify::visible", () => self.visible && motion.animate(ENTER.card))}
       visible={false}
       name="shotmenu"
       namespace="shotmenu"
@@ -28,11 +25,9 @@ export default function ShotMenu() {
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}
     >
-      <Motion $={(self) => (motion = self)}>
-        <GlassSurface mode="regular" radius={999}>
-          <Toolbar />
-        </GlassSurface>
-      </Motion>
+      <GlassSurface mode="regular" radius={999}>
+        <Toolbar />
+      </GlassSurface>
     </window>
   )
 }

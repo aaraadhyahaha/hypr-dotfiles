@@ -20,7 +20,8 @@ hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -n1 set 5%+ && a
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n1 set 5%- && ags request osd-brightness"), { locked = true, repeating = true })
 
 -- Layer rules. Hyprland fades shell layers (fadeLayers*/fadePopups* in animations.lua) so the
--- blur fades with the glass; AGS moves their content (ags/widget/common/motion.ts).
+-- blur fades with the glass; it also slides the layers below, and AGS moves the rest
+-- (ags/widget/common/motion.ts).
 -- A new AGS layer window needs its namespace added to ags-blur.
 
 -- "shot" is the region selector: it must vanish instantly before grim captures, and stay unblurred.
@@ -38,6 +39,20 @@ hl.layer_rule({
     name  = "ags-shotmenu-top",
     match = { namespace = "^shotmenu$" },
     order = -1,
+})
+
+-- every surface has a home edge: sheets pull down from the top, the OSD and the screenshot
+-- toolbar come up from the bottom, and each leaves the way it came
+hl.layer_rule({
+    name      = "ags-sheets",
+    match     = { namespace = "^(launcher|files|clipboard|wallpapers)$" },
+    animation = "slide top",
+})
+
+hl.layer_rule({
+    name      = "ags-risers",
+    match     = { namespace = "^(osd|shotmenu)$" },
+    animation = "slide bottom",
 })
 
 hl.layer_rule({

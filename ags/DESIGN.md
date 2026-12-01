@@ -94,13 +94,25 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 
 ## Motion
 
-One split, everywhere: **Hyprland owns opacity, AGS owns geometry.**
+**Every surface has a home edge**: it slides in from it and leaves the same way. Nothing scales into being (the overview and desktop widgets excepted).
+
+| Surface | Home | Moved by |
+|---|---|---|
+| windows | bottom | Hyprland (`slide bottom`) |
+| workspaces | side by side, full-width, no fade | Hyprland (`slide`) |
+| launcher, files, clipboard, wallpapers | top | Hyprland (layer rule `ags-sheets`) |
+| OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
+| bar popovers | the bar (in only; they leave by fading) | AGS (`ENTER.popover`) |
+| toasts, screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
+| overview | none: zooms out from the desktop | AGS (`ENTER.zoom`) |
+
+Between the two: **Hyprland owns opacity and whole-layer travel, AGS owns geometry inside a surface.**
 
 **One source:** every duration and curve below lives in `widget/common/motionTokens.ts`. `motion.ts` imports it, and `npm run motion` generates `styles/_motion.scss` (forwarded by `_tokens.scss`) and `~/.config/hypr/conf/motion.lua` (read by `animations.lua`). To change the shell's speed or feel, edit that one file, run `npm run motion`, then `hyprctl reload` and restart AGS. Never edit the generated files; `motionTokensModel.test.ts` fails if they drift.
 
-- Hyprland fades every AGS layer and popup (`fadeLayersIn/Out`, `fadePopupsIn/Out`), so the blur behind a panel fades with its tint. Fades in use `$dur-enter` + `$ease-out`, the same clock and curve as the move, and fades out use `$dur-exit` + `$ease-in`. An opacity fade drawn by AGS can't do that: with `ignore_alpha` the blur snaps on and off at the threshold, which is a flicker. Only `shot` (the region selector) and `fontbench` keep `no_anim`.
+- Hyprland fades every AGS layer and popup (`fadeLayersIn/Out`, `fadePopupsIn/Out`), so the blur behind a panel fades with its tint. A new sheet or riser needs its namespace in `ags-sheets`/`ags-risers` (`hypr/conf/shell.lua`) and no AGS entrance of its own. Fades in use `$dur-enter` + `$ease-out`, the same clock and curve as the move, and fades out use `$dur-exit` + `$ease-in`. An opacity fade drawn by AGS can't do that: with `ignore_alpha` the blur snaps on and off at the threshold, which is a flicker. Only `shot` (the region selector) and `fontbench` keep `no_anim`.
 - AGS moves content with `<Motion>` (`widget/common/motion.ts`), a wrapper that transforms its children at paint time on the frame clock. There's no relayout and no CSS-animation start race; the first frame paints the start pose, it can be interrupted, and it honours GTK's animations setting.
-- Surfaces leave by hiding at once (`win.visible = false`, popover popdown); the compositor fades the last frame out. There are no exit timers.
+- Surfaces leave by hiding at once (`win.visible = false`, popover popdown); the compositor slides or fades the last frame out. There are no exit timers.
 - Never animate the size of a popover or other surface: a popup or layer that resizes every frame jitters. Content inside an open panel takes its space at once and settles in (`ENTER.content`).
 - Launcher, files and clipboard are pinned from the top (`surfaceTop()`), not centred, so the search field holds still while the results change height.
 
@@ -108,20 +120,19 @@ One split, everywhere: **Hyprland owns opacity, AGS owns geometry.**
 |---|---|---|
 | `$dur-fast` 90ms + `$ease` | `fast` | hover, press, colour |
 | `$dur` 160ms + `$ease` | `base` | routine state, revealer widths, OSD bar tween |
-| `$dur-enter` 260ms + `$ease-out` | `enter` | geometry settling in, workspace pip stretch |
-| `$dur-exit` 140ms + `$ease-in` | `exit` | geometry leaving |
+| `$dur-enter` 320ms + `$ease-out` | `enter` | geometry settling in, workspace pip stretch |
+| `$dur-exit` 200ms + `$ease-in` | `exit` | geometry leaving |
 | — | `slide` 320ms | toasts arriving from the screen edge |
 | — | `settle(from)` (`enter`) | a desktop widget gliding into its slot after a drop, reflow or gallery drag |
 
-Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.16,1,.3,1)` (fast arrival, then a long quiet settle) and `$ease-in` is `(.4,0,1,1)`. `EASE.*` in TS and the `ease`, `easeOut` and `easeIn` curves in Hyprland are the same three, all generated from `CURVES`. No springs, no bounce. One exception: the bar glass's press squish and droplet split/merge use springs (they must be interruptible mid-flight), critically damped so they never bounce, with periods taken from `MOTION.base`/`MOTION.enter`.
+Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.32,.72,0,1)` (a sheet's glide with a soft stop) and `$ease-in` is `(.4,0,1,1)`. `EASE.*` in TS and the `ease`, `easeOut` and `easeIn` curves in Hyprland are the same three, all generated from `CURVES`. No springs, no bounce. One exception: the bar glass's press squish and droplet split/merge use springs (they must be interruptible mid-flight), critically damped so they never bounce, with periods taken from `MOTION.base`/`MOTION.enter`.
 
-Hyprland's window motion follows the same split: arrivals and moves take `easeOut` (workspaces 300ms, windows 250ms; `COMPOSITOR` in `motionTokens.ts`), window closes take `easeIn` at 140ms, and state fades take `ease` at 160ms.
+Hyprland's window motion follows the same split: arrivals and moves take `easeOut` (workspaces and windows 320ms; `COMPOSITOR` in `motionTokens.ts`), window closes take `easeIn` at 200ms, and state fades take `ease` at 160ms.
 
 `ENTER` presets (call `motion.animate(preset)` *before* showing; `onShow(popover, motion, preset)` wires a popover):
 
-- `card`: launcher, files, clipboard, wallpapers. Scale 0.96 → 1 about the centre.
-- `popover`: every bar popover. A 4px drop, with no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
-- `rise`: OSD, 14px up.
+- `popover`: every bar popover. A 24px drop out of the bar, with no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
+- `menu`: menus opened in place on the desktop. A 4px settle; they have no edge to come from.
 - `zoom`: overview, 1.04 → 1 (zooming out from the desktop). It captures *before* mapping, so it never opens invisible.
 - `edge`: toasts and the screenshot preview slide in from past the screen edge. There's no fade, so the blur travels with the glass. `LEAVE.edge` slides them back out, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.

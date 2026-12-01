@@ -7,20 +7,20 @@
 export const DURATIONS = {
   fast: 90, // hover, press, colour
   base: 160, // routine state change ($dur)
-  enter: 260, // geometry settling in; Hyprland fades shell layers in over the same time
-  exit: 140, // geometry leaving; Hyprland fades shell layers out over the same time
+  enter: 320, // surfaces arriving; Hyprland slides and fades shell layers in over the same time
+  exit: 200, // surfaces leaving; Hyprland slides and fades shell layers out over the same time
   slide: 320, // toasts arriving from the screen edge
 }
 
 // durations in ms that only Hyprland uses (its windows, not the shell)
 export const COMPOSITOR = {
-  window: 250, // windowsIn, windowsMove
-  workspace: 300, // workspace slide
+  window: 320, // windowsIn, windowsMove
+  workspace: 320, // workspace slide
 }
 
 // cubic-bezier(x1, y1, x2, y2), shared by AGS (EASE.*, $ease-*) and Hyprland's curves
 export const CURVES = {
   standard: [0.25, 0.1, 0.25, 1], // state changes ($ease, Hyprland "ease")
-  out: [0.16, 1, 0.3, 1], // arrivals: fast, then a long quiet settle
+  out: [0.32, 0.72, 0, 1], // arrivals: a sheet's glide, even over long travel, with a soft stop
   in: [0.4, 0, 1, 1], // departures
 } satisfies Record<string, readonly [number, number, number, number]>

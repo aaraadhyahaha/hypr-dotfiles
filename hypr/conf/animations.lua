@@ -15,13 +15,16 @@ local function speed(ms) return ms / 100 end
 local enter, exit = speed(m.ms.enter), speed(m.ms.exit)
 
 hl.animation({ leaf = "global",        enabled = true, speed = enter, bezier = "ease" })
-hl.animation({ leaf = "windowsIn",     enabled = true, speed = speed(m.ms.window), bezier = "easeOut", style = "popin 92%" })
-hl.animation({ leaf = "windowsOut",    enabled = true, speed = exit,  bezier = "easeIn",  style = "popin 92%" })
+hl.animation({ leaf = "windowsIn",     enabled = true, speed = speed(m.ms.window), bezier = "easeOut", style = "slide bottom" })
+hl.animation({ leaf = "windowsOut",    enabled = true, speed = exit,  bezier = "easeIn",  style = "slide bottom" })
 hl.animation({ leaf = "windowsMove",   enabled = true, speed = speed(m.ms.window), bezier = "easeOut" })
-hl.animation({ leaf = "workspaces",    enabled = true, speed = speed(m.ms.workspace), bezier = "easeOut", style = "slidefade 40%" })
+hl.animation({ leaf = "workspaces",    enabled = true, speed = speed(m.ms.workspace), bezier = "easeOut", style = "slide" })
 hl.animation({ leaf = "fade",          enabled = true, speed = speed(m.ms.base), bezier = "ease" })
--- AGS glass: opacity of shell layers and popups. Arrivals match AGS's move (enter, easeOut),
--- so the panel's fade and its motion are one gesture; AGS hides at once, so leaving is the fade alone (exit, easeIn)
+-- a closing window stays visible for its whole drop
+hl.animation({ leaf = "fadeOut",       enabled = true, speed = exit,  bezier = "easeIn" })
+-- AGS glass: shell layers and popups. Arrivals match AGS's move (enter, easeOut), so a panel's fade
+-- and its motion are one gesture; AGS hides at once, so leaving is the compositor's alone (exit, easeIn).
+-- Layers that slide from an edge say so in shell.lua's layer rules; the rest only fade.
 hl.animation({ leaf = "layers",        enabled = true, speed = enter, bezier = "easeOut" })
 hl.animation({ leaf = "layersIn",      enabled = true, speed = enter, bezier = "easeOut", style = "fade" })
 hl.animation({ leaf = "layersOut",     enabled = true, speed = exit,  bezier = "easeIn",  style = "fade" })

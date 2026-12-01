@@ -221,7 +221,7 @@ export function createFrame(host: Host, initial: Item, opts: { animateIn?: boole
     box.add_css_class("menu")
     m.append(box)
     pop.set_child(m)
-    onShow(pop, m, ENTER.popover)
+    onShow(pop, m, ENTER.menu)
 
     const row = (text: string, g: string, fn: () => void, danger = false) => {
       const b = new Gtk.Button()

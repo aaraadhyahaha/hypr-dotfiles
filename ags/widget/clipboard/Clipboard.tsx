@@ -1,6 +1,5 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { Motion, ENTER } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
 import { execAsync } from "ags/process"
@@ -92,7 +91,6 @@ const prune = (items: Item[]) => {
 
 export default function Clipboard() {
     let win: Astal.Window
-    let motion: Motion
     let list: Gtk.Box
     let entry: Gtk.Entry
     let status: Gtk.Label
@@ -221,7 +219,6 @@ export default function Clipboard() {
 
     const open = () => {
         entry.set_text("")
-        motion.animate(ENTER.card)
         win.visible = true
         entry.grab_focus()
         execAsync(["cliphist", "list"])
@@ -262,29 +259,27 @@ export default function Clipboard() {
             marginTop={surfaceTop()}
             application={app}
         >
-            <Motion $={(self) => (motion = self)}>
-                {/* regular glass; the selected row is the one droplet, sliding between rows */}
-                <GlassSurface mode="regular" itemRadius={12} snapIn>
-                <box class="card" orientation={Gtk.Orientation.VERTICAL}>
-                    <box class="clip-header">
-                        <label class="clip-title" label="Clipboard" hexpand xalign={0} />
-                        <label $={(self) => (count = self)} class="clip-count" />
-                    </box>
-                    <box class="ffsearch" spacing={10}>
-                        <label class="ffsearch-icon glyph" label={""} />
-                        <entry
-                            $={(self) => (entry = self)}
-                            hexpand
-                            placeholderText="Search clipboard…"
-                            onNotifyText={(self) => filter(self.text)}
-                            onActivate={() => pick(results[sel])}
-                        />
-                    </box>
-                    <box $={(self) => (list = self)} class="list" orientation={Gtk.Orientation.VERTICAL} />
-                    <label $={(self) => (status = self)} class="empty" visible={false} />
+            {/* regular glass; the selected row is the one droplet, sliding between rows */}
+            <GlassSurface mode="regular" itemRadius={12} snapIn>
+            <box class="card" orientation={Gtk.Orientation.VERTICAL}>
+                <box class="clip-header">
+                    <label class="clip-title" label="Clipboard" hexpand xalign={0} />
+                    <label $={(self) => (count = self)} class="clip-count" />
                 </box>
-                </GlassSurface>
-            </Motion>
+                <box class="ffsearch" spacing={10}>
+                    <label class="ffsearch-icon glyph" label={""} />
+                    <entry
+                        $={(self) => (entry = self)}
+                        hexpand
+                        placeholderText="Search clipboard…"
+                        onNotifyText={(self) => filter(self.text)}
+                        onActivate={() => pick(results[sel])}
+                    />
+                </box>
+                <box $={(self) => (list = self)} class="list" orientation={Gtk.Orientation.VERTICAL} />
+                <label $={(self) => (status = self)} class="empty" visible={false} />
+            </box>
+            </GlassSurface>
         </window>
     )
 }

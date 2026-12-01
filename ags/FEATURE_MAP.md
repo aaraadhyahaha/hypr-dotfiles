@@ -78,9 +78,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `core.motion` — animation system
 - **Code:** `widget/common/motion.ts`
-  - `MOTION` durations L14 · `LAYER_GONE` (wait out a layer window's fade before capturing) L18 · `bezier` (unclamped y, so overshoot works)/`EASE` L22–58 · `Pose` (incl. `rot`, degrees)/`Anim` types L64–80
-  - `Motion` GObject class (paint-time transform) L104–194
-  - `ENTER` presets L197–218 · `settle`/`LIFT` L221–223 · `LEAVE` L225–234 · `onShow()` L236
+  - `MOTION` durations L18 · `LAYER_GONE` (wait out a layer window's fade before capturing) L22 · `bezier` (unclamped y, so overshoot works)/`EASE` L24–61 · `Pose` (incl. `rot`, degrees)/`Anim` types L63–84
+  - Whole-layer slides (sheets from the top, OSD and screenshot toolbar from the bottom) are Hyprland's: `hypr/conf/shell.lua` layer rules `ags-sheets`/`ags-risers`; windows and workspaces in `hypr/conf/animations.lua`.
+  - `Motion` GObject class (paint-time transform) L105–195
+  - `ENTER` presets L199–218 · `settle`/`LIFT` L221–223 · `LEAVE` L225–230 · `onShow()` L233
 - **Tokens:** `widget/common/motionTokens.ts` is the single source (`DURATIONS`, `COMPOSITOR`, `CURVES`). `npm run motion` (`scripts/motion.ts` → `motionTokensModel.ts`, tested by `motionTokensModel.test.ts`) generates SCSS `$dur*`/`$ease*` in `styles/_motion.scss` (forwarded by `_tokens.scss`) and `~/.config/hypr/conf/motion.lua`. Rules: `DESIGN.md › Motion`.
 - **Touches:** every popover and layer window.
 
@@ -102,7 +103,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `core.filedrag` — drag a file row into any window
 - **Code:** `widget/common/fileDrag.ts` — `attachFileDrag(row, path, { begin, end(dropped) })`: `Gtk.DragSource`, COPY only (a drop never moves the file); content is `text/uri-list` (`uriList` in `filesModel.ts`) + `text/plain;charset=utf-8` path; drag icon is a static 48px themed-icon paintable (`fileIcon`), so the compositor moves it and AGS does no per-frame work. `drag-cancel` → `end(false)`.
-- **Callers' contract:** rows activate on `released` (a drag claims the press); `begin` hides the card (`close()`; hiding the source window mid-drag is fine); `end(true)` leaves it closed; `end(false)` re-shows it with `ENTER.card` without `open()`'s reset; hover doesn't change the selection while dragging.
+- **Callers' contract:** rows activate on `released` (a drag claims the press); `begin` hides the card (`close()`; hiding the source window mid-drag is fine); `end(true)` leaves it closed; `end(false)` re-shows it (Hyprland slides it back down) without `open()`'s reset; hover doesn't change the selection while dragging.
 - **Used by:** `files`, `launcher` files mode.
 
 ### `core.styles`

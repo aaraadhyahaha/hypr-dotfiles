@@ -1,7 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { timeout } from "ags/time"
-import { Motion, ENTER } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
 import { attachFileDrag } from "../common/fileDrag"
@@ -51,7 +50,6 @@ export const indexFiles = (): Promise<void> =>
 
 export default function Files() {
     let win: Astal.Window
-    let motion: Motion
     let list: Gtk.Box
     let entry: Gtk.Entry
     let status: Gtk.Label
@@ -126,7 +124,6 @@ export default function Files() {
                     dragging = false
                     if (dropped) return
                     // cancelled: bring the card back as it was, without open()'s reset
-                    motion.animate(ENTER.card)
                     win.visible = true
                     entry.grab_focus()
                 },
@@ -183,7 +180,6 @@ export default function Files() {
         results = []
         render()
         setStatus()
-        motion.animate(ENTER.card)
         win.visible = true
         entry.grab_focus()
     }
@@ -215,26 +211,24 @@ export default function Files() {
             marginTop={surfaceTop()}
             application={app}
         >
-            <Motion $={(self) => (motion = self)}>
-                {/* regular glass; the selected row is the one droplet, sliding between rows */}
-                <GlassSurface mode="regular" itemRadius={12} snapIn>
-                <box class="card" orientation={Gtk.Orientation.VERTICAL}>
-                    <box class="ffsearch" spacing={10}>
-                        <label class="ffsearch-icon glyph" label={"\uf002"} />
-                        <entry
-                            $={(self) => (entry = self)}
-                            hexpand
-                            placeholderText="Search files…"
-                            onNotifyText={(self) => search(self.text)}
-                            onActivate={() => openSel(results[sel])}
-                        />
-                        <label $={(self) => (hint = self)} class="lnch-hint" label="Indexing…" visible={false} />
-                    </box>
-                    <box $={(self) => (list = self)} class="list" orientation={Gtk.Orientation.VERTICAL} />
-                    <label $={(self) => (status = self)} class="empty" />
+            {/* regular glass; the selected row is the one droplet, sliding between rows */}
+            <GlassSurface mode="regular" itemRadius={12} snapIn>
+            <box class="card" orientation={Gtk.Orientation.VERTICAL}>
+                <box class="ffsearch" spacing={10}>
+                    <label class="ffsearch-icon glyph" label={"\uf002"} />
+                    <entry
+                        $={(self) => (entry = self)}
+                        hexpand
+                        placeholderText="Search files…"
+                        onNotifyText={(self) => search(self.text)}
+                        onActivate={() => openSel(results[sel])}
+                    />
+                    <label $={(self) => (hint = self)} class="lnch-hint" label="Indexing…" visible={false} />
                 </box>
-                </GlassSurface>
-            </Motion>
+                <box $={(self) => (list = self)} class="list" orientation={Gtk.Orientation.VERTICAL} />
+                <label $={(self) => (status = self)} class="empty" />
+            </box>
+            </GlassSurface>
         </window>
     )
 }
