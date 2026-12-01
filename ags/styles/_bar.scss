@@ -155,6 +155,14 @@ window.Bar.glass-nocontent .body {
     }
   }
 
+  // the bar's own separators only: popover dividers keep $outline-variant
+  >.sep,
+  .tray>.sep,
+  menubutton.datemenu>button .sep {
+    background-color: rgba($ink, 0.5);
+    transition: background-color $dur-enter $ease;
+  }
+
   popover {
     color: $text;
   }
@@ -443,6 +451,7 @@ menubutton.battery.low>button {
 // bar separators: a 14px hairline centred on the item row, 8px either side
 // (scoped by parent so the panels' full-width dividers inside popovers keep their own shape)
 .body>box>.sep,
+.glass-pill>.sep,
 .tray>.sep,
 .datemenu .sep {
   min-height: 14px;

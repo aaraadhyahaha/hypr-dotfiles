@@ -89,7 +89,7 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 - Clock and bell are one item (`DateMenu`): its popover holds grouped notifications and a calendar.
 - The media pill (`widget/media`) sits after the date menu and only exists while an MPRIS player does.
 - Workspaces: at least five pips, growing to the highest workspace in use; `.occupied`, `.active` and `.urgent` (pulsing `$error`) states, plus a ring for the scratchpad. Each button fills the bar height with `$spacing-1` side padding, and the 8px `.pip` inside is only the visual. This keeps the click target large.
-- Separators are `$outline-variant` with an 8px side margin.
+- Separators are a 1×14px line with an 8px side margin: `$outline-variant` on the classic bar, the pill's ink at 50% on glass (the dark outline token disappears into the backdrop).
 
 ## Motion
 
