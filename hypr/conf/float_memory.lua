@@ -1,6 +1,7 @@
 -- Remembered float geometry, one entry per window class, kept across restarts.
 -- Pure logic plus the state file (no hl.* calls) so it runs under plain lua; see float_memory.test.lua.
--- An entry is { x, y, w, h } as fractions of the usable area, so it survives a scale or monitor change.
+-- An entry is { x, y, w, h, floating }: the rect as fractions of the usable area, so it survives a scale
+-- or monitor change, and whether the last window of the class to close was floating.
 
 local function to_entry(area, rect)
     return {
@@ -20,14 +21,15 @@ local function to_rect(area, entry)
     }
 end
 
--- One "class<TAB>x y w h" line per entry; lines that don't parse are skipped.
+-- One "class<TAB>x y w h float|tiled" line per entry; lines that don't parse are skipped.
+-- Lines without the last field read as tiled.
 local function parse(text)
     local memory = {}
     for line in text:gmatch("[^\n]+") do
-        local class, x, y, w, h = line:match("^([^\t]+)\t(%S+) (%S+) (%S+) (%S+)$")
+        local class, x, y, w, h, state = line:match("^([^\t]+)\t(%S+) (%S+) (%S+) (%S+) ?(%a*)$")
         x, y, w, h = tonumber(x), tonumber(y), tonumber(w), tonumber(h)
         if class and x and y and w and h and w > 0 and h > 0 then
-            memory[class] = { x = x, y = y, w = w, h = h }
+            memory[class] = { x = x, y = y, w = w, h = h, floating = state == "float" }
         end
     end
     return memory
@@ -40,7 +42,7 @@ local function serialize(memory)
     local lines = {}
     for _, class in ipairs(classes) do
         local e = memory[class]
-        lines[#lines + 1] = ("%s\t%.5f %.5f %.5f %.5f\n"):format(class, e.x, e.y, e.w, e.h)
+        lines[#lines + 1] = ("%s\t%.5f %.5f %.5f %.5f %s\n"):format(class, e.x, e.y, e.w, e.h, e.floating and "float" or "tiled")
     end
     return table.concat(lines)
 end

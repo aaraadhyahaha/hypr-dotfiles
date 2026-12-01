@@ -15,7 +15,7 @@ hl.bind(mod .. " + C", hl.dsp.window.close())
 hl.bind(mod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
 
--- Toggle float. A window that becomes floating gets the size and spot remembered for its class, or
+-- Toggle float (Super+V), and reopen an app floating if it was floating when it closed. A window that becomes floating gets the size and spot remembered for its class, or
 -- else is placed in free space beside the other floats on its workspace (75%, shrinking to 60% / 45%
 -- / 33% of the usable area; least overlap if nothing fits). Existing floats never move.
 -- Placement logic: conf/float_place.lua. Memory format: conf/float_memory.lua.
@@ -62,15 +62,31 @@ local function remember(win)
     local mon, rect = win.monitor, rect_of(win)
     if not mon or (placed[win.address] and same_rect(placed[win.address], rect)) then return end
     placed[win.address] = rect
-    memory[win.class] = float_memory.to_entry(usable_area(mon), rect)
+    local entry = float_memory.to_entry(usable_area(mon), rect)
+    entry.floating = memory[win.class] and memory[win.class].floating
+    memory[win.class] = entry
     float_memory.save(memory_path, memory)
 end
 
-hl.bind(mod .. " + V", function()
-    remember(hl.get_active_window()) -- about to tile: its floating rect is gone after the toggle
-    hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-    local win = hl.get_active_window()
-    if not (win and win.floating) then return end
+-- Records on close whether the window was floating. Untagged floats (dialogs) don't count.
+local function remember_state(win)
+    if win.class == "" or (win.floating and not has_memory_tag(win)) then return end
+    local entry = memory[win.class]
+    if not entry then
+        -- Closed where Super+V left it, so remember() had nothing new to save.
+        local mon = win.monitor
+        if not (win.floating and mon) then return end
+        entry = float_memory.to_entry(usable_area(mon), placed[win.address] or rect_of(win))
+        memory[win.class] = entry
+    elseif entry.floating == win.floating then
+        return
+    end
+    entry.floating = win.floating
+    float_memory.save(memory_path, memory)
+end
+
+-- Sizes and positions a window that has just become floating.
+local function settle(win)
     local mon = win.monitor or hl.get_active_monitor()
     if not mon then return end
 
@@ -86,10 +102,27 @@ hl.bind(mod .. " + V", function()
     local entry = memory[win.class]
     local r = entry and float_place.restore(area, others, float_memory.to_rect(area, entry), gap)
         or float_place.place(area, others, float_ratios, gap)
-    hl.dispatch(hl.dsp.window.resize({ x = r.w, y = r.h }))
-    hl.dispatch(hl.dsp.window.move({ x = r.x, y = r.y }))
-    hl.dispatch(hl.dsp.window.tag({ tag = "+" .. memory_tag }))
+    local target = "address:" .. win.address
+    hl.dispatch(hl.dsp.window.resize({ x = r.w, y = r.h, window = target }))
+    hl.dispatch(hl.dsp.window.move({ x = r.x, y = r.y, window = target }))
+    hl.dispatch(hl.dsp.window.tag({ tag = "+" .. memory_tag, window = target }))
     placed[win.address] = r
+end
+
+hl.bind(mod .. " + V", function()
+    remember(hl.get_active_window()) -- about to tile: its floating rect is gone after the toggle
+    hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
+    local win = hl.get_active_window()
+    if win and win.floating then settle(win) end
+end)
+
+-- Windows that open floating on their own (dialogs, window rules) are left alone.
+hl.on("window.open", function(win)
+    local entry = memory[win.class]
+    if not (entry and entry.floating) or win.floating or win.fullscreen ~= 0 then return end
+    hl.dispatch(hl.dsp.window.float({ action = "set", window = "address:" .. win.address }))
+    local floated = hl.get_window("address:" .. win.address)
+    if floated and floated.floating then settle(floated) end
 end)
 
 -- Moves and resizes have no event, so a float is saved when it loses focus or closes.
@@ -100,6 +133,7 @@ hl.on("window.active", function(win)
 end)
 hl.on("window.close", function(win)
     remember(win)
+    remember_state(win)
     placed[win.address] = nil
 end)
 

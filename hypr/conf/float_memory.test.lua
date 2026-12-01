@@ -29,6 +29,16 @@ test("classes with spaces and dots survive the round trip", function()
     assert(back["org.gnome.Papers"] and back["Some App"], "lost a class")
 end)
 
+test("the floating flag round-trips; a line without one reads as tiled", function()
+    local e = { x = 0.1, y = 0.2, w = 0.3, h = 0.4 }
+    local m = memory.parse(memory.serialize({
+        a = { x = e.x, y = e.y, w = e.w, h = e.h, floating = true },
+        b = e,
+    }))
+    assert(m.a.floating == true and m.b.floating == false, "flag lost")
+    assert(memory.parse("old\t0.1 0.2 0.3 0.4\n").old.floating == false, "old line should be tiled")
+end)
+
 test("malformed lines are skipped, good ones kept", function()
     local m = memory.parse("broken\nkitty\t0.1 0.2 nope 0.4\nzero\t0 0 0 0.5\nzen\t0.1 0.2 0.3 0.4\n")
     assert(m.zen and m.zen.w == 0.3, "lost the good line")
