@@ -5,12 +5,7 @@ local mod      = "SUPER"
 local terminal = "kitty"
 
 -- Apps & session
--- TEMP keydebug: log each bind fire to /tmp/hypr-keydebug.log
-local function keylog(tag)
-    local f = io.open("/tmp/hypr-keydebug.log", "a")
-    if f then f:write(os.date("%T"), " ", tag, "\n"); f:close() end
-end
-hl.bind(mod .. " + Q", function() keylog("Q"); hl.dispatch(hl.dsp.exec_cmd(terminal)) end)
+hl.bind(mod .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mod .. " + T", hl.dsp.exec_cmd("slate toggle")) -- slate todo overlay (daemon: systemd slate.service)
 hl.bind(mod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
@@ -127,7 +122,7 @@ hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 -- Workspaces: mod+[0-9] switch, mod+SHIFT+[0-9] move window (key 0 = workspace 10)
 for i = 1, 10 do
     local key = i % 10
-    hl.bind(mod .. " + " .. key, function() keylog("ws" .. i); hl.dispatch(hl.dsp.focus({ workspace = i })) end) -- TEMP keydebug
+    hl.bind(mod .. " + " .. key, hl.dsp.focus({ workspace = i }))
     hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
@@ -148,17 +143,3 @@ hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = tr
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
-
--- TEMP keydebug: raw keys while Super is held (args: xkb keycode, time ms, state; Super = 133/134), and
--- every workspace change, so a Super+N that "does nothing" shows whether the key arrived,
--- the bind fired, and whether something switched back.
-local super_held = false
-hl.on("input.keyboard.key", function(a, b, c)
-    local is_super = a == 125 or a == 126 or a == 133 or a == 134
-    if is_super then super_held = (c ~= 0); keylog(string.format("key super %s", tostring(c))); return end
-    if super_held then keylog(string.format("key %s %s", tostring(a), tostring(c))) end
-end)
-hl.on("workspace.active", function(ws)
-    local w = hl.get_active_window()
-    keylog(string.format("-> active ws %s (window %s)", tostring(ws and ws.id), tostring(w and w.class)))
-end)

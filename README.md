@@ -193,9 +193,6 @@ Some things shown or referenced here are not part of this repository:
 | `slate`, a separate todo overlay on `Super + T` | remove that bind from `hypr/conf/binds.lua` |
 | **Asana** token | the Asana widget shows how to add one |
 
-`hypr/conf/binds.lua` also holds temporary key-debug logging (marked `TEMP keydebug`) that you
-will want to delete.
-
 ## Layout
 
 ```
