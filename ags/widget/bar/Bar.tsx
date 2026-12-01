@@ -115,7 +115,9 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
         {glass.area && <box $type="overlay" halign={Gtk.Align.START} valign={Gtk.Align.START} $={(self) => (self as Gtk.Box).append(glass.probe)} />}
         <box $type="overlay" class="scrim" canTarget={false} />
         <centerbox $type="overlay" class="body">
-          <box $type="start" spacing={8} marginEnd={8}>
+          {/* no spacing or margin: neighbours that touch fuse in the glass (a gap past
+              GLASS.shader.merge / 2 would keep them apart) */}
+          <box $type="start">
             <box class="glass-pill" valign={Gtk.Align.CENTER} spacing={2} $={pill("start")}>
               {startItems()}
             </box>
