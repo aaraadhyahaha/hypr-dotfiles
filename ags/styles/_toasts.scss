@@ -10,7 +10,7 @@ window.Toasts {
 .toast {
   @include glass-panel($spacing-3);
   @include notif-text;
-  min-width: 360px - 2 * $spacing-3 - 2px;
+  min-width: 360px - 2 * $spacing-3;
   margin: $spacing-2 $spacing-3 0 0;
   @include text-size($font-size-lg);
   font-weight: normal;
@@ -66,10 +66,10 @@ window.Toasts {
 }
 
 .toast.critical {
-  border-color: $error;
+  border: 1px solid $error;
 }
 
-// Liquid Glass (core.glass-surface) clears the hairline; a critical toast keeps its error edge
+// Liquid Glass (core.glass-surface) clears borders; a critical toast keeps its error edge
 .glass-surface.live > .glass-content.toast.critical {
   border-color: $error;
 }

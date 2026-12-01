@@ -27,7 +27,7 @@ popover.dw-menu-pop>contents {
 // frosted panel and rows, built from the model's nodes
 popover.menu>contents {
   @include glass-panel($spacing-2);
-  min-width: 200px - 2 * $spacing-2 - 2px;
+  min-width: 200px - 2 * $spacing-2;
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a popup's shadow room would blur into a halo
@@ -75,7 +75,7 @@ popover.menu modelbutton {
 // (box only: GtkPopoverMenu also carries .menu)
 box.menu {
   @include glass-panel($spacing-2);
-  min-width: 200px - 2 * $spacing-2 - 2px;
+  min-width: 200px - 2 * $spacing-2;
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a popup's shadow room would blur into a halo
@@ -146,7 +146,7 @@ button.switch {
 // Wi-Fi / Bluetooth / Audio panels (quicksettings/Panel.tsx): 340px, rows 8px 12px
 .pnl {
   @include glass-panel($spacing-4);
-  min-width: 340px - 2 * $spacing-4 - 2px;
+  min-width: 340px - 2 * $spacing-4;
   // the mock's 13px body, not the 11pt system font
   @include text-size($font-size-lg);
   font-weight: normal;
@@ -305,7 +305,7 @@ scale.pnl-app-vol {
 // battery popover (bar/modules/BatteryPanel.tsx): 300px, column gap 14
 .batt {
   @include glass-panel($spacing-4);
-  min-width: 300px - 2 * $spacing-4 - 2px;
+  min-width: 300px - 2 * $spacing-4;
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a popup's shadow room would blur into a halo
@@ -368,7 +368,7 @@ button.batt-seg {
 // system stats popover (bar/modules/SysPanel.tsx): 320px, column gap 10
 .sys {
   @include glass-panel($spacing-4);
-  min-width: 320px - 2 * $spacing-4 - 2px;
+  min-width: 320px - 2 * $spacing-4;
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a popup's shadow room would blur into a halo

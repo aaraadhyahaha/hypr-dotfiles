@@ -61,6 +61,7 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 - Spacing: 4px grid, `$spacing-1` (4) … `$spacing-8` (40).
 - Radii: `$radius-xs` 4, `-sm` 8 (bar items, menu items), `-md` 12 (bar body, rows), `-lg` 16 (panels, tiles), `-xl` 20, `-full` 999 (pills, dots, badges).
   Nested radius = outer radius − padding (a card with `-lg` and 8px padding gets `-sm` children).
+- Panels have no border: no CSS `border` and no shader rim (`GLASS.surface.specular: 0`). Only state gets an edge (a critical toast's `$error`). The bar capsules keep their lit rim.
 - Type: `$font-size-base` 12 for secondary, `-lg` 13 for bar/UI, `-2xl` 15 for titles and entries.
 - Text sizes: always `@include text-size($size)`, never a bare `font-size`, so text gets macOS's type at that size:
   - From 20px up (`$display-from`) it switches to SF Pro **Display** (`$font-display`); Text's spacing reads loose at clock and heading sizes.

@@ -21,7 +21,6 @@ window.Desktop {
 .dw-card {
   background: $panel-bg;
   color: $text;
-  border: 1px solid rgba($outline-variant, 0.6);
   border-radius: $radius-xl;
   padding: $spacing-3;
   box-shadow: 0 2px 10px rgba($shadow, 0.16);
@@ -391,7 +390,6 @@ window.Desktop {
 .dw-card.dw-note {
   background-color: rgba($tertiary-container, 0.72);
   color: $on-tertiary-container;
-  border-color: rgba($tertiary, 0.25);
 }
 
 .dw-note-scroll,

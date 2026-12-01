@@ -6,7 +6,7 @@
 // pomodoro popover (PomodoroPill.tsx): 332px, column gap 12
 .pomo-card {
   @include glass-panel($spacing-4);
-  min-width: 332px - 2 * $spacing-4 - 2px;
+  min-width: 332px - 2 * $spacing-4;
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a popup's shadow room would blur into a halo

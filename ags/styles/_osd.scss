@@ -11,7 +11,7 @@ window.Osd {
   @include glass-panel(0);
   padding: 10px $spacing-4;
   margin-bottom: 100px;
-  min-width: 250px - 2 * $spacing-4 - 2px;
+  min-width: 250px - 2 * $spacing-4;
   @include text-size($font-size-lg);
   // no shadow room around the glass: it would blur into a halo
   box-shadow: none;

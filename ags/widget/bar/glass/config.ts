@@ -81,7 +81,7 @@ export const GLASS = {
     selected: 0.12, // highlight alpha of a list's selected row (ink-coloured)
     platter: 0.075, // a platter's ink tint (the old $glass-card on dark)
     platterAccent: 0.95, // an accent platter (today): reads as the old solid accent disc
-    rimGrow: 1.2, // big panels: the rim widens up to 2.2x and is lit all round (shader rim-grow)
+    specular: 0, // no rim light round panels: it read as a border (the bar's pills keep theirs)
     radius: 16, // $radius-lg: panels and cards
   },
   // busy backdrops (stripes, surf, text: mean neighbour difference from `from` to `to`) get up to

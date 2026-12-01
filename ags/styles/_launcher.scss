@@ -13,7 +13,7 @@ window.Files {
 
   .card {
     @include glass-panel($spacing-2);
-    min-width: 520px - 2 * $spacing-2 - 2px;
+    min-width: 520px - 2 * $spacing-2;
     @include text-size($font-size-lg);
     font-weight: normal;
     // same as .lnch: a layer's shadow room would blur into a halo
@@ -73,7 +73,7 @@ window.Files {
 // launcher: 520px, padding 8 · 46px search field · rows with a 32px icon tile
 .lnch {
   @include glass-panel($spacing-2);
-  min-width: 520px - 2 * $spacing-2 - 2px;
+  min-width: 520px - 2 * $spacing-2;
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a layer's shadow room would blur into a halo
@@ -85,9 +85,9 @@ window.Files {
 }
 
 // files mode: the list keeps the usual 520px card's width and the preview pane is added beside it
-// (pane = 288 content + 2 × 12 padding + 2 × 1 border; 8px gap)
+// (pane = 288 content + 2 × 12 padding; 8px gap)
 .lnch.wide {
-  min-width: 520px - 2 * $spacing-2 - 2px + 288px + 2 * $spacing-3 + 2px + $spacing-2;
+  min-width: 520px - 2 * $spacing-2 + 288px + 2 * $spacing-3 + $spacing-2;
 }
 
 .lnch-preview {
@@ -95,7 +95,6 @@ window.Files {
   padding: $spacing-3;
   // nested in the card's radius-lg with 8px padding
   border-radius: $radius-sm;
-  border: 1px solid $glass-hairline;
   background-color: $glass-card;
 
   // images, text and folder listings sit on their own slightly deeper well (tile radius)

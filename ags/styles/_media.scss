@@ -25,7 +25,7 @@ menubutton.media-pill>button {
 // popover card: 340px, column gap 12
 .media-card {
   @include glass-panel($spacing-4);
-  min-width: 340px - 2 * $spacing-4 - 2px;
+  min-width: 340px - 2 * $spacing-4;
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a popup's shadow room would blur into a halo

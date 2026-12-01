@@ -293,8 +293,8 @@ export class BarGlass {
     const a = this.area
     if (!a) return
     a.set_param("refract", this.mode === "full" ? 1 : 0)
-    a.set_param("rim-grow", this.kind === "surface" ? GLASS.surface.rimGrow : 0)
-    for (const [k, v] of Object.entries({ ...GLASS.shader, ...PRESETS[this.preset].shader, ...this.overrides }))
+    const surface = this.kind === "surface" ? { specular: GLASS.surface.specular } : {}
+    for (const [k, v] of Object.entries({ ...GLASS.shader, ...PRESETS[this.preset].shader, ...surface, ...this.overrides }))
       if (k !== "tint" && !a.set_param(k, v as number)) console.warn(`glass: unknown param ${k}`)
   }
 

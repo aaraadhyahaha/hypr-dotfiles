@@ -11,7 +11,7 @@
 
 .cc {
   @include glass-panel($spacing-4);
-  min-width: 346px; // 380 − padding − hairline
+  min-width: 348px; // 380 − padding
   font-weight: normal;
   // no shadow: Hyprland blurs a popup's whole surface (ignore_alpha doesn't reach popups),
   // so any room made for a shadow shows up as a blurred halo around the panel

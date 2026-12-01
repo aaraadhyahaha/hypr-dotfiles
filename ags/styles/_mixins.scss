@@ -91,7 +91,6 @@ $transition: color $dur-fast $ease, background-color $dur-fast $ease, border-col
 @mixin panel($pad: $spacing-3) {
   background: $panel-bg;
   color: $text;
-  border: 1px solid rgba($outline-variant, 0.6);
   border-radius: $radius-lg;
   padding: $pad;
 }
@@ -100,7 +99,6 @@ $transition: color $dur-fast $ease, background-color $dur-fast $ease, border-col
 @mixin glass-panel($pad: $spacing-3) {
   background: $glass-panel;
   color: $text;
-  border: 1px solid $glass-hairline;
   border-radius: $radius-lg;
   padding: $pad;
   box-shadow: $panel-shadow;

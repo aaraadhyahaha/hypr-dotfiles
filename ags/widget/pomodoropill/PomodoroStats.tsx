@@ -22,8 +22,8 @@ export function Streak() {
   )
 }
 
-// content width of the 332px panel (padding 16, hairline 1); cells stretch to the real width
-const WIDTH = 298
+// content width of the 332px panel (padding 16); cells stretch to the real width
+const WIDTH = 300
 const ANIM_MS = 900
 
 const startOfToday = (): Date => {
