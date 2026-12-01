@@ -1,11 +1,11 @@
 import { Gtk } from "ags/gtk4"
 import { entry } from "./catalog"
 import type { Config, WidgetProps } from "./widgets/types"
-import Asana from "./widgets/Asana"
 import Calendar from "./widgets/Calendar"
 import Clock from "./widgets/Clock"
 import Countdown, { editCountdown } from "./widgets/Countdown"
 import Goal, { editGoal } from "./widgets/Goal"
+import Motion from "./widgets/Motion"
 import Note from "./widgets/Note"
 import System from "./widgets/System"
 
@@ -15,7 +15,7 @@ type Render = (p: WidgetProps) => unknown
 type Editor = (anchor: Gtk.Widget, config: Config, set: (c: Config) => void) => Gtk.Popover
 
 const RENDER: Record<string, Render> = {
-  asana: Asana,
+  motion: Motion,
   clock: Clock,
   calendar: Calendar,
   system: System,

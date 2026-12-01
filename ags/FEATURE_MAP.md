@@ -25,7 +25,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.system` | CPU/RAM/disk/temp polls | `service/system.ts` |
 | `svc.recorder` | wf-recorder screen recording | `service/recorder.ts` |
 | `svc.pomodoro` | Pomodoro timer engine + history | `service/pomodoro.ts` |
-| `svc.asana` | Asana My Tasks, read-only (PAT in keyring) | `service/asana.ts`, `asanaModel.ts` |
+| `svc.motion` | Motion tasks, read-only (session id in keyring) | `service/motion.ts`, `motionModel.ts` |
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
@@ -134,10 +134,12 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
   - `tick` L263–277 · `advance` (phase change, day stats, notify-send + paplay) L279–310
 - **Used by:** `bar.pomodoro`, `launcher` (`pomo`/`focus` actions).
 
-### `svc.asana` — Asana My Tasks (read-only, GET only)
-- **Code:** `service/asana.ts` — `asanaTasks`, `asanaProblem` (`no-token`/`auth`/`offline`/`error`), `asanaWeek` state. Token from libsecret (`secret-tool store --label="Asana PAT" service asana`, generic schema, `DONT_MATCH_NAME`). `refreshAsana()` (Soup 3): `/users/me` → first workspace → `user_task_list` → `/user_task_lists/{gid}/tasks?completed_since=<week's Monday>` with paging. `setAsanaWeek(monday)` refetches; `useAsana(live)` starts a 5-min refresh that skips while the desktop is hidden and catches up when it shows; `openTask(url)` → `xdg-open`.
-- **Model:** `service/asanaModel.ts` — `parseTasks`, `localDay` (a `due_at` counts on its local date), `tasksForDay` (only tasks due that day), `isOverdue`, `countsByDay`, `weekOf`/`mondayOf`/`shiftWeek`/`addDays`, `dayLabel`. **Test:** `asanaModel.test.ts`.
-- **Used by:** `desktop.w.asana`.
+### `svc.motion` — Motion tasks (read-only, GET only)
+- **Code:** `service/motion.ts` — `motionTasks`, `motionProblem` (`no-token`/`auth`/`offline`/`error`) state. `refreshMotion()` (Soup 3): `GET /api/agenda?days=14` on the deployed worker with the owner's `__Host-sid` cookie from libsecret (`service motion`, generic schema, `DONT_MATCH_NAME`); `useMotion(live)` starts a 5-min refresh that skips while the desktop is hidden and catches up when it shows; `openMotion(path)` → `xdg-open`.
+- **Sign in:** `scripts/motion-login.sh` posts the password to `/oauth/login` and stores only the session id. Using it keeps it alive (30 d sliding).
+- **Model:** `service/motionModel.ts` — `parseAgenda`, `byFilter` (overdue/today/upcoming against the local day), `dayLabel`, `dueLabel`, `FILTERS`, `AGENDA_DAYS`. **Test:** `motionModel.test.ts`.
+- **API source:** `~/Projects/motion/worker/src/{services/agenda.ts,api/views.ts,auth/session.ts}`.
+- **Used by:** `desktop.w.motion`.
 
 ### `svc.timer` — countdown timers
 - **Code:** `service/timer.ts` — `timers` state L14; wall-clock ends persisted to `~/.local/share/ags/timers.json` (`save`/`load` L18–36), so they survive restarts and suspend; `ring` (notify-send + paplay `complete.oga`, "late" if it ended while ags was down) L46; `addTimer(secs, label)` L70; `cancelTimer(id)` L78; `restoreTimers()` L83 (called in `app.ts`).
@@ -401,7 +403,7 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Test:** `layout.test.ts`.
 
 ### `desktop.catalog` — widget kinds (pure)
-- **Code:** `catalog.ts` — `CATEGORIES` L21–28; `CATALOG` (asana, clock, calendar, system, note, goal, countdown: name, category, sizes, default) L29–103; `entry`/`sizesOf`/`search` L106–112; `SIZE_NAMES`; `DEFAULT_LAYOUT` L118.
+- **Code:** `catalog.ts` — `CATEGORIES` L21–28; `CATALOG` (motion, clock, calendar, system, note, goal, countdown: name, category, sizes, default) L29–103; `entry`/`sizesOf`/`search` L106–112; `SIZE_NAMES`; `DEFAULT_LAYOUT` L118.
 - **Test:** `catalog.test.ts`.
 - **Adding a widget kind:** entry in `catalog.ts` + render (and optional editor) in `registry.ts` + file in `widgets/` + styles in `_desktop.scss`.
 
@@ -413,7 +415,7 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 
 ### `desktop.window` — the desktop layer
 - **Code:** `Desktop.tsx` — `toggleEditWidgets` L20; `DesktopFixed` (measures surface → `setGrid`) L22–43; ghost slot L45–86; right-click desktop menu L87–116; frame sync with store L117–156; click on empty desktop L157–177; gallery drag-out proxy & drop L178–258; window (BOTTOM ↔ TOP in edit mode, keymode switch) L259–295.
-- **Style:** `_desktop.scss` L1–18 (window/scrim), ghost L86–103, menus L104–123, proxy L587–end.
+- **Style:** `_desktop.scss` L1–18 (window/scrim), ghost L86–103, menus L104–123, proxy L568–end.
 
 ### `desktop.frame` — one widget card
 - **Code:** `Frame.tsx` — types/`BLEED`/`THRESHOLD` L17–31; `blocksDrag` L33–46; content build per size L76–103; `place` L104–108
@@ -427,7 +429,7 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 
 ### `desktop.gallery` — widget gallery sheet
 - **Code:** `Gallery.tsx` — `Scaled` miniature L20–58; `sampleConfig` L59–65; tiles per kind with size picker, click-to-add & drag L83–192; `refresh` (filter) L193–217; sidebar search + categories L218–291; fade while dragging L292–297.
-- **Style:** `_desktop.scss` L503–586.
+- **Style:** `_desktop.scss` L484–567.
 
 ### Widgets (`widget/desktop/widgets/`)
 Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring`, `Meter`, `Bars`, `EmptyState`, `SeverityDot`, `onNewDay`), `draw.ts` (cairo `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` L124–137, L163–237.
@@ -435,13 +437,13 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | ID | File | What | Style (`_desktop.scss`) |
 |---|---|---|---|
 | `desktop.w.clock` | `Clock.tsx` | S analog (sweeping second hand, `tickWhile`), M digital | L138–162 |
-| `desktop.w.calendar` | `Calendar.tsx` | S date tile, L month grid (uses `dates.ts`) | L302–348 |
-| `desktop.w.system` | `System.tsx` (+ `bar/quicksettings/Stat.tsx`, `_stat.scss`) | S four rings, M sparklines; polls only while `live` | L349–378 |
-| `desktop.w.note` | `Note.tsx` | Sticky note, debounced save into config | L379–403 |
-| `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption; async cover decode; editor with file chooser | L404–466 |
-| `desktop.w.countdown` | `Countdown.tsx` | Days until a date, ring; editor | L404–466 |
-| `desktop.w.asana` | `Asana.tsx` | Asana Day: task rows by severity (dot red = overdue), slim week strip (‹ ›, scroll flips weeks, faded = no open tasks); only the picked day's tasks; row opens the task (`svc.asana`) | L350–416 |
-| `desktop.editor` | `editor.ts` | "Edit Widget…" popover | L467–502 |
+| `desktop.w.calendar` | `Calendar.tsx` | S date tile, L month grid (uses `dates.ts`) | L245–291 |
+| `desktop.w.system` | `System.tsx` (+ `bar/quicksettings/Stat.tsx`, `_stat.scss`) | S four rings, M sparklines; polls only while `live` | L328–357 |
+| `desktop.w.note` | `Note.tsx` | Sticky note, debounced save into config | L358–381 |
+| `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption; async cover decode; editor with file chooser | L382–447 |
+| `desktop.w.countdown` | `Countdown.tsx` | Days until a date, ring; editor | L382–447 |
+| `desktop.w.motion` | `Motion.tsx` | Filter chips with counts (Overdue / Today / Upcoming = next 13 days), scrolling task rows (dot red = overdue); row opens Motion (`svc.motion`) | L292–327 |
+| `desktop.editor` | `editor.ts` | "Edit Widget…" popover | L448–483 |
 
 - **Dates model:** `widget/desktop/dates.ts` (`isoDay`, `daysUntil`, `countdownLabel`, `progressBetween`, `monthGrid`). **Test:** `dates.test.ts`. Also used by `bar.datemenu`.
 

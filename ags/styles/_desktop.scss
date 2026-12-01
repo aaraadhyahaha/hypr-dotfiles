@@ -289,64 +289,34 @@ window.Desktop {
   }
 }
 
-// ── asana ───────────────────────────────────────────────────────────────────
+// ── motion ──────────────────────────────────────────────────────────────────
 
-.dw-asana-strip {
-  margin: 0 -4px;
-}
-
-// buttons, flattened: no theme weight or padding
-.dw-asana-chev,
-.dw-asana-cell {
+// the filter row: flat chips, the picked one filled
+.dw-motion-chip {
   @include interactive($radius-full);
   min-height: 22px;
-  padding: 0;
-  font-weight: 400;
-}
-
-.dw-asana-chev {
-  min-width: 18px;
-  color: $text-faint;
-
-  .glyph {
-    font-size: 9px;
-  }
-}
-
-.dw-asana-letter {
-  color: $text-faint;
-  @include text-size($font-size-xs);
-}
-
-.dw-asana-num {
-  color: $text;
+  padding: 0 $spacing-2;
+  color: $text-muted;
   @include text-size($font-size-sm);
+  font-weight: 600;
   font-feature-settings: "tnum";
-}
 
-.dw-asana-cell {
-  // days with nothing open fade back
-  &.empty .dw-asana-num {
-    color: $text-muted;
+  // something waiting in Overdue shows without picking it
+  &.late {
+    color: $error;
   }
 
-  &.today .dw-asana-num {
-    color: $primary;
-    font-weight: 700;
-  }
-
-  // after .today, so a selected today stays readable on the accent
+  // after .late, so a selected Overdue stays readable on the accent
   &.selected {
     @include on-state;
-
-    .dw-asana-letter,
-    .dw-asana-num {
-      color: $on-fg;
-    }
   }
 }
 
-.dw-asana .dw-task-row {
+.dw-motion-scroll {
+  background: transparent;
+}
+
+.dw-motion .dw-task-row {
   border-radius: $radius-sm;
   transition: background-color $dur-fast $ease;
 

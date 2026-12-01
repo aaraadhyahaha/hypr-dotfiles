@@ -28,9 +28,9 @@ export const CATEGORIES: { id: Category; name: string; glyph: string }[] = [
 
 export const CATALOG: Entry[] = [
   {
-    kind: "asana",
-    name: "Asana Day",
-    description: "Your Asana tasks for the day you pick on a week strip.",
+    kind: "motion",
+    name: "Motion",
+    description: "Your Motion tasks: overdue, today and upcoming.",
     category: "focus",
     sizes: ["m", "l"],
     defaultSize: "l",
@@ -111,5 +111,5 @@ export const DEFAULT_LAYOUT: Item[] = [
   { id: "clock-1", kind: "clock", size: "s", col: 0, row: 0, config: {} },
   { id: "calendar-2", kind: "calendar", size: "s", col: 2, row: 0, config: {} },
   { id: "system-3", kind: "system", size: "m", col: 0, row: 2, config: {} },
-  { id: "asana-4", kind: "asana", size: "l", col: 4, row: 0, config: {} },
+  { id: "motion-4", kind: "motion", size: "l", col: 4, row: 0, config: {} },
 ]

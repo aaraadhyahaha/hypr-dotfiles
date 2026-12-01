@@ -80,8 +80,8 @@ The launcher also does more than apps:
 </tr>
 </table>
 
-Desktop widgets: clock, calendar, system graphs, sticky note, goal picture, countdown and an
-Asana day view.
+Desktop widgets: clock, calendar, system graphs, sticky note, goal picture, countdown and a
+Motion task list.
 
 ### Theming
 
@@ -191,7 +191,7 @@ Some things shown or referenced here are not part of this repository:
 | **SF Pro** fonts (Apple) | falls back to your sans-serif |
 | **MacTahoe** cursors | change it in `hypr/conf/env.lua` and `autostart.lua` |
 | `slate`, a separate todo overlay on `Super + T` | remove that bind from `hypr/conf/binds.lua` |
-| **Asana** token | the Asana widget shows how to add one |
+| **Motion**, a self-hosted task app | the Motion widget stays signed out (`ags/scripts/motion-login.sh`) |
 
 ## Layout
 
