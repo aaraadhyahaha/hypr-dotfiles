@@ -46,9 +46,9 @@ window.Bar:not(.liquid) .body {
 
 // ---- Liquid Glass bar (GLASS.enabled on, window class `liquid`; bar.glass) ----
 
-// The bar is a transparent 50px strip (60 physical rows at scale 1.2: logical sizes that are
-// multiples of 5 stay pixel-exact) holding separate glass pills. One Glass.Area under the
-// content draws all of them; without gi://Glass the pills fall back to the regular material.
+// The bar is a transparent 50px strip (75 physical rows at scale 1.5; pixel rules in
+// DESIGN.md › Bar) holding separate glass pills. One Glass.Area under the content draws all
+// of them; without gi://Glass the pills fall back to the regular material.
 .glass-base {
   min-height: 50px;
 }

@@ -1,7 +1,7 @@
 import { MOTION } from "../../common/motion"
 
 // Every Liquid Glass tunable, in one place (bar.glass in FEATURE_MAP.md).
-// Lengths are LOGICAL px; the shader converts with the surface scale (1.2 on eDP-1).
+// Lengths are LOGICAL px; the shader converts with the surface scale (1.5 on eDP-1).
 // Names under `shader` are Glass.Area params (glass-area.c PARAM_NAMES) and are sent as-is.
 export const GLASS = {
   // On (default): the Liquid Glass pills; needs the installed helper (native/glass/HANDOFF.md › How to verify).
