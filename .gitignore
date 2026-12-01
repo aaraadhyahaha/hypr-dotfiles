@@ -39,3 +39,7 @@ gtk-4.0/gtk-dark.css
 # machine state, rewritten by the file manager and qt5ct
 /gtk-3.0/bookmarks
 /qt5ct/qt5ct.conf
+
+# local only: reference screenshots and Python bytecode
+/ags/native/glass/reference/
+__pycache__/
