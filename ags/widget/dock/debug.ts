@@ -1,5 +1,6 @@
 import { config, update } from "./store.ts"
 import { items } from "./service.ts"
+import { dockSnapshot } from "./Dock"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
 const USAGE = "usage: dock state | config get | config set <key> <json>"
@@ -8,19 +9,34 @@ const USAGE = "usage: dock state | config get | config set <key> <json>"
 export function dockRequest(args: string[]): string {
   const [cmd, sub, key, ...rest] = args
   const c = config.get()
-  if (cmd === "state")
+  if (cmd === "state") {
+    const snap = dockSnapshot()
+    let seps = 0
     return JSON.stringify({
       enabled: c.enabled,
       mode: c.mode,
       position: c.position,
       iconSize: c.iconSize,
-      items: items.get().map((i) => ({
-        key: i.key,
-        kind: i.kind,
-        pinned: i.kind === "app" && i.pinned,
-        windows: i.kind === "app" ? i.app.windows.length : 0,
-      })),
+      visible: snap?.visible ?? false,
+      items: items.get().map((i) => {
+        const icon = snap?.icons.find((x) => x.key === i.key)
+        const sep = i.kind === "separator" ? snap?.separators[seps++] : undefined
+        const r = icon?.rect ?? sep
+        return {
+          key: i.key,
+          kind: i.kind,
+          pinned: i.kind === "app" && i.pinned,
+          windows: i.kind === "app" ? i.app.windows.length : 0,
+          x: r?.x ?? null,
+          y: r?.y ?? null,
+          w: r?.w ?? null,
+          h: r?.h ?? null,
+          scale: icon?.scale ?? 1,
+          badge: icon?.badge ?? null,
+        }
+      }),
     })
+  }
   if (cmd === "config" && sub === "get") return JSON.stringify(c)
   if (cmd === "config" && sub === "set") {
     if (!key || !rest.length) return `error: ${USAGE}`

@@ -1,0 +1,102 @@
+import Gio from "gi://Gio"
+import GioUnix from "gi://GioUnix"
+import GLib from "gi://GLib"
+import GdkPixbuf from "gi://GdkPixbuf"
+import { Gdk, Gtk } from "ags/gtk4"
+import { appIcon } from "../common/appIcon"
+
+// icon → texture cache. Misses return null at once and load one per low-priority idle,
+// so nothing is decoded on the startup path; `onTexture` fires when one arrives.
+
+const FALLBACK = "application-x-executable"
+const cache = new Map<string, Gdk.Texture | null>()
+const queue: { id: string; icon: Gio.Icon; px: number }[] = []
+const queued = new Set<string>()
+const listeners = new Set<() => void>()
+let idle = 0
+let renderer: Gtk.Widget | null = null
+
+const theme = () => Gtk.IconTheme.get_for_display(Gdk.Display.get_default()!)
+const idOf = (icon: Gio.Icon, px: number) => `${icon.to_string()}@${px}`
+
+/** the widget whose native renderer rasterises icons that have no file (resource icons) */
+export function useRenderer(w: Gtk.Widget) {
+  renderer = w
+}
+
+export function onTexture(f: () => void): () => void {
+  listeners.add(f)
+  return () => listeners.delete(f)
+}
+
+function fromPaintable(p: Gdk.Paintable, px: number): Gdk.Texture | null {
+  const r = renderer?.get_native()?.get_renderer()
+  if (!r) return null
+  const s = new Gtk.Snapshot()
+  p.snapshot(s, px, px)
+  const node = s.to_node()
+  return node ? r.render_texture(node, null) : null
+}
+
+function load(icon: Gio.Icon, px: number): Gdk.Texture | null {
+  try {
+    const paintable = theme().lookup_by_gicon(icon, px, 1, Gtk.TextDirection.NONE, 0)
+    const path = paintable.get_file()?.get_path()
+    if (path) return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, px, px, true))
+    return fromPaintable(paintable, px)
+  } catch {
+    return null
+  }
+}
+
+function pump() {
+  if (idle || !queue.length) return
+  idle = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+    idle = 0
+    const job = queue.shift()
+    if (job) {
+      queued.delete(job.id)
+      let t = load(job.icon, job.px)
+      if (!t && job.icon.to_string() !== FALLBACK) t = load(new Gio.ThemedIcon({ name: FALLBACK }), job.px)
+      cache.set(job.id, t)
+      if (t) listeners.forEach((f) => f())
+    }
+    pump()
+    return GLib.SOURCE_REMOVE
+  })
+}
+
+/** the cached texture, or null while it loads (it is queued; `onTexture` fires on arrival) */
+export function iconTexture(icon: Gio.Icon, px: number): Gdk.Texture | null {
+  if (px <= 0) return null
+  const id = idOf(icon, px)
+  if (cache.has(id)) return cache.get(id) ?? null
+  if (!queued.has(id)) {
+    queued.add(id)
+    queue.push({ id, icon, px })
+    pump()
+  }
+  return null
+}
+
+/** an app's icon: its desktop entry's, else a theme icon named like the class, else the fallback */
+export function iconFor(app: { desktopId: string | null; key: string }): Gio.Icon {
+  return (
+    (app.desktopId ? GioUnix.DesktopAppInfo.new(`${app.desktopId.replace(/\.desktop$/, "")}.desktop`)?.get_icon() : null) ??
+    appIcon(app.desktopId, app.key.replace(/^class:/, "")) ??
+    new Gio.ThemedIcon({ name: FALLBACK })
+  )
+}
+
+export const themed = (name: string): Gio.Icon => new Gio.ThemedIcon({ name })
+
+// a new icon theme invalidates every texture
+let hooked = false
+export function watchTheme() {
+  if (hooked) return
+  hooked = true
+  theme().connect("changed", () => {
+    cache.clear()
+    listeners.forEach((f) => f())
+  })
+}

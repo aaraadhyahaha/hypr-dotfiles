@@ -18,6 +18,7 @@ import { glasses } from "./widget/bar/glass/glass"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { barDebug } from "./widget/bar/barDebug"
 import { dockRequest } from "./widget/dock/debug"
+import Dock from "./widget/dock/Dock"
 
 app.start({
   css: style,
@@ -67,5 +68,6 @@ app.start({
     ShotMenu()
     Clipboard()
     Overview()
+    Dock()
   },
 })

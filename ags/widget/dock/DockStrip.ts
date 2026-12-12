@@ -1,0 +1,166 @@
+import GObject from "gi://GObject"
+import Graphene from "gi://Graphene"
+import Gsk from "gi://Gsk"
+import Pango from "gi://Pango"
+import { Gdk, Gtk } from "ags/gtk4"
+import type { DockFrame } from "./frame.ts"
+import type { Rect } from "./types.ts"
+
+// The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
+
+export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress"] as const
+type Probe = (typeof PROBES)[number]
+
+const DOT = 4
+const BAR = 4
+
+// reused: GTK copies them on every call
+const R = new Graphene.Rect()
+const P = new Graphene.Point()
+const RR = new Gsk.RoundedRect()
+const rect = (r: Rect) => R.init(r.x, r.y, r.w, r.h)
+
+export const DockStrip = GObject.registerClass(
+  { GTypeName: "AgsDockStrip" },
+  class DockStrip extends Gtk.Widget {
+    declare _frame: DockFrame | null
+    declare _draws: number
+    declare _probes: Map<Probe, Gtk.Widget>
+    declare _colors: Map<Probe, Gdk.RGBA>
+    declare _w: number
+    declare _h: number
+    declare onResize: ((w: number, h: number) => void) | null
+
+    constructor(probes: Map<Probe, Gtk.Widget>) {
+      super()
+      this._frame = null
+      this._draws = 0
+      this._probes = probes
+      this._colors = new Map()
+      this._w = 0
+      this._h = 0
+      this.onResize = null
+      this.set_hexpand(true)
+      this.set_vexpand(true)
+      this.set_can_target(false)
+      this.add_css_class("dock-strip")
+      this.connect("map", () => this.readColors())
+    }
+
+    get draws() {
+      return this._draws
+    }
+
+    setFrame(f: DockFrame) {
+      this._frame = f
+      this.queue_draw()
+    }
+
+    readColors() {
+      for (const [k, w] of this._probes) this._colors.set(k, w.get_color())
+      this.queue_draw()
+    }
+
+    vfunc_size_allocate(w: number, h: number, baseline: number) {
+      super.vfunc_size_allocate(w, h, baseline)
+      if (w === this._w && h === this._h) return
+      this._w = w
+      this._h = h
+      this.onResize?.(w, h)
+    }
+
+    vfunc_snapshot(s: Gtk.Snapshot) {
+      this._draws++
+      const f = this._frame
+      if (!f) return
+      if (!this._colors.size) this.readColors()
+      const c = (k: Probe) => this._colors.get(k)!
+
+      s.push_rounded_clip(RR.init_from_rect(rect(f.body), f.radius))
+      s.append_color(c("body"), rect(f.body))
+      s.pop()
+
+      for (const sep of f.separators) s.append_color(c("sep"), rect(sep))
+
+      for (const i of f.icons) {
+        if (!i.dots.n) continue
+        const col = c(i.dots.urgent ? "urgent" : i.dots.here ? "dot-here" : "dot")
+        const total = i.dots.n * DOT + (i.dots.n - 1) * DOT
+        const bottom = f.position === "bottom"
+        for (let n = 0; n < i.dots.n; n++) {
+          const along = (bottom ? i.rect.x + i.rect.w / 2 : i.rect.y + i.rect.h / 2) - total / 2 + n * 2 * DOT
+          const at: Rect = bottom
+            ? { x: along, y: f.body.y + f.body.h - f.pad / 2 - DOT / 2, w: DOT, h: DOT }
+            : f.position === "left"
+              ? { x: f.body.x + f.pad / 2 - DOT / 2, y: along, w: DOT, h: DOT }
+              : { x: f.body.x + f.body.w - f.pad / 2 - DOT / 2, y: along, w: DOT, h: DOT }
+          s.push_rounded_clip(RR.init_from_rect(rect(at), DOT / 2))
+          s.append_color(col, rect(at))
+          s.pop()
+        }
+      }
+
+      for (const i of f.icons) {
+        const tex = i.scale === 1 ? i.rest : (i.hi ?? i.rest)
+        if (!tex) continue
+        if (i.opacity < 1) s.push_opacity(i.opacity)
+        if (i.scale === 1) s.append_texture(tex, rect(i.rect))
+        else s.append_scaled_texture(tex, Gsk.ScalingFilter.TRILINEAR, rect(i.rect))
+        if (i.opacity < 1) s.pop()
+      }
+
+      for (const i of f.icons) {
+        if (i.progress === null) continue
+        const bar: Rect = { x: i.rect.x + 4, y: i.rect.y + i.rect.h * 0.7, w: i.rect.w - 8, h: BAR }
+        s.push_rounded_clip(RR.init_from_rect(rect(bar), BAR / 2))
+        s.append_color(c("track"), rect(bar))
+        s.append_color(c("progress"), R.init(bar.x, bar.y, bar.w * Math.min(1, Math.max(0, i.progress)), bar.h))
+        s.pop()
+      }
+
+      for (const i of f.icons) if (i.badge) this.badge(s, i.rect, i.badge, c("badge"), c("badge-ink"))
+      if (f.label) this.label(s, f, c("label"), c("label-ink"))
+    }
+
+    private text(s: Gtk.Snapshot, text: string, ink: Gdk.RGBA, px: number) {
+      const layout = this.create_pango_layout(text)
+      const d = layout.get_context().get_font_description()?.copy() ?? new Pango.FontDescription()
+      d.set_absolute_size(px * Pango.SCALE)
+      layout.set_font_description(d)
+      const [w, h] = layout.get_pixel_size()
+      return { w, h, draw: (x: number, y: number) => {
+        s.save()
+        s.translate(P.init(x, y))
+        s.append_layout(layout, ink)
+        s.restore()
+      } }
+    }
+
+    private badge(s: Gtk.Snapshot, icon: Rect, text: string, fill: Gdk.RGBA, ink: Gdk.RGBA) {
+      const t = this.text(s, text, ink, 11)
+      const h = Math.max(16, t.h)
+      const w = Math.max(16, t.w + 8)
+      const b: Rect = { x: icon.x + icon.w - w + 4, y: icon.y - 4, w, h }
+      s.push_rounded_clip(RR.init_from_rect(rect(b), h / 2))
+      s.append_color(fill, rect(b))
+      s.pop()
+      t.draw(b.x + (w - t.w) / 2, b.y + (h - t.h) / 2)
+    }
+
+    private label(s: Gtk.Snapshot, f: DockFrame, fill: Gdk.RGBA, ink: Gdk.RGBA) {
+      const l = f.label!
+      const t = this.text(s, l.text, ink, 13)
+      const w = t.w + 24
+      const h = t.h + 12
+      const x = l.anchor.x + l.anchor.w / 2 - w / 2
+      const y = f.position === "bottom" ? l.anchor.y - 8 - h : l.anchor.y + l.anchor.h / 2 - h / 2
+      const px = f.position === "left" ? l.anchor.x + l.anchor.w + 8 : f.position === "right" ? l.anchor.x - 8 - w : x
+      const pill: Rect = { x: px, y, w, h }
+      s.push_rounded_clip(RR.init_from_rect(rect(pill), h / 2))
+      s.append_color(fill, rect(pill))
+      s.pop()
+      t.draw(pill.x + 12, pill.y + 6)
+    }
+  },
+)
+export type DockStrip = InstanceType<typeof DockStrip>
