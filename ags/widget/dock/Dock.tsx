@@ -10,6 +10,7 @@ import type { Position, Rect } from "./types.ts"
 import { DockStrip, PROBES } from "./DockStrip.ts"
 import { DockController } from "./controller.ts"
 import { onTexture, useRenderer, watchTheme } from "./textures.ts"
+import { Visibility, setCurrent } from "./visibility.ts"
 
 // The dock's layer window on the primary monitor. Input and frames live in controller.ts.
 
@@ -95,8 +96,8 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
         exclusivity={Astal.Exclusivity.NORMAL}
         keymode={Astal.Keymode.NONE}
         application={app}
-        // last: the surface maps with every layer-shell property already set
-        visible
+        // Visibility maps it, after every layer-shell property is set
+        visible={false}
       >
         <overlay>
           {strip}
@@ -107,10 +108,35 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       </window>
     ) as Gtk.Window
 
-    const unsub = [items.subscribe(() => controller.setItems(items.get())), config.subscribe(() => controller.schedule()), onTexture(() => controller.invalidate())]
+    // the 2px trigger on the screen edge: dodge and autohide reveal the dock from it
+    const edge = solid ? null : (
+      <window
+        name="dock-edge"
+        namespace="dock-edge"
+        class="Dock"
+        gdkmonitor={monitor}
+        layer={Astal.Layer.TOP}
+        anchor={anchor}
+        exclusivity={Astal.Exclusivity.IGNORE}
+        keymode={Astal.Keymode.NONE}
+        application={app}
+        visible={false}
+      >
+        <box class="dock-edge" widthRequest={position === "bottom" ? -1 : 2} heightRequest={position === "bottom" ? 2 : -1} />
+      </window>
+    ) as Gtk.Window | null
+
+    const vis = new Visibility({ win: w, edge, monitorName: monitor.get_connector() ?? "", controller, position })
+    edge && (edge.visible = true)
+    setCurrent(vis)
+
+    const unsub = [items.subscribe(() => (controller.setItems(items.get()), vis.refresh())), config.subscribe(() => controller.schedule()), onTexture(() => controller.invalidate())]
     live = { win: w, controller, origin }
     return () => {
       unsub.forEach((u) => u())
+      vis.dispose()
+      setCurrent(null)
+      edge?.destroy()
       controller.dispose()
       if (live?.win === w) live = null
       dispose()

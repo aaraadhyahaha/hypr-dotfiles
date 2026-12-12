@@ -3,6 +3,7 @@ import { Astal } from "ags/gtk4"
 import { closeShot, openShot } from "./Screenshot"
 import Toolbar from "./Toolbar"
 import GlassSurface from "../common/GlassSurface"
+import { dockInset } from "../dock/visibility"
 
 // opens / closes the whole session (the `toggle-shotmenu` IPC, the Print bind, the launcher)
 export const toggleShotMenu = () => (app.get_window("shot")?.visible ? closeShot() : openShot())
@@ -21,6 +22,7 @@ export default function ShotMenu() {
       class="ShotMenu"
       layer={Astal.Layer.OVERLAY}
       anchor={Astal.WindowAnchor.BOTTOM}
+      marginBottom={dockInset}
       keymode={Astal.Keymode.NONE}
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}

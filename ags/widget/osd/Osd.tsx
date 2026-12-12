@@ -8,6 +8,7 @@ import GLib from "gi://GLib"
 import AstalWp from "gi://AstalWp"
 import { ledEvents, type Leds } from "./model"
 import GlassSurface from "../common/GlassSurface"
+import { dockInset } from "../dock/visibility"
 
 // Material Symbols names (filled), see widget/common/Icon.tsx
 const G = {
@@ -167,6 +168,7 @@ export default function Osd() {
       class="Osd"
       layer={Astal.Layer.OVERLAY}
       anchor={Astal.WindowAnchor.BOTTOM}
+      marginBottom={dockInset}
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}
     >

@@ -1,9 +1,10 @@
 import { config, update } from "./store.ts"
 import { items } from "./service.ts"
 import { dockSnapshot, dockStats, dockPointer } from "./Dock"
+import { visibilityRequest } from "./visibility.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | debug pointer <x> <y>|off"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | debug pointer <x> <y>|off"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -48,6 +49,7 @@ export function dockRequest(args: string[]): string {
       }),
     })
   }
+  if (cmd === "show" || cmd === "hide" || cmd === "toggle" || cmd === "hiding") return visibilityRequest(cmd)
   if (cmd === "stats") return JSON.stringify(dockStats())
   if (cmd === "debug" && sub === "pointer") {
     const at = key === "off" ? null : { x: Number(key), y: Number(rest[0]) }

@@ -14,14 +14,15 @@ export default function Workspaces() {
   const [special, setSpecial] = createState(false)
 
   const refresh = () => {
-    const ws = hypr.workspaces.map((w) => ({ id: w.id, clients: w.clients.length }))
+    const ws = hypr.workspaces.map((w) => ({ id: w.id, clients: w.clients.length, name: w.name }))
     const focused = hypr.focusedWorkspace?.id ?? 1
     // visiting a workspace clears its urgency; so does it losing all its windows
     const kept = pruneUrgent(urgent.get(), ws)
     kept.delete(focused)
     if (kept.size !== urgent.get().size) setUrgent(kept)
     setState(slots(ws, focused, urgent.get()))
-    setSpecial(ws.some((w) => w.id < 0 && w.clients > 0))
+    // only the scratchpad: the dock parks minimized windows on special:dockmin
+    setSpecial(ws.some((w) => w.name === "special:magic" && w.clients > 0))
   }
 
   for (const sig of ["notify::workspaces", "notify::clients", "notify::focused-workspace", "client-moved"])

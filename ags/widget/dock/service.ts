@@ -9,6 +9,7 @@ import { appId, groupWindows, type AppInfo, type RawClient } from "./groupModel.
 import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
 import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import type { Action } from "./clickModel.ts"
+import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
 import { hyprDispatch } from "../../service/hypr"
 
@@ -35,6 +36,11 @@ const [items, setItems] = createState<Item[]>([])
 const [windows, setWindows] = createState<WindowInfo[]>([])
 const [activeAddress, setActive] = createState<string | null>(null)
 export { items, windows, activeAddress }
+
+// What covers each monitor (by connector name), for the dock's dodge mode. Only fetched when
+// the mode needs it.
+const [coverage, setCoverage] = createState<Record<string, Coverage>>({})
+export { coverage }
 
 // ---------- installed apps ----------
 
@@ -159,14 +165,28 @@ function recompose() {
   if (active !== activeAddress.get()) setActive(active)
 }
 
-config.subscribe(recompose)
+let lastMode = config.get().mode
+config.subscribe(() => {
+  recompose()
+  if (config.get().mode === lastMode) return
+  lastMode = config.get().mode
+  queue() // coverage is only fetched outside "always"
+})
 
 // ---------- windows ----------
 
-function parse(text: string): WindowInfo[] {
-  const list = JSON.parse(text) as Record<string, any>[]
-  return list
-    .filter((c) => c.mapped)
+function parse(text: string): { list: WindowInfo[]; boxes: Box[] } {
+  const clients = (JSON.parse(text) as Record<string, any>[]).filter((c) => c.mapped)
+  // 0 none, 1 maximized, 2 fullscreen: only a real fullscreen window takes the whole screen
+  const boxes = clients.map((c) => ({
+    workspaceId: c.workspace?.id ?? 0,
+    x: c.at?.[0] ?? 0,
+    y: c.at?.[1] ?? 0,
+    w: c.size?.[0] ?? 0,
+    h: c.size?.[1] ?? 0,
+    fullscreen: (c.fullscreen ?? 0) >= 2,
+  }))
+  const list = clients
     .map((c) => ({
       address: c.address,
       appKey: "",
@@ -187,6 +207,21 @@ function parse(text: string): WindowInfo[] {
       class: c.class || c.initialClass || "",
       monitor: c.monitor ?? 0,
     }))
+  return { list, boxes }
+}
+
+let coverageSig = ""
+function publishCoverage(boxes: Box[], monitorsJson: string) {
+  const monitors: MonitorBox[] = (JSON.parse(monitorsJson) as Record<string, any>[]).map((m) => ({
+    name: m.name,
+    workspaceId: m.activeWorkspace?.id ?? 0,
+    specialId: m.specialWorkspace?.id ?? 0,
+  }))
+  const next = coverageOf(boxes, monitors)
+  const sig = JSON.stringify(next)
+  if (sig === coverageSig) return
+  coverageSig = sig
+  setCoverage(next)
 }
 
 let inFlight = false
@@ -208,10 +243,23 @@ function query() {
   }
   hypr.message_async("j/clients", (_h, res) => {
     try {
-      raw = parse(hypr.message_finish(res))
+      const parsed = parse(hypr.message_finish(res))
+      raw = parsed.list
       const live = new Set(raw.map((w) => w.address))
       urgent = keepLive(urgent, live)
       recompose()
+      if (config.get().mode !== "always") {
+        // the dock is the only consumer; a second ~3ms query keeps the two views consistent
+        hypr.message_async("j/monitors", (_m, r2) => {
+          try {
+            publishCoverage(parsed.boxes, hypr.message_finish(r2))
+          } catch (e) {
+            console.error("dock: monitor query failed", e)
+          }
+          done()
+        })
+        return
+      }
     } catch (e) {
       console.error("dock: client query failed", e)
     }

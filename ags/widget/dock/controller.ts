@@ -290,6 +290,35 @@ export class DockController {
     return this.current
   }
 
+  /** the resting body in screen (global) logical px; known before the surface is mapped */
+  restBody(): Rect {
+    const g = this.monitor.get_geometry()
+    const f = this.fixedFor(g.width, g.height)
+    const m = metricsFor(f.size)
+    const r = toRect(this.position, g.width, g.height, f.rest.start, m.edge, f.rest.end - f.rest.start, thickness(f.size))
+    return { x: r.x + g.x, y: r.y + g.y, w: r.w, h: r.h }
+  }
+
+  /** the fitted icon size at rest */
+  restSize(): number {
+    const g = this.monitor.get_geometry()
+    return this.fixedFor(g.width, g.height).size
+  }
+
+  /** the dock was hidden or is about to be shown: forget the pointer, hover and hops so it appears at rest */
+  reset() {
+    this.stopHold()
+    this.pressed = null
+    this.held = false
+    this.pointer = null
+    this.lastMain = null
+    this.hovering = false
+    this.strength = still(0)
+    this.hops.clear()
+    this.region = ""
+    this.schedule()
+  }
+
   hitAt(x: number, y: number): { item: Item; rect: Rect } | null {
     const W = this.strip.get_width()
     const H = this.strip.get_height()
@@ -311,6 +340,8 @@ export class DockController {
   }
 
   schedule() {
+    // a hidden dock does no work; the strip's `map` handler schedules again when it shows
+    if (!this.strip.get_mapped()) return
     this.tickId ||= this.strip.add_tick_callback(this.tick)
   }
 
