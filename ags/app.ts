@@ -17,6 +17,7 @@ import { restoreTimers } from "./service/timer"
 import { glasses } from "./widget/bar/glass/glass"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { barDebug } from "./widget/bar/barDebug"
+import { dockRequest } from "./widget/dock/debug"
 
 app.start({
   css: style,
@@ -46,6 +47,7 @@ app.start({
     if (argv[0] === "toggle-cc") { toggleCC(); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
     if (argv[0] === "bar-debug") return response(barDebug(argv.slice(1)))
+    if (argv[0] === "dock") return response(dockRequest(argv.slice(1)))
     if (argv[0] === "glass-surface") return response(glassSurfaceRequest(argv.slice(1)))
     if (argv[0] === "glass")
       return response(glasses.length ? glasses.map((g) => g.request(argv.slice(1))).join("\n") : "glass disabled (GLASS.enabled in widget/bar/glass/config.ts)")

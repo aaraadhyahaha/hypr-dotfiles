@@ -58,6 +58,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `desktop.*` | Desktop widgets, grid, edit mode, gallery | `widget/desktop/*` |
 | `dock.lab` | Isolated nested-Hyprland test lab for the dock | `scripts/dock-lab/` |
 | `dock.models` | Pure dock logic: items, layout, motion, visibility, behaviour | `widget/dock/*Model.ts`, `types.ts` |
+| `dock.store` | Dock config store (`dock.json`) and `ags request dock` | `widget/dock/store.ts`, `debug.ts` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
 | `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua` |
@@ -479,6 +480,10 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - `badgeModel.ts`: `mergeEntry`, `unseen`, `badgeFor` (Unity LauncherEntry + notification badges). Test: `badgeModel.test.ts`.
 - `genieModel.ts`: `strips` (genie effect strip geometry). Test: `genieModel.test.ts`.
 
+### `dock.store` — config store and IPC
+- **Code:** `widget/dock/store.ts` (`config` accessor, `update(patch)` normalizes and saves debounced 300ms atomic; an unreadable `dock.json` is moved to `dock.json.bak`; first run pins `org.gnome.Nautilus` plus the top launcher-frecency apps, written at once). `widget/dock/debug.ts` (`dockRequest`: `state`, `config get`, `config set <key> <json>`), routed from `app.ts` (`ags request dock …`).
+- **Hyprland:** layer rules `ags-dock-<edge>`, `ags-dock-blur`, `ags-dock-xray` and `dock-fx` in `ags-no-anim`, in `hypr/conf/shell.lua`.
+
 ---
 
 ## 11. External integration (`ext.hypr.*`, `~/.config/hypr/`, outside this repo folder)
@@ -525,6 +530,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | Path | Owner |
 |---|---|
 | `~/.local/state/ags/desktop.json` (+ `.bak`) | `desktop.store` |
+| `~/.local/state/ags/dock.json` (+ `.bak`) | `dock.store` |
 | `~/.local/share/pomodoro/data.json` | `svc.pomodoro` |
 | `~/.local/share/ags/timers.json` | `svc.timer` |
 | `~/.local/share/recently-used.xbel` (via `Gtk.RecentManager`; opening a file adds it) | `launcher` files mode |

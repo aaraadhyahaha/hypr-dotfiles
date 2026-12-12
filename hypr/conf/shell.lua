@@ -28,7 +28,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n1 set 5%- && a
 -- "fontbench" is scripts/fontbench: grim captures its cards right after first paint, so no fade.
 hl.layer_rule({
     name    = "ags-no-anim",
-    match   = { namespace = "^(shot|fontbench)$" },
+    match   = { namespace = "^(shot|fontbench|dock-fx)$" },
     no_anim = true,
 })
 
@@ -71,3 +71,21 @@ hl.layer_rule({
     blur_popups = true,
     xray        = true,
 })
+
+-- the dock (ags/widget/dock) comes from its own edge
+for _, edge in ipairs({ "bottom", "left", "right" }) do
+    hl.layer_rule({
+        name      = "ags-dock-" .. edge,
+        match     = { namespace = "^dock-" .. edge .. "(-solid)?$" },
+        animation = "slide " .. edge,
+    })
+end
+hl.layer_rule({
+    name         = "ags-dock-blur",
+    match        = { namespace = "^dock-(bottom|left|right)(-solid)?$" },
+    blur         = true,
+    ignore_alpha = 0.2,
+    blur_popups  = true,
+})
+-- always-visible dock: nothing tiles under it, so cached wallpaper blur is free and looks the same
+hl.layer_rule({ name = "ags-dock-xray", match = { namespace = "^dock-(bottom|left|right)-solid$" }, xray = true })
