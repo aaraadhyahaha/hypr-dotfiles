@@ -57,6 +57,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `overview.*` | Workspace overview with window previews | `widget/overview/Overview.tsx` |
 | `desktop.*` | Desktop widgets, grid, edit mode, gallery | `widget/desktop/*` |
 | `dock.lab` | Isolated nested-Hyprland test lab for the dock | `scripts/dock-lab/` |
+| `dock.models` | Pure dock logic: items, layout, motion, visibility, behaviour | `widget/dock/*Model.ts`, `types.ts` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
 | `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua` |
@@ -463,6 +464,20 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `dock.lab` — isolated test lab
 - **Code:** `scripts/dock-lab/` (`README.md` has the commands and warnings). A nested Hyprland on a headless output with its own runtime, state, data dirs and D-Bus; it runs the shell and `hypr/` files of the checkout the scripts are in.
 - **`start.sh [scale|--visible]`:** boots the lab (`lab.lua` is its Hyprland config), prints `lab up: HEADLESS-1 1920x1080 scale 1`. **`shell.sh`:** (re)starts the shell inside it (`shell.sh stop` stops it). **`env.sh`:** sourced in `( … )`, points `hyprctl`, `grim`, `ags`, `wtype` at the lab and sets `$DOCKLAB_DIR`. **`stop.sh`:** tears the lab down. **`vpointer.py`:** one virtual pointer device per call (`move x y [steps]; down; up; click; sleep ms`).
+
+### `dock.models` — pure dock logic (`widget/dock/`, no `gi://`, each with a `*.test.ts`)
+- `types.ts`: shared types (`Item`, `AppGroup`, `Win`, `Rect`, `Position`); import with `import type`.
+- `configModel.ts`: config defaults, clamping, `normalize`/`parseConfig`/`serializeConfig`, `TIMING` (dwell delays). Test: `configModel.test.ts`.
+- `groupModel.ts`: `identify`, `groupWindows` (Hyprland clients → app groups, `MIN_WORKSPACE`). Test: `groupModel.test.ts`.
+- `itemsModel.ts`: `stableOrder`, `pushRecent`, `composeItems` (groups → the dock's item list). Test: `itemsModel.test.ts`.
+- `layoutModel.ts`: `metricsFor`, `thickness`, `layout` (geometry, magnification), `hitTest`, axis mapping. Test: `layoutModel.test.ts`.
+- `rampModel.ts`: retargetable ramps (`retarget`, `valueAt`) and launch bounce. Test: `rampModel.test.ts`.
+- `hideModel.ts`: `wants`, `step`, `fire` (auto-hide visibility reducer). Test: `hideModel.test.ts`.
+- `clickModel.ts`: `decide` (click to `Action`), `cycle` (window order). Test: `clickModel.test.ts`.
+- `reorderModel.ts`: `dropIndex`, `placeAt`, `isRemoval` (drag reorder). Test: `reorderModel.test.ts`.
+- `minimizeModel.ts`: `record`, `forget`, `reconcile`, `ordered`, `parseMin` (hidden-window bookkeeping). Test: `minimizeModel.test.ts`.
+- `badgeModel.ts`: `mergeEntry`, `unseen`, `badgeFor` (Unity LauncherEntry + notification badges). Test: `badgeModel.test.ts`.
+- `genieModel.ts`: `strips` (genie effect strip geometry). Test: `genieModel.test.ts`.
 
 ---
 
