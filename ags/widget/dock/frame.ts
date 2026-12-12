@@ -9,7 +9,8 @@ export type DrawIcon = {
   rest: Gdk.Texture | null // exact size, drawn at scale 1
   hi: Gdk.Texture | null // magnified size, drawn (filtered) while scaled
   scale: number
-  opacity: number
+  presence: number // 0..1: appearing or leaving
+  opacity: number // includes presence
   dots: { n: number; here: boolean; urgent: boolean }
   badge: string | null
   progress: number | null // 0..1

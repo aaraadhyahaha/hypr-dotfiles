@@ -7,6 +7,7 @@ import { createState } from "ags"
 import { config } from "./store.ts"
 import { appId, groupWindows, type AppInfo, type RawClient } from "./groupModel.ts"
 import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
+import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import type { Action } from "./clickModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
 import { hyprDispatch } from "../../service/hypr"
@@ -87,7 +88,7 @@ function saveSession() {
 // ---------- compose ----------
 
 let raw: WindowInfo[] = []
-const urgent = new Set<string>()
+let urgent = new Set<string>() // addresses; see urgentModel.ts
 let itemsSig = ""
 let windowsSig = ""
 let sessionSig = ""
@@ -209,9 +210,7 @@ function query() {
     try {
       raw = parse(hypr.message_finish(res))
       const live = new Set(raw.map((w) => w.address))
-      for (const a of [...urgent]) {
-        if (!live.has(a) || raw.find((w) => w.address === a)?.focusHistory === 0) urgent.delete(a)
-      }
+      urgent = keepLive(urgent, live)
       recompose()
     } catch (e) {
       console.error("dock: client query failed", e)
@@ -247,17 +246,20 @@ hypr.connect("client-removed", queue)
 hypr.connect("client-moved", queue)
 hypr.connect("notify::focused-client", queue)
 hypr.connect("notify::focused-workspace", queue)
-hypr.connect("urgent", (_h, client: Hyprland.Client) => {
-  urgent.add(addr(client.address))
-  queue()
-})
 // Hyprland repeats activewindowv2 on every title change: only a new address counts
 let lastActive = ""
 hypr.connect("event", (_h, name: string, args: string) => {
+  // the one source of urgency: the raw event carries the address even when the typed signal's client is null
+  if (name === "urgent") {
+    urgent = markUrgent(urgent, addr(args.trim()), lastActive || null)
+    queue()
+    return
+  }
   if (name === "activewindowv2") {
     const a = addr(args.split(",")[0])
     if (a === lastActive) return
     lastActive = a
+    urgent = markActive(urgent, a)
   }
   if (EVENTS.has(name)) queue()
 })

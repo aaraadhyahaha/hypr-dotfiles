@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { composeItems, pushRecent, stableOrder, type Compose } from "./itemsModel.ts"
+import { composeItems, pushRecent, stableOrder, withLeaving, type Compose } from "./itemsModel.ts"
 import type { AppGroup, Win } from "./types.ts"
 
 const win = (address: string, appKey: string): Win => ({
@@ -50,4 +50,11 @@ test("pushRecent moves to front, caps, skips pinned and unknown", () => {
   assert.deepEqual(pushRecent(["a", "b", "c"], "d", [], 3), ["d", "a", "b"])
   assert.deepEqual(pushRecent(["a"], "p", ["p"]), ["a"])
   assert.deepEqual(pushRecent(["a"], "class:x", []), ["a"])
+})
+
+test("leaving keys stay after the neighbour they had", () => {
+  assert.deepEqual(withLeaving(["a", "b", "c"], ["a", "c"]), ["a", "b", "c"])
+  assert.deepEqual(withLeaving(["x", "a"], ["a", "y"]), ["x", "a", "y"])
+  assert.deepEqual(withLeaving([], ["a"]), ["a"])
+  assert.deepEqual(withLeaving(["a", "b"], []), ["a", "b"])
 })

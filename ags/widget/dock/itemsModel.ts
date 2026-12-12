@@ -7,6 +7,19 @@ export function stableOrder(prev: string[], keys: string[]): string[] {
   return [...kept, ...keys.filter((k) => !kept.includes(k))]
 }
 
+/** `next`, plus the keys still animating out, each kept after the neighbour it had */
+export function withLeaving(shown: string[], next: string[]): string[] {
+  const want = new Set(next)
+  const out = [...next]
+  let after = -1
+  for (const key of shown) {
+    const i = out.indexOf(key)
+    if (i >= 0) after = i
+    else if (!want.has(key)) out.splice(++after, 0, key)
+  }
+  return out
+}
+
 /** recently closed apps, newest first; pinned apps and unknown classes don't count */
 export function pushRecent(recent: string[], key: string, pinned: string[], max = 3): string[] {
   if (key.startsWith("class:") || pinned.includes(key)) return recent

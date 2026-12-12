@@ -5,12 +5,13 @@ import { Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { config } from "./store.ts"
-import { activeAddress, run } from "./service.ts"
+import { activeAddress, onLaunch, run } from "./service.ts"
 import { decide } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
 import { TIMING } from "./configModel.ts"
-import { done, retarget, still, valueAt } from "./rampModel.ts"
-import type { Ramp } from "./rampModel.ts"
+import { bounce, bounceDone, bounceHeight, bounceStop, done, retarget, still, valueAt } from "./rampModel.ts"
+import type { Bounce, Ramp } from "./rampModel.ts"
+import { withLeaving } from "./itemsModel.ts"
 import { EASE, MOTION } from "../common/motion"
 import { fitIconSize, hitTest, layout, metricsFor, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
 import type { Layout, Slot } from "./layoutModel.ts"
@@ -52,6 +53,11 @@ const SAMPLES = 600
 const animationsOn = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
 /** a duration in ms, or 0 when GTK animations are off */
 const ms = (d: number) => (animationsOn() ? d : 0)
+const nowMs = () => GLib.get_monotonic_time() / 1000
+/** presence heads out on `in`, comes back on `out` */
+const easeOf = (r: Ramp) => (r.to === 0 ? EASE.in : EASE.out)
+const HOP_PERIOD = MOTION.slide * 2
+const HOP_HEIGHT = 0.45 // of the icon size
 
 class Ring {
   private v: number[] = []
@@ -75,6 +81,14 @@ export class DockController {
   private monitor: Gdk.Monitor
   private position: Position
   private list: Item[] = []
+  private shown: Item[] = [] // `list` plus the items still animating out
+  private last = new Map<string, Item>() // last content of every shown key
+  private presence = new Map<string, Ramp>()
+  private shownSig = ""
+  private primed = false // the first setItems has no animation
+  private hops = new Map<string, Bounce>()
+  private launching = new Map<string, { n: number; timer: number }>()
+  private urgentNow = new Set<string>()
   private pointer: { x: number; y: number } | null = null
   private pressed: { key: string; x: number; y: number } | null = null
   private held = false
@@ -165,14 +179,88 @@ export class DockController {
     })
     this.cleanup.push(() => strip.disconnect(map))
     this.ws = this.hypr.connect("notify::focused-workspace", () => this.schedule())
+    this.cleanup.push(
+      onLaunch((key) => {
+        if (!config.get().bounce || !animationsOn()) return
+        const now = nowMs()
+        const it = this.list.find((i) => i.key === key)
+        this.cancelLaunch(key)
+        this.hops.set(key, bounce(now, HOP_PERIOD))
+        const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.launch, () => {
+          this.launching.get(key)!.timer = 0
+          this.finishLaunch(key, nowMs())
+          this.schedule()
+          return GLib.SOURCE_REMOVE
+        })
+        this.launching.set(key, { n: it?.kind === "app" ? it.app.windows.length : 0, timer })
+        this.schedule()
+      }),
+    )
+  }
+
+  private cancelLaunch(key: string) {
+    const l = this.launching.get(key)
+    if (l?.timer) GLib.source_remove(l.timer)
+    this.launching.delete(key)
+  }
+
+  /** the launched app has a window (or we gave up): finish the hop in progress, then rest */
+  private finishLaunch(key: string, now: number) {
+    this.cancelLaunch(key)
+    const b = this.hops.get(key)
+    if (b) this.hops.set(key, bounceStop(b, now))
   }
 
   setItems(items: Item[]) {
+    const now = nowMs()
+    const animate = this.primed && animationsOn()
+    const hop = animate && config.get().bounce
+    const keys = items.map((i) => i.key)
+    const want = new Set(keys)
+    for (const i of items) this.last.set(i.key, i)
+    for (const k of keys) {
+      const r = this.presence.get(k)
+      if (!r) this.presence.set(k, animate ? retarget(still(0), 1, now, ms(MOTION.enter), EASE.out) : still(1))
+      else this.presence.set(k, retarget(r, 1, now, ms(MOTION.enter), easeOf(r)))
+    }
+    const all = withLeaving(this.shown.map((i) => i.key), keys)
+    for (const k of all) {
+      if (want.has(k)) continue
+      const r = this.presence.get(k)
+      if (animate && r) this.presence.set(k, retarget(r, 0, now, ms(MOTION.exit), easeOf(r)))
+      else this.forget(k)
+    }
+    this.setShown(all.filter((k) => this.presence.has(k)))
+
+    const urgent = new Set<string>()
+    for (const i of items) {
+      if (i.kind !== "app") continue
+      const l = this.launching.get(i.key)
+      if (l && i.app.windows.length > l.n) this.finishLaunch(i.key, now)
+      if (!i.app.windows.some((w) => w.urgent)) continue
+      urgent.add(i.key)
+      if (hop && !this.urgentNow.has(i.key)) this.hops.set(i.key, bounce(now, HOP_PERIOD, 3))
+    }
+    this.urgentNow = urgent
+
+    this.primed = true
     this.list = items
     this.region = ""
     this.fixed = null
     this.assets.clear()
     this.schedule()
+  }
+
+  private forget(key: string) {
+    this.presence.delete(key)
+    this.last.delete(key)
+    this.hops.delete(key)
+    this.cancelLaunch(key)
+  }
+
+  private setShown(keys: string[]) {
+    this.shown = keys.map((k) => this.last.get(k)!)
+    this.shownSig = keys.join("\n")
   }
 
   /** textures arrived or the theme changed */
@@ -213,7 +301,9 @@ export class DockController {
     const m = metricsFor(size)
     // a magnified icon reaches past the body
     if (cross < 0 || cross > m.edge + Math.max(thickness(size), m.pad + this.lay.items[n].size)) return null
-    return this.entries.find((e) => e.item === this.list[n]) ?? null
+    const item = this.shown[n]
+    if (!item || this.presence.get(item.key)?.to === 0) return null // gone or leaving
+    return this.entries.find((e) => e.item === item) ?? null
   }
 
   rects() {
@@ -240,6 +330,7 @@ export class DockController {
     this.stopHold()
     if (this.tickId) this.strip.remove_tick_callback(this.tickId)
     this.tickId = 0
+    for (const k of [...this.launching.keys()]) this.cancelLaunch(k)
     this.hypr.disconnect(this.ws)
     this.cleanup.forEach((f) => f())
     this.strip.onResize = null
@@ -260,13 +351,32 @@ export class DockController {
     if (this.lastTick >= 0) this.intervalMs.push(now - this.lastTick)
     // keep running while the ramp moves or the pointer moved within the last MOTION.base:
     // a moving pointer is one frame-paced run, not a restart per event
-    if (!done(this.strength, now) || now - this.lastMoveAt < ms(MOTION.base)) {
+    if (!done(this.strength, now) || now - this.lastMoveAt < ms(MOTION.base) || this.animating(now)) {
       this.lastTick = now
       return GLib.SOURCE_CONTINUE
     }
     this.lastTick = -1
     this.tickId = 0
     return GLib.SOURCE_REMOVE
+  }
+
+  /** presence ramps or hops still running (build() has already dropped the finished ones) */
+  private animating(now: number) {
+    if (this.hops.size) return true
+    for (const r of this.presence.values()) if (!done(r, now)) return true
+    return false
+  }
+
+  /** forget what finished: hops that came to rest, items that finished leaving */
+  private prune(now: number) {
+    for (const [k, b] of this.hops) if (bounceDone(b, now)) this.hops.delete(k)
+    const gone = this.shown.filter((i) => {
+      const r = this.presence.get(i.key)
+      return r && r.to === 0 && done(r, now)
+    })
+    if (!gone.length) return
+    for (const i of gone) this.forget(i.key)
+    this.setShown(this.shown.filter((i) => this.presence.has(i.key)).map((i) => i.key))
   }
 
   private stopHold() {
@@ -298,9 +408,9 @@ export class DockController {
     const cfg = config.get()
     const mag = cfg.magnify ? cfg.magnification : 1
     const length = this.position === "bottom" ? W : H
-    const sig = `${this.position}|${length}|${cfg.iconSize}|${mag}|${this.list.length}`
+    const sig = `${this.position}|${length}|${cfg.iconSize}|${mag}|${this.shownSig}`
     if (this.fixed?.sig === sig) return this.fixed
-    const slots: Slot[] = this.list.map((i) => ({ key: i.key, sep: i.kind === "separator" }))
+    const slots: Slot[] = this.shown.map((i) => ({ key: i.key, sep: i.kind === "separator" }))
     const size = fitIconSize(slots, cfg.iconSize, length, mag)
     this.fixed = { sig, slots, size, length, mag, rest: layout(slots, size, length) }
     this.region = ""
@@ -329,14 +439,23 @@ export class DockController {
     if (!W || !H) return
     const position = this.position
     const cfg = config.get()
-    const list = this.list
+    this.prune(now)
+    const list = this.shown
     const scale = this.surfaceScale()
     const f = this.fixedFor(W, H)
     const { size, mag } = f
     const strength = valueAt(this.strength, now, EASE.out)
     const at = strength > 0 ? this.lastMain : null
-    const l = at === null ? f.rest : layout(f.slots, size, f.length, at, strength, mag)
-    const settled = strength === 0
+    let busy = false
+    for (const r of this.presence.values()) if (!done(r, now)) busy = true
+    const slots = busy
+      ? f.slots.map((s) => {
+          const r = this.presence.get(s.key)
+          return r ? { ...s, presence: valueAt(r, now, easeOf(r)) } : s
+        })
+      : f.slots
+    const l = at === null && !busy ? f.rest : layout(slots, size, f.length, at, strength, mag)
+    const settled = strength === 0 && !busy
     const m = metricsFor(size)
     const th = thickness(size)
     const workspace = this.hypr.focusedWorkspace?.id ?? -1
@@ -360,8 +479,10 @@ export class DockController {
       const tex = this.assetFor(item, size, mag, scale)
       if (!tex.icon) return
       const wins = item.kind === "app" ? item.app.windows : []
-      const resting = Math.abs(p.scale - 1) < 0.001
-      const rect = toRect(position, W, H, main, m.edge + m.pad, resting ? size : p.size, resting ? size : p.size)
+      const resting = Math.abs(p.scale - 1) < 0.001 && p.presence >= 1
+      const hop = this.hops.get(item.key)
+      const lift = hop ? bounceHeight(hop, now) * size * HOP_HEIGHT : 0
+      const rect = toRect(position, W, H, main, m.edge + m.pad + lift, resting ? size : p.size, resting ? size : p.size)
       entries.push({ item, rect })
       icons.push({
         key: item.key,
@@ -369,9 +490,10 @@ export class DockController {
         rest: tex.rest,
         hi: tex.hi,
         scale: resting ? 1 : p.scale,
-        opacity: this.pressed?.key === item.key ? PRESSED_OPACITY : 1,
+        presence: p.presence,
+        opacity: p.presence * (this.pressed?.key === item.key ? PRESSED_OPACITY : 1),
         dots: {
-          n: cfg.indicators ? Math.min(wins.length, 3) : 0,
+          n: cfg.indicators && p.presence >= 1 ? Math.min(wins.length, 3) : 0,
           here: wins.some((w) => w.workspaceId === workspace),
           urgent: wins.some((w) => w.urgent),
         },

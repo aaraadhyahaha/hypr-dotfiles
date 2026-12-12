@@ -125,7 +125,7 @@ Between the two: **Hyprland owns opacity and whole-layer travel, AGS owns geomet
 | — | `slide` 320ms | toasts arriving from the screen edge |
 | — | `settle(from)` (`enter`) | a desktop widget gliding into its slot after a drop, reflow or gallery drag |
 
-Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.32,.72,0,1)` (a sheet's glide with a soft stop) and `$ease-in` is `(.4,0,1,1)`. `EASE.*` in TS and the `ease`, `easeOut` and `easeIn` curves in Hyprland are the same three, all generated from `CURVES`. No springs, no bounce. One exception: the bar glass's press squish and droplet split/merge use springs (they must be interruptible mid-flight), critically damped so they never bounce, with periods taken from `MOTION.base`/`MOTION.enter`.
+Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.32,.72,0,1)` (a sheet's glide with a soft stop) and `$ease-in` is `(.4,0,1,1)`. `EASE.*` in TS and the `ease`, `easeOut` and `easeIn` curves in Hyprland are the same three, all generated from `CURVES`. No springs, no bounce. The dock's launch and urgent hop is the other exception (Apple parity; `ags request dock config set bounce false` turns it off). One exception: the bar glass's press squish and droplet split/merge use springs (they must be interruptible mid-flight), critically damped so they never bounce, with periods taken from `MOTION.base`/`MOTION.enter`.
 
 Hyprland's window motion follows the same split: arrivals and moves take `easeOut` (workspaces and windows 320ms; `COMPOSITOR` in `motionTokens.ts`), window closes take `easeIn` at 200ms, and state fades take `ease` at 160ms.
 

@@ -12,26 +12,37 @@ export function dockRequest(args: string[]): string {
   if (cmd === "state") {
     const snap = dockSnapshot()
     let seps = 0
+    // items still animating out are in the frame but no longer in the list
+    const rows = items.get().map((i) => ({
+      key: i.key,
+      kind: i.kind as string,
+      pinned: i.kind === "app" && i.pinned,
+      windows: i.kind === "app" ? i.app.windows.length : 0,
+    }))
+    for (const x of snap?.icons ?? []) {
+      if (!rows.some((i) => i.key === x.key)) rows.push({ key: x.key, kind: "leaving", pinned: false, windows: 0 })
+    }
     return JSON.stringify({
       enabled: c.enabled,
       mode: c.mode,
       position: c.position,
       iconSize: c.iconSize,
       visible: snap?.visible ?? false,
-      items: items.get().map((i) => {
+      items: rows.map((i) => {
         const icon = snap?.icons.find((x) => x.key === i.key)
         const sep = i.kind === "separator" ? snap?.separators[seps++] : undefined
         const r = icon?.rect ?? sep
         return {
           key: i.key,
           kind: i.kind,
-          pinned: i.kind === "app" && i.pinned,
-          windows: i.kind === "app" ? i.app.windows.length : 0,
+          pinned: i.pinned,
+          windows: i.windows,
           x: r?.x ?? null,
           y: r?.y ?? null,
           w: r?.w ?? null,
           h: r?.h ?? null,
           scale: icon?.scale ?? 1,
+          presence: icon?.presence ?? (r ? 1 : 0),
           badge: icon?.badge ?? null,
         }
       }),
