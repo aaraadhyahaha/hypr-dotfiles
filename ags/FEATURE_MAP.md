@@ -60,7 +60,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `dock.models` | Pure dock logic: items, layout, motion, visibility, behaviour | `widget/dock/*Model.ts`, `types.ts` |
 | `dock.store` | Dock config store (`dock.json`) and `ags request dock` | `widget/dock/store.ts`, `debug.ts` |
 | `dock.service` | Dock windows, apps and actions → item list | `widget/dock/service.ts` |
-| `dock.surface` | Dock layer window and static renderer | `widget/dock/Dock.tsx`, `DockStrip.ts`, `frame.ts`, `textures.ts`, `styles/_dock.scss` |
+| `dock.surface` | Dock layer window and static renderer | `widget/dock/Dock.tsx`, `controller.ts`, `DockStrip.ts`, `frame.ts`, `textures.ts`, `styles/_dock.scss` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
 | `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua` |
@@ -486,7 +486,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Code:** `widget/dock/service.ts`: `items`, `windows`, `activeAddress` (accessors, published only when a JSON signature changes); `run`, `launch`, `focusWindow`, `closeApp`, `killApp`, `onLaunch`. One `j/clients` query per event burst (`queue`/`query`, never two in flight). Session (`recent`, `order`) in `$XDG_RUNTIME_DIR/ags-dock-session.json`. `debug.ts` `state` lists `items`.
 
 ### `dock.surface` — layer window and static renderer
-- **Code:** `widget/dock/Dock.tsx`: `Dock()` (keeps one window per enabled/position/always-mode, recreated when that key changes; called from `app.ts` `main()`), `createDock`, `dockSnapshot` (screen-space rects for `debug.ts` `state`). `DockStrip.ts`: `DockStrip` (`AgsDockStrip`, paints a `DockFrame`; colours read from the `.dock-c-*` probe labels, `PROBES`). `frame.ts`: `DockFrame`, `DrawIcon`. `textures.ts`: `iconTexture` (lazy, one decode per low-priority idle), `iconFor`, `onTexture`. Until the controller (T05) `createDock` builds the frame itself.
+- **Code:** `widget/dock/Dock.tsx`: `Dock()` (keeps one window per enabled/position/always-mode, recreated when that key changes; called from `app.ts` `main()`), `createDock` (owns windows only), `dockSnapshot` (screen-space rects for `debug.ts` `state`). `controller.ts`: `DockController` (pointer/click/hold controllers on the strip, `hitAt`, `rects`, `schedule`→`build` frame, `applyRegion` input region, `activate` → `decide`/`run`, stack `openPath`, trash `xdg-open trash:///`; hover label text from `nameOf`). `DockStrip.ts`: `DockStrip` (`AgsDockStrip`, paints a `DockFrame`; colours read from the `.dock-c-*` probe labels, `PROBES`). `frame.ts`: `DockFrame`, `DrawIcon`. `textures.ts`: `iconTexture` (lazy, one decode per low-priority idle), `iconFor`, `onTexture`.
 - **Style:** `styles/_dock.scss` (`window.Dock`, `.dock-edge`, `.dock-strip`, `.dock-c-*`).
 
 ### `dock.store` — config store and IPC

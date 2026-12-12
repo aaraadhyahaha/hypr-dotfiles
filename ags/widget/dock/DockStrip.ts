@@ -27,6 +27,7 @@ export const DockStrip = GObject.registerClass(
     declare _draws: number
     declare _probes: Map<Probe, Gtk.Widget>
     declare _colors: Map<Probe, Gdk.RGBA>
+    declare _layouts: Map<string, Pango.Layout>
     declare _w: number
     declare _h: number
     declare onResize: ((w: number, h: number) => void) | null
@@ -37,6 +38,7 @@ export const DockStrip = GObject.registerClass(
       this._draws = 0
       this._probes = probes
       this._colors = new Map()
+      this._layouts = new Map()
       this._w = 0
       this._h = 0
       this.onResize = null
@@ -122,11 +124,22 @@ export const DockStrip = GObject.registerClass(
       if (f.label) this.label(s, f, c("label"), c("label-ink"))
     }
 
+    private layoutFor(text: string, px: number) {
+      const k = `${px}|${text}`
+      let layout = this._layouts.get(k)
+      if (!layout) {
+        if (this._layouts.size > 64) this._layouts.clear()
+        layout = this.create_pango_layout(text)
+        const d = layout.get_context().get_font_description()?.copy() ?? new Pango.FontDescription()
+        d.set_absolute_size(px * Pango.SCALE)
+        layout.set_font_description(d)
+        this._layouts.set(k, layout)
+      }
+      return layout
+    }
+
     private text(s: Gtk.Snapshot, text: string, ink: Gdk.RGBA, px: number) {
-      const layout = this.create_pango_layout(text)
-      const d = layout.get_context().get_font_description()?.copy() ?? new Pango.FontDescription()
-      d.set_absolute_size(px * Pango.SCALE)
-      layout.set_font_description(d)
+      const layout = this.layoutFor(text, px)
       const [w, h] = layout.get_pixel_size()
       return { w, h, draw: (x: number, y: number) => {
         s.save()
@@ -153,8 +166,10 @@ export const DockStrip = GObject.registerClass(
       const w = t.w + 24
       const h = t.h + 12
       const x = l.anchor.x + l.anchor.w / 2 - w / 2
-      const y = f.position === "bottom" ? l.anchor.y - 8 - h : l.anchor.y + l.anchor.h / 2 - h / 2
-      const px = f.position === "left" ? l.anchor.x + l.anchor.w + 8 : f.position === "right" ? l.anchor.x - 8 - w : x
+      const y0 = f.position === "bottom" ? l.anchor.y - 8 - h : l.anchor.y + l.anchor.h / 2 - h / 2
+      const x0 = f.position === "left" ? l.anchor.x + l.anchor.w + 8 : f.position === "right" ? l.anchor.x - 8 - w : x
+      const px = Math.max(0, Math.min(this._w - w, x0))
+      const y = Math.max(0, Math.min(this._h - h, y0))
       const pill: Rect = { x: px, y, w, h }
       s.push_rounded_clip(RR.init_from_rect(rect(pill), h / 2))
       s.append_color(fill, rect(pill))
