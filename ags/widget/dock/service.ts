@@ -1,0 +1,314 @@
+import GLib from "gi://GLib"
+import Gio from "gi://Gio"
+import GioUnix from "gi://GioUnix"
+import Hyprland from "gi://AstalHyprland"
+import { Gdk } from "ags/gtk4"
+import { createState } from "ags"
+import { config } from "./store.ts"
+import { appId, groupWindows, type AppInfo, type RawClient } from "./groupModel.ts"
+import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
+import type { Action } from "./clickModel.ts"
+import type { AppGroup, Item, Win } from "./types.ts"
+import { hyprDispatch } from "../../service/hypr"
+
+// Windows, installed apps and actions → the dock's item list. No UI.
+
+export type WindowInfo = Win & {
+  x: number
+  y: number
+  w: number
+  h: number
+  floating: boolean
+  fullscreen: boolean
+  stableId: string
+  pid: number
+  class: string
+  monitor: number
+}
+
+const hypr = Hyprland.get_default()
+const SESSION = `${GLib.getenv("XDG_RUNTIME_DIR") ?? GLib.get_tmp_dir()}/ags-dock-session.json`
+const addr = (a: string) => (a.startsWith("0x") ? a : `0x${a}`)
+
+const [items, setItems] = createState<Item[]>([])
+const [windows, setWindows] = createState<WindowInfo[]>([])
+const [activeAddress, setActive] = createState<string | null>(null)
+export { items, windows, activeAddress }
+
+// ---------- installed apps ----------
+
+type Installed = AppInfo & { shown: boolean }
+let apps: Installed[] | null = null
+
+function installed(): Installed[] {
+  apps ??= Gio.AppInfo.get_all().map((a) => {
+    const info = a as unknown as { get_startup_wm_class?(): string | null }
+    return {
+      id: a.get_id() ?? "",
+      name: a.get_name(),
+      wmClass: info.get_startup_wm_class?.() ?? null,
+      exec: a.get_executable(),
+      shown: a.should_show(),
+    }
+  })
+  return apps
+}
+
+Gio.AppInfoMonitor.get().connect("changed", () => {
+  apps = null
+  recompose()
+})
+
+// ---------- session (survives AGS restarts, not reboots) ----------
+
+let recent: string[] = []
+let order: string[] = []
+let prevRunning = new Set<string>()
+
+try {
+  const [ok, bytes] = GLib.file_get_contents(SESSION)
+  if (ok) {
+    const s = JSON.parse(new TextDecoder().decode(bytes))
+    if (Array.isArray(s.recent)) recent = s.recent.filter((k: unknown) => typeof k === "string")
+    if (Array.isArray(s.order)) order = s.order.filter((k: unknown) => typeof k === "string")
+  }
+} catch {
+  // first run
+}
+
+function saveSession() {
+  try {
+    GLib.file_set_contents(SESSION, new TextEncoder().encode(JSON.stringify({ recent, order })))
+  } catch (e) {
+    console.error("dock: session save failed", e)
+  }
+}
+
+// ---------- compose ----------
+
+let raw: WindowInfo[] = []
+const urgent = new Set<string>()
+let itemsSig = ""
+let windowsSig = ""
+let sessionSig = ""
+
+const expand = (p: string) => (p === "~" || p.startsWith("~/") ? GLib.get_home_dir() + p.slice(1) : p)
+
+function recompose() {
+  const c = config.get()
+  const list = installed()
+
+  const clients: RawClient[] = raw.map((w) => ({
+    address: w.address,
+    class: w.class,
+    initialClass: w.class,
+    title: w.title,
+    workspaceName: w.workspace,
+    workspaceId: w.workspaceId,
+    focusHistory: w.focusHistory,
+    mapped: true,
+  }))
+  const groups = groupWindows(clients, list, urgent)
+  const keys = new Set(groups.map((g) => g.key))
+  const pinned = new Set(c.pinned)
+  const map = new Map<string, { name: string }>()
+  for (const a of list) {
+    const k = appId(a.id)
+    if (a.shown || pinned.has(k) || keys.has(k)) map.set(k, { name: a.name })
+  }
+
+  // pinned apps hold their pinned positions in `order`, so unpinning keeps the visual order
+  const unpinnedOrder = stableOrder(
+    order.filter((k) => !pinned.has(k)),
+    groups.filter((g) => !pinned.has(g.key)).map((g) => g.key),
+  )
+  order = [...c.pinned.filter((k) => keys.has(k)), ...unpinnedOrder]
+  for (const k of prevRunning) if (!keys.has(k)) recent = pushRecent(recent, k, c.pinned)
+  prevRunning = keys
+
+  const next = composeItems({
+    pinned: c.pinned,
+    installed: map,
+    groups,
+    order: unpinnedOrder,
+    recent,
+    showRecent: c.showRecent,
+    minimized: [],
+    minimizeInto: c.minimizeInto,
+    stacks: c.stacks.map((s) => expand(s.path)),
+    trash: { enabled: c.trash, full: false }, // T15 fills it
+  })
+
+  const sSig = JSON.stringify({ recent, order })
+  if (sSig !== sessionSig) {
+    sessionSig = sSig
+    saveSession()
+  }
+  const iSig = JSON.stringify(next)
+  if (iSig !== itemsSig) {
+    itemsSig = iSig
+    setItems(next)
+  }
+  const wSig = JSON.stringify(raw)
+  if (wSig !== windowsSig) {
+    windowsSig = wSig
+    setWindows(raw)
+  }
+  const active = raw.find((w) => w.focusHistory === 0)?.address ?? null
+  if (active !== activeAddress.get()) setActive(active)
+}
+
+config.subscribe(recompose)
+
+// ---------- windows ----------
+
+function parse(text: string): WindowInfo[] {
+  const list = JSON.parse(text) as Record<string, any>[]
+  return list
+    .filter((c) => c.mapped)
+    .map((c) => ({
+      address: c.address,
+      appKey: "",
+      title: c.title ?? "",
+      workspace: c.workspace?.name ?? "",
+      workspaceId: c.workspace?.id ?? 0,
+      focusHistory: c.focusHistoryID ?? -1,
+      urgent: false,
+      minimized: false,
+      x: c.at?.[0] ?? 0,
+      y: c.at?.[1] ?? 0,
+      w: c.size?.[0] ?? 0,
+      h: c.size?.[1] ?? 0,
+      floating: !!c.floating,
+      fullscreen: !!c.fullscreen,
+      stableId: c.stableId ?? "",
+      pid: c.pid ?? 0,
+      class: c.class || c.initialClass || "",
+      monitor: c.monitor ?? 0,
+    }))
+}
+
+let inFlight = false
+let again = false
+let queued = 0
+
+function query() {
+  if (inFlight) {
+    again = true
+    return
+  }
+  inFlight = true
+  const done = () => {
+    inFlight = false
+    if (again) {
+      again = false
+      query()
+    }
+  }
+  hypr.message_async("j/clients", (_h, res) => {
+    try {
+      raw = parse(hypr.message_finish(res))
+      const live = new Set(raw.map((w) => w.address))
+      for (const a of [...urgent]) {
+        if (!live.has(a) || raw.find((w) => w.address === a)?.focusHistory === 0) urgent.delete(a)
+      }
+      recompose()
+    } catch (e) {
+      console.error("dock: client query failed", e)
+    }
+    done()
+  })
+}
+
+// one query per burst of events
+function queue() {
+  if (queued) return
+  queued = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+    queued = 0
+    query()
+    return GLib.SOURCE_REMOVE
+  })
+}
+
+const EVENTS = new Set([
+  "openwindow",
+  "closewindow",
+  "movewindowv2",
+  "activewindowv2",
+  "changefloatingmode",
+  "fullscreen",
+  "activespecialv2",
+  "monitoradded",
+  "monitorremoved",
+])
+
+hypr.connect("client-added", queue)
+hypr.connect("client-removed", queue)
+hypr.connect("client-moved", queue)
+hypr.connect("notify::focused-client", queue)
+hypr.connect("notify::focused-workspace", queue)
+hypr.connect("urgent", (_h, client: Hyprland.Client) => {
+  urgent.add(addr(client.address))
+  queue()
+})
+// Hyprland repeats activewindowv2 on every title change: only a new address counts
+let lastActive = ""
+hypr.connect("event", (_h, name: string, args: string) => {
+  if (name === "activewindowv2") {
+    const a = addr(args.split(",")[0])
+    if (a === lastActive) return
+    lastActive = a
+  }
+  if (EVENTS.has(name)) queue()
+})
+queue()
+
+// ---------- actions ----------
+
+const group = (key: string): AppGroup | undefined =>
+  items.get().flatMap((i) => (i.kind === "app" && i.key === key ? [i.app] : []))[0]
+
+const launchHandlers = new Set<(key: string) => void>()
+export function onLaunch(f: (key: string) => void): () => void {
+  launchHandlers.add(f)
+  return () => launchHandlers.delete(f)
+}
+
+export function launch(key: string, opts: { newWindow?: boolean; files?: Gio.File[] } = {}) {
+  if (key.startsWith("class:")) return
+  const info = GioUnix.DesktopAppInfo.new(`${key}.desktop`)
+  if (!info) return
+  try {
+    if (opts.newWindow && info.list_actions().includes("new-window")) info.launch_action("new-window", null)
+    else info.launch(opts.files ?? [], Gdk.Display.get_default()?.get_app_launch_context() ?? null)
+  } catch (e) {
+    console.error(`dock: launching ${key} failed`, e)
+    return
+  }
+  for (const f of launchHandlers) f(key)
+}
+
+export function focusWindow(address: string) {
+  const a = addr(address)
+  hyprDispatch(`hl.dsp.focus({ window = "address:${a}" })`, ["focuswindow", `address:${a}`])
+}
+
+export function closeApp(key: string) {
+  for (const w of group(key)?.windows ?? []) {
+    const a = addr(w.address)
+    hyprDispatch(`hl.dsp.window.close({ window = "address:${a}" })`, ["closewindow", `address:${a}`])
+  }
+}
+
+export function killApp(key: string) {
+  for (const w of group(key)?.windows ?? []) {
+    const a = addr(w.address)
+    hyprDispatch(`hl.dsp.window.kill({ window = "address:${a}" })`, ["killwindow", `address:${a}`])
+  }
+}
+
+export function run(action: Action, app: AppGroup) {
+  if (action.type === "launch") launch(app.key, { newWindow: app.windows.length > 0 })
+  else if (action.type === "focus") focusWindow(action.address)
+  else if (action.type === "restore" || action.type === "minimize") console.log("dock: T13")
+}
