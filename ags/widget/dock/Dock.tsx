@@ -27,6 +27,16 @@ export function dockSnapshot() {
   return { visible: live.win.get_mapped(), icons: (f?.icons ?? []).map((i) => ({ key: i.key, rect: move(i.rect), scale: i.scale, badge: i.badge })), separators: (f?.separators ?? []).map(move) }
 }
 
+/** screen (global) logical px -> surface coords, same path as real motion */
+export function dockPointer(at: { x: number; y: number } | null): boolean {
+  if (!live) return false
+  const o = live.origin()
+  live.controller.setPointer(at && { x: at.x - o.x, y: at.y - o.y })
+  return true
+}
+
+export const dockStats = () => live?.controller.stats() ?? null
+
 function createDock(c: DockConfig, monitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT, BOTTOM } = Astal.WindowAnchor
   const position: Position = c.position
@@ -97,7 +107,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       </window>
     ) as Gtk.Window
 
-    const unsub = [items.subscribe(() => controller.setItems(items.get())), config.subscribe(() => controller.schedule()), onTexture(() => controller.schedule())]
+    const unsub = [items.subscribe(() => controller.setItems(items.get())), config.subscribe(() => controller.schedule()), onTexture(() => controller.invalidate())]
     live = { win: w, controller, origin }
     return () => {
       unsub.forEach((u) => u())

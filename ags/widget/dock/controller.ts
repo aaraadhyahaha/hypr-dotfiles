@@ -1,3 +1,4 @@
+import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import cairo from "cairo"
 import { Gdk, Gtk } from "ags/gtk4"
@@ -8,7 +9,10 @@ import { activeAddress, run } from "./service.ts"
 import { decide } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
 import { TIMING } from "./configModel.ts"
-import { fitIconSize, hitTest, layout, LABEL_SPACE, metricsFor, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
+import { done, retarget, still, valueAt } from "./rampModel.ts"
+import type { Ramp } from "./rampModel.ts"
+import { EASE, MOTION } from "../common/motion"
+import { fitIconSize, hitTest, layout, metricsFor, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
 import type { Layout, Slot } from "./layoutModel.ts"
 import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
@@ -16,7 +20,9 @@ import type { DockStrip } from "./DockStrip.ts"
 import { iconFor, iconTexture, themed } from "./textures.ts"
 import { openPath } from "../files/Files.tsx"
 
-// Input, state and frame building for one dock surface. T05: builds on demand; T06 makes it a frame loop.
+// Input, state and frame building for one dock surface. Events record what is wanted and call
+// schedule(); one tick callback on the strip advances the ramps, builds the frame and removes itself
+// as soon as nothing is moving.
 
 const HOLD_SLOP = 8
 const PRESSED_OPACITY = 0.7
@@ -38,6 +44,31 @@ function nameOf(item: Item): string | null {
 }
 
 type Entry = { item: Item; rect: Rect }
+type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null }
+// what depends only on the item list, config and surface, not on the pointer
+type Fixed = { sig: string; slots: Slot[]; size: number; length: number; mag: number; rest: Layout }
+
+const SAMPLES = 600
+const animationsOn = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
+/** a duration in ms, or 0 when GTK animations are off */
+const ms = (d: number) => (animationsOn() ? d : 0)
+
+class Ring {
+  private v: number[] = []
+  total = 0 // samples pushed since start
+  push(x: number) {
+    this.v[this.total++ % SAMPLES] = x
+  }
+  /** samples in the window above `limit` */
+  above(limit: number) {
+    return this.v.filter((x) => x > limit).length
+  }
+  pct(p: number) {
+    if (!this.v.length) return 0
+    const a = [...this.v].sort((x, y) => x - y)
+    return a[Math.min(a.length - 1, Math.floor(p * a.length))]
+  }
+}
 
 export class DockController {
   private strip: DockStrip
@@ -52,7 +83,19 @@ export class DockController {
   private lay: Layout | null = null
   private current: DockFrame | null = null
   private region = ""
-  private raf = 0
+  private tickId = 0
+  private hovering = false
+  private strength: Ramp = still(0)
+  private lastMain: number | null = null
+  private fixed: Fixed | null = null
+  private assets = new Map<string, Asset>()
+  private ticks = 0
+  private tickUs = new Ring()
+  private intervalMs = new Ring()
+  private lastTick = -1
+  private lastMoveAt = -Infinity // frame-clock ms of the last pointer position change
+  private moved = false
+  private period = 0 // the output's frame period in ms, from the frame clock's refresh info
   private hypr = AstalHyprland.get_default()
   private ws = 0
   private cleanup: (() => void)[] = []
@@ -127,13 +170,32 @@ export class DockController {
   setItems(items: Item[]) {
     this.list = items
     this.region = ""
+    this.fixed = null
+    this.assets.clear()
     this.schedule()
   }
 
+  /** textures arrived or the theme changed */
+  invalidate() {
+    for (const a of this.assets.values()) a.sig = "" // look the textures up again; the icons stay
+    this.schedule()
+  }
+
+  // Same path for real motion and `dock debug pointer`. Entering the rest input region starts
+  // hovering; the region then grows to the envelope, and only leaving it (null) stops hovering.
   setPointer(at: { x: number; y: number } | null) {
     const same = at && this.pointer && at.x === this.pointer.x && at.y === this.pointer.y
     this.pointer = at
-    if (!same) this.schedule()
+    if (!same) this.moved = true
+    const W = this.strip.get_width()
+    const H = this.strip.get_height()
+    if (at && W && H) this.lastMain = toAxes(this.position, W, H, at.x, at.y).main
+    const inside = at && this.within(at, this.hovering)
+    if (!!inside !== this.hovering) {
+      this.hovering = !!inside
+      this.applyRegion()
+      this.schedule()
+    } else if (!same) this.schedule()
   }
 
   frame() {
@@ -145,11 +207,12 @@ export class DockController {
     const H = this.strip.get_height()
     if (!this.lay || !W || !H) return null
     const { main, cross } = toAxes(this.position, W, H, x, y)
-    const size = this.lay.items.find((i) => !i.sep)?.size ?? 0
-    const m = metricsFor(size)
-    if (cross < 0 || cross > m.edge + thickness(size)) return null
     const n = hitTest(this.lay, main)
     if (n < 0) return null
+    const size = this.fixed?.size ?? 0
+    const m = metricsFor(size)
+    // a magnified icon reaches past the body
+    if (cross < 0 || cross > m.edge + Math.max(thickness(size), m.pad + this.lay.items[n].size)) return null
     return this.entries.find((e) => e.item === this.list[n]) ?? null
   }
 
@@ -158,21 +221,52 @@ export class DockController {
   }
 
   schedule() {
-    if (this.raf) return
-    this.raf = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      this.raf = 0
-      this.build()
-      return GLib.SOURCE_REMOVE
-    })
+    this.tickId ||= this.strip.add_tick_callback(this.tick)
+  }
+
+  // `late`: samples in the window above 1.5 x the frame period (the clock's refresh interval, else the p50)
+  stats() {
+    const p50 = this.intervalMs.pct(0.5)
+    const period = this.period || p50
+    return {
+      ticks: this.ticks,
+      draws: this.strip.draws,
+      tickUs: { n: this.tickUs.total, p50: this.tickUs.pct(0.5), p99: this.tickUs.pct(0.99) },
+      intervalMs: { n: this.intervalMs.total, p50, p99: this.intervalMs.pct(0.99), late: this.intervalMs.above(1.5 * period), period },
+    }
   }
 
   dispose() {
     this.stopHold()
-    if (this.raf) GLib.source_remove(this.raf)
-    this.raf = 0
+    if (this.tickId) this.strip.remove_tick_callback(this.tickId)
+    this.tickId = 0
     this.hypr.disconnect(this.ws)
     this.cleanup.forEach((f) => f())
     this.strip.onResize = null
+  }
+
+  private tick = (_w: Gtk.Widget, clock: Gdk.FrameClock) => {
+    const t0 = GLib.get_monotonic_time()
+    const now = clock.get_frame_time() / 1000
+    if (!this.period) this.period = clock.get_refresh_info(0)[0] / 1000
+    if (this.moved) {
+      this.moved = false
+      this.lastMoveAt = now
+    }
+    this.strength = retarget(this.strength, this.hovering ? 1 : 0, now, ms(MOTION.base), EASE.out)
+    this.build(now)
+    this.ticks++
+    this.tickUs.push(GLib.get_monotonic_time() - t0)
+    if (this.lastTick >= 0) this.intervalMs.push(now - this.lastTick)
+    // keep running while the ramp moves or the pointer moved within the last MOTION.base:
+    // a moving pointer is one frame-paced run, not a restart per event
+    if (!done(this.strength, now) || now - this.lastMoveAt < ms(MOTION.base)) {
+      this.lastTick = now
+      return GLib.SOURCE_CONTINUE
+    }
+    this.lastTick = -1
+    this.tickId = 0
+    return GLib.SOURCE_REMOVE
   }
 
   private stopHold() {
@@ -200,49 +294,81 @@ export class DockController {
     return this.strip.get_native()?.get_surface()?.get_scale() ?? this.monitor.get_scale()
   }
 
-  private build() {
+  private fixedFor(W: number, H: number): Fixed {
+    const cfg = config.get()
+    const mag = cfg.magnify ? cfg.magnification : 1
+    const length = this.position === "bottom" ? W : H
+    const sig = `${this.position}|${length}|${cfg.iconSize}|${mag}|${this.list.length}`
+    if (this.fixed?.sig === sig) return this.fixed
+    const slots: Slot[] = this.list.map((i) => ({ key: i.key, sep: i.kind === "separator" }))
+    const size = fitIconSize(slots, cfg.iconSize, length, mag)
+    this.fixed = { sig, slots, size, length, mag, rest: layout(slots, size, length) }
+    this.region = ""
+    return this.fixed
+  }
+
+  // the icon and its textures are looked up once, not per frame (desktop entries and icon names are slow)
+  private assetFor(item: Item, size: number, mag: number, scale: number): Asset {
+    const sig = `${size}|${mag}|${scale}`
+    let a = this.assets.get(item.key)
+    if (a && a.sig === sig && (!a.icon || (a.rest && (mag <= 1 || a.hi)))) return a
+    const icon = a ? a.icon : iconOf(item)
+    a = {
+      icon,
+      sig,
+      rest: icon ? iconTexture(icon, Math.round(size * scale)) : null,
+      hi: icon && mag > 1 ? iconTexture(icon, Math.round(size * mag * scale)) : null,
+    }
+    this.assets.set(item.key, a)
+    return a
+  }
+
+  private build(now: number) {
     const W = this.strip.get_width()
     const H = this.strip.get_height()
     if (!W || !H) return
     const position = this.position
     const cfg = config.get()
     const list = this.list
-    const mag = cfg.magnify ? cfg.magnification : 1
     const scale = this.surfaceScale()
-    const length = position === "bottom" ? W : H
-    const slots: Slot[] = list.map((i) => ({ key: i.key, sep: i.kind === "separator" }))
-    const size = fitIconSize(slots, cfg.iconSize, length, mag)
-    const l = layout(slots, size, length)
+    const f = this.fixedFor(W, H)
+    const { size, mag } = f
+    const strength = valueAt(this.strength, now, EASE.out)
+    const at = strength > 0 ? this.lastMain : null
+    const l = at === null ? f.rest : layout(f.slots, size, f.length, at, strength, mag)
+    const settled = strength === 0
     const m = metricsFor(size)
     const th = thickness(size)
     const workspace = this.hypr.focusedWorkspace?.id ?? -1
+    const pos = (v: number) => (settled ? snap(v, scale) : v)
 
-    const start = snap(l.start, scale)
-    const body = toRect(position, W, H, start, m.edge, snap(l.end, scale) - start, th)
+    const start = pos(l.start)
+    const body = toRect(position, W, H, start, m.edge, pos(l.end) - start, th)
     const icons: DrawIcon[] = []
     const separators: Rect[] = []
     const entries: Entry[] = []
     l.items.forEach((p, n) => {
       const item = list[n]
-      const main = snap(p.start, scale)
+      const main = pos(p.start)
       if (p.sep) {
-        const line = snap(p.start + p.size / 2 - 0.5, scale)
+        const line = pos(p.start + p.size / 2 - 0.5)
         const r = toRect(position, W, H, line, m.edge + th * 0.2, 1, th * 0.6)
         separators.push(r)
         entries.push({ item, rect: r })
         return
       }
-      const icon = iconOf(item)
-      if (!icon) return
+      const tex = this.assetFor(item, size, mag, scale)
+      if (!tex.icon) return
       const wins = item.kind === "app" ? item.app.windows : []
-      const rect = toRect(position, W, H, main, m.edge + m.pad, size, size)
+      const resting = Math.abs(p.scale - 1) < 0.001
+      const rect = toRect(position, W, H, main, m.edge + m.pad, resting ? size : p.size, resting ? size : p.size)
       entries.push({ item, rect })
       icons.push({
         key: item.key,
         rect,
-        rest: iconTexture(icon, Math.round(size * scale)),
-        hi: mag > 1 ? iconTexture(icon, Math.round(size * mag * scale)) : null,
-        scale: 1,
+        rest: tex.rest,
+        hi: tex.hi,
+        scale: resting ? 1 : p.scale,
         opacity: this.pressed?.key === item.key ? PRESSED_OPACITY : 1,
         dots: {
           n: cfg.indicators ? Math.min(wins.length, 3) : 0,
@@ -262,20 +388,36 @@ export class DockController {
 
     this.current = { position, body, radius: m.radius, pad: m.pad, icons, separators, label }
     this.strip.setFrame(this.current)
-    this.applyRegion(body, W, H)
+    this.applyRegion()
   }
 
-  // the body stretched to the screen edge: the gap below it stays clickable, the rest passes through
-  private applyRegion(body: Rect, W: number, H: number) {
+  // the rest body stretched to the screen edge (the gap below it stays clickable), or while
+  // hovering the whole magnified envelope; the rest passes through
+  private regionRect(hover: boolean): Rect | null {
+    const f = this.fixed
+    const W = this.strip.get_width()
+    const H = this.strip.get_height()
+    if (!f || !W || !H) return null
+    const m = metricsFor(f.size)
+    const th = thickness(f.size)
+    const grow = hover ? SPREAD * (f.mag - 1) * f.size : 0
+    const a = Math.max(0, f.rest.start - grow)
+    const b = Math.min(f.length, f.rest.end + grow)
+    const across = hover ? Math.max(m.edge + th, m.edge + m.pad + f.size * f.mag) : m.edge + th
+    return toRect(this.position, W, H, a, 0, b - a, across)
+  }
+
+  /** is the pointer inside the rest region (or, once hovering, the envelope)? */
+  private within(at: { x: number; y: number }, hover: boolean) {
+    const r = this.regionRect(hover)
+    return !!r && at.x >= r.x && at.x < r.x + r.w && at.y >= r.y && at.y < r.y + r.h
+  }
+
+  private applyRegion() {
     const surface = this.strip.get_native()?.get_surface()
-    if (!surface) return
-    const r: Rect =
-      this.position === "bottom"
-        ? { x: body.x, y: body.y, w: body.w, h: H - body.y }
-        : this.position === "left"
-          ? { x: 0, y: body.y, w: body.x + body.w, h: body.h }
-          : { x: body.x, y: body.y, w: W - body.x, h: body.h }
-    const sig = `${W}x${H}:${r.x},${r.y},${r.w},${r.h}`
+    const r = this.regionRect(this.hovering)
+    if (!surface || !r) return
+    const sig = `${this.strip.get_width()}x${this.strip.get_height()}:${r.x},${r.y},${r.w},${r.h}`
     if (sig === this.region) return
     this.region = sig
     const region = new cairo.Region()
@@ -284,4 +426,3 @@ export class DockController {
     this.strip.queue_draw()
   }
 }
-
