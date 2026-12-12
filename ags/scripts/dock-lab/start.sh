@@ -29,6 +29,12 @@ until [ -s "$lab/session.env" ]; do
   i=$((i + 1)); [ $i -gt 100 ] && { echo "lab did not start; see $lab/hyprland.log" >&2; exit 1; }
   sleep 0.1
 done
+if [ $visible = 1 ]; then
+  # the hidden-mode rule above stays in the host session, so bring this window back to the user
+  win=$(hyprctl clients -j | jq -r --argjson p "$(cat "$lab/pid")" '.[] | select(.pid == $p) | .address')
+  ws=$(hyprctl activeworkspace -j | jq .id)
+  [ -n "$win" ] && hyprctl dispatch "hl.dsp.window.move({ workspace = $ws, follow = false, window = \"address:$win\" })" >/dev/null
+fi
 . "$here/env.sh"
 if [ $visible = 0 ]; then
   hyprctl output create headless >/dev/null
