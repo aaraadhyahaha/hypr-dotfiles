@@ -56,6 +56,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `shot.*` | Screenshot session (overlay + toolbar), capture, preview toast | `widget/screenshot/Screenshot.tsx`, `ShotMenu.tsx` |
 | `overview.*` | Workspace overview with window previews | `widget/overview/Overview.tsx` |
 | `desktop.*` | Desktop widgets, grid, edit mode, gallery | `widget/desktop/*` |
+| `dock.lab` | Isolated nested-Hyprland test lab for the dock | `scripts/dock-lab/` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
 | `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua` |
@@ -454,6 +455,14 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | `desktop.editor` | `editor.ts` | "Edit Widget…" popover | `.dw-editor*`, `.dw-field*`, `.dw-button`, `.dw-done` |
 
 - **Dates model:** `widget/desktop/dates.ts` (`isoDay`, `daysUntil`, `countdownLabel`, `progressBetween`, `monthGrid`). **Test:** `dates.test.ts`. Also used by `bar.datemenu`.
+
+---
+
+## Dock (`widget/dock/`, `scripts/dock-lab/`)
+
+### `dock.lab` — isolated test lab
+- **Code:** `scripts/dock-lab/` (`README.md` has the commands and warnings). A nested Hyprland on a headless output with its own runtime, state, data dirs and D-Bus; it runs the shell and `hypr/` files of the checkout the scripts are in.
+- **`start.sh [scale|--visible]`:** boots the lab (`lab.lua` is its Hyprland config), prints `lab up: HEADLESS-1 1920x1080 scale 1`. **`shell.sh`:** (re)starts the shell inside it (`shell.sh stop` stops it). **`env.sh`:** sourced in `( … )`, points `hyprctl`, `grim`, `ags`, `wtype` at the lab and sets `$DOCKLAB_DIR`. **`stop.sh`:** tears the lab down. **`vpointer.py`:** one virtual pointer device per call (`move x y [steps]; down; up; click; sleep ms`).
 
 ---
 

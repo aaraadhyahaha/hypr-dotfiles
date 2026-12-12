@@ -1,0 +1,23 @@
+# dock-lab
+
+A nested Hyprland on a headless output with its own runtime, state, data dirs and D-Bus. It runs the
+shell and the `hypr/` look, animation and layer-rule files of the checkout these scripts are in.
+Nothing appears on the user's screen. `start.sh --visible` opens it as a window: only with the user's OK.
+
+```sh
+scripts/dock-lab/start.sh            # or: start.sh 1.5   (fractional scale)
+scripts/dock-lab/shell.sh            # (re)start the shell in the lab after code changes
+( . scripts/dock-lab/env.sh; hyprctl dispatch 'hl.dsp.exec_cmd("kitty")' )
+python3 -I scripts/dock-lab/vpointer.py 1920 1080 'move 960 1050 20; sleep 300; click'
+scripts/dock-lab/stop.sh             # always, when done
+```
+
+- `env.sh` changes the shell's environment: source it inside `( ... )` in one command.
+- Each `vpointer.py` call is one device: a drag must be one call (`move ...; down; move ... 20; up`).
+- Launch only harmless apps (kitty, Files, Calculator): `HOME` is shared, so a browser or mail app
+  would open the real profile.
+- System services are shared (network, Bluetooth, brightness, power, hypridle): never click the Control
+  Center, the power menu or caffeine in the lab. PipeWire is not reachable.
+- `ags.log` in `$DOCKLAB_DIR` has the shell's errors. AT-SPI, awww and empty-keyring warnings are expected.
+- Stop things by recorded PID; `pkill -f` matches your own command line.
+- `ags quit` without the lab env kills the real shell. Use `shell.sh stop`.
