@@ -10,6 +10,7 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 - Run: `ags run` (never two at once: they share `/run/user/$UID/ags.js`)
 - Test all: `npm test` (Node's test runner over `widget/**/*.test.ts`, `service/**/*.test.ts`)
 - Test one: `node --test service/motionModel.test.ts`
+- UI shots (nested lab, never the live shell): `scripts/ui-shots/run.sh <recipe>`; lint: `scripts/ui-lint.sh`
 
 ## Finding code — don't explore, look it up
 - `FEATURE_MAP.md` maps feature IDs (e.g. `cc.wifi`, `bar.pomodoro`) to exact files and symbol names.

@@ -58,6 +58,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `overview.*` | Workspace overview with window previews | `widget/overview/Overview.tsx` |
 | `desktop.*` | Desktop widgets, grid, edit mode, gallery | `widget/desktop/*` |
 | `dock.lab` | Isolated nested-Hyprland test lab for the dock | `scripts/dock-lab/` |
+| `ui.review` | UI review tooling: lab screenshots per state/scale/wallpaper/mode, motion strips, lint | `scripts/ui-shots/`, `scripts/ui-lint.sh` |
 | `dock.models` | Pure dock logic: items, layout, motion, visibility, behaviour | `widget/dock/*Model.ts`, `types.ts` |
 | `dock.store` | Dock config store (`dock.json`) and `ags request dock` | `widget/dock/store.ts`, `debug.ts` |
 | `dock.service` | Dock windows, apps and actions → item list | `widget/dock/service.ts` |
@@ -481,6 +482,12 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `dock.lab` — isolated test lab
 - **Code:** `scripts/dock-lab/` (`README.md` has the commands and warnings). A nested Hyprland on a headless output with its own runtime, state, data dirs, D-Bus and a throwaway copy of dconf (`~/.config/dconf/dllab`); it runs the shell and `hypr/` files of the checkout the scripts are in.
 - **`start.sh [scale|--visible]`:** boots the lab (`lab.lua` is its Hyprland config), prints `lab up: HEADLESS-1 1920x1080 scale 1`. **`shell.sh`:** (re)starts the shell inside it (`shell.sh stop` stops it). **`env.sh`:** sourced in `( … )`, points `hyprctl`, `grim`, `ags`, `wtype` at the lab and sets `$DOCKLAB_DIR`. **`stop.sh`:** tears the lab down. **`vpointer.py`:** one virtual pointer device per call (`move x y [steps]; down; up; click; sleep ms`).
+
+### `ui.review` — UI review tooling (`PRINCIPLES.md`, skill `ui-review`)
+- **`scripts/ui-shots/run.sh RECIPE [-s scales] [-w walls] [-m modes] [-r REV] [-l label]`:** boots `dock.lab` once per scale, renders a private copy of the shell (working tree, or REV's files laid over it) with `colors.scss` regenerated per wallpaper and mode by matugen, sets the wallpaper with awww inside the lab, runs the recipe, writes `~/.cache/ui-shots/<recipe>/<label>/<scale>-<wall>-<mode>/*.png` and `compare/*.png`. The live shell and `colors.scss` are never touched.
+- **`lib.sh`:** recipe helpers (`req`, `shot`, `region`, `region_of`, `ptr`, `hover`, `keys`, `esc`, `rec`). `rec` records a region losslessly and cuts it at the action: `<name>.strip.png` plus 60fps frames.
+- **`recipes/<feature-id>.sh`:** one per reviewed surface (`launcher.sh` is the model).
+- **`scripts/ui-lint.sh [--all] [BASE]`:** P8 checks on added lines: hex, `rgba(<number>`, hardcoded SCSS durations (errors); bare font-size, odd px, infinite animations (warnings).
 
 ### `dock.models` — pure dock logic (`widget/dock/`, no `gi://`, each with a `*.test.ts`)
 - `types.ts`: shared types (`Item`, `AppGroup`, `Win`, `Rect`, `Position`); import with `import type`.
