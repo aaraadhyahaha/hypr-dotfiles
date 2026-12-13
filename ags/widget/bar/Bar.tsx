@@ -18,6 +18,7 @@ import ScreenshotBtn from "./modules/ScreenshotBtn"
 import QuickSettings from "./quicksettings/QuickSettings"
 import { editing } from "../desktop/state"
 import Icon from "../common/Icon"
+import { BarLayout } from "./BarLayout"
 import { GLASS } from "./glass/config"
 import { BarGlass, glassAvailable, glasses } from "./glass/glass"
 
@@ -114,22 +115,22 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
         {glass.area ?? <box class="glass-base" />}
         {glass.area && <box $type="overlay" halign={Gtk.Align.START} valign={Gtk.Align.START} $={(self) => (self as Gtk.Box).append(glass.probe)} />}
         <box $type="overlay" class="scrim" canTarget={false} />
-        <centerbox $type="overlay" class="body">
-          {/* no spacing or margin: neighbours that touch fuse in the glass (a gap past
-              GLASS.shader.merge / 2 would keep them apart) */}
-          <box $type="start">
-            <box class="glass-pill" valign={Gtk.Align.CENTER} spacing={2} $={pill("start")}>
+        <box $type="overlay" class="body" $={(self) => (self as Gtk.Widget).set_layout_manager(new BarLayout())}>
+          {/* BarLayout: three slots, the clock exactly centred. No spacing or margin: neighbours
+              that touch fuse in the glass (a gap past GLASS.shader.merge would keep them apart) */}
+          <box>
+            <box class="glass-pill" halign={Gtk.Align.START} valign={Gtk.Align.CENTER} spacing={2} $={pill("start")}>
               {startItems()}
             </box>
             {media}
           </box>
-          <box $type="center" class="glass-pill" valign={Gtk.Align.CENTER} $={pill("clock")}>
+          <box class="glass-pill" valign={Gtk.Align.CENTER} $={pill("clock")}>
             <DateMenu />
           </box>
-          <box $type="end" class="glass-pill end" valign={Gtk.Align.CENTER} spacing={2} $={pill("status")}>
+          <box class="glass-pill end" halign={Gtk.Align.END} valign={Gtk.Align.CENTER} spacing={2} $={pill("status")}>
             {endItems()}
           </box>
-        </centerbox>
+        </box>
       </overlay>
     </window>
   )

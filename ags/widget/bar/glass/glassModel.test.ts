@@ -6,6 +6,7 @@ import {
   edgesOf,
   highlightInk,
   highlightRect,
+  joinShapes,
   rectOfEdges,
   stepDroplet,
   busyFrost,
@@ -224,4 +225,21 @@ test("squishRect: wider and shorter about the centre, never past the surface", (
   assert.equal(c.x, 4)
   assert.equal(c.w, 292)
   assert.equal(c.h, 38)
+})
+
+test("joinShapes fuses same-row pills closer than merge", () => {
+  const r = (x: number, w: number, y = 5, h = 40) => ({ x, y, w, h })
+  const g = joinShapes([r(0, 100), r(100, 50), r(160, 80)], 14)
+  assert.equal(g.length, 1)
+  assert.deepEqual(g[0].rect, r(0, 240))
+  assert.deepEqual(g[0].members, [0, 1, 2])
+})
+
+test("joinShapes keeps far, off-row and solo pills apart", () => {
+  const r = (x: number, w: number, y = 5, h = 40) => ({ x, y, w, h })
+  assert.equal(joinShapes([r(0, 100), r(114, 50)], 14).length, 2)
+  assert.equal(joinShapes([r(0, 100), r(100, 50, 5, 30)], 14).length, 2)
+  assert.equal(joinShapes([r(0, 100), r(100, 50)], 14, [false, true]).length, 2)
+  const g = joinShapes([r(300, 50), r(0, 100), r(100, 50)], 14)
+  assert.deepEqual(g.map((x) => x.members), [[0], [1, 2]])
 })

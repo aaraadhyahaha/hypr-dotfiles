@@ -7,7 +7,7 @@ import { watchBackdrop } from "./backdrop"
 import { lib, type GlassArea } from "./lib"
 import {
   atRest, busyFrost, dropletShape, edgesOf, highlightInk, highlightRect, itemHighlight, lightGlass, luminance, nestedRadius,
-  rectOfEdges, regularGlass, sameRect, squishRect, stepDroplet, stepSpring, surfaceHighlightRect, type Edges, type Rect, type Spring,
+  joinShapes, rectOfEdges, regularGlass, sameRect, squishRect, stepDroplet, stepSpring, surfaceHighlightRect, type Edges, type Rect, type Spring,
 } from "./glassModel"
 
 // Liquid Glass for the bar (bar.glass). One Glass.Area spans the whole bar and draws every
@@ -928,13 +928,28 @@ export class BarGlass {
     const a = this.area
     if (!a) return
     const live = this.hidden ? [] : this.pills.filter((p) => p.rect && (p.shown || p.merging || p.lens.value > 0))
-    live.forEach((p, i) => {
-      const r = rectOf(p)!
-      a.set_shape(i, r.x, r.y, r.w, r.h, this.radius, p.press.x, p.lens.value, p.tint, p.dim)
-      a.set_shape_extra(i, p.frost, this.plain ? 0 : p.energy.value)
-      a.set_glow(i, p.at ? Math.max(0, p.press.x) : 0, p.at?.x ?? 0, p.at?.y ?? 0)
+    // one shape per fused group (bar pills that touch): never a partial neck. A pill that is
+    // flowing (split/merge, not yet at its target) stays its own shape so the droplet still moves.
+    const rects = live.map((p) => rectOf(p)!)
+    const solo = live.map((p) => !!p.merging || !p.shown || !p.target || !sameRect(p.target, rectOf(p)!))
+    const groups = this.kind === "bar" ? joinShapes(rects, GLASS.shader.merge, solo) : rects.map((rect, i) => ({ rect, members: [i] }))
+    groups.forEach((g, i) => {
+      const ms = g.members.map((k) => live[k])
+      const w = ms.reduce((m, p) => (rectOf(p)!.w > rectOf(m)!.w ? p : m))
+      const pr = ms.reduce((m, p) => (p.press.x > m.press.x ? p : m))
+      if (ms.length > 1)
+        for (const p of ms)
+          if (p.ink !== w.ink) {
+            p.ink = w.ink
+            p.widget?.remove_css_class(w.ink === "dark" ? "ink-light" : "ink-dark")
+            p.widget?.add_css_class(`ink-${w.ink}`)
+          }
+      const r = g.rect
+      a.set_shape(i, r.x, r.y, r.w, r.h, this.radius, pr.press.x, w.lens.value, w.tint, w.dim)
+      a.set_shape_extra(i, w.frost, this.plain ? 0 : Math.max(...ms.map((p) => p.energy.value)))
+      a.set_glow(i, pr.at ? Math.max(0, pr.press.x) : 0, pr.at?.x ?? 0, pr.at?.y ?? 0)
     })
-    a.set_shape_count(live.length)
+    a.set_shape_count(groups.length)
     // states first: past the shader's 24, platters go before a hover does
     const hls = this.hidden || this.plain ? [] : this.highlights.filter((h) => h.pill.shown && h.lens.value > 0)
       .sort((x, y) => +x.platter - +y.platter).slice(0, 24)
