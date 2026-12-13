@@ -94,7 +94,7 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 
 ## Motion
 
-**Every surface has a home edge**: it slides in from it and leaves the same way. Nothing scales into being (the overview and desktop widgets excepted).
+**Every surface has a home edge**: it slides in from it and leaves the same way. Nothing scales into being, except the overview, desktop widgets and Bloom menus and popovers (below).
 
 | Surface | Home | Moved by |
 |---|---|---|
@@ -126,13 +126,15 @@ Between the two: **Hyprland owns opacity and whole-layer travel, AGS owns geomet
 | — | `slide` 320ms | toasts arriving from the screen edge |
 | — | `settle(from)` (`enter`) | a desktop widget gliding into its slot after a drop, reflow or gallery drag |
 
-Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.32,.72,0,1)` (a sheet's glide with a soft stop) and `$ease-in` is `(.4,0,1,1)`. `EASE.*` in TS and the `ease`, `easeOut` and `easeIn` curves in Hyprland are the same three, all generated from `CURVES`. No springs, no bounce. The dock's launch and urgent hop is the other exception (Apple parity; `ags request dock config set bounce false` turns it off). One exception: the bar glass's press squish and droplet split/merge use springs (they must be interruptible mid-flight), critically damped so they never bounce, with periods taken from `MOTION.base`/`MOTION.enter`.
+Curves: `$ease` is `cubic-bezier(.25,.1,.25,1)`, `$ease-out` is `(.32,.72,0,1)` (a sheet's glide with a soft stop) and `$ease-in` is `(.4,0,1,1)`, and `$ease-pop` is `(.34,1.36,.64,1)`, a small overshoot that only menus and popovers use. `EASE.*` in TS and the `ease`, `easeOut`, `easeIn` and `easePop` curves in Hyprland are the same, all generated from `CURVES`. No springs; the only bounce is `pop`. The dock's launch and urgent hop is the other exception (Apple parity; `ags request dock config set bounce false` turns it off). One exception: the bar glass's press squish and droplet split/merge use springs (they must be interruptible mid-flight), critically damped so they never bounce, with periods taken from `MOTION.base`/`MOTION.enter`.
 
 Hyprland's window motion follows the same split: arrivals and moves take `easeOut` (workspaces and windows 320ms; `COMPOSITOR` in `motionTokens.ts`), window closes take `easeIn` at 200ms, and state fades take `ease` at 160ms.
 
 `ENTER` presets (call `motion.animate(preset)` *before* showing; `onShow(popover, motion, preset)` wires a popover):
 
 - `popover`: every bar popover. A 24px drop out of the bar, with no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
+- `bloom`: Bloom menus and popovers (`core.bloom`, set up by `bloomEnter`): scale .86 → 1 on `EASE.pop`, pivoting on the edge they open from (`Motion` origins `top`, `top-left`, `top-right`, `bottom`, `left`, `right`). The panel keeps 6px of transparent bleed so the overshoot isn't clipped by the popup surface. Small panels only.
+- `bloomLarge`: large Bloom panels (Control Center, date menu; class `large`): a 24px slide, no scale, for the frame-rate reason above.
 - `menu`: menus opened in place on the desktop. A 4px settle; they have no edge to come from.
 - `zoom`: overview, 1.04 → 1 (zooming out from the desktop). It captures *before* mapping, so it never opens invisible.
 - `edge`: toasts and the screenshot preview slide in from past the screen edge. There's no fade, so the blur travels with the glass. `LEAVE.edge` slides them back out, then the slot's revealer collapses so the toasts below glide up.
@@ -143,6 +145,15 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 `Pose` also has `sx`/`sy` (stretch one axis on top of `scale`), and `<Motion origin="top-left">` pivots on the corner. The desktop's resize morph uses both: the widget is rebuilt once at its new size, starts stretched back to its old box, and settles. It never resizes every frame.
 
 Window titles cross-fade with no travel, so text never shimmers. Never hard-code a duration: use a token in SCSS and `MOTION.*`/`ENTER.*` in TS.
+
+## Bloom menus and popovers
+
+Every popover and context menu is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`); the bar keeps its Liquid Glass, popovers don't.
+- **Colour comes from the thing clicked**: an app's icon, a power action, a power profile, a privacy kind. Seven fixed tones (`$bloom-*`, never wallpaper-derived); `tone-<name>` sets `--tone`, `--tone-tint`, `--tone-wash`, `--tone-ink`. Text on a filled tone is always `$bloom-ink`. App tones come from `toneFromPixels` (`bloomModel.ts`).
+- **Clickable looks clickable at rest**: every row, tile and pill has an icon or a control, and hover fills it with its tone. Headers and read-outs are centred or large and never react to hover. Disabled is dimmed with no hover.
+- Panel `$bloom-bg`, radius 20, padding 6, no box-shadow (Hyprland blurs a popup's shadow room into a halo). Rows are 36px pills; tiles 74px on a tint; toggles show a real switch.
+- Hover motion is a CSS transform (a row's content steps 5px right, a tile's icon tilts and grows), so nothing resizes.
+- Gotcha: the bar's glass ink colours every button under a pill, popovers included, and outranks the kit. The kit puts its colours on labels; do the same in surface partials.
 
 ## Fields
 

@@ -1,0 +1,35 @@
+@use "sass:color";
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// privacy popover rows (bar/modules/Privacy.tsx); the bar indicator itself stays in _bar.scss
+$privacy-kinds: (screen: $error, camera: $tertiary, mic: $primary);
+
+@each $kind, $c in $privacy-kinds {
+  .privacy-row .icon.#{$kind},
+  // on Liquid Glass too, past the surface ink
+  .glass-surface.live > .glass-content .privacy-row .icon.#{$kind} {
+    color: $c;
+  }
+}
+
+.privacy-row {
+  padding: $spacing-2 $spacing-3;
+
+  .icon {
+    font-size: $font-size-4xl;
+  }
+
+  .privacy-kinds {
+    @include text-size($font-size-sm);
+    color: $text-muted;
+  }
+}
+
+// Liquid Glass leftovers (core.glass-surface): delete when this surface turns Bloom
+.glass-surface.live > .glass-content {
+  .privacy-kinds {
+    opacity: 0.7;
+  }
+}

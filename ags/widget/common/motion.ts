@@ -58,6 +58,7 @@ export const EASE = {
   standard: curve(CURVES.standard),
   out: curve(CURVES.out), // sheet glide with a soft stop
   in: curve(CURVES.in),
+  pop: curve(CURVES.pop), // overshoots: menus and popovers only
 }
 
 // offset from rest: px translation, fx = fraction of own width, scale, opacity;
@@ -100,7 +101,7 @@ const atRest = (p: Full) =>
 const animationsOn = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
 
 // A transparent wrapper that paints its children at an animated pose; `origin` is the scale and rotation pivot
-// (center, top, bottom, or top-left).
+// (center, top, bottom, top-left, top-right, left or right).
 // It is a Box only so JSX can append children; layout is a BinLayout.
 export const Motion = GObject.registerClass(
   {
@@ -177,8 +178,8 @@ export const Motion = GObject.registerClass(
       const w = this.get_width()
       const h = this.get_height()
       const o = this.origin
-      const px = o === "top-left" ? 0 : w / 2
-      const py = o === "top" || o === "top-left" ? 0 : o === "bottom" ? h : h / 2
+      const px = o === "top-left" || o === "left" ? 0 : o === "top-right" || o === "right" ? w : w / 2
+      const py = o === "top" || o === "top-left" || o === "top-right" ? 0 : o === "bottom" ? h : h / 2
       s.save()
       s.translate(new Graphene.Point({ x: px + p.x + p.fx * w, y: py + p.y }))
       if (p.rot !== 0) s.rotate(p.rot)
@@ -205,6 +206,10 @@ export const ENTER = {
   menu: { from: { y: -4 }, duration: MOTION.enter, ease: EASE.out },
   // the dock's menu: rises out of the dock (a side dock uses riserFor)
   riser: { from: { y: 16 }, duration: MOTION.enter, ease: EASE.out },
+  // Bloom menus and popovers: grow from the edge they open from (Motion origin), overshoot, settle
+  bloom: { from: { scale: 0.86 }, duration: MOTION.enter, ease: EASE.pop },
+  // large Bloom panels (Control Center, date menu): scaling them re-rasterizes too much text per frame
+  bloomLarge: { from: { y: -24 }, duration: MOTION.enter, ease: EASE.out },
   // overview: zoom out from the desktop
   zoom: { from: { scale: 1.04 }, duration: MOTION.enter, ease: EASE.out },
   // toasts: arrive from the screen edge (no fade, so the blur travels with the glass)

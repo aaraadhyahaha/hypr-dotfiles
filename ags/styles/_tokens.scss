@@ -110,3 +110,25 @@ $glyph-size: $icon-size;
 
 // bar
 $bar-item-h: 24px;
+
+// Bloom menus and popovers (core.bloom, widget/common/bloom.ts): solid panels, colour from the thing
+// clicked. Fixed tones, never wallpaper-derived; a filled tone always carries $bloom-ink.
+$bloom-bg: $surface-container-low;
+$bloom-blue: #7faef5; // Files, Lock, Balanced, default
+$bloom-violet: #ae9cf0; // Suspend, gather
+$bloom-slate: #b3bccb; // Log out, neutral, low-saturation icons
+$bloom-amber: #e9b759; // Restart, pin
+$bloom-coral: #f0877a; // Shut down, Quit, Performance
+$bloom-green: #7fc492; // Saver, wallpaper
+$bloom-orange: #f0975a; // warm app icons
+$bloom-ink: #14171c;
+$bloom-tones: (
+  "blue": $bloom-blue,
+  "violet": $bloom-violet,
+  "slate": $bloom-slate,
+  "amber": $bloom-amber,
+  "coral": $bloom-coral,
+  "green": $bloom-green,
+  "orange": $bloom-orange,
+);
+$font-size-tank: 64px;

@@ -1,21 +1,21 @@
 import { Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import { createState } from "ags"
-import { Motion, ENTER, onShow } from "../../common/motion"
+import { Motion } from "../../common/motion"
 import Icon from "../../common/Icon"
-import GlassSurface from "../../common/GlassSurface"
+import { bloomEnter, bloomTile, type Tone } from "../../common/bloom"
 
 let menu: Gtk.MenuButton | null = null
 // the Control Center's power button opens this menu
 export const openPowerMenu = () => menu?.popup()
 
-// shared with the launcher's `lock` / `suspend` / ... actions
+// shared with the launcher's `lock` / `suspend` / ... actions; `tone` is the menu tile's Bloom colour
 export const POWER = {
-  lock: { icon: "lock", text: "Lock", key: "L", cmd: ["loginctl", "lock-session"], danger: false },
-  suspend: { icon: "bedtime", text: "Suspend", key: "S", cmd: ["systemctl", "suspend"], danger: false },
-  logout: { icon: "logout", text: "Log out", key: "E", cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"], danger: false },
-  reboot: { icon: "restart_alt", text: "Restart", key: "R", cmd: ["systemctl", "reboot"], danger: true },
-  shutdown: { icon: "power_settings_new", text: "Shut down", key: "P", cmd: ["systemctl", "poweroff"], danger: true },
+  lock: { icon: "lock", text: "Lock", key: "L", cmd: ["loginctl", "lock-session"], danger: false, tone: "blue" as Tone },
+  suspend: { icon: "bedtime", text: "Suspend", key: "S", cmd: ["systemctl", "suspend"], danger: false, tone: "violet" as Tone },
+  logout: { icon: "logout", text: "Log out", key: "E", cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"], danger: false, tone: "slate" as Tone },
+  reboot: { icon: "restart_alt", text: "Restart", key: "R", cmd: ["systemctl", "reboot"], danger: true, tone: "amber" as Tone },
+  shutdown: { icon: "power_settings_new", text: "Shut down", key: "P", cmd: ["systemctl", "poweroff"], danger: true, tone: "coral" as Tone },
 }
 
 export const runPower = (op: keyof typeof POWER) => execAsync(POWER[op].cmd).catch(console.error)
@@ -32,15 +32,15 @@ export default function Power() {
     execAsync(cmd).catch(console.error)
   }
 
-  const item = ({ icon, text, key, cmd, danger }: (typeof ITEMS)[number]) => (
-    <button class={danger ? "menu-item danger" : "menu-item"} onClicked={() => run(cmd)}>
-      <box spacing={12}>
-        <Icon name={icon} />
-        <label label={text} xalign={0} hexpand />
-        <label class="menu-key" label={key} />
-      </box>
-    </button>
-  )
+  const tile = ({ icon, text, key, cmd, tone }: (typeof ITEMS)[number]) =>
+    bloomTile({ icon, text, hint: key, tone, onClick: () => run(cmd) })
+
+  // two columns of tiles; Shut down, the last, spans both
+  const grid = new Gtk.Grid({ columnSpacing: 6, rowSpacing: 6, columnHomogeneous: true })
+  ITEMS.forEach((it, i) => {
+    const last = i === ITEMS.length - 1
+    grid.attach(tile(it), last ? 0 : i % 2, Math.floor(i / 2), last ? 2 : 1, 1)
+  })
 
   return (
     <menubutton
@@ -52,10 +52,9 @@ export default function Power() {
     >
       <Icon name="power_settings_new" class="lg" />
       <popover
-        class="qs-pop"
         hasArrow={false}
         $={(self: Gtk.Popover) => {
-          onShow(self, motion, ENTER.popover)
+          bloomEnter(self, motion, "top-right")
           // the key hints are live: L / S / E / R / P while the menu is open
           const keys = new Gtk.EventControllerKey()
           keys.connect("key-pressed", (_, keyval) => {
@@ -67,12 +66,10 @@ export default function Power() {
           self.add_controller(keys)
         }}
       >
-        <Motion origin="top" $={(self) => (motion = self)}>
-          <GlassSurface mode="regular">
-            <box orientation={Gtk.Orientation.VERTICAL} class="menu" spacing={2}>
-              {ITEMS.map(item)}
-            </box>
-          </GlassSurface>
+        <Motion origin="top-right" $={(self) => (motion = self)}>
+          <box class="bloom power-menu" widthRequest={260}>
+            {grid}
+          </box>
         </Motion>
       </popover>
     </menubutton>

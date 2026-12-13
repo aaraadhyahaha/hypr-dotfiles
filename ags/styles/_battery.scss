@@ -1,0 +1,80 @@
+@use "sass:color";
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// battery popover (bar/modules/BatteryPanel.tsx): 300px, column gap 14
+.batt {
+  @include glass-panel($spacing-4);
+  min-width: 300px - 2 * $spacing-4;
+  @include text-size($font-size-lg);
+  font-weight: normal;
+  // same as .cc: a popup's shadow room would blur into a halo
+  box-shadow: none;
+
+  label:not(.icon) {
+    line-height: 1.2em;
+  }
+
+  button {
+    font-weight: normal;
+  }
+}
+
+.batt-pct {
+  @include text-size($font-size-7xl);
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+.batt-status {
+  color: $text-muted;
+}
+
+progressbar.batt-track {
+  @include glass-track(8px);
+
+  &.low progress {
+    background-color: $error;
+  }
+}
+
+// power profile segmented: icon 18 over an 11/600 label, active = on-state
+.batt-profiles {
+  padding: $spacing-1;
+  border-radius: $radius-lg;
+  background-color: $glass-card;
+}
+
+button.batt-seg {
+  @include interactive($radius-md);
+  padding: $spacing-2 0;
+  @include text-size($font-size-sm);
+  font-weight: 600;
+
+  .icon {
+    font-size: $font-size-4xl;
+  }
+
+  &.on {
+    @include on-state;
+  }
+}
+
+.batt-foot {
+  @include text-size($font-size-base);
+  color: $text-muted;
+}
+
+
+// Liquid Glass leftovers (core.glass-surface): delete when this surface turns Bloom
+.glass-surface.live > .glass-content {
+  .batt-status,
+  .batt-foot {
+    opacity: 0.7;
+  }
+
+  button.batt-seg.on {
+    background-color: transparent;
+  }
+}

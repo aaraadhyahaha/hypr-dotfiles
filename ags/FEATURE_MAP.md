@@ -19,6 +19,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `core.app` | Startup, IPC requests, window list | `app.ts` |
 | `core.motion` | `<Motion>`, `ENTER`/`LEAVE` presets, easing; motion token source | `widget/common/motion.ts`, `motionTokens.ts` |
 | `core.glass-surface` | Liquid Glass wrapper for any panel/popover (regular/full) | `widget/common/GlassSurface.tsx` |
+| `core.bloom` | Bloom kit: solid toned popovers/menus (rows, tiles, pills, header, badge, app tones) | `widget/common/bloom.ts`, `bloomModel.ts`, `styles/_bloom.scss` |
 | `core.icons` | Inlay Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
 | `core.appicon` | App identity → themed app icon | `widget/common/appIcon.ts`, `appIconModel.ts` |
 | `core.filedrag` | Drag a file row into any window | `widget/common/fileDrag.ts` |
@@ -107,6 +108,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` with `{ kind: "surface" }` (`wantedSurface`, `measureRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
 - **Rollout:** `native/glass/HANDOFF.md` › Glass rollout (one element per step).
+
+### `core.bloom`: Bloom menus and popovers
+- **Code:** `widget/common/bloom.ts` — `bloomEnter` (TSX popover: class `bloom-pop`, 6px `BLEED`, `ENTER.bloom` or `ENTER.bloomLarge` for a `large` panel), `bloomPopover` (imperative), factories `bloomRow`, `bloomSwitchRow`, `bloomTile`, `bloomPills`, `bloomHead`, `bloomBadge`, `bloomThumb`, `icon`; `setTone`; app tones `toneOfIcon`/`toneOfFile` (cached, sampled at 24px). Accessor props are followed while mapped (`follow`).
+- **Pure:** `bloomModel.ts` — `TONES`, `toneFromPixels` (saturated pixels vote for the nearest tone hue; little colour → slate), `nearestTone`, `hsv`, `tankHeight`. Test: `bloomModel.test.ts`.
+- **Style:** `styles/_bloom.scss` (`.bloom`, `.tone-*` → `--tone`/`--tone-press`/`--tone-tint`/`--tone-wash`/`--tone-ink`, `button.bloom-row|bloom-tile|bloom-pill|bloom-round|bloom-cta`, `.bloom-switch`, `.bloom-head`, `.bloom-card`, `.bloom-thumb`, `progressbar.bloom-bar`, `scale.bloom-slider`); tones `$bloom-*` in `_tokens.scss`. Motion: `CURVES.pop`/`EASE.pop`, `ENTER.bloom`/`bloomLarge`, origins `top-right`/`left`/`right`. Rules: `DESIGN.md › Bloom menus and popovers`.
 
 ### `core.surface`
 - **Code:** `widget/common/surface.ts` — `surfaceTop()`: top margin (16% of monitor height) for launcher, files, clipboard.
@@ -201,7 +207,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
   - `bar/modules/DateCalendar.tsx` — month grid, chevrons, scroll to flip months, `reset()` on open.
 - **Model:** `widget/notifications/model.ts` (`groupByApp`, `relTime`); `widget/desktop/dates.ts` (`monthGrid`, `isoDay`).
 - **Uses:** `notif.row`.
-- **Style:** `styles/_notifications.scss` — `.datemenu-panel`, `.notif-list`, `.group-head`, calendar `.cal-*`; clock in `_bar.scss` (`.date`).
+- **Style:** `styles/_datemenu.scss` — `.datemenu-panel`, `.notif-list`, `.group-head`, calendar `.cal-*`; clock in `_bar.scss` (`.date`).
 
 ### `bar.media` — media pill & popover
 - **Code:** `widget/media/Media.tsx` — `Card` (cover, title/artist, seek slider, shuffle/prev/play/next/repeat, player chips); `Media()` is the bar pill + persistent popover and re-picks the player on status change. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).
@@ -211,7 +217,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.privacy` — mic / camera / screen in use
 - **Code:** `bar/modules/Privacy.tsx` — menubutton visible while `svc.privacy` `level !== "none"`; class `privacy <level> [muted]`; pulsing dot + one icon per active kind. Popover (`qs-pop` + `<Motion>`): one row per app (`.privacy-row`, kinds in `.privacy-kinds`) + Mute/Unmute microphone `menu-item`.
-- **Style:** `_bar.scss` — `menubutton.privacy` (pill shape shared with `button.recording`), `.privacy-row`; `$privacy-kinds` map tints screen `$error`, camera `$tertiary`, mic `$primary`; `.mic.muted` greys and stops the pulse.
+- **Style:** `_bar.scss` — `menubutton.privacy` (pill shape shared with `button.recording`); popover rows `.privacy-row` in `_privacy.scss`; `$privacy-kinds` map tints screen `$error`, camera `$tertiary`, mic `$primary`; `.mic.muted` greys and stops the pulse.
 - **Touches:** `bar.recording` (wf-recorder is ignored here so they don't double up).
 
 ### `bar.recording`
@@ -222,7 +228,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
   - `bar/modules/SysMini.tsx` — readout (`cpu`, `ramGb`), popover starts/stops sampling on show/hide.
   - `bar/modules/SysPanel.tsx` — own sampler (`start`/`stop`/`step`): CPU history sparkline (32 bars), memory, temperature, disk meters, top 3 processes.
 - **Model:** `service/systemModel.ts` (`barPercent`: the bar's fixed-width CPU value).
-- **Style:** `_popovers.scss` (`.sys*`); readout `_bar.scss` (`menubutton.sysmini`).
+- **Style:** `_system.scss` (`.sys*`); readout `_bar.scss` (`menubutton.sysmini`).
 
 ### `bar.screenshot` — screenshot button + session toolbar
 - **Code:** `bar/modules/ScreenshotBtn.tsx` — plain button → `openShot()` (stops a running recording instead). `widget/screenshot/Toolbar.tsx`: mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
@@ -235,7 +241,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
   - `bar/modules/Battery.tsx` — icon + %, low = pulse; popover refreshes profile on show.
   - `bar/modules/BatteryPanel.tsx` — power profiles via `powerprofilesctl` (`PROFILES`, `setPowerProfile`, `Profile`); UPower D-Bus battery device (`findBattery`, `sync`; health, cycles, `toggleLimit`, watts); `refresh()` on open; layout `BatteryPanel()`.
 - **Model:** `bar/modules/batteryModel.ts` (`dur`, `batteryStatus`, `health`, `watts`). **Test:** `batteryModel.test.ts`.
-- **Style:** `_popovers.scss` (`.batt*`); bar item `_bar.scss` (`.battery`, `menubutton.battery.low`).
+- **Style:** `_battery.scss` (`.batt*`); bar item `_bar.scss` (`.battery`, `menubutton.battery.low`).
 - **Related:** CC footer also shows battery → `cc.footer`.
 
 ### `bar.pomodoro` — pomodoro pill & popover
@@ -246,13 +252,13 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `styles/_pomodoro.scss` (popover); pill colors `_bar.scss` (`menubutton.pomo`).
 
 ### `bar.tray`
-- **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Inlay tile or a resampled pixmap (`renderPixmap`). **Style:** `_bar.scss` (`.tray`), menus `_popovers.scss` (`popover.menu`).
+- **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Inlay tile or a resampled pixmap (`renderPixmap`). **Style:** `_bar.scss` (`.tray`), menus `_traymenu.scss` (`popover.menu`).
 
 ### `bar.caffeine`
 - **Code:** `bar/modules/Caffeine.tsx` — module-level `awake` state, shared with the launcher through the exported `caffeineOn()` (`pgrep hypridle`, updates the state) and `setCaffeine(awake)` (sets the state at once, kills/starts hypridle). The button re-checks every 30s (`watch`) to catch hypridle changed elsewhere; no per-second poll. **Style:** `_bar.scss` (`button.icon-btn.on`).
 
 ### `bar.power` — power menu
-- **Code:** `bar/modules/Power.tsx` — `POWER` (Lock/Suspend/Log out/Restart/Shut down: icon, text, menu key, cmd, danger) and `runPower(op)`, shared with the launcher; `openPowerMenu` export (used by CC header); live key shortcuts in the menu. **Style:** `_popovers.scss` (`box.menu`, `button.menu-item`).
+- **Code:** `bar/modules/Power.tsx` — `POWER` (Lock/Suspend/Log out/Restart/Shut down: icon, text, menu key, cmd, danger, Bloom `tone`) and `runPower(op)`, shared with the launcher; `openPowerMenu` export (used by CC header); live key shortcuts in the menu. Bloom tiles (`bloomTile`) in a two-column `Gtk.Grid`, Shut down spanning both. **Style:** `core.bloom` (`.power-menu`).
 
 ---
 
@@ -292,13 +298,13 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `cc.wifi` — Wi-Fi panel
 - **Code:** `WifiPanel.tsx` — `signal`/`security` helpers, `networks()` (one row per SSID), `Network` row with inline password prompt + connect, `WifiPanel()` with rescan on show.
 - **Building blocks:** `Panel.tsx` (`Panel`, `Row`, `Section`, `Sep`, `List`), `Switch.tsx`.
-- **Style:** `_popovers.scss` (`.pnl*`, `button.switch`).
+- **Style:** `_panels.scss` (`.pnl*`); `button.switch` in `_popovers.scss`.
 
 ### `cc.bt` — Bluetooth panel
 - **Code:** `BluetoothPanel.tsx` — `deviceIcon`, `DeviceRow` (connect/battery), `BluetoothPanel()` (sort, discovery only while visible). **Style:** same as `cc.wifi`.
 
 ### `cc.audio` — audio panel
-- **Code:** `AudioPanel.tsx` — `shortNames`, `outputIcon`, `DeviceRow`, per-app `AppRow` mixer, `AudioPanel()` (outputs, inputs, apps). **Style:** `_popovers.scss` (`.pnl*`; mixer `.pnl-app*`).
+- **Code:** `AudioPanel.tsx` — `shortNames`, `outputIcon`, `DeviceRow`, per-app `AppRow` mixer, `AudioPanel()` (outputs, inputs, apps). **Style:** `_panels.scss` (`.pnl*`; mixer `.pnl-app*`).
 
 ---
 
@@ -433,7 +439,7 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 
 ### `desktop.window` — the desktop layer
 - **Code:** `Desktop.tsx` — `toggleEditWidgets`; `DesktopFixed` (measures surface → `setGrid`); ghost slot `createGhost`; right-click `desktopMenu`; frame sync with store (`sync`); click on empty desktop (`onEmpty`); gallery drag-out proxy & drop (`Proxy`, `drop`); window in `Desktop()` (BOTTOM ↔ TOP in edit mode, keymode switch in `apply`).
-- **Style:** `_desktop.scss` (`window.Desktop`, `.dw-ghost`, `.dw-proxy`); menu rows `_popovers.scss` (`popover.dw-menu-pop`).
+- **Style:** `_desktop.scss` (`window.Desktop`, `.dw-ghost`, `.dw-proxy`); menu rows `_popovers.scss` (`popover.dw-menu-pop`), sizes `_deskmenu.scss` (`.dw-sizes`, `.dw-size`).
 
 ### `desktop.frame` — one widget card
 - **Code:** `Frame.tsx` — types `Ghost`/`Host`/`Frame`, `THRESHOLD`, `BLEED`; `blocksDrag`; `createFrame` (content `build` per size, `place`). Inside `createFrame`, under section comments:
@@ -461,7 +467,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption; async cover decode; editor with file chooser | `.dw-goal*` |
 | `desktop.w.countdown` | `Countdown.tsx` | Days until a date, ring; editor | `.dw-count*` |
 | `desktop.w.motion` | `Motion.tsx` | Filter chips with counts (Overdue / Today / Upcoming = next 13 days), scrolling task rows (dot red = overdue); row opens Motion (`svc.motion`) | `.dw-motion*`, `.dw-task-row` |
-| `desktop.editor` | `editor.ts` | "Edit Widget…" popover | `.dw-editor*`, `.dw-field*`, `.dw-button`, `.dw-done` |
+| `desktop.editor` | `editor.ts` | "Edit Widget…" popover | `.dw-editor*`, `.dw-field*`, `.dw-button`, `.dw-done` (in `_deskmenu.scss`) |
 
 - **Dates model:** `widget/desktop/dates.ts` (`isoDay`, `daysUntil`, `countdownLabel`, `progressBetween`, `monthGrid`). **Test:** `dates.test.ts`. Also used by `bar.datemenu`.
 
@@ -511,11 +517,11 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 
 ### `dock.menu` — context menu and scroll cycling
 - **Code:** `widget/dock/Menu.tsx`: `DockMenu` (one `Gtk.Popover` parented to a 1px anchor box in the dock's overlay; `open(key, rect, alt)` runs `refresh()` first, `build` rebuilds a `Gtk.Stack` (pages `main`, `options`) every open; rows from `service.ts` `actionsOf`/`launchAction`/`gatherApp`/`closeApp`/`killApp`/`focusWindow`; `Keep in Dock` edits `pinned` via `update`; Alt flips `Quit` to `Force Quit` through the key controller's `modifiers`). `Dock.tsx`: creates it in the overlay's `$`, `onOpen`/`onClose` → `vis.hold("menu")` (`visibility.ts` `Visibility.hold`), `controller.freeze`, keymode ON_DEMAND/NONE; `dockMenu` (IPC). `controller.ts`: `onMenu`, `freeze` (pointer ignored and hover label hidden while open), `openMenu`, `scrolled` (EventControllerScroll → `scrollBurst` in `scrollModel.ts` (→ `scrollSteps`; the remainder resets on leave, on another icon and after `TIMING.scrollIdle`) → `cycle` → `focusWindow`; a notch burst continues from `cycling` for `TIMING.scrollIdle`). A separator or empty-dock right-click opens `Settings.tsx` `buildSettings()` (`dock.settings`). `service.ts`: `refresh`, `actionsOf`, `launchAction`, `gatherApp`. `motion.ts`: `ENTER.riser`, `riserFor`. `debug.ts`: `debug menu <key>`.
-- **Style:** `styles/_dock.scss` (`.dock-menu`, `.dock-menu-title`, `.dock-menu-sep`, `.dock-menu-check`); rows reuse `button.menu-item`.
+- **Style:** `styles/_dockmenu.scss` (`.dock-menu`, `.dock-menu-title`, `.dock-menu-sep`, `.dock-menu-check`); rows reuse `button.menu-item`.
 
 ### `dock.settings` — dock settings popover
 - **Code:** `widget/dock/Settings.tsx`: `buildSettings()` builds the page from `settingsModel.ts` `ROWS` (Visibility, Position, Icon size, Magnification switch + Amount slider, Show recent, Indicators, Launch animation, Click focused app; "Minimize into" and "Effect" are commented out until T13 and T19) as plain Gtk widgets; every row reads `config` and writes `update(patchFor(key, value))`, following `config` only while mapped. Sliders commit on release (a capture-phase `Gtk.EventControllerLegacy` sees the button release; a click gesture never does, the range claims the sequence), after `COMMIT_IDLE` for key-driven changes, and on unmap; the Amount slider is insensitive while `magnify` is off. Shown by `Menu.tsx` `build(null)`; `ags request dock debug menu settings` opens it. Position and Visibility changes recreate the dock window (and close the popover).
-- **Style:** `styles/_dock.scss` (`.dock-settings`, `.dock-set-row`, `.dock-set-label`, `.dock-set-seg`); reuses the Control Center's `button.cc-seg`, `button.switch`, `.cc-slider`, `.cc-slider-val`.
+- **Style:** `styles/_docksettings.scss` (`.dock-settings`, `.dock-set-row`, `.dock-set-label`, `.dock-set-seg`); reuses the Control Center's `button.cc-seg`, `button.switch`, `.cc-slider`, `.cc-slider-val`.
 
 ### `dock.visibility` — hide modes, edge trigger, shell integration
 - **Code:** `widget/dock/visibility.ts`: `Visibility` (owns `HideState` and the one timer; `refresh` runs `step`/`fire` from `hideModel.ts` on every input change and sets the dock window's `visible`; `hold(reason, on)`; `show`/`hide`; inputs: `coverage`, `config`, `editing` from `desktop/state` (→ `blocked`), the dock window's and the 2px `dock-edge` trigger window's `EventControllerMotion` (plus `Gtk.DropControllerMotion` on the trigger; its `leave` is evaluated in an idle so the dock's `enter` wins)), `dockInset` (accessor read by `Osd.tsx` and `ShotMenu.tsx` as `marginBottom`), `visibilityRequest` (IPC `show`/`hide`/`toggle`/`hiding`, applied to every dock window); `addVisibility` registers one per dock window, `holdDock` holds all of them (Dock.tsx holds its own `Visibility` directly for its menu and drags); `dockInset` is the max over the windows. `overlapModel.ts`: `coverageOf`, `overlapped`, `intersects` (test: `overlapModel.test.ts`). `service.ts`: `coverage` accessor (per monitor name: window rects of the visible workspaces plus a shown special one, and whether one is fullscreen; second query `j/monitors` after `j/clients`, skipped in "always"). `controller.ts`: `restBody` (global rect), `restSize`, `reset`. `Dock.tsx` creates the trigger window `dock-edge` (not in "always") and the `Visibility`. `Workspaces.tsx`: the scratchpad ring looks only at `special:magic`.

@@ -1,0 +1,220 @@
+@use "sass:color";
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// date menu (DateMenu.tsx): 330px notifications | 1px separator | 270px calendar
+.datemenu-panel {
+  @include glass-panel($spacing-4);
+  @include text-size($font-size-lg);
+  font-weight: normal;
+  // same as .cc: a popup's shadow room would blur into a halo
+  box-shadow: none;
+
+  // SF Pro's line box is taller than the mock's; pin it like the CC panels
+  label:not(.icon) {
+    line-height: 1.2em;
+  }
+
+  .notif-body {
+    line-height: 1.4em;
+  }
+
+  button {
+    font-weight: normal;
+  }
+}
+
+.datemenu-sep {
+  min-width: 1px;
+  background-color: $separator;
+}
+
+.notif-list {
+  min-width: 330px;
+
+  scrolledwindow,
+  viewport {
+    background: transparent;
+  }
+
+  // inside a group the app sits in the header; a row's dismiss button only shows on hover
+  // it shares a line with the summary: keep it from making that line taller than the text
+  .notif button.x {
+    opacity: 0;
+    padding: 0;
+    margin: -2px 0 -6px;
+  }
+
+  .notif:hover button.x {
+    opacity: 1;
+  }
+}
+
+.notif-head {
+  margin-bottom: 2px;
+}
+
+.notif-title {
+  @include text-size($font-size-2xl);
+  font-weight: 700;
+}
+
+button.dnd {
+  @include interactive($radius-full);
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: $text-muted;
+
+  .icon {
+    font-size: $font-size-4xl;
+  }
+
+  &.on {
+    @include on-state;
+  }
+}
+
+button.clear {
+  @include interactive($radius-sm);
+  padding: $spacing-1 $spacing-3;
+  color: $primary;
+
+  label {
+    font-weight: 600;
+  }
+
+  &:disabled {
+    color: $text-faint;
+  }
+}
+
+.notif-list .empty {
+  color: $text-faint;
+  padding: $spacing-3;
+}
+
+.group-head {
+  padding: 0 $spacing-1;
+
+  .group-app {
+    @include text-size($font-size-base);
+    font-weight: 600;
+  }
+
+  .group-time {
+    @include text-size($font-size-sm);
+    color: $text-faint;
+  }
+
+  button.x {
+    @include interactive($radius-full);
+    padding: 0;
+    color: $text-muted;
+
+    .icon {
+      font-size: $font-size-3xl;
+    }
+  }
+}
+
+// calendar (DateCalendar.tsx): days are 30px circles in 34px rows, Monday first
+.cal-col {
+  min-width: 270px;
+}
+
+.cal-head,
+.cal-month {
+  padding: 0 $spacing-1;
+}
+
+.cal-weekday {
+  @include text-size($font-size-base);
+  font-weight: 500;
+  color: $text-muted;
+}
+
+.cal-date {
+  @include text-size($font-size-date);
+  font-weight: 700;
+}
+
+.cal-title {
+  font-weight: 600;
+}
+
+button.cal-nav {
+  @include interactive($radius-full);
+  padding: $spacing-1;
+  color: $text-muted;
+
+  .icon {
+    font-size: $font-size-4xl;
+  }
+}
+
+.cal-dayname {
+  @include text-size($font-size-sm);
+  color: $text-muted;
+  padding: $spacing-1 0;
+}
+
+.cal-day {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: $radius-full;
+  @include text-size($font-size-base);
+  font-weight: 500;
+
+  &.other {
+    color: $text-faint;
+  }
+
+  &.today {
+    background-color: $on-bg;
+    color: $on-fg;
+    font-weight: 700;
+  }
+}
+
+// Liquid Glass (core.glass-surface) on the date menu: DND `.on` is an accent highlight. The
+// notification cards and the today disc are platters (static nested glass: DateMenu.tsx ›
+// `platters`), so their CSS fills go (no second tint under the glass). The surface ink paints
+// every label, so muted text steps back by opacity (not the body text: it holds 4.5:1 over a
+// white window at full ink, 3.2:1 at 0.7); "Clear" keeps its accent colour, and the
+// today number takes hl-ink-* from its accent platter.
+.glass-surface.live > .glass-content.datemenu-panel {
+  button.dnd.on {
+    background-color: transparent;
+  }
+
+  .notif {
+    background-color: transparent;
+  }
+
+  .notif .app,
+  .notif-time,
+  .group-head button.x,
+  button.dnd:not(.on),
+  button.cal-nav,
+  .cal-weekday,
+  .cal-dayname {
+    opacity: 0.7;
+  }
+
+  .empty,
+  .group-time,
+  .cal-day.other,
+  button.clear:disabled {
+    opacity: 0.5;
+  }
+
+  .cal-day.today {
+    background-color: transparent;
+  }
+
+  button.clear:not(:disabled) label {
+    color: $primary;
+  }
+}

@@ -409,10 +409,7 @@ $privacy-kinds: (screen: $error, camera: $tertiary, mic: $primary);
     color: $c;
   }
 
-  menubutton.privacy>button .icon.#{$kind},
-  .privacy-row .icon.#{$kind},
-  // on Liquid Glass too, past the surface ink
-  .glass-surface.live > .glass-content .privacy-row .icon.#{$kind} {
+  menubutton.privacy>button .icon.#{$kind} {
     color: $c;
   }
 }
@@ -429,19 +426,6 @@ menubutton.privacy.mic.muted>button {
 
 menubutton.privacy.muted>button .icon.mic {
   color: $on-surface-variant;
-}
-
-.privacy-row {
-  padding: $spacing-2 $spacing-3;
-
-  .icon {
-    font-size: $font-size-4xl;
-  }
-
-  .privacy-kinds {
-    @include text-size($font-size-sm);
-    color: $text-muted;
-  }
 }
 
 menubutton.battery.low>button {

@@ -23,4 +23,5 @@ export const CURVES = {
   standard: [0.25, 0.1, 0.25, 1], // state changes ($ease, Hyprland "ease")
   out: [0.32, 0.72, 0, 1], // arrivals: a sheet's glide, even over long travel, with a soft stop
   in: [0.4, 0, 1, 1], // departures
+  pop: [0.34, 1.36, 0.64, 1], // menus blooming open: a small overshoot past rest, then settle
 } satisfies Record<string, readonly [number, number, number, number]>

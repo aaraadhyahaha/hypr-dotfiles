@@ -100,26 +100,6 @@ window.Desktop {
   font-weight: 600;
 }
 
-// ── menus ───────────────────────────────────────────────────────────────────
-
-.dw-sizes {
-  margin-bottom: $spacing-1;
-  padding: 2px;
-  border-radius: $radius-sm;
-  background-color: rgba($on-surface, 0.06);
-}
-
-.dw-size {
-  @include interactive($radius-xs + 2px);
-  padding: $spacing-1 0;
-  @include text-size($font-size-sm);
-  font-weight: 700;
-
-  &.on {
-    @include on-state;
-  }
-}
-
 // ── shared type ─────────────────────────────────────────────────────────────
 
 .dw-eyebrow {
@@ -443,42 +423,6 @@ window.Desktop {
   color: $primary;
   @include text-size($font-size-base);
   font-weight: 600;
-}
-
-// ── editor popover ──────────────────────────────────────────────────────────
-
-.dw-editor {
-  min-width: 260px;
-  padding: $spacing-1;
-}
-
-.dw-editor-title {
-  @include text-size($font-size-lg);
-  font-weight: 700;
-}
-
-.dw-field-name {
-  color: $text-muted;
-  @include text-size($font-size-sm);
-  font-weight: 600;
-}
-
-.dw-field {
-  @include field;
-  padding: $spacing-2 $spacing-3;
-}
-
-.dw-button {
-  @include tile($radius-sm);
-  padding: $spacing-2 $spacing-3;
-}
-
-.dw-done {
-  @include flat-button;
-  @include on-state;
-  border-radius: $radius-sm;
-  padding: $spacing-1 + 2px $spacing-4;
-  font-weight: 700;
 }
 
 // ── widget gallery ──────────────────────────────────────────────────────────

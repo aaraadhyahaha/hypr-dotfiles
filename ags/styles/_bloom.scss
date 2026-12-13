@@ -1,0 +1,403 @@
+@use "sass:color";
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// Bloom (core.bloom, widget/common/bloom.ts): solid menus and popovers whose colour comes from the
+// thing clicked. A `tone-*` class sets four CSS variables for itself and its children:
+//   --tone       the fill (hover, selected, primary); text on it is always $bloom-ink
+//   --tone-tint  resting tile / card background
+//   --tone-wash  header background
+//   --tone-ink   the tone as text or icon on the panel and its tints (darker in light themes)
+// Per-surface layout lives in each widget's own partial; this file is only the shared parts.
+// Colours go on labels, not buttons: the bar's glass ink (_bar.scss glass-ink) colours every button
+// under a pill, popovers included, and outranks these selectors.
+
+// transparent room around a panel for the overshoot (bloom.ts BLEED)
+$bloom-bleed: 6px;
+$bloom-row-h: 36px;
+$bloom-radius: $radius-xl;
+$bloom-tile-radius: $radius-md + 2px;
+
+@function bloom-text($c) {
+  @if $is-dark {
+    @return $c;
+  }
+  @return color.scale($c, $lightness: -48%, $saturation: 10%);
+}
+
+@mixin tone-vars($c) {
+  --tone: #{$c};
+  --tone-press: #{color.scale($c, $lightness: -10%)};
+  --tone-tint: #{color.mix($c, $bloom-bg, 14%)};
+  --tone-wash: #{color.mix($c, $bloom-bg, 32%)};
+  --tone-ink: #{bloom-text($c)};
+}
+
+// the panel defaults to blue; any tone-* below (or on it) wins
+.bloom {
+  @include tone-vars($bloom-blue);
+}
+
+@each $name, $c in $bloom-tones {
+  .tone-#{$name} {
+    @include tone-vars($c);
+  }
+}
+
+// ── popover and panel ───────────────────────────────────────────────────────
+
+// the child draws the panel; take the bleed back off GTK's offset so the gap to the anchor stays 8px
+popover.bloom-pop {
+  margin: $spacing-2 - $bloom-bleed;
+}
+
+popover.bloom-pop > contents {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+// no box-shadow: Hyprland blurs a popup's shadow room into a halo
+.bloom {
+  background-color: $bloom-bg;
+  color: $on-surface;
+  border-radius: $bloom-radius;
+  padding: $spacing-1 + 2px;
+  @include text-size($font-size-lg);
+  font-weight: normal;
+
+  label {
+    line-height: 1.2em;
+  }
+
+  separator {
+    min-height: 1px;
+    margin: $spacing-1 $spacing-3;
+    background-color: $separator;
+  }
+
+  // disabled: dimmed, no hover
+  button:disabled {
+    opacity: 0.45;
+  }
+}
+
+// ── text ────────────────────────────────────────────────────────────────────
+
+.bloom-title {
+  @include text-size($font-size-5xl);
+  font-weight: 700;
+}
+
+.bloom-sub {
+  @include text-size($font-size-base);
+  color: $text-muted;
+}
+
+.bloom-muted {
+  color: $text-muted;
+}
+
+// ── row ─────────────────────────────────────────────────────────────────────
+
+button.bloom-row {
+  @include flat-button;
+  min-height: $bloom-row-h;
+  padding: 0 $spacing-3;
+  border-radius: $radius-full;
+  font-weight: 500;
+  transition: $transition;
+
+  label {
+    color: $on-surface;
+  }
+
+  .bloom-sub {
+    color: $text-muted;
+  }
+
+  &.two-line {
+    min-height: $bloom-row-h + $spacing-3;
+    border-radius: $bloom-tile-radius;
+  }
+
+  .icon {
+    font-size: 17px;
+    color: var(--tone-ink);
+    transition: $transition;
+  }
+
+  // the content steps right on hover: a transform, so the row's size never changes
+  .bloom-row-main {
+    transition: transform $dur $ease-out;
+  }
+
+  &:hover {
+    background-color: var(--tone);
+    color: $bloom-ink;
+
+    label,
+    .icon,
+    .bloom-sub {
+      color: $bloom-ink;
+    }
+
+    .bloom-row-main {
+      transform: translateX(5px);
+    }
+  }
+
+  &:active {
+    background-color: var(--tone-press);
+  }
+}
+
+// ── switch (bloomSwitchRow) ─────────────────────────────────────────────────
+
+.bloom-switch {
+  min-width: 34px - 6px;
+  min-height: 20px - 6px;
+  padding: 3px;
+  border-radius: $radius-full;
+  background-color: rgba($on-surface, $state-selected);
+  transition: $transition;
+
+  .knob {
+    min-width: 14px;
+    min-height: 14px;
+    border-radius: $radius-full;
+    background-color: $on-surface-variant;
+    transition: $transition;
+  }
+
+  &.on {
+    background-color: var(--tone);
+
+    .knob {
+      background-color: $bloom-ink;
+    }
+  }
+}
+
+button.bloom-row:hover .bloom-switch {
+  background-color: rgba($bloom-ink, $state-selected);
+
+  .knob {
+    background-color: $bloom-ink;
+  }
+
+  &.on {
+    background-color: $bloom-ink;
+
+    .knob {
+      background-color: var(--tone);
+    }
+  }
+}
+
+// ── tile ────────────────────────────────────────────────────────────────────
+
+button.bloom-tile {
+  @include flat-button;
+  min-height: 74px;
+  padding: 0 $spacing-3;
+  border-radius: $bloom-tile-radius;
+  background-color: var(--tone-tint);
+  font-weight: 600;
+  transition: $transition;
+
+  label {
+    color: var(--tone-ink);
+  }
+
+  .icon {
+    font-size: 22px;
+    transition: transform $dur $ease-pop;
+  }
+
+  .bloom-hint {
+    margin-top: $spacing-2;
+    font-family: $font-mono;
+    font-size: $font-size-sm;
+    opacity: 0.7;
+  }
+
+  &:hover {
+    background-color: var(--tone);
+
+    label {
+      color: $bloom-ink;
+    }
+
+    .icon {
+      transform: scale(1.18) rotate(-8deg);
+    }
+  }
+
+  &:active {
+    background-color: var(--tone-press);
+  }
+}
+
+// ── segmented pills ─────────────────────────────────────────────────────────
+
+button.bloom-pill {
+  @include flat-button;
+  min-height: $bloom-row-h;
+  padding: 0 $spacing-3;
+  border-radius: $radius-full;
+  background-color: var(--tone-tint);
+  font-weight: 600;
+  transition: $transition;
+
+  label {
+    color: var(--tone-ink);
+  }
+
+  .icon {
+    font-size: $icon-size;
+  }
+
+  &:hover {
+    background-color: var(--tone-wash);
+  }
+
+  &.on {
+    background-color: var(--tone);
+
+    label {
+      color: $bloom-ink;
+    }
+  }
+}
+
+// ── header and badge ────────────────────────────────────────────────────────
+
+.bloom-head {
+  padding: $spacing-3 $spacing-3;
+  border-radius: $bloom-tile-radius;
+  background-color: var(--tone-wash);
+  margin-bottom: $spacing-1;
+}
+
+// the badge covers the header's top half: push the title below it
+.bloom.badged .bloom-head {
+  padding-top: 34px + $spacing-1;
+}
+
+.bloom-badge image,
+.bloom-badge picture {
+  -gtk-icon-size: 68px;
+}
+
+// ── read-outs and buttons ───────────────────────────────────────────────────
+
+.bloom-card {
+  padding: $spacing-3;
+  border-radius: $bloom-tile-radius;
+  background-color: var(--tone-tint);
+}
+
+button.bloom-round {
+  @include flat-button;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: $radius-full;
+  background-color: var(--tone-tint);
+  font-weight: 600;
+  transition: $transition;
+
+  label {
+    color: var(--tone-ink);
+  }
+
+  // holding text: a pill
+  > label:not(.icon),
+  > box {
+    padding: 0 $spacing-3;
+  }
+
+  .icon {
+    font-size: $font-size-4xl;
+  }
+
+  &:hover {
+    background-color: var(--tone);
+
+    label {
+      color: $bloom-ink;
+    }
+  }
+
+  &:active {
+    background-color: var(--tone-press);
+  }
+}
+
+button.bloom-cta {
+  @include flat-button;
+  min-height: $bloom-row-h;
+  padding: 0 $spacing-4;
+  border-radius: $radius-full;
+  background-color: var(--tone);
+  font-weight: 700;
+
+  label {
+    color: $bloom-ink;
+  }
+  transition: $transition;
+
+  &:hover {
+    background-color: var(--tone-press);
+  }
+}
+
+.bloom-thumb {
+  border-radius: $radius-md;
+  background-color: var(--tone-tint);
+}
+
+// ── progress and slider ─────────────────────────────────────────────────────
+
+progressbar.bloom-bar {
+  trough {
+    min-height: 6px;
+    border-radius: $radius-full;
+    background-color: rgba($on-surface, $state-selected);
+  }
+
+  progress {
+    min-height: 6px;
+    border-radius: $radius-full;
+    background-color: var(--tone);
+  }
+}
+
+scale.bloom-slider {
+  padding: 0;
+  min-height: 20px;
+
+  trough {
+    min-height: 6px;
+    border-radius: $radius-full;
+    background-color: rgba($on-surface, $state-selected);
+  }
+
+  highlight {
+    border-radius: $radius-full;
+    background-color: var(--tone);
+  }
+
+  slider {
+    min-width: 16px;
+    min-height: 16px;
+    margin: -5px;
+    border-radius: $radius-full;
+    background-color: var(--tone);
+    border: 2px solid $bloom-bg;
+    box-shadow: none;
+  }
+}

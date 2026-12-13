@@ -1,0 +1,52 @@
+@use "sass:color";
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// tray / dbus menus (GtkPopoverMenu, which tags its popover `.menu`): the power menu's
+// frosted panel and rows, built from the model's nodes
+popover.menu>contents {
+  @include glass-panel($spacing-2);
+  min-width: 200px - 2 * $spacing-2;
+  @include text-size($font-size-lg);
+  font-weight: normal;
+  // same as .cc: a popup's shadow room would blur into a halo
+  box-shadow: none;
+
+  label {
+    line-height: 1.2em;
+  }
+
+  separator {
+    min-height: 1px;
+    margin: 6px $spacing-1;
+    background-color: $separator;
+  }
+}
+
+popover.menu modelbutton {
+  @include interactive($radius-sm);
+  color: $text;
+  padding: $spacing-2 $spacing-3;
+
+  &:disabled {
+    color: $text-faint;
+  }
+
+  accelerator {
+    margin-left: $spacing-3;
+    font-family: $font-mono;
+    font-size: $font-size-sm;
+    color: $text-faint;
+  }
+
+  check,
+  radio {
+    margin-right: $spacing-2;
+  }
+
+  // submenu header: "‹ Title"
+  &.title {
+    font-weight: 600;
+  }
+}

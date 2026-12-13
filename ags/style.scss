@@ -1,9 +1,16 @@
 // index — tokens, mixins and per-widget partials live in styles/ (see DESIGN.md)
 @use "styles/base";
 @use "styles/bar";
+@use "styles/privacy";
 @use "styles/glasssurface";
+@use "styles/bloom";
 @use "styles/popovers";
+@use "styles/traymenu";
+@use "styles/panels";
+@use "styles/battery";
+@use "styles/system";
 @use "styles/notifications";
+@use "styles/datemenu";
 @use "styles/quicksettings";
 @use "styles/stat";
 @use "styles/pomodoro";
@@ -17,4 +24,7 @@
 @use "styles/screenshot";
 @use "styles/overview";
 @use "styles/desktop";
+@use "styles/deskmenu";
 @use "styles/dock";
+@use "styles/dockmenu";
+@use "styles/docksettings";
