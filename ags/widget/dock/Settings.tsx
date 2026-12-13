@@ -1,13 +1,14 @@
 import GLib from "gi://GLib"
 import { Gdk, Gtk } from "ags/gtk4"
+import { bloomHead, bloomPills, bloomSwitchRow, setTone } from "../common/bloom"
 import { config, update } from "./store.ts"
 import { patchFor, ROWS, sliderText, sliderValue } from "./settingsModel.ts"
 import type { Row, SliderKey, SwitchKey } from "./settingsModel.ts"
 
 // The dock's settings page, shown in the dock's popover (Menu.tsx) for a separator or the empty dock.
 // Plain Gtk widgets, rebuilt on every open: each row reads its value from `config` and writes through
-// `update`. They follow `config` only while mapped. The look is the Control Center's: its segments
-// (`cc-seg`), switches (`switch`) and sliders (`cc-slider`).
+// `update`. They follow `config` only while mapped. The look is the Bloom kit's: pills, switch rows
+// and `bloom-slider`.
 
 const COMMIT_IDLE = 300 // a slider moved by keys (no release) commits when it has rested this long
 
@@ -17,44 +18,26 @@ function label(text: string) {
   return l
 }
 
-function rowBox(text: string, ...controls: Gtk.Widget[]) {
-  const b = new Gtk.Box({ spacing: 12 })
-  b.add_css_class("dock-set-row")
-  b.append(label(text))
-  for (const c of controls) b.append(c)
-  return b
+function segmentRow(row: Extract<Row, { kind: "segment" }>) {
+  const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 })
+  box.add_css_class("dock-set-row")
+  box.append(label(row.label))
+  box.append(
+    bloomPills({
+      items: row.choices,
+      value: config.as((c) => String(c[row.key])),
+      onPick: (v) => update(patchFor(row.key, v)),
+    }),
+  )
+  return box
 }
 
-function segmentRow(row: Extract<Row, { kind: "segment" }>, sync: (() => void)[]) {
-  const box = new Gtk.Box({ homogeneous: true })
-  box.add_css_class("dock-set-seg")
-  const buttons = row.choices.map((c) => {
-    const b = new Gtk.Button({ label: c.text })
-    b.add_css_class("cc-seg")
-    b.connect("clicked", () => update(patchFor(row.key, c.value)))
-    box.append(b)
-    return [c.value, b] as const
+function switchRow(row: Extract<Row, { kind: "switch" }>) {
+  return bloomSwitchRow({
+    text: row.label,
+    on: config.as((c) => c[row.key]),
+    onToggle: () => update(patchFor(row.key, !config.get()[row.key])),
   })
-  sync.push(() => {
-    for (const [v, b] of buttons) (config.get()[row.key] === v ? b.add_css_class("on") : b.remove_css_class("on"))
-  })
-  return rowBox(row.label, box)
-}
-
-// the Control Center's 40x22 pill (Switch.tsx), built by hand: no bindings to clean up
-function switchRow(row: Extract<Row, { kind: "switch" }>, sync: (() => void)[]) {
-  const knob = new Gtk.Box({ halign: Gtk.Align.START })
-  knob.add_css_class("knob")
-  const b = new Gtk.Button({ valign: Gtk.Align.CENTER, child: knob })
-  b.add_css_class("switch")
-  b.add_css_class("glass-solid")
-  b.connect("clicked", () => update(patchFor(row.key, !config.get()[row.key])))
-  sync.push(() => {
-    const on = config.get()[row.key]
-    on ? b.add_css_class("on") : b.remove_css_class("on")
-    knob.halign = on ? Gtk.Align.END : Gtk.Align.START
-  })
-  return rowBox(row.label, b)
 }
 
 // A size change commits on release (like the resize drag): the exclusive zone and the layout must not
@@ -65,8 +48,10 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>, sync: (() => void)[]) 
   scale.set_range(row.min, row.max)
   scale.set_increments(row.step, row.step * 4)
   scale.set_size_request(150, -1)
+  scale.add_css_class("bloom-slider")
   const val = new Gtk.Label({ xalign: 1 })
-  val.add_css_class("cc-slider-val")
+  val.add_css_class("dock-set-val")
+  val.add_css_class("bloom-muted")
 
   let pending: number | null = null
   let down = false
@@ -123,8 +108,12 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>, sync: (() => void)[]) 
     scale.set_value(v)
     val.set_label(sliderText(key, v))
   })
-  const box = rowBox(row.label, scale, val)
-  box.add_css_class("cc-slider")
+  const box = new Gtk.Box({ spacing: 12 })
+  box.add_css_class("dock-set-row")
+  box.add_css_class("bloom-card")
+  box.append(label(row.label))
+  box.append(scale)
+  box.append(val)
   if (row.needs) {
     const need = row.needs as SwitchKey
     sync.push(() => {
@@ -137,15 +126,14 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>, sync: (() => void)[]) 
 }
 
 export function buildSettings(): Gtk.Widget {
-  const root = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 })
+  const root = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 })
   root.add_css_class("dock-settings")
-  const title = new Gtk.Label({ label: "Dock Settings", xalign: 0 })
-  title.add_css_class("dock-menu-title")
-  root.append(title)
+  setTone(root, "slate")
+  root.append(bloomHead({ title: "Dock", sub: "Settings" }))
 
   const sync: (() => void)[] = []
   for (const row of ROWS) {
-    root.append(row.kind === "segment" ? segmentRow(row, sync) : row.kind === "switch" ? switchRow(row, sync) : sliderRow(row, sync))
+    root.append(row.kind === "segment" ? segmentRow(row) : row.kind === "switch" ? switchRow(row) : sliderRow(row, sync))
   }
   const refresh = () => sync.forEach((f) => f())
   refresh()
