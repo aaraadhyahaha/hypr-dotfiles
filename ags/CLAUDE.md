@@ -14,6 +14,8 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 ## Finding code — don't explore, look it up
 - `FEATURE_MAP.md` maps feature IDs (e.g. `cc.wifi`, `bar.pomodoro`) to exact files and symbol names.
   It's large: read only its index (`## 0. Index`) or grep for the one section you need, then open just those files.
+- `PRINCIPLES.md` is the why (P1–P11, conflict order, precedents). Read it whole before any UI design or review;
+  every review finding cites a principle ID.
 - `DESIGN.md` holds visual rules (tokens, motion, on-state, gotchas). Grep the relevant heading; don't read it whole.
 - `@girs/` and `node_modules/` are generated type stubs: never read or search them.
 

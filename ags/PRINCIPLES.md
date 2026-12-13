@@ -1,0 +1,278 @@
+# Shell Principles
+
+This file explains why the shell looks and behaves the way it does. `DESIGN.md` says how: tokens, sizes, curves.
+When the two disagree, fix `DESIGN.md`, or come back here and change a principle on purpose.
+
+The structure follows the big platforms' guidelines (Apple's HIG, Material, Fluent, GNOME's HIG): a few named principles,
+a fixed order for settling conflicts, and a record of rulings. Each principle below has:
+
+- a **rule**,
+- **why** we hold it,
+- **here**, how it already shows in this shell,
+- a **test** a reviewer can check on a screenshot, a capture or a keyboard walkthrough,
+- what we **never** do.
+
+Every review finding must cite a principle (`P3`) and point to evidence (a screenshot, a frame strip or a timing).
+A finding that cites no principle is a matter of taste: it goes to the user, not into the code.
+
+---
+
+## P1 · Defer to the work
+
+**Rule.** The shell is a frame around the user's windows. At rest it should go unnoticed, and it speaks up only when something needs the user.
+
+**Why.** People come for their apps, not for the bar. If chrome competes with content, the whole desktop feels cheap and noisy.
+
+**Here.** The glass bar takes its colour from the wallpaper. Panels have no borders. Only urgent workspaces and critical
+toasts carry `$error`. Desktop widgets stop ticking while windows cover them. Surfaces close the moment they're dismissed.
+
+**Test.** In a screenshot of ordinary work, the eye goes to the window, not the shell. Nothing moves while the user is idle.
+Nothing pulses unless it's urgent. Nothing takes focus the user didn't ask for.
+
+**Never.** Ambient animation, badges for things the user can't act on, colour used only for interest,
+or a surface that opens itself without a cause the user can name.
+
+## P2 · One focal point
+
+**Rule.** Every surface has one primary thing, and its hierarchy is built from size, weight and position before colour.
+
+**Why.** If a glance can't find the main thing in about half a second, the layout has failed, however polished its parts are.
+
+**Here.** The Control Center's tiles lead and the sliders follow. The launcher's search field leads and the results follow.
+In a Bloom header, the read-out is large and centred.
+
+**Test.**
+- Squint at the screenshot, or blur it by 8px: one region still stands out.
+- One surface uses at most 3 type sizes and 2 weights.
+- There is one accent per surface, except where an on-state is the accent.
+
+**Never.** Two things shouting at once. Bold used as decoration. Hierarchy carried by colour alone.
+
+## P3 · Stillness: what doesn't change doesn't move
+
+**Rule.** Geometry stays put. Layout shift is a bug, not a style.
+
+**Why.** Things moving under the cursor cause misclicks and come across as cheap. Stable geometry is most of what makes software feel "solid".
+
+**Here.**
+- Live numbers use tabular figures and a constant width.
+- The clock never moves for the media pill.
+- The launcher is pinned to the top, so the search field holds still.
+- No surface animates its size.
+- Window titles cross-fade with no travel.
+
+**Test.** Record the surface while its data changes (volume up, a number going from 9 to 10, a result list growing).
+Anything that wasn't meant to move moves 0px.
+
+**Never.** `widthChars` holes, centring that recentres as content changes, popovers that grow every frame,
+or hover states that change size.
+
+## P4 · Motion explains
+
+**Rule.** Every animation answers one of three questions: *where did this come from*, *where did it go*, or *what changed*.
+Motion that answers none of them is removed.
+
+**Why.** Motion is information about space and cause. Decorative motion costs attention and frames, and tells the user nothing.
+
+**Here.**
+- Every surface has a home edge and leaves the way it came.
+- Bloom menus grow from the thing that opened them.
+- The workspace highlight travels as a droplet.
+- Exits are faster than entrances (200 vs 320ms).
+- Everything is interruptible and taken from `motionTokens.ts`.
+
+**Test.**
+- Capture frame strips at 60fps. Each motion's origin is obvious.
+- No frame drops at scale 1.5.
+- A second input mid-animation redirects it without snapping.
+- With animations turned off, everything still works.
+
+**Never.**
+- Bounce for fun: `pop` and the dock hop are the only overshoots.
+- Infinite loops.
+- Hardcoded durations.
+- Scaling a surface whose render is over budget.
+- An animation that drops frames. A janky flourish is worse than none.
+
+## P5 · Honest affordance
+
+**Rule.** What can be clicked looks clickable at rest. What can't never reacts. On, off, selected and disabled are each unmistakable,
+and each has exactly one look.
+
+**Why.** Users shouldn't have to hover to find out what's interactive. A state that is ambiguous makes users doubt every other state in the shell.
+
+**Here.**
+- Bloom's "clickable looks clickable at rest": every row has an icon or a control.
+- Headers never react to hover.
+- The one on-state rule: solid `$primary`. List selection uses `$secondary-container`, so it never competes with toggles.
+- Toggles show a real switch.
+
+**Test.**
+- Cover the cursor: in a still screenshot, a stranger can point out every interactive element.
+- Every toggle can be read as on or off in grayscale.
+- Disabled elements are dimmed and inert.
+
+**Never.** Hover-only discovery of actions, a second "on" colour, text that looks like a button, or a button that looks like text.
+
+## P6 · Instant, truthful feedback
+
+**Rule.** Every input is acknowledged within about 100ms, and what the shell shows is what the system actually did.
+
+**Why.** Under about 100ms feels like direct manipulation. Past about 400ms the user's attention breaks.
+A UI that claims success before the system has acted teaches users to distrust it.
+
+**Here.** Hover and press take `$dur-fast` (90ms). The OSD answers every volume or brightness key. Toggles reflect the service state,
+not just the click.
+
+**Test.**
+- Time click → first visible change from a capture: ≤ 1 frame for press, ≤ 100ms for the result, or a visible progress state.
+- Kill the service mid-toggle: the UI ends in the true state.
+
+**Never.**
+- A click with no response.
+- Spinners for things under 400ms.
+- Optimistic state that never reconciles with the system.
+- Errors that are only logged.
+
+## P7 · Keyboard first, pointer complete
+
+**Rule.** Every surface can be opened, navigated, acted on and dismissed from the keyboard. Every pointer target is generous.
+
+**Why.** This is a tiling compositor: the user's hands are on the keys. The pointer is the second path, and it must still be complete.
+
+**Here.** The IPC keybinds open every surface. The workspace buttons fill the bar's height, so the 8px pip is only the visual.
+Hidden buttons can't take focus.
+
+**Test.**
+- Do the main task of the surface with the mouse unplugged.
+- Esc always closes the topmost surface.
+- Focus is always visible, and arrow and Tab order follows reading order.
+- Every hit target is ≥ 24×24px (WCAG 2.2 target size), and a row's whole width is clickable.
+
+**Never.** Focus traps, invisible focus, actions reachable only by hover or right-click, or hit areas the size of the glyph.
+
+## P8 · One kit, one way
+
+**Rule.** The same job uses the same component everywhere. A new pattern is allowed only when the kit can't do the job,
+and the new pattern then joins the kit and `DESIGN.md` in the same change.
+
+**Why.** Consistency is what lets the user learn the shell once. Every one-off makes the rest of the shell look accidental.
+
+**Here.** Bloom rows, tiles and pills; the `interactive`, `tile`, `on-state` and `panel` mixins; colour, spacing and radius tokens;
+`<Icon>` with Inlay Symbols only.
+
+**Test.**
+- `grep` for raw values (hex, `rgba(<number>`, durations, off-scale px): zero.
+- Every new widget is assembled from kit parts, or its PR adds the part to the kit.
+
+**Never.** Per-widget margins, a "slightly different" row, a second icon family, or the right token used for the wrong role
+(`$primary` as a background tint, for example).
+
+## P9 · Optical, not mathematical
+
+**Rule.** Judge alignment, centring and spacing by eye on the real display, then encode the correction.
+
+**Why.** Geometry that is correct in numbers can still look wrong. Round shapes, glyph ink and text baselines all need nudging.
+Premium interfaces are full of invisible corrections.
+
+**Here.**
+- Concentric radii (inner = outer − padding).
+- Bare content goes 18px from a Bloom panel's edge.
+- Nerd Font Propo is used because the plain variant's ink is off-centre.
+- SF tracking is added per size.
+- Images sit on even logical positions at scale 1.5.
+- Rendering choices are made with `fontbench`.
+
+**Test.**
+- Inspect a 1:1 capture at 1.5 scale, zoomed 400%.
+- Glyphs look centred in their highlights.
+- No corner touches or crosses a curve.
+- Text and images are crisp: no half-pixel blur.
+
+**Never.** Trusting the CSS box over the pixels, or soft images and soft text.
+
+## P10 · Every state is designed
+
+**Rule.** A surface isn't done until each of these looks intentional:
+- empty, one, many and overflowing,
+- loading and error,
+- long text in any field,
+- light and dark wallpapers,
+- scale 1.0 and 1.5,
+- every monitor it can appear on.
+
+**Why.** Users meet the edge cases every day. A surface designed only for its happy path falls apart the first time real data hits it.
+
+**Here.** Corrupt desktop layouts fall back to the default layout. The media pill exists only while a player does.
+Desktop layouts adapt across grids.
+
+**Test.** The review's state matrix has a screenshot in every cell, and none of them is "TBD".
+
+**Never.** Clipped text with no ellipsis, an empty panel with no message, a raw error string, or contrast that only works on one wallpaper.
+
+## P11 · Restraint
+
+**Rule.** Remove before adding. Every effect has a job: blur, shadow, gradient, glow, border or animation.
+If you can't name its job, delete it.
+
+**Why.** What feels premium is mostly what's absent. Effects stacked to look expensive are the most reliable sign of slop.
+
+**Here.**
+- Panels have no borders and no shader rim; only state gets an edge.
+- Popovers have no box-shadow.
+- Glass only on surfaces that never sit over windows.
+- Bloom's seven fixed tones instead of open-ended colour.
+
+**Test.**
+- For each effect on the surface, state its job in one sentence. Remove anything you can't explain.
+- Then remove one more thing and compare. If the surface isn't worse, keep it removed.
+
+**Never.**
+- Border plus shadow plus fill on one element.
+- Gradients for decoration.
+- Glassmorphism used as a theme.
+- Emoji as icons.
+- Adding a setting instead of making a decision.
+
+---
+
+## When principles conflict
+
+Higher wins, but the user makes every call. When two principles pull different ways and no precedent covers the case,
+stop and ask the user before acting, even if the order below makes the answer look obvious. The user may have forgotten
+this order, so the question must:
+
+- name the principles involved and the concrete choice,
+- give the winner this order suggests.
+
+Write the user's ruling under **Precedents** in the same change.
+
+1. **P6 truth and P7 access.** The user can operate the shell and can trust what it says.
+2. **P3 stillness.** Nothing moves out from under the user.
+3. **P1 deference and P2 focus.** The work comes first, and each surface reads at a glance.
+4. **P5 affordance and P8 consistency.**
+5. **P4 motion, P9 optics, P10 states.** The craft.
+6. **P11 restraint.** Restraint bounds everything above it. When in doubt, it is the tie-breaker: do less.
+
+## Precedents
+
+Each precedent records a decision, the principles it weighed and who ruled on it. Add new ones as reviews settle them.
+
+- **Control Center slides instead of scaling.** P4 (a bloom from its source) lost to the frame budget (P4's own "never drop frames").
+  Large panels get `bloomLarge`.
+- **Popovers are solid, not glass.** P1 and P11 over novelty. Glass over windows read as noise, so glass stays on surfaces that never sit over windows.
+- **Panels lost their rims.** P11: a rim had no job once state edges existed.
+- **The open state energizes the pill instead of filling it.** P5 and P9: a flat accent fill turned muddy over complementary backdrops.
+- **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
+
+## Sources we borrow from
+
+- **Apple HIG:** clarity, deference, depth; hierarchy, harmony, consistency.
+- **Material 3:** colour roles, state layers.
+- **Fluent:** motion as orientation.
+- **GNOME HIG:** keyboard-first, desktop conventions.
+- **WCAG 2.2:** 4.5:1 contrast for text, 3:1 for icons and controls, 24px targets.
+- **Nielsen:** 0.1s / 1s / 10s response limits.
+- ***Refactoring UI*:** hierarchy before colour.
+
+When a source contradicts a precedent, the precedent wins until the user rules otherwise.
