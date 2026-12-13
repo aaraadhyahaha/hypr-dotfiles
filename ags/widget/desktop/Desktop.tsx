@@ -5,7 +5,10 @@ import GObject from "gi://GObject"
 import GLib from "gi://GLib"
 import AstalHyprland from "gi://AstalHyprland"
 import Graphene from "gi://Graphene"
-import { Motion, ENTER, LIFT, MOTION, EASE, onShow } from "../common/motion"
+import { execAsync } from "ags/process"
+import { Motion, LIFT, MOTION, EASE } from "../common/motion"
+import { bloomPopover, bloomRow, bloomThumb } from "../common/bloom"
+import { parseAwwwQuery } from "../bar/glass/glassModel"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { cellToPx, gridFor, pxToCell, sizePx, type Cell, type Size } from "./layout"
 import { SIZE_NAMES } from "./catalog"
@@ -87,31 +90,45 @@ function createGhost(fixed: Gtk.Fixed): Ghost {
 
 function desktopMenu(parent: Gtk.Widget) {
   const pop = new Gtk.Popover({ hasArrow: false })
-  pop.add_css_class("dw-menu-pop")
+  pop.add_css_class("bloom-pop")
   pop.set_parent(parent)
-  const m = new Motion({ origin: "top" })
-  const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 })
-  box.add_css_class("menu")
-  m.append(box)
-  pop.set_child(m)
-  onShow(pop, m, ENTER.menu)
-  const row = (text: string, g: string, fn: () => void) => {
-    const b = new Gtk.Button()
-    b.add_css_class("menu-item")
-    const inner = new Gtk.Box({ spacing: 12 })
-    const icon = new Gtk.Label({ label: g })
-    icon.add_css_class("icon")
-    inner.append(icon)
-    inner.append(new Gtk.Label({ label: text, xalign: 0, hexpand: true }))
-    b.set_child(inner)
-    b.connect("clicked", () => {
-      pop.popdown()
-      fn()
-    })
-    box.append(b)
+  const panel = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, widthRequest: 230 })
+  panel.add_css_class("bloom")
+  panel.add_css_class("dw-menu")
+  const run = (fn: () => void) => () => {
+    pop.popdown()
+    fn()
   }
-  row("Edit Widgets", "widgets", () => setEditing(true))
-  row("Change Wallpaper", "wallpaper", () => toggleWallpapers())
+  // the wallpaper's own picture is its button; a plain row when there is no image
+  // holds the thumbnail's height while `awww` answers, so the rows below don't jump
+  const wall = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, heightRequest: 118 })
+  let shown: string | null | undefined
+  const fill = (path: string | null) => {
+    if (path === shown) return
+    shown = path
+    const old = wall.get_first_child()
+    if (old) wall.remove(old)
+    const change = run(() => toggleWallpapers())
+    wall.heightRequest = path ? 118 : -1
+    if (!path) return wall.append(bloomRow({ text: "Change Wallpaper", icon: "wallpaper", onClick: change }))
+    const overlay = new Gtk.Overlay({ child: bloomThumb(path, 230, 118) })
+    const chip = new Gtk.Label({ label: "Change Wallpaper", halign: Gtk.Align.START, valign: Gtk.Align.END, marginStart: 8, marginBottom: 8 })
+    chip.add_css_class("bloom-wall-chip")
+    overlay.add_overlay(chip)
+    const b = new Gtk.Button({ child: overlay, heightRequest: 118, overflow: Gtk.Overflow.HIDDEN })
+    b.add_css_class("bloom-wall")
+    b.connect("clicked", change)
+    wall.append(b)
+  }
+  pop.connect("notify::visible", () => {
+    if (!pop.visible) return
+    execAsync(["awww", "query"])
+      .then((out) => fill(parseAwwwQuery(out)[0]?.image ?? null))
+      .catch(() => fill(null))
+  })
+  panel.append(wall)
+  panel.append(bloomRow({ text: "Edit Widgets", icon: "widgets", onClick: run(() => setEditing(true)) }))
+  bloomPopover(pop, panel, "top-left")
   return pop
 }
 

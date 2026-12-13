@@ -1,5 +1,5 @@
 import { Gtk } from "ags/gtk4"
-import { Motion, ENTER, onShow } from "../../common/motion"
+import { bloomPopover } from "../../common/bloom"
 import { box, label } from "./common"
 
 // "Edit Widget…": a popover beside the widget with its fields. Changes apply as you type;
@@ -7,15 +7,15 @@ import { box, label } from "./common"
 
 export function editorPopover(anchor: Gtk.Widget, title: string, fields: Gtk.Widget[]) {
   const pop = new Gtk.Popover({ hasArrow: false, position: Gtk.PositionType.RIGHT })
-  pop.add_css_class("dw-editor-pop")
+  pop.add_css_class("bloom-pop")
   pop.set_parent(anchor)
-  const m = new Motion({ origin: "top" })
   const done = new Gtk.Button({ label: "Done", halign: Gtk.Align.END })
-  done.add_css_class("dw-done")
+  done.add_css_class("bloom-cta")
   done.connect("clicked", () => pop.popdown())
-  m.append(box("dw-editor", true, 10, [label(title, "dw-editor-title"), ...fields, done]))
-  pop.set_child(m)
-  onShow(pop, m, ENTER.menu)
+  const panel = box("dw-editor", true, 10, [label(title, "bloom-title"), ...fields, done])
+  panel.add_css_class("bloom")
+  panel.widthRequest = 260
+  bloomPopover(pop, panel, "left")
   // an editor is built per open; it goes away with its popover
   pop.connect("closed", () => queueMicrotask(() => pop.unparent()))
   pop.popup()

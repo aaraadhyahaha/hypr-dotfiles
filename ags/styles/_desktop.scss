@@ -505,8 +505,24 @@ window.Desktop {
   background-color: rgba($on-surface, 0.06);
 
   .dw-size {
+    @include interactive($radius-xs + 2px);
     min-width: 32px;
+    padding: $spacing-1 0;
+    @include text-size($font-size-sm);
+    font-weight: 700;
+
+    &.on {
+      @include on-state;
+    }
   }
+}
+
+.dw-done {
+  @include flat-button;
+  @include on-state;
+  border-radius: $radius-sm;
+  padding: $spacing-1 + 2px $spacing-4;
+  font-weight: 700;
 }
 
 // a widget being dragged out of the gallery

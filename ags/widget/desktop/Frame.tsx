@@ -1,6 +1,7 @@
 import { Gdk, Gtk } from "ags/gtk4"
 import { createRoot, createState, type Accessor } from "ags"
-import { Motion, ENTER, LEAVE, LIFT, MOTION, EASE, onShow, settle } from "../common/motion"
+import { Motion, ENTER, LEAVE, LIFT, MOTION, EASE, settle } from "../common/motion"
+import { bloomHead, bloomPills, bloomPopover, bloomRow, type Tone } from "../common/bloom"
 import { cellToPx, nearestSize, NOMINAL, pxToCell, sizePx, type Cell, type Grid, type Item, type Size } from "./layout"
 import { entry, SIZE_NAMES } from "./catalog"
 import { editorFor, render } from "./registry"
@@ -214,55 +215,42 @@ export function createFrame(host: Host, initial: Item, opts: { animateIn?: boole
   const menu = () => {
     if (pop) return pop
     pop = new Gtk.Popover({ hasArrow: false })
-    pop.add_css_class("dw-menu-pop")
+    pop.add_css_class("bloom-pop")
     pop.set_parent(overlay)
-    const m = new Motion({ origin: "top" })
-    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 })
-    box.add_css_class("menu")
-    m.append(box)
-    pop.set_child(m)
-    onShow(pop, m, ENTER.menu)
+    const panel = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, widthRequest: 220 })
+    panel.add_css_class("bloom")
+    panel.add_css_class("dw-menu")
+    panel.append(bloomHead({ title: e?.name ?? item.kind }))
 
-    const row = (text: string, g: string, fn: () => void, danger = false) => {
-      const b = new Gtk.Button()
-      b.add_css_class("menu-item")
-      if (danger) b.add_css_class("danger")
-      const inner = new Gtk.Box({ spacing: 12 })
-      inner.append(glyph(g, "icon"))
-      inner.append(new Gtk.Label({ label: text, xalign: 0, hexpand: true }))
-      b.set_child(inner)
-      b.connect("clicked", () => {
+    const row = (text: string, icon: string, fn: () => void, tone?: Tone) => {
+      const onClick = () => {
         pop!.popdown()
         fn()
-      })
-      box.append(b)
+      }
+      panel.append(bloomRow({ text, icon, tone, onClick }))
     }
 
     if (sizes.length > 1) {
-      const seg = new Gtk.Box({ homogeneous: true })
-      seg.add_css_class("dw-sizes")
-      for (const s of sizes) {
-        const b = new Gtk.Button({ label: s.toUpperCase(), tooltipText: SIZE_NAMES[s] })
-        b.add_css_class("dw-size")
-        b.connect("clicked", () => {
+      const [size, setSize] = createState<string>(item.size)
+      const pills = bloomPills({
+        items: sizes.map((s) => ({ value: s, text: s.toUpperCase() })),
+        value: size,
+        onPick: (s) => {
           pop!.popdown()
-          store.resize(item.id, s)
-        })
-        seg.append(b)
-      }
-      box.append(seg)
-      pop.connect("notify::visible", () => {
-        let i = 0
-        for (let b = seg.get_first_child(); b; b = b.get_next_sibling(), i++)
-          if (sizes[i] === item.size) b.add_css_class("on")
-          else b.remove_css_class("on")
+          store.resize(item.id, s as Size)
+        },
       })
+      let i = 0
+      for (let b = pills.get_first_child(); b; b = b.get_next_sibling()) b.tooltipText = SIZE_NAMES[sizes[i++]]
+      panel.append(pills)
+      pop.connect("notify::visible", () => setSize(item.size))
     }
     const edit = editorFor(item.kind)
     if (e?.editable && edit)
       row("Edit Widget…", "edit", () => edit(overlay, config.get(), (change) => store.setConfig(item.id, change)))
     row("Edit Widgets", "widgets", () => setEditing(true))
-    row("Remove Widget", "delete", removeAnimated, true)
+    row("Remove Widget", "delete", removeAnimated, "coral")
+    bloomPopover(pop, panel, "top-left")
     return pop
   }
   const right = new Gtk.GestureClick({ button: Gdk.BUTTON_SECONDARY })

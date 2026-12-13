@@ -439,15 +439,15 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Code:** `store.ts` — `~/.local/state/ags/desktop.json` (widgets + the grid they were arranged on); `load` (corrupt → `.bak` + default); `saved`/`extent` vs shown `items`; `setGrid` adapts without saving; debounced atomic `save`; API `setGrid`, `slotFor`, `add`, `move`, `resize`, `remove`, `setConfig`.
 
 ### `desktop.window` — the desktop layer
-- **Code:** `Desktop.tsx` — `toggleEditWidgets`; `DesktopFixed` (measures surface → `setGrid`); ghost slot `createGhost`; right-click `desktopMenu`; frame sync with store (`sync`); click on empty desktop (`onEmpty`); gallery drag-out proxy & drop (`Proxy`, `drop`); window in `Desktop()` (BOTTOM ↔ TOP in edit mode, keymode switch in `apply`).
-- **Style:** `_desktop.scss` (`window.Desktop`, `.dw-ghost`, `.dw-proxy`); menu rows `_popovers.scss` (`popover.dw-menu-pop`), sizes `_deskmenu.scss` (`.dw-sizes`, `.dw-size`).
+- **Code:** `Desktop.tsx` — `toggleEditWidgets`; `DesktopFixed` (measures surface → `setGrid`); ghost slot `createGhost`; right-click `desktopMenu` (Bloom: the current wallpaper as a `bloomThumb` button, from `awww query`, and Edit Widgets); frame sync with store (`sync`); click on empty desktop (`onEmpty`); gallery drag-out proxy & drop (`Proxy`, `drop`); window in `Desktop()` (BOTTOM ↔ TOP in edit mode, keymode switch in `apply`).
+- **Style:** `_desktop.scss` (`window.Desktop`, `.dw-ghost`, `.dw-proxy`); menus are `core.bloom`, `_deskmenu.scss` (`.bloom-wall`, editor fields).
 
 ### `desktop.frame` — one widget card
 - **Code:** `Frame.tsx` — types `Ghost`/`Host`/`Frame`, `THRESHOLD`, `BLEED`; `blocksDrag`; `createFrame` (content `build` per size, `place`). Inside `createFrame`, under section comments:
   - `desktop.frame.drag` — `── drag to move ──`
   - `desktop.frame.resize` — `── corner handle to resize ──`
   - `desktop.frame.remove` — `── edit-mode remove badge ──` (`removeAnimated`)
-  - `desktop.frame.menu` — `── right-click menu ──` (sizes, edit, remove)
+  - `desktop.frame.menu` — `── right-click menu ──` (Bloom: name header, size `bloomPills`, edit, remove in coral); the "Edit Widget…" popover is `editorPopover` in `widgets/editor.ts`
   - `desktop.frame.lifecycle` — `── lifecycle ──` (resize morph, reflow glide, dispose)
   - `previewCard` (gallery miniature)
 - **Style:** `_desktop.scss` (`.dw-card`, `.dw-frame`, `.dw-resize`, `.dw-remove`).
