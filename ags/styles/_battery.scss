@@ -21,6 +21,10 @@
   @include text-size($font-size-sm);
   font-weight: 600;
   margin: $spacing-2 $spacing-3;
+
+  &.covered {
+    color: $bloom-ink;
+  }
 }
 
 .batt-read {

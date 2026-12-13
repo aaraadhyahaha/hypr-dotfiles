@@ -10,8 +10,8 @@
 //   --tone-wash  header background
 //   --tone-ink   the tone as text or icon on the panel and its tints (darker in light themes)
 // Per-surface layout lives in each widget's own partial; this file is only the shared parts.
-// Colours go on labels, not buttons: the bar's glass ink (_bar.scss glass-ink) colours every button
-// under a pill, popovers included, and outranks these selectors.
+// Colours go on labels, not buttons: under a bar pill, popover buttons are reset to `inherit`
+// (_bar.scss glass-ink), and that outranks a button colour set here.
 
 // transparent room around a panel for the overshoot (bloom.ts BLEED)
 $bloom-bleed: 6px;

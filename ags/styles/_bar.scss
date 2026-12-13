@@ -1,3 +1,4 @@
+@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
@@ -163,8 +164,14 @@ window.Bar.glass-nocontent .body {
     transition: background-color $dur-enter $ease;
   }
 
+  // the button rule above reaches into popovers too and would paint their unlabelled children
+  // the pill's ink: hand those buttons their panel's colour back
   popover {
     color: $text;
+
+    button {
+      color: inherit;
+    }
   }
 }
 
@@ -491,4 +498,24 @@ menubutton.pomo.idle>button {
 
 menubutton.pomo>button .pomo-time {
   color: $text;
+}
+
+// state colours on glass: the ink rule would paint over the red of low battery and recording
+$glass-alerts: (
+  ink-light: $bloom-coral,
+  ink-dark: color.scale($bloom-coral, $lightness: -45%, $saturation: 10%),
+);
+
+@each $ink, $c in $glass-alerts {
+  window.Bar.liquid .glass-pill.#{$ink} {
+
+    button.recording,
+    menubutton.battery.low>button {
+
+      label,
+      .rec-dot {
+        color: $c;
+      }
+    }
+  }
 }

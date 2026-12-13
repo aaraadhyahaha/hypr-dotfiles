@@ -130,7 +130,7 @@ export default function BatteryPanel() {
         />
         <label
           $type="overlay"
-          class="batt-limit-text"
+          class={pct.as((p) => (p >= 0.92 ? "batt-limit-text covered" : "batt-limit-text"))}
           halign={Gtk.Align.END}
           valign={Gtk.Align.START}
           visible={limitOn}
