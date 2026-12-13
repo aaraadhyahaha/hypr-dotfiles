@@ -12,7 +12,8 @@ import Icon from "../../common/Icon"
 
 const onOff = (o: boolean) => (o ? "On" : "Off")
 
-function Tile({ icon, label, sub, on, onClick }: {
+function Tile({ tone, icon, label, sub, on, onClick }: {
+  tone: "amber" | "violet" | "slate" | "orange" | "green" | "coral"
   icon: string
   label: string
   sub: string | Accessor<string>
@@ -20,10 +21,10 @@ function Tile({ icon, label, sub, on, onClick }: {
   onClick: () => void
 }) {
   return (
-    <button class={on ? on.as((o) => (o ? "cc-tile on" : "cc-tile")) : "cc-tile"} hexpand onClicked={onClick}>
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={10}>
+    <button class={on ? on.as((o) => (o ? `cc-tile tone-${tone} on` : `cc-tile tone-${tone}`)) : `cc-tile tone-${tone}`} hexpand onClicked={onClick}>
+      <box orientation={Gtk.Orientation.VERTICAL}>
         <Icon name={icon} fill class="cc-icon" halign={Gtk.Align.START} />
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
+        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.END} vexpand>
           <label class="cc-tile-label" xalign={0} label={label} />
           <label class="cc-sub" xalign={0} label={sub} />
         </box>
@@ -52,9 +53,10 @@ export default function Tiles() {
   const canRecord = GLib.find_program_in_path("wf-recorder") !== null
 
   return (
-    <box class="cc-tiles" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
-      <box homogeneous spacing={8}>
+    <box class="cc-tiles" orientation={Gtk.Orientation.VERTICAL} spacing={6}>
+      <box homogeneous spacing={6}>
         <Tile
+          tone="amber"
           icon="nightlight"
           label="Night Light"
           sub={nightOn.as((o) => (o ? `${NIGHT_K} K` : "Off"))}
@@ -62,6 +64,7 @@ export default function Tiles() {
           onClick={toggleNight}
         />
         <Tile
+          tone="violet"
           icon="do_not_disturb_on"
           label="Do Not Disturb"
           sub={dnd.as(onOff)}
@@ -69,6 +72,7 @@ export default function Tiles() {
           onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)}
         />
         <Tile
+          tone="slate"
           icon="flight"
           label="Airplane"
           sub={planeOn.as(onOff)}
@@ -76,8 +80,9 @@ export default function Tiles() {
           onClick={() => setPlane(!planeOn.get())}
         />
       </box>
-      <box homogeneous spacing={8}>
+      <box homogeneous spacing={6}>
         <Tile
+          tone="orange"
           icon="mic_off"
           label="Mic Mute"
           sub={micMuted.as(onOff)}
@@ -85,12 +90,14 @@ export default function Tiles() {
           onClick={() => (mic.mute = !mic.mute)}
         />
         <Tile
+          tone="green"
           icon="screenshot_region"
           label="Screenshot"
           sub="Region"
           onClick={() => afterClose(screenshotRegion)}
         />
         <Tile
+          tone="coral"
           icon="radio_button_checked"
           label="Record"
           sub={createComputed(() =>

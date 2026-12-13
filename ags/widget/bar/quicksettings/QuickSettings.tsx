@@ -2,7 +2,7 @@ import { Gtk } from "ags/gtk4"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import AstalWp from "gi://AstalWp?version=0.1"
-import { Motion, ENTER, onShow } from "../../common/motion"
+import { Motion, ENTER } from "../../common/motion"
 import { open, setOpen, setPopover, nightOn, page, setPage } from "./cc"
 import Icon from "../../common/Icon"
 import { wifiIcon, btIcon, volumeIcon } from "../../common/icons"
@@ -17,19 +17,10 @@ import Footer from "./Footer"
 import WifiPanel from "./WifiPanel"
 import BluetoothPanel from "./BluetoothPanel"
 import AudioPanel from "./AudioPanel"
-import GlassSurface from "../../common/GlassSurface"
+import { bloomEnter } from "../../common/bloom"
 
 // bar pill (night light · wifi · bluetooth · volume; scroll = volume, middle-click = mute)
 // and the Control Center popover, which also hosts the Wi-Fi / Bluetooth / Audio panels
-// static nested glass under the glass surface (an ink platter with `.on` turns accent)
-const CC_PLATTERS = {
-  "cc-card": "ink",
-  "cc-half": "ink",
-  "cc-tile": "ink",
-  "cc-round": { tint: "ink", radius: 999 },
-  "pnl-app-tile": { tint: "ink", radius: 6 },
-} as const
-
 export default function QuickSettings() {
   const wifi = AstalNetwork.get_default().wifi
   const bt = AstalBluetooth.get_default()
@@ -55,7 +46,7 @@ export default function QuickSettings() {
         <Icon name={volumeIcon(speaker)} fill />
       </box>
       <popover
-        class="qs-pop"
+        class="bloom-pop"
         hasArrow={false}
         $={(self) => {
           setPopover(self)
@@ -63,43 +54,47 @@ export default function QuickSettings() {
             setOpen(self.visible)
             if (!self.visible) setPage("cc")
           })
-          onShow(self, motion, ENTER.popover)
+          bloomEnter(self, motion, "top-right")
           // a panel replaces the Control Center in place and grows in like a fresh popover
-          page.subscribe(() => self.visible && page.get() !== "cc" && motion.animate(ENTER.popover))
+          page.subscribe(() => self.visible && page.get() !== "cc" && motion.animate(ENTER.bloomLarge))
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          {/* one glass surface for every page: the Control Center and its Wi-Fi / Bluetooth /
-              Audio panels. Cards, tiles and split buttons are platters; toggles and rows are
-              highlights (styles/_quicksettings.scss › Liquid Glass) */}
-          <GlassSurface mode="regular" itemRadius={16} platters={CC_PLATTERS}>
-            <Gtk.Stack
-              visibleChildName={page}
-              hhomogeneous={false}
-              vhomogeneous={false}
-              transitionType={Gtk.StackTransitionType.NONE}
+          {/* "large" on the Stack (the Motion's child) makes bloomEnter slide without scaling */}
+          <Gtk.Stack
+            class="large"
+            visibleChildName={page}
+            hhomogeneous={false}
+            vhomogeneous={false}
+            transitionType={Gtk.StackTransitionType.NONE}
+          >
+            <box
+              $type="named"
+              name="cc"
+              class="bloom large cc"
+              orientation={Gtk.Orientation.VERTICAL}
+              widthRequest={380}
+              spacing={6}
             >
-              <box $type="named" name="cc" class="cc" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-                <Header />
-                <Pair />
-                <Tiles />
-                <Sliders />
-                <MediaMini />
-                <Stats />
-                <ThemeMode />
-                <Footer />
-              </box>
-              <box $type="named" name="wifi">
-                <WifiPanel />
-              </box>
-              <box $type="named" name="bt">
-                <BluetoothPanel />
-              </box>
-              <box $type="named" name="audio">
-                <AudioPanel />
-              </box>
-            </Gtk.Stack>
-          </GlassSurface>
+              <Header />
+              <Pair />
+              <Tiles />
+              <Sliders />
+              <MediaMini />
+              <Stats />
+              <ThemeMode />
+              <Footer />
+            </box>
+            <box $type="named" name="wifi">
+              <WifiPanel />
+            </box>
+            <box $type="named" name="bt">
+              <BluetoothPanel />
+            </box>
+            <box $type="named" name="audio">
+              <AudioPanel />
+            </box>
+          </Gtk.Stack>
         </Motion>
       </popover>
     </menubutton>

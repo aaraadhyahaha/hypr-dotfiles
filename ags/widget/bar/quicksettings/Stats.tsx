@@ -21,7 +21,8 @@ const memTotalGiB = (() => {
 })()
 
 // a reading and its last 12 samples as a row of bars; follows its poll only while the CC is open
-function Stat({ name, source, format }: {
+function Stat({ tone, name, source, format }: {
+  tone: "blue" | "violet" | "amber"
   name: string
   source: Accessor<number>
   format: (v: number) => string
@@ -54,7 +55,7 @@ function Stat({ name, source, format }: {
   onCleanup(() => unsub?.())
 
   return (
-    <box class="cc-card cc-stat" orientation={Gtk.Orientation.VERTICAL} hexpand spacing={6}>
+    <box class={`cc-stat tone-${tone}`} orientation={Gtk.Orientation.VERTICAL} hexpand spacing={6}>
       <label class="cc-stat-name" xalign={0} label={name} />
       <label class="cc-stat-val" xalign={0} label={text} />
       <box class="cc-spark" homogeneous spacing={2} heightRequest={H}>
@@ -68,10 +69,10 @@ function Stat({ name, source, format }: {
 
 export default function Stats() {
   return (
-    <box class="cc-stats" homogeneous spacing={8}>
-      <Stat name="CPU" source={cpu} format={(v) => `${Math.round(v * 100)}%`} />
-      <Stat name="RAM" source={ram} format={(v) => `${(v * memTotalGiB).toFixed(1)} G`} />
-      <Stat name="Temp" source={temp} format={(v) => `${Math.round(v * 100)}°`} />
+    <box class="cc-stats" homogeneous spacing={6}>
+      <Stat tone="blue" name="CPU" source={cpu} format={(v) => `${Math.round(v * 100)}%`} />
+      <Stat tone="violet" name="RAM" source={ram} format={(v) => `${(v * memTotalGiB).toFixed(1)} G`} />
+      <Stat tone="amber" name="Temp" source={temp} format={(v) => `${Math.round(v * 100)}°`} />
     </box>
   )
 }

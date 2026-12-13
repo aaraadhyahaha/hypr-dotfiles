@@ -24,9 +24,14 @@ function uptime() {
   }
 }
 
-function RoundBtn({ icon, tooltip, onClick }: { icon: string; tooltip: string; onClick: () => void }) {
+function RoundBtn({ icon, tooltip, tone, onClick }: {
+  icon: string
+  tooltip: string
+  tone: "slate" | "blue" | "coral"
+  onClick: () => void
+}) {
   return (
-    <button class="cc-round" tooltipText={tooltip} valign={Gtk.Align.CENTER} onClicked={onClick}>
+    <button class={`bloom-round tone-${tone}`} tooltipText={tooltip} valign={Gtk.Align.CENTER} onClicked={onClick}>
       <Icon name={icon} />
     </button>
   )
@@ -52,19 +57,20 @@ export default function Header() {
   }
 
   return (
-    <box class="cc-header" spacing={10}>
+    <box class="cc-header tone-blue" spacing={8}>
       <label class="cc-avatar" valign={Gtk.Align.CENTER} label={user.charAt(0).toUpperCase()} />
       <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand spacing={2}>
         <label class="cc-name" xalign={0} label={name} />
         <label class="cc-sub" xalign={0} label={up} />
       </box>
-      <RoundBtn icon="settings" tooltip="Settings" onClick={act(() => run(["nwg-look"]))} />
+      <RoundBtn icon="settings" tooltip="Settings" tone="slate" onClick={act(() => run(["nwg-look"]))} />
       <RoundBtn
         icon="lock"
         tooltip="Lock"
+        tone="blue"
         onClick={act(() => run(["loginctl", "lock-session"]))}
       />
-      <RoundBtn icon="power_settings_new" tooltip="Power" onClick={act(openPowerMenu)} />
+      <RoundBtn icon="power_settings_new" tooltip="Power" tone="coral" onClick={act(openPowerMenu)} />
     </box>
   )
 }

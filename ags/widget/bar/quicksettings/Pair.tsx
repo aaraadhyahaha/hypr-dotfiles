@@ -8,7 +8,8 @@ import { wifiIcon, btIcon } from "../../common/icons"
 import { setPage } from "./cc"
 
 // one split button: the main part toggles, the chevron opens its panel
-function Half({ icon, title, sub, on, onToggle, onChevron }: {
+function Half({ tone, icon, title, sub, on, onToggle, onChevron }: {
+  tone: "blue" | "violet"
   icon: Accessor<string>
   title: string
   sub: Accessor<string>
@@ -17,7 +18,7 @@ function Half({ icon, title, sub, on, onToggle, onChevron }: {
   onChevron?: () => void
 }) {
   return (
-    <box class={on.as((o) => (o ? "cc-half on" : "cc-half"))} hexpand>
+    <box class={on.as((o) => (o ? `cc-half tone-${tone} on` : `cc-half tone-${tone}`))} hexpand>
       <button class="cc-half-main" hexpand onClicked={onToggle}>
         <box spacing={10}>
           <Icon name={icon} fill class="cc-icon" />
@@ -33,7 +34,7 @@ function Half({ icon, title, sub, on, onToggle, onChevron }: {
           </box>
         </box>
       </button>
-      <button class="cc-half-chev" onClicked={() => onChevron?.()}>
+      <button class="cc-half-chev" valign={Gtk.Align.CENTER} onClicked={() => onChevron?.()}>
         <Icon name="chevron_right" />
       </button>
     </box>
@@ -46,7 +47,7 @@ function Wifi() {
     const [off] = createState(false)
     const [icon] = createState("wifi_off")
     const [sub] = createState("Unavailable")
-    return <Half icon={icon} title="Wi-Fi" sub={sub} on={off} onToggle={() => {}} />
+    return <Half tone="blue" icon={icon} title="Wi-Fi" sub={sub} on={off} onToggle={() => {}} />
   }
 
   const enabled = createBinding(wifi, "enabled")
@@ -55,6 +56,7 @@ function Wifi() {
 
   return (
     <Half
+      tone="blue"
       icon={wifiIcon(wifi)}
       title="Wi-Fi"
       sub={sub}
@@ -79,6 +81,7 @@ function Bluetooth() {
 
   return (
     <Half
+      tone="violet"
       icon={btIcon(bt)}
       title="Bluetooth"
       sub={sub}
@@ -91,7 +94,7 @@ function Bluetooth() {
 
 export default function Pair() {
   return (
-    <box class="cc-pair" homogeneous spacing={8}>
+    <box class="cc-pair" homogeneous spacing={6}>
       <Wifi />
       <Bluetooth />
     </box>

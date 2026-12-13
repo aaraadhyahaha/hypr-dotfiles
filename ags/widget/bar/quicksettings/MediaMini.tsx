@@ -1,11 +1,12 @@
 import { Gtk } from "ags/gtk4"
-import { createBinding, createComputed, With } from "ags"
+import { createBinding, createComputed, onCleanup, With } from "ags"
 import Pango from "gi://Pango"
 import AstalMpris from "gi://AstalMpris"
 import { pickPlayer } from "../../media/model"
 import { coverCss } from "../../media/coverCss"
 import Icon from "../../common/Icon"
 import { appIcon } from "../../common/appIcon"
+import { setTone, toneOfFile } from "../../common/bloom"
 
 function Mini({ player }: { player: AstalMpris.Player }) {
   const cover = createBinding(player, "coverArt")
@@ -18,7 +19,15 @@ function Mini({ player }: { player: AstalMpris.Player }) {
   )
 
   return (
-    <box class="cc-card cc-media" spacing={12}>
+    <box
+      class="cc-media"
+      spacing={10}
+      $={(self) => {
+        const tone = () => setTone(self, toneOfFile(cover.get()))
+        tone()
+        onCleanup(cover.subscribe(tone))
+      }}
+    >
       <box class="cc-cover" valign={Gtk.Align.CENTER} overflow={Gtk.Overflow.HIDDEN}>
         <box widthRequest={44} visible={cover.as(Boolean)} css={cover.as(coverCss)} />
         <box hexpand halign={Gtk.Align.CENTER} visible={cover.as((c) => !c)}>
@@ -45,13 +54,13 @@ function Mini({ player }: { player: AstalMpris.Player }) {
           label={artist}
         />
       </box>
-      <button class="cc-media-btn" valign={Gtk.Align.CENTER} onClicked={() => player.previous()}>
+      <button class="bloom-round" valign={Gtk.Align.CENTER} onClicked={() => player.previous()}>
         <Icon name="skip_previous" fill />
       </button>
-      <button class="cc-media-play glass-solid" valign={Gtk.Align.CENTER} onClicked={() => player.play_pause()}>
+      <button class="cc-media-play" valign={Gtk.Align.CENTER} onClicked={() => player.play_pause()}>
         <Icon name={playing.as((p) => (p ? "pause" : "play_arrow"))} fill />
       </button>
-      <button class="cc-media-btn" valign={Gtk.Align.CENTER} onClicked={() => player.next()}>
+      <button class="bloom-round" valign={Gtk.Align.CENTER} onClicked={() => player.next()}>
         <Icon name="skip_next" fill />
       </button>
     </box>

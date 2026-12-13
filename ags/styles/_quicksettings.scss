@@ -1,8 +1,10 @@
+@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
+@use "bloom" as *;
 
-// Control Center (widget/bar/quicksettings). 380px panel, 12px between sections.
+// Control Center (widget/bar/quicksettings). Bloom: 380px panel, 6px between sections.
 
 // bar pill: night light shows only while on
 .cc-pill-night {
@@ -10,12 +12,7 @@
 }
 
 .cc {
-  @include glass-panel($spacing-4);
-  min-width: 348px; // 380 − padding
   font-weight: normal;
-  // no shadow: Hyprland blurs a popup's whole surface (ignore_alpha doesn't reach popups),
-  // so any room made for a shadow shows up as a blurred halo around the panel
-  box-shadow: none;
 
   // Adwaita bolds button labels; the CC sets its own weights
   button {
@@ -23,103 +20,136 @@
   }
 }
 
-.cc-name {
-  font-weight: 600;
-}
-
-.cc-sub {
-  @include text-size($font-size-sm);
-  color: $text-muted;
-}
-
-.cc-icon {
-  font-size: $font-size-5xl;
-}
-
-// translucent card inside the panel
-.cc-card {
-  border-radius: $radius-lg;
-  background-color: $glass-card;
-}
-
 // header: avatar · name / uptime · settings, lock, power
-.cc-avatar {
-  min-width: 32px;
-  min-height: 32px;
-  border-radius: $radius-full;
-  background-color: $primary;
-  color: $on-primary;
-  font-weight: 700;
-}
+.cc-header {
+  padding: 10px;
+  border-radius: $bloom-tile-radius;
+  background-color: var(--tone-wash);
 
-button.cc-round {
-  @include glass-tile($radius-full);
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
+  .cc-name {
+    @include text-size($font-size-4xl);
+    font-weight: 700;
+  }
 
-  .icon {
-    font-size: $font-size-4xl;
+  .cc-sub {
+    @include text-size($font-size-base);
+    opacity: 0.85;
   }
 }
 
-// wi-fi / bluetooth split buttons
-.cc-half {
+.cc-avatar {
+  min-width: 40px;
+  min-height: 40px;
   border-radius: $radius-lg;
-  background-color: $glass-card;
+  background-color: $bloom-blue;
+  color: $bloom-ink;
+  font-size: $font-size-4xl;
+  font-weight: 700;
+  transform: rotate(-5deg);
+}
+
+// wi-fi / bluetooth split pills
+.cc-half {
+  min-height: 56px;
+  border-radius: $radius-full;
+  background-color: var(--tone-tint);
   transition: $transition;
 
   button {
-    @include interactive($radius-lg);
+    @include flat-button;
+    border-radius: $radius-full;
+    transition: $transition;
+  }
+
+  label {
+    color: $on-surface;
   }
 
   button.cc-half-main {
-    padding: 10px $spacing-1 10px $spacing-3;
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
+    padding: 0 $spacing-1 0 $spacing-4;
+  }
+
+  .cc-icon {
+    font-size: $font-size-4xl;
+    color: var(--tone-ink);
+    transition: transform $dur-fast $ease-pop;
+  }
+
+  button.cc-half-main:hover .cc-icon {
+    transform: scale(1.18) rotate(-8deg);
+  }
+
+  .cc-name {
+    font-weight: 600;
+  }
+
+  .cc-sub {
+    @include text-size($font-size-sm);
+    opacity: 0.78;
   }
 
   button.cc-half-chev {
-    padding: 0 10px;
-    border-left: 1px solid $separator;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    margin-right: 8px;
+    background-color: rgba($on-surface, $state-selected);
 
     .icon {
       font-size: $font-size-4xl;
     }
+
+    &:hover {
+      background-color: var(--tone-wash);
+
+      .icon {
+        color: $on-surface;
+      }
+    }
   }
 
   &.on {
-    background-color: $on-bg;
-    color: $on-fg;
+    background-color: var(--tone);
 
-    label {
-      color: $on-fg;
-    }
-
-    .cc-sub {
-      color: rgba($on-fg, 0.8);
+    label,
+    .icon {
+      color: $bloom-ink;
     }
 
     button.cc-half-chev {
-      border-left-color: rgba($on-fg, 0.18);
-    }
+      background-color: rgba($bloom-ink, $state-selected);
 
-    button:hover {
-      background-color: rgba($on-fg, $state-hover);
-    }
+      &:hover {
+        background-color: $bloom-ink;
 
-    button:active {
-      background-color: rgba($on-fg, $state-pressed);
+        .icon {
+          color: var(--tone);
+        }
+      }
     }
   }
 }
 
-// 3×2 toggle tiles
+// 3×2 toggle tiles, 74px tall
 button.cc-tile {
-  @include glass-tile($radius-lg);
-  padding: $spacing-3 10px;
+  @include flat-button;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: $bloom-tile-radius;
+  background-color: var(--tone-tint);
+  transition: $transition;
+
+  label {
+    color: $on-surface;
+    line-height: 1.15;
+  }
+
+  .cc-icon {
+    font-size: 22px;
+    line-height: 1;
+    color: var(--tone-ink);
+    transition: transform $dur-fast $ease-pop;
+  }
 
   .cc-tile-label {
     @include text-size($font-size-base);
@@ -127,229 +157,199 @@ button.cc-tile {
   }
 
   .cc-sub {
-    color: inherit;
-    opacity: 0.75;
+    @include text-size($font-size-sm);
+    opacity: 0.78;
+  }
+
+  &:hover {
+    background-color: var(--tone-wash);
+
+    .cc-icon {
+      transform: scale(1.18) rotate(-8deg);
+    }
   }
 
   &.on {
-    @include on-state;
+    background-color: var(--tone);
+
+    label,
+    .icon {
+      color: $bloom-ink;
+    }
+
+    &:active {
+      background-color: var(--tone-press);
+    }
   }
 }
 
 // volume / brightness
 .cc-sliders {
-  padding: $spacing-3;
+  padding: 4px 8px 4px 12px;
+  border-radius: $bloom-tile-radius;
+  background-color: $surface-container;
 }
 
 .cc-slider {
+  min-height: 36px;
+
   .cc-slider-icon {
     font-size: $font-size-4xl;
-  }
-
-  scale {
-    padding: 0;
-    min-height: $spacing-4;
-  }
-
-  trough {
-    min-height: $spacing-2;
-    border-radius: $radius-full;
-    background-color: $glass-track;
-  }
-
-  highlight {
-    border-radius: $radius-full;
-    background-color: $primary;
-  }
-
-  slider {
-    min-width: $spacing-4;
-    min-height: $spacing-4;
-    margin: -$spacing-1 0;
-    border: none;
-    border-radius: $radius-full;
-    box-shadow: none;
-    background-color: $primary;
+    color: var(--tone-ink);
   }
 
   .cc-slider-val {
-    min-width: 22px;
+    min-width: 24px;
     @include text-size($font-size-base);
-    color: $text-muted;
   }
 
   .cc-slider-chev {
-    min-width: $font-size-4xl;
+    min-width: 36px;
+    min-height: 36px;
   }
 
   button.cc-slider-chev {
-    @include interactive($radius-full);
     padding: 0;
-    color: $text-muted;
-
-    .icon {
-      font-size: $font-size-4xl;
-    }
   }
 }
 
-// media mini: cover · title / artist · player · prev, play, next
+.cc .cc-slider scale.bloom-slider {
+  trough,
+  highlight {
+    min-height: 10px;
+  }
+
+  slider {
+    min-width: 18px;
+    min-height: 18px;
+    margin: -4px;
+  }
+}
+
+// media mini: cover · title / artist · prev, play, next; tone follows the cover art
 .cc-media {
-  padding: 10px;
+  padding: 8px;
+  border-radius: $bloom-tile-radius;
+  background-color: var(--tone-wash);
+
+  .cc-name {
+    font-weight: 600;
+  }
+
+  .cc-media-artist {
+    @include text-size($font-size-sm);
+    opacity: 0.78;
+  }
+
+  button.bloom-round .icon {
+    font-size: 22px;
+  }
 }
 
 .cc-cover {
   min-width: 44px;
   min-height: 44px;
-  border-radius: $radius-md - 2px;
-  background-color: $glass-track;
+  border-radius: $radius-md;
+  background-color: var(--tone-tint);
 }
 
 .cc-cover-fallback {
   font-size: $font-size-5xl;
-  color: $text-muted;
-}
-
-.cc-media-artist {
-  @include text-size($font-size-base);
-  color: $text-muted;
-}
-
-button.cc-media-btn {
-  @include interactive($radius-full);
-  padding: $spacing-1;
-  color: $text-muted;
-
-  .icon {
-    font-size: 22px;
-  }
+  color: var(--tone-ink);
 }
 
 button.cc-media-play {
   @include flat-button;
-  @include on-state;
-  min-width: 34px;
-  min-height: 34px;
+  min-width: 40px;
+  min-height: 40px;
   padding: 0;
   border-radius: $radius-full;
+  background-color: var(--tone);
   transition: $transition;
 
   .icon {
     font-size: 22px;
+    color: $bloom-ink;
+    transition: transform $dur-fast $ease-pop;
+  }
+
+  &:hover .icon {
+    transform: scale(1.18);
+  }
+
+  &:active {
+    background-color: var(--tone-press);
   }
 }
 
-// cpu / ram / temp with a 12-bar sparkline
+// cpu / ram / temp read-outs with a 12-bar sparkline; never hover
 .cc-stat {
-  padding: 10px $spacing-3;
+  padding: 7px 12px;
+  border-radius: $bloom-tile-radius;
+  background-color: var(--tone-tint);
 }
 
 .cc-stat-name {
   @include text-size($font-size-sm);
   font-weight: 600;
-  color: $text-muted;
+  color: var(--tone-ink);
 }
 
 .cc-stat-val {
-  font-weight: 600;
+  @include text-size($font-size-4xl);
+  font-weight: 700;
 }
 
 .cc-spark-bar {
   min-height: 2px;
   border-radius: 2px;
-  background-color: $primary;
-  opacity: 0.85;
+  background-color: var(--tone);
 }
 
-// dark / light segmented control
-.cc-mode {
-  padding: $spacing-1;
-}
-
+// dark / light pills and the grayscale circle
 button.cc-seg {
-  @include interactive($radius-md);
-  padding: $spacing-2 0;
-  @include text-size($font-size-base);
-  font-weight: 600;
+  @include flat-button;
+  min-height: 36px;
+  padding: 0;
+  border-radius: $radius-full;
+  background-color: color.mix($bloom-slate, $bloom-bg, 14%);
+  transition: $transition;
 
-  &.on {
-    @include on-state;
+  label {
+    @include text-size($font-size-base);
+    color: $on-surface;
+    font-weight: 600;
   }
 
-  // icon-only grayscale toggle at the row's end
+  .icon {
+    font-size: $font-size-4xl;
+    color: var(--tone-ink);
+  }
+
+  &:hover {
+    background-color: var(--tone-wash);
+  }
+
+  &.on {
+    background-color: var(--tone);
+
+    label,
+    .icon {
+      color: $bloom-ink;
+    }
+
+    &:active {
+      background-color: var(--tone-press);
+    }
+  }
+
   &.cc-seg-icon {
-    padding: $spacing-2 $spacing-4;
-    margin-left: $spacing-1;
+    min-width: 36px;
   }
 }
 
 // battery · time left · power profile
-.cc-footer {
-  padding: 2px $spacing-1 0;
+.cc-footer label {
   @include text-size($font-size-base);
   color: $text-muted;
-
-  .icon.bat {
-    transform: rotate(90deg);
-  }
-}
-
-// Liquid Glass (core.glass-surface) on the Control Center and its panels (one surface: the
-// page Stack). Cards, split buttons, tiles and the round header buttons are platters (static
-// nested glass, QuickSettings.tsx › CC_PLATTERS); a split button that's on is an accent platter
-// and a tile or segment that's on is an accent highlight over it. So their CSS fills go (no
-// second tint under the glass). Switches, sliders, the avatar and the play button stay solid.
-// The surface ink paints every label, so muted text steps back by opacity and accent ink is
-// restored past it.
-.glass-surface.live > .glass-content {
-  .cc,
-  .pnl {
-    background: transparent;
-    border-color: transparent;
-  }
-
-  .cc-card,
-  .cc-half,
-  .cc-half.on,
-  button.cc-tile,
-  button.cc-tile.on,
-  button.cc-round,
-  button.cc-seg.on,
-  .pnl-app-tile,
-  button.pnl-row.selected {
-    background-color: transparent;
-  }
-
-  .cc-half button.cc-half-chev {
-    border-left-color: transparent;
-  }
-
-  .cc-sub,
-  .cc-slider-val,
-  button.cc-slider-chev,
-  .cc-media-artist,
-  button.cc-media-btn,
-  .cc-cover-fallback,
-  .cc-stat-name,
-  .cc-footer,
-  .pnl-section,
-  .pnl-empty,
-  button.pnl-link {
-    opacity: 0.7;
-  }
-
-  // on an accent platter / highlight the sub line reads at the highlight's ink, a step back
-  .cc-half.on .cc-sub,
-  button.cc-tile .cc-sub {
-    opacity: 0.8;
-  }
-
-  label.cc-avatar {
-    color: $on-primary;
-  }
-
-  button.cc-media-play,
-  button.cc-media-play label {
-    color: $on-fg;
-  }
 }

@@ -2,8 +2,6 @@ import GLib from "gi://GLib"
 import { createBinding, createComputed, createState, onCleanup } from "ags"
 import AstalBattery from "gi://AstalBattery?version=0.1"
 import { afterOpen, run } from "./cc"
-import Icon from "../../common/Icon"
-import { batteryIcon } from "../../common/icons"
 import { batteryStatus } from "../modules/batteryModel"
 
 // power-saver → Power Saver
@@ -41,10 +39,7 @@ export default function Footer() {
   const shown = createComputed(() => present() || profile() !== "")
 
   return (
-    <box class="cc-footer" spacing={8} visible={shown}>
-      <box visible={present}>
-        <Icon name={createComputed(() => batteryIcon(pct(), charging()))} fill class="bat" />
-      </box>
+    <box class="cc-footer bloom-bare" spacing={8} visible={shown}>
       <label label={text} visible={present} />
       <box hexpand />
       <label label={profile} visible={profile.as(Boolean)} />

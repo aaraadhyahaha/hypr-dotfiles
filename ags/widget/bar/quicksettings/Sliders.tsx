@@ -7,16 +7,18 @@ import Icon from "../../common/Icon"
 import { volumeIcon } from "../../common/icons"
 
 // icon · 0..1 scale · value 0..100 · optional chevron (opens a panel)
-function SliderRow({ icon, value, onChange, onChevron }: {
+function SliderRow({ tone, icon, value, onChange, onChevron }: {
+  tone: "blue" | "amber"
   icon: string | Accessor<string>
   value: Accessor<number>
   onChange: (v: number) => void
   onChevron?: () => void
 }) {
   return (
-    <box class="cc-slider" spacing={12}>
+    <box class={`cc-slider tone-${tone}`} spacing={10}>
       <Icon name={icon} fill class="cc-slider-icon" />
       <Gtk.Scale
+        class="bloom-slider"
         hexpand
         drawValue={false}
         $={(self) => {
@@ -36,7 +38,7 @@ function SliderRow({ icon, value, onChange, onChevron }: {
       />
       <label class="cc-slider-val" xalign={1} label={value.as((v) => `${Math.round(v * 100)}`)} />
       {onChevron ? (
-        <button class="cc-slider-chev" onClicked={onChevron}>
+        <button class="cc-slider-chev bloom-round" valign={Gtk.Align.CENTER} onClicked={onChevron}>
           <Icon name="chevron_right" />
         </button>
       ) : (
@@ -50,6 +52,7 @@ function Volume() {
   const speaker = AstalWp.get_default()!.audio.defaultSpeaker
   return (
     <SliderRow
+      tone="blue"
       icon={volumeIcon(speaker)}
       value={createBinding(speaker, "volume")}
       onChange={(v) => {
@@ -91,6 +94,7 @@ function Brightness() {
   return (
     <box visible={present}>
       <SliderRow
+        tone="amber"
         icon="light_mode"
         value={level}
         onChange={(v) => {
@@ -104,7 +108,7 @@ function Brightness() {
 
 export default function Sliders() {
   return (
-    <box class="cc-card cc-sliders" orientation={Gtk.Orientation.VERTICAL} spacing={14}>
+    <box class="cc-sliders" orientation={Gtk.Orientation.VERTICAL}>
       <Volume />
       <Brightness />
     </box>

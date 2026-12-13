@@ -266,12 +266,12 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ## 4. Control Center (`widget/bar/quicksettings/`)
 
 ### `cc.shell` — pill, popover, page stack
-- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; scroll = volume, middle-click = mute); popover with `Gtk.Stack` pages `cc` / `wifi` / `bt` / `audio` and the CC section order; `CC_PLATTERS` (glass).
+- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; scroll = volume, middle-click = mute); Bloom popover (`core.bloom`) with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio` and the CC section order; the `cc` page is `.bloom.large.cc`.
 - **Shared state:** `cc.ts` — `open`, `setPopover`, `closeCC`, `toggleCC`, `page`/`setPage`, `afterOpen(fn)` (refresh once the open motion has played: spawns block ~3ms each), `readSys`/`listDir` sysfs helpers, `run()` (safe shell), night light (`hyprsunset`, `NIGHT_K`=4000, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (sysfs `rfkill/*/soft`, `planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
-- **Style:** `styles/_quicksettings.scss` (`.cc`, `.cc-card`); pill `_bar.scss` (`menubutton.cc-btn`), `.cc-pill-night`.
+- **Style:** `styles/_quicksettings.scss` (`.cc`); pill `_bar.scss` (`menubutton.cc-btn`), `.cc-pill-night`.
 
 ### `cc.header`
-- **Code:** `Header.tsx` — avatar, name, uptime (refreshed while open), buttons: Settings (`nwg-look`), Lock, Power (→ `bar.power`). **Style:** `_quicksettings.scss` (`.cc-avatar`, `button.cc-round`).
+- **Code:** `Header.tsx` — avatar, name, uptime (refreshed while open), buttons: Settings (`nwg-look`), Lock, Power (→ `bar.power`). **Style:** `_quicksettings.scss` (`.cc-header`, `.cc-avatar`; buttons are `bloom-round`).
 
 ### `cc.pair` — Wi-Fi / Bluetooth split buttons
 - **Code:** `Pair.tsx` — `Half` (toggle + chevron → panel), `Wifi`, `Bluetooth`. **Style:** `_quicksettings.scss` (`.cc-half`).
@@ -283,14 +283,14 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `Sliders.tsx` — `SliderRow`, `Volume` (+ chevron → audio panel), `Brightness` (read from sysfs, set with `brightnessctl`, hidden without backlight); exported `readBrightness()` (null without backlight or brightnessctl) / `setBrightness(pct)` (clamped 1–100; callers pop the OSD themselves via `showBrightness`) are shared with the launcher. **Style:** `_quicksettings.scss` (`.cc-sliders`, `.cc-slider`).
 
 ### `cc.media` — mini player
-- **Code:** `MediaMini.tsx` — playing player (else first), prev/play/next. **Style:** `_quicksettings.scss` (`.cc-media*`).
+- **Code:** `MediaMini.tsx` — playing player (else first), prev/play/next. Its tone follows the cover art (`toneOfFile`). **Style:** `_quicksettings.scss` (`.cc-media*`, `.cc-cover`).
 
 ### `cc.stats` — CPU/RAM/Temp sparklines
 - **Code:** `Stats.tsx` — 12-bar history per reading, follows polls only while CC is open. **Style:** `_quicksettings.scss` (`.cc-stat*`, `.cc-spark-bar`).
 - **Note:** `quicksettings/Stat.tsx` + `styles/_stat.scss` is a *different* component, used only by `desktop.w.system`.
 
 ### `cc.theme` — Dark / Light segment
-- **Code:** `ThemeMode.tsx` — the `Segment`s, plus an icon-only Grayscale toggle at the row's end (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open). `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. **Style:** `_quicksettings.scss` (`.cc-mode`, `button.cc-seg`).
+- **Code:** `ThemeMode.tsx` — the `Segment`s, plus an icon-only Grayscale toggle at the row's end (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open). `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. **Style:** `_quicksettings.scss` (`button.cc-seg`, `.cc-seg-icon`).
 
 
 ### `cc.footer`
