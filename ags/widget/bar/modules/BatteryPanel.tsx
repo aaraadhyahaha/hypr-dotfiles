@@ -1,18 +1,20 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { Gtk } from "ags/gtk4"
-import { createBinding, createComputed, createState } from "ags"
+import { createBinding, createComputed, createState, onCleanup } from "ags"
 import { execAsync } from "ags/process"
 import AstalBattery from "gi://AstalBattery?version=0.1"
-import Icon from "../../common/Icon"
-import Switch from "../quicksettings/Switch"
+import { bloomPills, bloomSwitchRow, setTone, type Tone } from "../../common/bloom"
+import { tankHeight } from "../../common/bloomModel"
 import { batteryStatus, health, watts } from "./batteryModel"
 
-const PROFILES = [
-  { id: "power-saver", icon: "eco", label: "Saver" },
-  { id: "balanced", icon: "balance", label: "Balanced" },
-  { id: "performance", icon: "bolt", label: "Performance" },
+const PROFILES: { id: string; icon: string; label: string; tone: Tone }[] = [
+  { id: "power-saver", icon: "eco", label: "Saver", tone: "green" },
+  { id: "balanced", icon: "balance", label: "Balanced", tone: "blue" },
+  { id: "performance", icon: "bolt", label: "Performance", tone: "coral" },
 ]
+
+const TANK = 170
 
 // powerprofilesctl has no events we listen to: read on open; hidden when it isn't installed
 const hasPpd = GLib.find_program_in_path("powerprofilesctl") !== null
@@ -81,21 +83,7 @@ export function refresh() {
       .catch(() => setProfile(""))
 }
 
-function Profile({ id, icon, label }: (typeof PROFILES)[number]) {
-  return (
-    <button
-      class={profile.as((p) => (p === id ? "batt-seg on" : "batt-seg"))}
-      onClicked={() => setPowerProfile(id)}
-    >
-      <box orientation={Gtk.Orientation.VERTICAL} halign={Gtk.Align.CENTER} spacing={4}>
-        <Icon name={icon} fill />
-        <label label={label} />
-      </box>
-    </button>
-  )
-}
-
-// battery popover (Battery.tsx): % and time left · charge track · power profile · charge limit · health
+// battery popover (Battery.tsx): charge tank with % and time left · power profile · charge limit · health
 export default function BatteryPanel() {
   const bat = AstalBattery.get_default()
   const pct = createBinding(bat, "percentage")
@@ -113,27 +101,66 @@ export default function BatteryPanel() {
     }),
   )
 
+  const tone = createComputed((): Tone => {
+    const p = profile()
+    if (pct() <= 0.2) return "coral"
+    return PROFILES.find((x) => x.id === p)?.tone ?? "blue"
+  })
+
   return (
-    <box class="batt" orientation={Gtk.Orientation.VERTICAL} spacing={14}>
-      <box spacing={10}>
-        <label class="batt-pct" valign={Gtk.Align.BASELINE_FILL} label={pct.as((p) => `${Math.round(p * 100)}%`)} />
-        <label class="batt-status" valign={Gtk.Align.BASELINE_FILL} label={status} />
-      </box>
+    <box
+      class="bloom batt"
+      orientation={Gtk.Orientation.VERTICAL}
+      spacing={8}
+      widthRequest={300}
+      $={(self) => {
+        setTone(self, tone.get())
+        onCleanup(tone.subscribe(() => setTone(self, tone.get())))
+      }}
+    >
+      <overlay class="batt-tank" overflow={Gtk.Overflow.HIDDEN}>
+        <box heightRequest={TANK} />
+        <box $type="overlay" class="batt-fill" valign={Gtk.Align.END} heightRequest={pct.as((p) => tankHeight(p * 100, TANK))} />
+        <box
+          $type="overlay"
+          class="batt-limit"
+          valign={Gtk.Align.START}
+          visible={limitOn}
+          marginTop={limitEnd.as((n) => TANK - tankHeight(n, TANK))}
+        />
+        <label
+          $type="overlay"
+          class="batt-limit-text"
+          halign={Gtk.Align.END}
+          valign={Gtk.Align.START}
+          visible={limitOn}
+          label={limitEnd.as((n) => `charging stops at ${n}%`)}
+        />
+        <box
+          $type="overlay"
+          class={pct.as((p) => (p < 0.55 ? "batt-read low" : "batt-read"))}
+          orientation={Gtk.Orientation.VERTICAL}
+          halign={Gtk.Align.START}
+          valign={Gtk.Align.END}
+        >
+          <label class="batt-pct" xalign={0} label={pct.as((p) => `${Math.round(p * 100)}%`)} />
+          <label class="batt-status" xalign={0} label={status} />
+        </box>
+      </overlay>
 
-      <Gtk.ProgressBar class={pct.as((p) => (p <= 0.2 ? "batt-track low" : "batt-track"))} fraction={pct} />
-
-      <box class="batt-profiles" homogeneous visible={hasPpd && profile.as(Boolean)}>
-        {PROFILES.map((p) => (
-          <Profile {...p} />
-        ))}
+      <box visible={hasPpd && profile.as(Boolean)}>
+        {bloomPills({
+          items: PROFILES.map((p) => ({ value: p.id, text: p.label, icon: p.icon, tone: p.tone })),
+          value: profile,
+          onPick: setPowerProfile,
+        })}
       </box>
 
       <box visible={hasLimit}>
-        <label hexpand xalign={0} label={limitEnd.as((n) => `Limit charge to ${n}%`)} />
-        <Switch on={limitOn} onToggle={toggleLimit} />
+        {bloomSwitchRow({ text: limitEnd.as((n) => `Limit charge to ${n}%`), on: limitOn, onToggle: toggleLimit })}
       </box>
 
-      <box class="batt-foot" visible={createComputed(() => healthText() !== "" || rate() !== "")}>
+      <box class="batt-foot bloom-muted" visible={createComputed(() => healthText() !== "" || rate() !== "")}>
         <label hexpand xalign={0} label={healthText} />
         <label label={rate} />
       </box>

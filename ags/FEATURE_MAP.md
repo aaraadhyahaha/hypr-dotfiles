@@ -240,9 +240,9 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `bar.battery` — battery item & popover
 - **Code:**
   - `bar/modules/Battery.tsx` — icon + %, low = pulse; popover refreshes profile on show.
-  - `bar/modules/BatteryPanel.tsx` — power profiles via `powerprofilesctl` (`PROFILES`, `setPowerProfile`, `Profile`); UPower D-Bus battery device (`findBattery`, `sync`; health, cycles, `toggleLimit`, watts); `refresh()` on open; layout `BatteryPanel()`.
+  - `bar/modules/BatteryPanel.tsx` — power profiles via `powerprofilesctl` (`PROFILES`, `setPowerProfile`); UPower D-Bus battery device (`findBattery`, `sync`; health, cycles, `toggleLimit`, watts); `refresh()` on open; layout `BatteryPanel()`: a charge tank (`.batt-fill` height from `tankHeight`, dashed limit line), `bloomPills` profiles, `bloomSwitchRow` limit; panel tone follows profile, coral at 20% or less (`core.bloom`).
 - **Model:** `bar/modules/batteryModel.ts` (`dur`, `batteryStatus`, `health`, `watts`). **Test:** `batteryModel.test.ts`.
-- **Style:** `_battery.scss` (`.batt*`); bar item `_bar.scss` (`.battery`, `menubutton.battery.low`).
+- **Style:** `_battery.scss` (`.batt*`, `.batt-tank`); bar item `_bar.scss` (`.battery`, `menubutton.battery.low`).
 - **Related:** CC footer also shows battery → `cc.footer`.
 
 ### `bar.pomodoro` — pomodoro pill & popover

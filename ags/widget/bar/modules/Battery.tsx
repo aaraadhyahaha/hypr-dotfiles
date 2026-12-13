@@ -3,9 +3,9 @@ import { createBinding, createComputed } from "ags"
 import AstalBattery from "gi://AstalBattery?version=0.1"
 import Icon from "../../common/Icon"
 import { batteryIcon } from "../../common/icons"
-import { Motion, ENTER, onShow } from "../../common/motion"
+import { Motion } from "../../common/motion"
+import { bloomEnter } from "../../common/bloom"
 import BatteryPanel, { refresh } from "./BatteryPanel"
-import GlassSurface from "../../common/GlassSurface"
 
 export default function Battery() {
   const bat = AstalBattery.get_default()
@@ -23,17 +23,15 @@ export default function Battery() {
         <label label={pct.as((p) => `${Math.round(p * 100)}%`)} />
       </box>
       <popover
-        class="qs-pop"
+        class="bloom-pop"
         hasArrow={false}
         $={(self: Gtk.Popover) => {
-          onShow(self, motion, ENTER.popover)
+          bloomEnter(self, motion, "top-right")
           self.connect("show", refresh)
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          <GlassSurface mode="regular">
-            <BatteryPanel />
-          </GlassSurface>
+          <BatteryPanel />
         </Motion>
       </popover>
     </menubutton>
