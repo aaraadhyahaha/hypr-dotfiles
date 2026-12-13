@@ -352,6 +352,15 @@ export function launch(key: string, opts: { newWindow?: boolean; files?: Gio.Fil
   for (const f of launchHandlers) f(key)
 }
 
+/** is there a desktop entry for `key`? */
+export const isInstalled = (key: string) => !key.startsWith("class:") && GioUnix.DesktopAppInfo.new(`${key}.desktop`) !== null
+
+/** can the app be launched with files? (its Exec line takes %f/%F or %u/%U) */
+export function acceptsFiles(key: string): boolean {
+  const info = key.startsWith("class:") ? null : GioUnix.DesktopAppInfo.new(`${key}.desktop`)
+  return !!info && (info.supports_files() || info.supports_uris())
+}
+
 /** a desktop action of the app ("New Window", ...) */
 export function launchAction(key: string, action: string) {
   const info = key.startsWith("class:") ? null : GioUnix.DesktopAppInfo.new(`${key}.desktop`)

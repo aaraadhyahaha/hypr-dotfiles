@@ -49,6 +49,11 @@ export class Visibility {
     dockMotion.connect("enter", () => this.setDock(true))
     dockMotion.connect("leave", () => this.setDock(false))
     o.win.add_controller(dockMotion)
+    // a drag over the dock sends no pointer motion: its own enter and leave say where it is
+    const dockDrop = new Gtk.DropControllerMotion()
+    dockDrop.connect("enter", () => this.setDock(true))
+    dockDrop.connect("leave", () => this.setDock(false))
+    o.win.add_controller(dockDrop)
 
     if (o.edge) {
       const motion = new Gtk.EventControllerMotion()

@@ -23,5 +23,6 @@ export type DockFrame = {
   pad: number // body padding: the dots sit centred in it
   icons: DrawIcon[]
   separators: Rect[]
+  highlight: Rect | null // a drag from outside is over this icon: a square behind it
   label: { text: string; anchor: Rect } | null
 }

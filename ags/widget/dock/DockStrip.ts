@@ -8,7 +8,7 @@ import type { Rect } from "./types.ts"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
-export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress"] as const
+export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress", "drop"] as const
 type Probe = (typeof PROBES)[number]
 
 const DOT = 4
@@ -100,6 +100,12 @@ export const DockStrip = GObject.registerClass(
           s.append_color(col, rect(at))
           s.pop()
         }
+      }
+
+      if (f.highlight) {
+        s.push_rounded_clip(RR.init_from_rect(rect(f.highlight), f.highlight.w * 0.22))
+        s.append_color(c("drop"), rect(f.highlight))
+        s.pop()
       }
 
       for (const i of f.icons) {

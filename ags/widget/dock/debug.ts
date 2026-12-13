@@ -29,6 +29,7 @@ export function dockRequest(args: string[]): string {
       position: c.position,
       iconSize: c.iconSize,
       visible: snap?.visible ?? false,
+      highlight: snap?.highlight ?? null, // the drop target square while something is dragged over the dock
       items: rows.map((i) => {
         const icon = snap?.icons.find((x) => x.key === i.key)
         const sep = i.kind === "separator" ? snap?.separators[seps++] : undefined

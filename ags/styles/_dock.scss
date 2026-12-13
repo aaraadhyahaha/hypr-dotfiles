@@ -34,6 +34,7 @@ window.dock-edge,
 .dock-c-sep { color: $outline-variant; }
 .dock-c-track { color: $track-bg; }
 .dock-c-progress { color: $primary; }
+.dock-c-drop { color: rgba($on-surface, $state-selected); }
 
 // the context menu (Menu.tsx): the bar's popover rows (button.menu-item in _popovers.scss) plus a
 // title, thin separators and a check column

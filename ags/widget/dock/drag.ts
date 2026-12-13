@@ -14,6 +14,9 @@ import type { Item, Position, Rect } from "./types.ts"
 // place in the row is a placeholder slot; when the drop index changes the old placeholder fades out
 // and a new one grows (`MOTION.base`, same easing both ways, so the row's length stays constant).
 // Resize: only `want` is kept; the controller paints the dock at that size.
+// Drop: an app dragged in from outside (the launcher, a .desktop file). It has no ghost (the system
+// draws the drag icon); the placeholder slot shows where it would be pinned, and an app that is
+// already in the row steps out of it, as in a reorder.
 
 type Pt = { x: number; y: number }
 type Gap = { index: number; ramp: Ramp }
@@ -28,7 +31,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), M
 
 export class DockDrag {
   /** what is being dragged; null while nothing is */
-  kind: "reorder" | "resize" | null = null
+  kind: "reorder" | "resize" | "drop" | null = null
   key = ""
   item: Item | null = null
   /** resize: the icon size the pointer has reached (even, clamped) */
@@ -66,7 +69,7 @@ export class DockDrag {
 
   /** the drop index, or -1 while it is dragged off the dock */
   get dropAt() {
-    return this.kind === "reorder" && !this.away ? this.index : -1
+    return (this.kind === "reorder" || this.kind === "drop") && !this.away ? this.index : -1
   }
 
   /** a resize drag that ended where it started changes nothing */
@@ -81,7 +84,7 @@ export class DockDrag {
 
   /** the row is not the plain list: placeholders stand in it, or the dragged icon is settling back */
   get arranging() {
-    return this.kind === "reorder" || this.gaps.length > 0 || this.hidden !== ""
+    return this.kind === "reorder" || this.kind === "drop" || this.gaps.length > 0 || this.hidden !== ""
   }
 
   /** animations that need frames (the pointer itself does not) */
@@ -109,6 +112,21 @@ export class DockDrag {
     this.move(o.at, o.now, o.W, o.H)
   }
 
+  /** an app from outside is over the dock; `key` is its row slot if it is already shown (it steps out of the row) */
+  beginDrop(o: { key: string; at: Pt; position: Position; size: number; centres: number[]; now: number; W: number; H: number }) {
+    this.abort()
+    this.kind = "drop"
+    this.key = o.key
+    this.position = o.position
+    this.size = o.size
+    this.grab = { x: 0, y: 0 }
+    this.centres = o.centres
+    this.index = -1
+    this.away = false
+    this.gaps = []
+    this.move(o.at, o.now, o.W, o.H)
+  }
+
   beginResize(o: { press: Pt; position: Position; size: number; W: number; H: number }) {
     this.abort()
     this.kind = "resize"
@@ -125,13 +143,13 @@ export class DockDrag {
       this.want = resizedSize(this.start, toAxes(this.position, W, H, at.x, at.y).cross - this.cross0)
       return
     }
-    if (this.kind !== "reorder") return
+    if (this.kind !== "reorder" && this.kind !== "drop") return
     const gs = this.size * LIFT
     const centre = toAxes(this.position, W, H, at.x - this.grab.x * gs, at.y - this.grab.y * gs).main
     const m = metricsFor(this.size)
     const away = toAxes(this.position, W, H, at.x, at.y).cross - (m.edge + thickness(this.size))
     const index = dropIndex(this.centres, centre)
-    const gone = isRemoval(away, this.size)
+    const gone = this.kind === "reorder" && isRemoval(away, this.size)
     if (index === this.index && gone === this.away) return
     this.index = index
     this.away = gone
@@ -150,7 +168,7 @@ export class DockDrag {
   /** the row with the dragged icon taken out and the placeholders put in; cells[n] is null for a placeholder */
   arrange(shown: Item[], presenceOf: (key: string) => number, leaving: (key: string) => boolean, now: number) {
     const section = shown.map((i) => i.kind === "app" && !i.recent && !leaving(i.key))
-    const skip = this.kind === "reorder" ? shown.findIndex((i) => i.key === this.key) : -1
+    const skip = this.kind === "reorder" || this.kind === "drop" ? shown.findIndex((i) => i.key === this.key) : -1
     const slots: Slot[] = []
     const cells: (Item | null)[] = []
     for (const p of placeGaps(section, skip, this.gaps.map((g) => g.index))) {
@@ -210,6 +228,15 @@ export class DockDrag {
     this.hidden = this.key
     for (const g of this.gaps) g.ramp = retarget(g.ramp, 0, now, this.ms(MOTION.base), EASE.out)
     return out
+  }
+
+  /** the pointer left or the drop is done: the placeholder fades out and the row is the plain list again; returns the key that had stepped out */
+  endDrop(now: number) {
+    const key = this.key
+    this.kind = null
+    this.key = ""
+    for (const g of this.gaps) g.ramp = retarget(g.ramp, 0, now, this.ms(MOTION.base), EASE.out)
+    return key
   }
 
   /** after `release`: glide the ghost into `to`, or (null) fade it where it was dropped */

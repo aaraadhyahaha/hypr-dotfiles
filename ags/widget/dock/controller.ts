@@ -1,11 +1,12 @@
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
+import GObject from "gi://GObject"
 import cairo from "cairo"
 import { Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { config, update } from "./store.ts"
-import { activeAddress, focusWindow, onLaunch, run } from "./service.ts"
+import { acceptsFiles, activeAddress, focusWindow, isInstalled, launch, onLaunch, run } from "./service.ts"
 import { cycle, decide, scrollSteps } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
 import { TIMING } from "./configModel.ts"
@@ -13,7 +14,9 @@ import { bounce, bounceDone, bounceHeight, bounceStop, done, retarget, still, va
 import type { Bounce, Ramp } from "./rampModel.ts"
 import { withLeaving } from "./itemsModel.ts"
 import { DockDrag } from "./drag.ts"
-import { DRAG_SLOP, pinnedAfterDrop } from "./reorderModel.ts"
+import { DRAG_SLOP, pinnedAfterDrop, placeAt } from "./reorderModel.ts"
+import { addStacks, appDrop, fromEntries, fromText, planDrop } from "./dropModel.ts"
+import type { Over, Payload, Plan } from "./dropModel.ts"
 import { EASE, MOTION } from "../common/motion"
 import { fitIconSize, hitTest, layout, metricsFor, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
 import type { Layout, Slot } from "./layoutModel.ts"
@@ -51,6 +54,9 @@ function nameOf(item: Item): string | null {
 const draggable = (item: Item) => item.kind === "app" && !item.recent
 
 type Entry = { item: Item; rect: Rect }
+// what is being dragged over the dock from outside: read once the system has the data, planned on every move
+type DropIn = { at: { x: number; y: number }; read: boolean; payload: Payload | null; plan: Plan; key: string | null }
+const HIGHLIGHT_GROW = 4 // the square behind a drop target reaches this far past the icon
 // `fresh`: the textures are the right size; until they are, the previous ones (scaled) stand in
 type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null; fresh: boolean }
 // what depends only on the item list, config and surface, not on the pointer
@@ -131,6 +137,11 @@ export class DockController {
   private press: { x: number; y: number; hit: { item: Item; rect: Rect } | null } | null = null // the drag gesture's press
   /** a drag began (`on`) or ended: the dock stays up, and Escape needs the keyboard */
   onDrag: ((on: boolean, kind: "reorder" | "resize") => void) | null = null
+  /** something dragged from outside entered (`on`) or left the dock: it stays up */
+  onDrop: ((on: boolean) => void) | null = null
+  private dropIn: DropIn | null = null
+  private spring: { key: string; timer: number } | null = null // a drag resting on an app icon
+  private opens = new Map<string, boolean>() // app key → can it be launched with files
 
   constructor(strip: DockStrip, monitor: Gdk.Monitor) {
     this.strip = strip
@@ -222,6 +233,22 @@ export class DockController {
     drag.connect("drag-end", () => this.endDrag())
     drag.connect("cancel", () => this.endDrag(true))
     strip.add_controller(drag)
+
+    // files, apps and folders dragged in from outside (Files, the launcher)
+    const drop = new Gtk.DropTarget({ actions: Gdk.DragAction.COPY, preload: true })
+    drop.set_gtypes([Gdk.FileList.$gtype, GObject.TYPE_STRING])
+    // the default `accept` also wants the source's actions to include COPY, which Files' drags don't
+    // (they offer MOVE only); a drop here never moves anything, so the formats are all that matters
+    drop.connect("accept", (_t: Gtk.DropTarget, d: Gdk.Drop) => {
+      const formats = d.get_formats()
+      return formats.contain_gtype(Gdk.FileList.$gtype) || formats.contain_gtype(GObject.TYPE_STRING)
+    })
+    drop.connect("enter", (_t: Gtk.DropTarget, x: number, y: number) => this.dropMove(drop, x, y))
+    drop.connect("motion", (_t: Gtk.DropTarget, x: number, y: number) => this.dropMove(drop, x, y))
+    drop.connect("notify::value", () => this.dropIn && this.dropMove(drop, this.dropIn.at.x, this.dropIn.at.y))
+    drop.connect("leave", () => this.dropEnd())
+    drop.connect("drop", (_t: Gtk.DropTarget, value: unknown, x: number, y: number) => this.dropped(value, x, y))
+    strip.add_controller(drop)
 
     strip.onResize = () => this.schedule()
     const map = strip.connect("map", () => {
@@ -386,14 +413,7 @@ export class DockController {
     if (hit.item.kind === "separator") {
       this.drag.beginResize({ press, position: this.position, size: f.size, W, H })
     } else if (draggable(hit.item)) {
-      // the other icons' centres as they rest now: the drop index counts the ones the icon has passed
-      const centres: number[] = []
-      let from = 0
-      this.shown.forEach((item, n) => {
-        if (!draggable(item) || this.presence.get(item.key)?.to === 0) return
-        if (item.key === hit.item.key) from = centres.length
-        else centres.push(f.rest.items[n].start + f.rest.items[n].size / 2)
-      })
+      const { centres, from } = this.centresOf(f, hit.item.key)
       this.drag.beginReorder({ item: hit.item, rect: hit.rect, press, at, position: this.position, size: f.size, centres, from, now, W, H })
     } else return false
     // the drag takes over from the click, the long press and the magnification
@@ -402,9 +422,21 @@ export class DockController {
     this.held = false
     this.hovering = false
     this.applyRegion()
-    this.onDrag?.(true, this.drag.kind!)
+    this.onDrag?.(true, this.drag.kind as "reorder" | "resize")
     this.schedule()
     return true
+  }
+
+  /** the other icons' centres as they rest now: the drop index counts the ones the icon has passed; `from`: where `skip` was */
+  private centresOf(f: Fixed, skip: string) {
+    const centres: number[] = []
+    let from = 0
+    this.shown.forEach((item, n) => {
+      if (!draggable(item) || this.presence.get(item.key)?.to === 0) return
+      if (item.key === skip) from = centres.length
+      else centres.push(f.rest.items[n].start + f.rest.items[n].size / 2)
+    })
+    return { centres, from }
   }
 
   private dragTo(at: { x: number; y: number }) {
@@ -423,7 +455,7 @@ export class DockController {
     const d = this.drag
     const kind = d.kind
     this.press = null // a cancelled drag stays over until the button is released
-    if (!kind) return
+    if (!kind || kind === "drop") return // a drop from outside is the system's: it ends with leave or drop
     if (kind === "resize") {
       const want = d.want
       const changed = d.resized
@@ -471,6 +503,153 @@ export class DockController {
     if (n < 0) return null
     const m = metricsFor(f.size)
     return toRect(this.position, W, H, snap(f.rest.items[n].start, this.surfaceScale()), m.edge + m.pad, f.size, f.size)
+  }
+
+  // ── drops from outside ────────────────────────────────────────────────────
+
+  private canOpenFiles(key: string) {
+    let v = this.opens.get(key)
+    if (v === undefined) this.opens.set(key, (v = acceptsFiles(key)))
+    return v
+  }
+
+  /** the system's data as plain facts: what it is, and the files themselves */
+  private readPayload(value: unknown): { payload: Payload | null; files: Gio.File[]; dirs: string[] } {
+    if (typeof value === "string") return { payload: fromText(value), files: [], dirs: [] }
+    const files = ((value as Gdk.FileList | null)?.get_files() ?? []).filter((f) => f.get_path())
+    const entries = files.map((f) => ({ path: f.get_path()!, dir: f.query_file_type(Gio.FileQueryInfoFlags.NONE, null) === Gio.FileType.DIRECTORY }))
+    return { payload: fromEntries(entries), files, dirs: entries.filter((e) => e.dir).map((e) => e.path) }
+  }
+
+  /** what is under (x, y), as dropModel wants it */
+  private overAt(x: number, y: number): { over: Over; hit: { item: Item; rect: Rect } | null } {
+    const W = this.strip.get_width()
+    const H = this.strip.get_height()
+    const hit = this.hitAt(x, y)
+    const sep = this.entries.find((e) => e.item.key === "sep:right")
+    let right = false
+    if (sep && W && H) {
+      const main = toAxes(this.position, W, H, x, y).main
+      right = main >= toAxes(this.position, W, H, sep.rect.x + sep.rect.w / 2, sep.rect.y + sep.rect.h / 2).main
+    }
+    const kind = hit?.item.kind ?? null
+    return { over: { kind, canOpen: hit?.item.kind === "app" && this.canOpenFiles(hit.item.key), right }, hit }
+  }
+
+  /** enter and motion: plan what a drop here would do, and show it */
+  private dropMove(target: Gtk.DropTarget, x: number, y: number): Gdk.DragAction {
+    const W = this.strip.get_width()
+    const H = this.strip.get_height()
+    if (!W || !H || this.drag.kind === "reorder" || this.drag.kind === "resize") return 0
+    if (!this.dropIn) {
+      this.dropIn = { at: { x, y }, read: false, payload: null, plan: "none", key: null }
+      this.stopHold()
+      this.pressed = null
+      this.onDrop?.(true)
+    }
+    const d = this.dropIn
+    d.at = { x, y }
+    // preload: the data arrives a moment after the drag enters; until it does nothing is claimed
+    if (!d.read) {
+      const value = target.get_value() as unknown
+      if (value !== null && value !== undefined) {
+        d.read = true
+        d.payload = this.readPayload(value).payload
+      }
+    }
+    const { over, hit } = this.overAt(x, y)
+    d.plan = d.read ? planDrop(d.payload, over) : "none"
+    d.key = d.plan === "open" || d.plan === "trash" || (d.plan === "stack" && hit && hit.item.kind !== "app") ? (hit?.item.key ?? null) : null
+
+    // resting on an app icon with files: bring the app forward (spring-load), whether or not it takes them
+    const files = d.payload && !d.payload.apps.length && d.payload.files + d.payload.folders > 0
+    this.springOn(files && hit?.item.kind === "app" ? hit.item.key : null)
+
+    if (d.plan === "pin") {
+      const now = nowMs()
+      if (this.drag.kind === "drop") this.drag.move({ x, y }, now, W, H)
+      else {
+        const f = this.fixedFor(W, H)
+        const key = d.payload!.apps[0]
+        const skip = this.shown.some((i) => draggable(i) && i.key === key) ? key : ""
+        const { centres } = this.centresOf(f, skip)
+        this.drag.beginDrop({ key: skip, at: { x, y }, position: this.position, size: f.size, centres, now, W, H })
+        this.hovering = false
+        this.applyRegion()
+      }
+    } else this.endPlaceholder()
+    this.schedule()
+    // the trash is only highlighted for now; an undecided drop is accepted until the data says otherwise
+    return !d.read || (d.plan !== "none" && d.plan !== "trash") ? Gdk.DragAction.COPY : 0
+  }
+
+  /** the placeholder fades out; an app that had stepped out of the row grows back */
+  private endPlaceholder() {
+    if (this.drag.kind !== "drop") return
+    const now = nowMs()
+    const key = this.drag.endDrop(now)
+    if (key && this.list.some((i) => i.key === key)) this.presence.set(key, retarget(still(0), 1, now, ms(MOTION.base), EASE.out))
+  }
+
+  private springOn(key: string | null) {
+    if (this.spring?.key === key) return
+    if (this.spring?.timer) GLib.source_remove(this.spring.timer)
+    this.spring = null
+    if (!key) return
+    const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.spring, () => {
+      if (this.spring) this.spring.timer = 0 // done: resting on the same icon doesn't focus again
+      const item = this.list.find((i) => i.key === key)
+      const win = item?.kind === "app" ? item.app.windows.find((w) => !w.minimized) : undefined
+      if (win) focusWindow(win.address, true)
+      return GLib.SOURCE_REMOVE
+    })
+    this.spring = { key, timer }
+  }
+
+  /** the drag left (or dropped): forget it */
+  private dropEnd() {
+    if (!this.dropIn) return
+    this.dropIn = null
+    this.springOn(null)
+    this.endPlaceholder()
+    this.onDrop?.(false)
+    this.setPointer(null)
+    this.schedule()
+  }
+
+  private dropped(value: unknown, x: number, y: number): boolean {
+    const d = this.dropIn
+    const { payload, files, dirs } = this.readPayload(value)
+    const { over, hit } = this.overAt(x, y)
+    const plan = planDrop(payload, over)
+    const at = this.drag.kind === "drop" ? this.drag.dropAt : -1
+    this.dropEnd()
+    if (!d || !payload) return false
+    if (plan === "pin") {
+      const keys = payload.apps.filter(isInstalled)
+      let apps = this.list.filter(draggable).map((i) => i.key)
+      let pinned = config.get().pinned
+      const index = at >= 0 ? at : apps.length
+      keys.forEach((key, n) => {
+        const next = pinnedAfterDrop(pinned, apps, key, index + n)
+        if (!next) return
+        pinned = next
+        apps = placeAt(apps, key, index + n)
+      })
+      if (pinned.join("\n") !== config.get().pinned.join("\n")) update({ pinned })
+      if (keys.length) appDrop.at = GLib.get_monotonic_time() / 1000
+      return keys.length > 0
+    }
+    if (plan === "open" && hit?.item.kind === "app" && files.length) {
+      launch(hit.item.key, { files })
+      return true
+    }
+    if (plan === "stack") {
+      const next = addStacks(config.get().stacks, dirs, GLib.get_home_dir())
+      if (next !== config.get().stacks) update({ stacks: next })
+      return dirs.length > 0
+    }
+    return false // the trash waits for T15
   }
 
   private setCursor(name: string | null) {
@@ -573,6 +752,7 @@ export class DockController {
 
   dispose() {
     this.drag.abort()
+    this.springOn(null)
     this.stopHold()
     if (this.cycling?.timer) GLib.source_remove(this.cycling.timer)
     if (this.tickId) this.strip.remove_tick_callback(this.tickId)
@@ -793,7 +973,10 @@ export class DockController {
     const label = text && anchor ? { text, anchor } : null
     this.setCursor(drag.resizing || over?.item.kind === "separator" ? RESIZE_CURSOR[position] : null)
 
-    this.current = { position, body, radius: m.radius, pad: m.pad, icons, separators, label }
+    const target = this.dropIn?.key ? entries.find((e) => e.item.key === this.dropIn!.key)?.rect : null
+    const highlight = target ? { x: target.x - HIGHLIGHT_GROW, y: target.y - HIGHLIGHT_GROW, w: target.w + 2 * HIGHLIGHT_GROW, h: target.h + 2 * HIGHLIGHT_GROW } : null
+
+    this.current = { position, body, radius: m.radius, pad: m.pad, icons, separators, highlight, label }
     this.strip.setFrame(this.current)
     this.applyRegion()
   }

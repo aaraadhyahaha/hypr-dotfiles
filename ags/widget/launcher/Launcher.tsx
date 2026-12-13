@@ -3,7 +3,8 @@ import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { Motion, ENTER, LEAVE, MOTION } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
-import { attachFileDrag } from "../common/fileDrag"
+import { attachAppDrag, attachFileDrag } from "../common/fileDrag"
+import { appDrop } from "../dock/dropModel.ts"
 import Pango from "gi://Pango"
 import Apps from "gi://AstalApps"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
@@ -353,6 +354,29 @@ export default function Launcher() {
                     // cancelled: bring the card back as it was (query, mode tab, selection, preview),
                     // without open()'s reset; hover stays off until the pointer really moves
                     if (later) render(path)
+                    armed = false; lastX = null; lastY = null
+                    win.visible = true
+                    entry.grab_focus()
+                },
+            })
+            // an app row can be dragged onto the dock to pin it (app rows carry key app:<id>.desktop)
+            const appId = !path && a.key?.startsWith("app:") && a.key.endsWith(".desktop") ? a.key.slice(4, -8) : null
+            if (appId) attachAppDrag(row, appId, a.iconName, {
+                begin: () => {
+                    dragging = true
+                    close()
+                },
+                end: () => {
+                    dragging = false
+                    const later = renderLater
+                    renderLater = null
+                    // the dock says whether it took the app (the drag's own cancel flag is unreliable here)
+                    if (GLib.get_monotonic_time() / 1000 - appDrop.at < 1500) {
+                        if (later) render(later.keep)
+                        return
+                    }
+                    // not taken: the card comes back as it was
+                    if (later) render(a.name)
                     armed = false; lastX = null; lastY = null
                     win.visible = true
                     entry.grab_focus()

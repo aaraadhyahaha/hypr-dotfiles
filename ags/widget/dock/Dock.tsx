@@ -26,7 +26,7 @@ export function dockSnapshot() {
   const f = live.controller.frame()
   const o = live.origin()
   const move = (r: Rect): Rect => ({ x: r.x + o.x, y: r.y + o.y, w: r.w, h: r.h })
-  return { visible: live.win.get_mapped(), icons: (f?.icons ?? []).map((i) => ({ key: i.key, rect: move(i.rect), scale: i.scale, presence: i.presence, badge: i.badge })), separators: (f?.separators ?? []).map(move) }
+  return { visible: live.win.get_mapped(), icons: (f?.icons ?? []).map((i) => ({ key: i.key, rect: move(i.rect), scale: i.scale, presence: i.presence, badge: i.badge })), separators: (f?.separators ?? []).map(move), highlight: f?.highlight ? move(f.highlight) : null }
 }
 
 /** screen (global) logical px -> surface coords, same path as real motion */
@@ -190,6 +190,8 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       holdDock("drag", on)
       ;(w as Astal.Window).keymode = on ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE // Escape cancels
     }
+    // files, apps and folders dragged in from outside keep the dock up too
+    controller.onDrop = (on) => holdDock("drag", on)
     const keys = new Gtk.EventControllerKey()
     keys.connect("key-pressed", (_c, key: number) => {
       if (key !== Gdk.KEY_Escape || !controller.dragging) return false
