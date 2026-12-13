@@ -17,7 +17,8 @@
 $bloom-bleed: 6px;
 $bloom-row-h: 36px;
 $bloom-radius: $radius-xl;
-$bloom-tile-radius: $radius-md + 2px;
+$bloom-inset: $spacing-1 + 2px; // the panel's padding
+$bloom-tile-radius: $bloom-radius - $bloom-inset; // concentric with the panel
 
 @function bloom-text($c) {
   @if $is-dark {
@@ -64,7 +65,7 @@ popover.bloom-pop > contents {
   background-color: $bloom-bg;
   color: $on-surface;
   border-radius: $bloom-radius;
-  padding: $spacing-1 + 2px;
+  padding: $bloom-inset;
   @include text-size($font-size-lg);
   font-weight: normal;
 
@@ -82,6 +83,35 @@ popover.bloom-pop > contents {
   button:disabled {
     opacity: 0.45;
   }
+}
+
+// ── corners ─────────────────────────────────────────────────────────────────
+// Nothing may touch the panel's curve. A filled box at the panel's padding is concentric
+// ($bloom-tile-radius) or rounder (pills, circles). Text and icons with no fill of their own are not
+// safe there: they take `bloom-bare` (a label placed straight in the panel gets it unasked), which
+// puts them on the same column as the text inside cards and rows.
+
+.bloom > label,
+.bloom .bloom-bare {
+  padding-left: $spacing-3;
+  padding-right: $spacing-3;
+}
+
+// and off the top and bottom edges, where the corners are
+.bloom > label,
+.bloom > .bloom-bare {
+  &:first-child {
+    padding-top: $spacing-2;
+  }
+
+  &:last-child {
+    padding-bottom: $spacing-2;
+  }
+}
+
+.bloom entry,
+.bloom calendar {
+  border-radius: $bloom-tile-radius;
 }
 
 // ── text ────────────────────────────────────────────────────────────────────

@@ -160,7 +160,7 @@ export default function BatteryPanel() {
         {bloomSwitchRow({ text: limitEnd.as((n) => `Limit charge to ${n}%`), on: limitOn, onToggle: toggleLimit })}
       </box>
 
-      <box class="batt-foot bloom-muted" visible={createComputed(() => healthText() !== "" || rate() !== "")}>
+      <box class="batt-foot bloom-bare bloom-muted" visible={createComputed(() => healthText() !== "" || rate() !== "")}>
         <label hexpand xalign={0} label={healthText} />
         <label label={rate} />
       </box>

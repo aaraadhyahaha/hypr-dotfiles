@@ -75,6 +75,6 @@ export function editCountdown(anchor: Gtk.Widget, config: Config, set: (c: Confi
   cal.connect("day-selected", () => set({ date: cal.get_date().format("%Y-%m-%d") ?? "" }))
   return editorPopover(anchor, "Countdown", [
     field("Counting down to", str(config.title), (v) => set({ title: v }), "Graduation, a trip, a launch…"),
-    box("dw-field-row", true, 4, [label("Date", "dw-field-name"), cal]),
+    box("dw-field-row", true, 4, [label("Date", "dw-field-name bloom-bare"), cal]),
   ])
 }

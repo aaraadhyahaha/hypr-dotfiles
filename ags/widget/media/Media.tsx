@@ -71,7 +71,7 @@ function Card({ player }: { player: AstalMpris.Player }) {
         </box>
       </box>
 
-      <box class="seek" orientation={Gtk.Orientation.VERTICAL} visible={seekable}>
+      <box class="seek bloom-bare" orientation={Gtk.Orientation.VERTICAL} visible={seekable}>
         <Gtk.Scale
           class="bloom-slider"
           drawValue={false}

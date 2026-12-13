@@ -26,5 +26,5 @@ export function field(name: string, value: string, onChange: (v: string) => void
   const entry = new Gtk.Entry({ text: value, placeholderText: placeholder, hexpand: true })
   entry.add_css_class("dw-field")
   entry.connect("changed", () => onChange(entry.text))
-  return box("dw-field-row", true, 4, [label(name, "dw-field-name"), entry])
+  return box("dw-field-row", true, 4, [label(name, "dw-field-name bloom-bare"), entry])
 }

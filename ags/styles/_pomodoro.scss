@@ -24,13 +24,7 @@
     color: $text;
   }
 
-  // the header sits in from the panel edge like the cards' own text
-  label.pomo-phase {
-    margin: $spacing-1 0 0 $spacing-2;
-  }
-
   label.pomo-session {
-    margin-right: $spacing-2;
     color: $text-faint;
     @include text-size($font-size-base);
   }
@@ -63,6 +57,7 @@
 
   entry.pomo-task {
     @include glass-field;
+    border-radius: $radius-md + 2px; // concentric: the mixin's own radius would win over the kit
     color: $text;
     min-height: 30px;
     padding: 0 $spacing-3;

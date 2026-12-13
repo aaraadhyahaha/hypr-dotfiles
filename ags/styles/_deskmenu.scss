@@ -37,6 +37,6 @@
 }
 
 .dw-button {
-  @include tile($radius-sm);
+  @include tile($radius-md + 2px);
   padding: $spacing-2 $spacing-3;
 }

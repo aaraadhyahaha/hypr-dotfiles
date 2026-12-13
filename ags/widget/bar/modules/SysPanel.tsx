@@ -180,7 +180,7 @@ export default function SysPanel() {
       <Meter icon="thermostat" name="Temperature" kind="temp" value={temp} />
       <Meter icon="hard_drive" name="Disk /" kind="disk" value={disk} />
 
-      <box class="sys-procs" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+      <box class="sys-procs bloom-bare" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
         {[0, 1, 2].map((i) => (
           <box visible={procs.as((l) => i < l.length)}>
             <label hexpand xalign={0} label={procs.as((l) => l[i]?.name ?? "")} />

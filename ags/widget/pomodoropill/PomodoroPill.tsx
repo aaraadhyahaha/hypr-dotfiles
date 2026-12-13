@@ -128,7 +128,7 @@ export default function PomodoroPill() {
             orientation={Gtk.Orientation.VERTICAL}
             spacing={12}
           >
-            <box>
+            <box class="bloom-bare">
               <label
                 class="pomo-phase bloom-title"
                 xalign={0}
