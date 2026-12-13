@@ -53,6 +53,8 @@ export type PlatterKind = "ink" | "accent" | { tint: "ink" | "accent"; radius?: 
 type Platter = { tint: "ink" | "accent"; radius?: number }
 type Item = { button: Gtk.Widget; menu: Gtk.MenuButton | null; platter?: Platter }
 
+type Look = { ink: "light" | "dark"; tint: number; dim: number; frost: number }
+
 type Pill = {
   name: string
   widget: Gtk.Widget | null // null: a demo ghost
@@ -66,6 +68,7 @@ type Pill = {
   dim: number
   frost: number // backdrop blur under this pill, logical px (busy backdrops)
   ink: "light" | "dark" // content colour over this pill (light glass flips the content, not the glass)
+  worn?: "light" | "dark" // the ink class its content has now (a fused group's, else `ink`)
   at: { x: number; y: number } | null // press point, area coords (the press light spreads from it)
   merging?: boolean // hidden, flowing back into its source pill
   energy: Ramp // open state (the date menu's popover): accent brightening + a brighter rim
@@ -231,7 +234,7 @@ export class BarGlass {
       } else {
         const off = onBackdrop(() => {
           this.readColors()
-          for (const p of this.pills) this.measure(p)
+          this.measureAll()
           this.push()
         })
         area.connect("unrealize", () => off())
@@ -285,7 +288,7 @@ export class BarGlass {
     }
     this.applyParams()
     this.pushOrigin()
-    for (const p of this.pills) this.measure(p)
+    this.measureAll()
     this.push()
   }
 
@@ -322,7 +325,7 @@ export class BarGlass {
       a.clear_backdrop()
     }
     this.readColors() // a new wallpaper comes with a new matugen theme
-    for (const p of this.pills) this.measure(p)
+    this.measureAll()
     this.push()
     if (this.kind === "bar") for (const f of backdropListeners) f()
   }
@@ -330,6 +333,10 @@ export class BarGlass {
   // adaptive tint for a pill's resting rect: measured once per wallpaper/layout, not per frame
   private measure(p: Pill) {
     this.timed("measure", () => this.measureNow(p))
+  }
+  private measureAll() {
+    this.fused.clear()
+    for (const p of this.pills) this.measure(p)
   }
   private toMeasure = new Set<Pill>()
   private measureLater(p: Pill) {
@@ -346,10 +353,44 @@ export class BarGlass {
   private measureNow(p: Pill) {
     const a = this.area
     if (!a || !p.target) return
-    if (this.mode === "regular") return this.measureRegular(p)
+    Object.assign(p, this.judge(p.target))
+    this.wear(p, p.ink)
+  }
+
+  // the only code that touches the ink classes
+  private wear(p: Pill, ink: "light" | "dark") {
+    if (p.worn === ink) return
+    p.worn = ink
+    p.widget?.remove_css_class(ink === "dark" ? "ink-light" : "ink-dark")
+    p.widget?.add_css_class(`ink-${ink}`)
+  }
+
+  // a fused shape is judged over its whole rect, per member set, off the frame like a single pill
+  private fused = new Map<string, { rect: Rect; look: Look }>()
+  private fusing = new Set<string>()
+  private fusedLook(key: string, rect: Rect): Look | undefined {
+    const hit = this.fused.get(key)
+    if (hit && sameRect(hit.rect, rect, 0.5)) return hit.look
+    if (!this.fusing.has(key)) {
+      this.fusing.add(key)
+      const r = { ...rect }
+      GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        this.fusing.delete(key)
+        if (this.area) {
+          this.timed("measure", () => this.fused.set(key, { rect: r, look: this.judge(r) }))
+          this.push()
+        }
+        return GLib.SOURCE_REMOVE
+      })
+    }
+    return hit?.look // stale beats the widest member's while the new one is measured
+  }
+
+  private judge(r: Rect): Look {
+    if (this.mode === "regular") return this.judgeRegular(r)
+    const a = this.area!
     const tint = this.variant === "clear" ? GLASS.tint.clear : (PRESETS[this.preset].tint ?? GLASS.tint.regular)
     const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, ...tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY }
-    const r = p.target
     const back = a.measure_luminance(r.x, r.y, r.w, r.h)
     // a busy backdrop (stripes, surf) is judged by its darkest and brightest tenth, not the mean
     // frost evens a busy backdrop out, pulling its worst parts toward the mean
@@ -362,27 +403,21 @@ export class BarGlass {
     const dark = even(a.measure_quantile(r.x, r.y, r.w, r.h, 0.1))
     const bright = even(a.measure_quantile(r.x, r.y, r.w, r.h, 0.9))
     const t = back < 0 ? { ink: "light" as const, tint: spec.base, dim: 0 } : lightGlass(back, spec, dark, bright)
-    p.frost = this.overrides.frost !== undefined ? 0 : busy.frost
-    p.tint = this.overrides.tint ?? t.tint
-    p.dim = this.overrides.tint !== undefined ? 0 : t.dim
-    p.ink = t.ink
-    p.widget?.remove_css_class(t.ink === "dark" ? "ink-light" : "ink-dark")
-    p.widget?.add_css_class(`ink-${t.ink}`)
+    return {
+      ink: t.ink,
+      tint: this.overrides.tint ?? t.tint,
+      dim: this.overrides.tint !== undefined ? 0 : t.dim,
+      frost: this.overrides.frost !== undefined ? 0 : busy.frost,
+    }
   }
 
   // over windows: the hint is the wallpaper under the surface's window (best effort: a popover's
   // own position isn't known, so it reads its parent window's); the body matches the old fill
-  private measureRegular(p: Pill) {
+  private judgeRegular(r: Rect): Look {
     const o = this.win ? layerOrigin(this.win) : null
-    const r = o && p.target ? { x: o.x + p.target.x, y: o.y + p.target.y, w: p.target.w, h: p.target.h } : null
-    const hint = wallHint(r)
+    const hint = wallHint(o ? { x: o.x + r.x, y: o.y + r.y, w: r.w, h: r.h } : null)
     const t = regularGlass(hint < 0 ? GLASS.surface.hint : hint, this.fill, GLASS.ink)
-    p.frost = 0
-    p.tint = this.overrides.tint ?? t.tint
-    p.dim = this.overrides.tint !== undefined ? 0 : t.dim
-    p.ink = t.ink
-    p.widget?.remove_css_class(t.ink === "dark" ? "ink-light" : "ink-dark")
-    p.widget?.add_css_class(`ink-${t.ink}`)
+    return { ink: t.ink, tint: this.overrides.tint ?? t.tint, dim: this.overrides.tint !== undefined ? 0 : t.dim, frost: 0 }
   }
 
   // ---- layout: runs after GTK allocated, only on frames where GTK relayouts anyway ----
@@ -933,23 +968,20 @@ export class BarGlass {
     const rects = live.map((p) => rectOf(p)!)
     const solo = live.map((p) => !!p.merging || !p.shown || !p.target || !sameRect(p.target, rectOf(p)!))
     const groups = this.kind === "bar" ? joinShapes(rects, GLASS.shader.merge, solo) : rects.map((rect, i) => ({ rect, members: [i] }))
+    const inks = new Map<Pill, "light" | "dark">()
     groups.forEach((g, i) => {
       const ms = g.members.map((k) => live[k])
       const w = ms.reduce((m, p) => (rectOf(p)!.w > rectOf(m)!.w ? p : m))
       const pr = ms.reduce((m, p) => (p.press.x > m.press.x ? p : m))
-      if (ms.length > 1)
-        for (const p of ms)
-          if (p.ink !== w.ink) {
-            p.ink = w.ink
-            p.widget?.remove_css_class(w.ink === "dark" ? "ink-light" : "ink-dark")
-            p.widget?.add_css_class(`ink-${w.ink}`)
-          }
+      const look: Look = (ms.length > 1 && this.fusedLook(ms.map((p) => p.name).join("+"), g.rect)) || w
+      for (const p of ms) inks.set(p, look.ink)
       const r = g.rect
-      a.set_shape(i, r.x, r.y, r.w, r.h, this.radius, pr.press.x, w.lens.value, w.tint, w.dim)
-      a.set_shape_extra(i, w.frost, this.plain ? 0 : Math.max(...ms.map((p) => p.energy.value)))
+      a.set_shape(i, r.x, r.y, r.w, r.h, this.radius, pr.press.x, w.lens.value, look.tint, look.dim)
+      a.set_shape_extra(i, look.frost, this.plain ? 0 : Math.max(...ms.map((p) => p.energy.value)))
       a.set_glow(i, pr.at ? Math.max(0, pr.press.x) : 0, pr.at?.x ?? 0, pr.at?.y ?? 0)
     })
     a.set_shape_count(groups.length)
+    for (const p of this.pills) this.wear(p, inks.get(p) ?? p.ink)
     // states first: past the shader's 24, platters go before a hover does
     const hls = this.hidden || this.plain ? [] : this.highlights.filter((h) => h.pill.shown && h.lens.value > 0)
       .sort((x, y) => +x.platter - +y.platter).slice(0, 24)
@@ -964,7 +996,7 @@ export class BarGlass {
         const o = around?.target, j = i / 2 // within a group: off its rim, half the rest inset
         r = squishRect(r, h.press.x, this.squish(), o ? { x: o.x + j, y: o.y + j, w: o.w - 2 * j, h: o.h - 2 * j } : { x: t.x + i, y: t.y + i, w: t.w - 2 * i, h: t.h - 2 * i })
       }
-      const ink = h.pill.ink === "light" ? 1 : 0
+      const ink = (h.pill.worn ?? h.pill.ink) === "light" ? 1 : 0
       const c = h.accent ? this.accent : { r: ink, g: ink, b: ink }
       a.set_highlight(i, r.x, r.y, r.w, r.h, h.radius, h.alpha, h.lens.value, h.energy.value, c.r, c.g, c.b)
       a.set_highlight_platter(i, h.platter)
@@ -1102,7 +1134,8 @@ export class BarGlass {
           scale: a.surfaceScale,
           preset: this.preset,
           overrides: this.overrides,
-          pills: this.pills.map((p) => ({ name: p.name, rect: rectOf(p), tint: +p.tint.toFixed(3), dim: +p.dim.toFixed(3), frost: +p.frost.toFixed(2), ink: p.ink, lens: p.lens.value })),
+          pills: this.pills.map((p) => ({ name: p.name, rect: rectOf(p), tint: +p.tint.toFixed(3), dim: +p.dim.toFixed(3), frost: +p.frost.toFixed(2), ink: p.worn ?? p.ink, own: p.ink, lens: p.lens.value })),
+          fused: Object.fromEntries(this.fused),
           presented: { intervals: pres, frames: pres.length, meanMs: pres.length ? +(pres.reduce((x, y) => x + y, 0) / pres.length).toFixed(2) : 0, late: pres.filter((x) => x > 20).length },
           lastAnimation: { intervals: f.map((x) => Math.round(x * 10) / 10), frames: f.length, meanMs: +mean.toFixed(2), maxMs: +Math.max(0, ...f).toFixed(2), fps: mean ? +(1000 / mean).toFixed(1) : 0 },
         })
@@ -1111,7 +1144,7 @@ export class BarGlass {
         return "glass: identity | reset | preset <name> | param <name> <v> | variant regular|clear | hide | show | content on|off | reload | press [pill] | split [pill] | stats"
     }
     this.applyParams()
-    for (const p of this.pills) this.measure(p)
+    this.measureAll()
     this.push()
     return "ok"
   }
