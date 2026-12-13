@@ -475,7 +475,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 
 ### `dock.models` — pure dock logic (`widget/dock/`, no `gi://`, each with a `*.test.ts`)
 - `types.ts`: shared types (`Item`, `AppGroup`, `Win`, `Rect`, `Position`); import with `import type`.
-- `configModel.ts`: config defaults, clamping, `normalize`/`parseConfig`/`serializeConfig`, `TIMING` (dwell delays, `scrollIdle`). Test: `configModel.test.ts`.
+- `configModel.ts`: config defaults, clamping, `normalize`/`parseConfig`/`serializeConfig`, `TIMING` (dwell delays: `reveal` 250ms edge rest, `scrollIdle`). Test: `configModel.test.ts`.
 - `groupModel.ts`: `identify`, `groupWindows` (Hyprland clients → app groups, `MIN_WORKSPACE`). Test: `groupModel.test.ts`.
 - `itemsModel.ts`: `stableOrder`, `pushRecent`, `withLeaving`, `composeItems` (groups → the dock's item list). Test: `itemsModel.test.ts`.
 - `layoutModel.ts`: `metricsFor`, `thickness`, `layout` (geometry, magnification), `hitTest`, axis mapping. Test: `layoutModel.test.ts`.
@@ -514,7 +514,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Style:** `styles/_dock.scss` (`.dock-menu`, `.dock-menu-title`, `.dock-menu-sep`, `.dock-menu-check`); rows reuse `button.menu-item`.
 
 ### `dock.settings` — dock settings popover
-- **Code:** `widget/dock/Settings.tsx`: `buildSettings()` builds the page from `settingsModel.ts` `ROWS` (Visibility, Position, Icon size, Magnification switch + Amount slider, Show recent, Indicators, Launch animation, Minimize into, Effect, Click focused app) as plain Gtk widgets; every row reads `config` and writes `update(patchFor(key, value))`, following `config` only while mapped. Sliders commit on release (a capture-phase `Gtk.EventControllerLegacy` sees the button release; a click gesture never does, the range claims the sequence), after `COMMIT_IDLE` for key-driven changes, and on unmap; the Amount slider is insensitive while `magnify` is off. Shown by `Menu.tsx` `build(null)`; `ags request dock debug menu settings` opens it. Position and Visibility changes recreate the dock window (and close the popover).
+- **Code:** `widget/dock/Settings.tsx`: `buildSettings()` builds the page from `settingsModel.ts` `ROWS` (Visibility, Position, Icon size, Magnification switch + Amount slider, Show recent, Indicators, Launch animation, Click focused app; "Minimize into" and "Effect" are commented out until T13 and T19) as plain Gtk widgets; every row reads `config` and writes `update(patchFor(key, value))`, following `config` only while mapped. Sliders commit on release (a capture-phase `Gtk.EventControllerLegacy` sees the button release; a click gesture never does, the range claims the sequence), after `COMMIT_IDLE` for key-driven changes, and on unmap; the Amount slider is insensitive while `magnify` is off. Shown by `Menu.tsx` `build(null)`; `ags request dock debug menu settings` opens it. Position and Visibility changes recreate the dock window (and close the popover).
 - **Style:** `styles/_dock.scss` (`.dock-settings`, `.dock-set-row`, `.dock-set-label`, `.dock-set-seg`); reuses the Control Center's `button.cc-seg`, `button.switch`, `.cc-slider`, `.cc-slider-val`.
 
 ### `dock.visibility` — hide modes, edge trigger, shell integration

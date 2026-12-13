@@ -6,7 +6,7 @@ export const MAG_MAX = 2
 
 // Dwell delays and timeouts in ms. Behaviour, not animation: animation durations come from MOTION.*.
 export const TIMING = {
-  reveal: 120, // pointer rests on the screen edge
+  reveal: 250, // pointer rests on the screen edge (long enough that reaching for the edge in passing does not reveal)
   hide: 400, // pointer left, or a window moved over the dock
   spring: 600, // a drag rests on an app icon
   hold: 500, // press and hold opens the menu
