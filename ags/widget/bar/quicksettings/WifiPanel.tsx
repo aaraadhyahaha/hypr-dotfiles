@@ -2,6 +2,7 @@ import { Gtk } from "ags/gtk4"
 import { Accessor, createBinding, createComputed, createState, For, onCleanup } from "ags"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import Icon from "../../common/Icon"
+import { bloomRow } from "../../common/bloom"
 import { closeCC, page, run } from "./cc"
 import { Panel, Row, Sep, List } from "./Panel"
 
@@ -95,8 +96,8 @@ export default function WifiPanel() {
   const wifi = AstalNetwork.get_default().wifi
   if (!wifi)
     return (
-      <Panel title="Wi-Fi">
-        <label class="pnl-empty" xalign={0} label="No Wi-Fi device" />
+      <Panel tone="blue" title="Wi-Fi">
+        <label class="bloom-bare bloom-muted" xalign={0} label="No Wi-Fi device" />
       </Panel>
     )
 
@@ -105,6 +106,11 @@ export default function WifiPanel() {
   const active = createBinding(wifi, "activeAccessPoint")
   const list = createComputed(() => (enabled() ? networks(aps(), active()) : []))
   const [asking, setAsking] = createState("")
+  const status = createComputed(() => {
+    const ssid = active()?.ssid
+    if (!enabled()) return "Off"
+    return ssid ? `Connected to ${ssid}` : "Not connected"
+  })
 
   // rescan each time the panel is shown
   onCleanup(
@@ -115,28 +121,28 @@ export default function WifiPanel() {
   )
 
   return (
-    <Panel title="Wi-Fi" on={enabled} onToggle={() => (wifi.enabled = !wifi.enabled)}>
+    <Panel tone="blue" title="Wi-Fi" sub={status} on={enabled} onToggle={() => (wifi.enabled = !wifi.enabled)}>
       <List>
         <For each={list} id={(ap) => ap.ssid}>
           {(ap: AP) => <Network ap={ap} wifi={wifi} asking={asking} setAsking={setAsking} />}
         </For>
       </List>
       <label
-        class="pnl-empty"
+        class="bloom-bare bloom-muted"
         xalign={0}
         visible={list.as((l) => l.length === 0)}
         label={enabled.as((e) => (e ? "Searching…" : "Wi-Fi is off"))}
       />
       <Sep />
-      <button
-        class="pnl-row pnl-link"
-        onClicked={() => {
+      {bloomRow({
+        text: "Network settings…",
+        icon: "settings",
+        tone: "slate",
+        onClick: () => {
           closeCC()
           run(["sh", "-c", "setsid nm-connection-editor >/dev/null 2>&1 &"])
-        }}
-      >
-        <label xalign={0} label="Network settings…" />
-      </button>
+        },
+      })}
     </Panel>
   )
 }

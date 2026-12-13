@@ -298,14 +298,14 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `cc.wifi` — Wi-Fi panel
 - **Code:** `WifiPanel.tsx` — `signal`/`security` helpers, `networks()` (one row per SSID), `Network` row with inline password prompt + connect, `WifiPanel()` with rescan on show.
-- **Building blocks:** `Panel.tsx` (`Panel`, `Row`, `Section`, `Sep`, `List`), `Switch.tsx`.
-- **Style:** `_panels.scss` (`.pnl*`); `button.switch` in `_popovers.scss`.
+- **Building blocks:** `Panel.tsx` (`Panel(tone, title, sub, on, onToggle)` with its wash header, `Row`, `Section`, `Sep`, `List`), `Switch.tsx`.
+- **Style:** Bloom (`core.bloom`): root `.bloom.large.pnl.tone-*`, `.pnl-head`, `button.bloom-row(.selected)`, `entry.pnl-field` in `_panels.scss`; `button.switch` in `_popovers.scss`.
 
 ### `cc.bt` — Bluetooth panel
 - **Code:** `BluetoothPanel.tsx` — `deviceIcon`, `DeviceRow` (connect/battery), `BluetoothPanel()` (sort, discovery only while visible). **Style:** same as `cc.wifi`.
 
 ### `cc.audio` — audio panel
-- **Code:** `AudioPanel.tsx` — `shortNames`, `outputIcon`, `DeviceRow`, per-app `AppRow` mixer, `AudioPanel()` (outputs, inputs, apps). **Style:** `_panels.scss` (`.pnl*`; mixer `.pnl-app*`).
+- **Code:** `AudioPanel.tsx` — `shortNames`, `outputIcon`, `DeviceRow`, per-app `AppRow` mixer, `AudioPanel()` (outputs, inputs, apps). **Style:** as `cc.wifi`; mixer `.pnl-app*` with `scale.bloom-slider`.
 
 ---
 

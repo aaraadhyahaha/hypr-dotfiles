@@ -69,7 +69,7 @@ function AppRow({ s }: { s: Stream }) {
       <box orientation={Gtk.Orientation.VERTICAL} hexpand spacing={6}>
         <label class="pnl-app-name" xalign={0} ellipsize={Pango.EllipsizeMode.END} label={name} />
         <Gtk.Scale
-          class="pnl-app-vol"
+          class="bloom-slider"
           hexpand
           drawValue={false}
           $={(self) => {
@@ -102,20 +102,20 @@ export default function AudioPanel() {
   )
 
   return (
-    <Panel>
-      <Section label="Output" first />
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+    <Panel tone="blue" title="Audio">
+      <Section label="Output" />
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
         <For each={speakers}>
           {(e: Endpoint) => <DeviceRow e={e} icon={outputIcon(e)} names={names} />}
         </For>
       </box>
       <Section label="Input" />
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
         <For each={mics}>{(e: Endpoint) => <DeviceRow e={e} icon="mic" names={names} />}</For>
       </box>
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={4} visible={apps.as((l) => l.length > 0)}>
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={2} visible={apps.as((l) => l.length > 0)}>
         <Section label="Applications" />
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
           <For each={apps}>{(s: Stream) => <AppRow s={s} />}</For>
         </box>
       </box>

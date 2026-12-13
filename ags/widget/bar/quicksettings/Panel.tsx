@@ -3,33 +3,46 @@ import { Accessor } from "ags"
 import Pango from "gi://Pango"
 import Icon from "../../common/Icon"
 import Switch from "./Switch"
+import type { Tone } from "../../common/bloom"
 
-// building blocks of the Wi-Fi / Bluetooth / Audio panels (styles in _popovers.scss)
+// building blocks of the Wi-Fi / Bluetooth / Audio panels (styles in _panels.scss)
 
 const cls = (base: string, on?: Accessor<boolean>) =>
   on ? on.as((o) => (o ? `${base} selected` : base)) : base
 
-// 340px glass panel; `title` with a switch heads the Wi-Fi and Bluetooth panels
-export function Panel({ title, on, onToggle, children }: {
-  title?: string
+// 340px Bloom panel; the wash header holds the title, a sub line and the switch
+export function Panel({ tone, title, sub, on, onToggle, children }: {
+  tone: Tone
+  title: string
+  sub?: Accessor<string>
   on?: Accessor<boolean>
   onToggle?: () => void
   children?: JSX.Element | JSX.Element[]
 }) {
+  const toggle = on && onToggle
   return (
-    <box class="pnl" orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-      {title && (
-        <box class="pnl-head">
-          <label class="pnl-title" xalign={0} hexpand label={title} />
-          {on && onToggle && <Switch on={on} onToggle={onToggle} />}
+    <box
+      class={`bloom large pnl tone-${tone}`}
+      orientation={Gtk.Orientation.VERTICAL}
+      spacing={6}
+      widthRequest={340}
+    >
+      <box class="pnl-head">
+        {toggle && <box widthRequest={36} />}
+        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
+          <label class="bloom-title" label={title} />
+          {sub && (
+            <label class="bloom-sub" maxWidthChars={28} ellipsize={Pango.EllipsizeMode.END} label={sub} />
+          )}
         </box>
-      )}
+        {toggle && <Switch on={on} onToggle={onToggle} />}
+      </box>
       {children}
     </box>
   )
 }
 
-// icon · title / sub · trailing; selected = selection colors
+// icon · title / sub · trailing, in the kit's row look; selected = filled tone
 export function Row({ icon, title, sub, end, selected, onClick }: {
   icon: string | Accessor<string>
   title: string | Accessor<string>
@@ -39,18 +52,20 @@ export function Row({ icon, title, sub, end, selected, onClick }: {
   onClick?: () => void
 }) {
   return (
-    <button class={cls("pnl-row", selected)} onClicked={() => onClick?.()}>
-      <box spacing={10}>
-        <Icon name={icon} fill class="pnl-row-icon" />
-        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand spacing={2}>
-          <label
-            class="pnl-row-title"
-            xalign={0}
-            maxWidthChars={24}
-            ellipsize={Pango.EllipsizeMode.END}
-            label={title}
-          />
-          {sub !== undefined && <label class="pnl-row-sub" xalign={0} label={sub} />}
+    <button class={cls("bloom-row two-line", selected)} onClicked={() => onClick?.()}>
+      <box spacing={8}>
+        <box class="bloom-row-main" spacing={11} hexpand>
+          <Icon name={icon} fill />
+          <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
+            <label
+              class="bloom-row-text"
+              xalign={0}
+              maxWidthChars={24}
+              ellipsize={Pango.EllipsizeMode.END}
+              label={title}
+            />
+            {sub !== undefined && <label class="bloom-sub" xalign={0} label={sub} />}
+          </box>
         </box>
         {end}
       </box>
@@ -58,8 +73,8 @@ export function Row({ icon, title, sub, end, selected, onClick }: {
   )
 }
 
-export const Section = ({ label, first }: { label: string; first?: boolean }) => (
-  <label class={first ? "pnl-section first" : "pnl-section"} xalign={0} label={label} />
+export const Section = ({ label }: { label: string }) => (
+  <label class="pnl-section bloom-sub bloom-bare" xalign={0} label={label} />
 )
 
 export const Sep = () => <box class="pnl-sep" />
@@ -72,7 +87,7 @@ export function List({ max = 320, children }: { max?: number; children?: JSX.Ele
       propagateNaturalHeight
       maxContentHeight={max}
     >
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
         {children}
       </box>
     </Gtk.ScrolledWindow>

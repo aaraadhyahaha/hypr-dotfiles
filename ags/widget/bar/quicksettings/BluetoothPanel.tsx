@@ -1,6 +1,7 @@
+import { Gtk } from "ags/gtk4"
 import { createBinding, createComputed, For, onCleanup } from "ags"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
-import Icon from "../../common/Icon"
+import { bloomRow } from "../../common/bloom"
 import { page } from "./cc"
 import { Panel, Row, Sep, List } from "./Panel"
 
@@ -78,6 +79,13 @@ export default function BluetoothPanel() {
       .sort((a, b) => rank(a) - rank(b) || (a.alias || a.name).localeCompare(b.alias || b.name))
   })
 
+  const status = createComputed(() => {
+    connected()
+    if (!powered()) return "Off"
+    const d = devices().find((d) => d.connected)
+    return d ? `Connected to ${d.alias || d.name}` : "Not connected"
+  })
+
   // discover only while the panel is on screen
   const scan = (on: boolean) => {
     const a = bt.adapter
@@ -92,27 +100,25 @@ export default function BluetoothPanel() {
   onCleanup(powered.subscribe(() => scan(page.get() === "bt" && powered.get())))
 
   return (
-    <Panel title="Bluetooth" on={powered} onToggle={() => bt.toggle()}>
+    <Panel tone="violet" title="Bluetooth" sub={status} on={powered} onToggle={() => bt.toggle()}>
       <List>
         <For each={list}>{(d: Device) => <DeviceRow d={d} />}</For>
       </List>
       <label
-        class="pnl-empty"
+        class="bloom-bare bloom-muted"
         xalign={0}
         visible={list.as((l) => l.length === 0)}
         label={powered.as((p) => (p ? "No devices" : "Bluetooth is off"))}
       />
       <Sep />
-      <button
-        class="pnl-row pnl-link"
-        sensitive={powered}
-        onClicked={() => scan(!bt.adapter?.discovering)}
-      >
-        <box spacing={8}>
-          <Icon name="bluetooth_searching" class="pnl-link-icon" />
-          <label label={discovering.as((s) => (s ? "Scanning…" : "Scan for devices"))} />
-        </box>
-      </button>
+      <box orientation={Gtk.Orientation.VERTICAL} sensitive={powered}>
+        {bloomRow({
+          text: discovering.as((s) => (s ? "Scanning…" : "Scan for devices")),
+          icon: "bluetooth_searching",
+          tone: "slate",
+          onClick: () => scan(!bt.adapter?.discovering),
+        })}
+      </box>
     </Panel>
   )
 }
