@@ -140,6 +140,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
             menu = new DockMenu({
               overlay,
               position,
+              extent: () => controller.menuExtent(),
               onOpen: () => {
                 vis.hold("menu", true)
                 controller.freeze(true)

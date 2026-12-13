@@ -3,11 +3,23 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// the context menu (Menu.tsx): the bar's popover rows (button.menu-item in _popovers.scss) plus a
-// title, thin separators and a check column
-.dock-menu {
-  min-width: 220px;
+// the context menu (Menu.tsx): a Bloom panel; kit rows plus a window thumbnail
+popover.dock-menu-pop {
+  margin: 0;
+}
 
+.dock-menu {
+  .dock-menu-thumb {
+    border: 2px solid var(--tone-ink);
+    border-radius: $radius-xs;
+    background-color: var(--tone-tint);
+  }
+
+  button:hover .dock-menu-thumb {
+    border-color: $bloom-ink;
+  }
+
+  // the settings page (Settings.tsx)
   .dock-menu-title {
     padding: $spacing-2 $spacing-3;
     font-weight: 600;

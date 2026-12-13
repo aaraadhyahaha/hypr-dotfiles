@@ -738,6 +738,14 @@ export class DockController {
     return this.fixedFor(w, h).size
   }
 
+  /** how far from the screen edge the largest possible icon reaches */
+  menuExtent(): number {
+    const { w, h } = this.surfaceBox()
+    const f = this.fixedFor(w, h)
+    const m = metricsFor(f.size)
+    return m.edge + m.pad + Math.ceil(f.size * Math.max(1, f.mag))
+  }
+
   /**
    * The surface in screen (global) logical px: the whole monitor until the strip has been allocated.
    * A side dock is anchored top and bottom, so Hyprland sizes it below the bar; it ends at the monitor's bottom.
