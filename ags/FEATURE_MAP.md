@@ -217,8 +217,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Related:** CC mini player is separate → `cc.media`.
 
 ### `bar.privacy` — mic / camera / screen in use
-- **Code:** `bar/modules/Privacy.tsx` — menubutton visible while `svc.privacy` `level !== "none"`; class `privacy <level> [muted]`; pulsing dot + one icon per active kind. Popover (`qs-pop` + `<Motion>`): one row per app (`.privacy-row`, kinds in `.privacy-kinds`) + Mute/Unmute microphone `menu-item`.
-- **Style:** `_bar.scss` — `menubutton.privacy` (pill shape shared with `button.recording`); popover rows `.privacy-row` in `_privacy.scss`; `$privacy-kinds` map tints screen `$error`, camera `$tertiary`, mic `$primary`; `.mic.muted` greys and stops the pulse.
+- **Code:** `bar/modules/Privacy.tsx` — menubutton visible while `svc.privacy` `level !== "none"`; class `privacy <level> [muted]`; pulsing dot + one icon per active kind. Bloom popover: one `.privacy-row` card per app, toned by its first kind (`TONE`: mic orange, camera green, screen violet), kinds in `.privacy-kinds`, + Mute/Unmute microphone `bloomRow`.
+- **Style:** `_bar.scss` — `menubutton.privacy` (pill shape shared with `button.recording`); popover rows `.privacy-row` in `_privacy.scss`; `.mic.muted` greys and stops the pulse.
 - **Touches:** `bar.recording` (wf-recorder is ignored here so they don't double up).
 
 ### `bar.recording`

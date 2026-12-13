@@ -1,12 +1,16 @@
-@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
 
-// tray / dbus menus (GtkPopoverMenu, which tags its popover `.menu`): the power menu's
-// frosted panel and rows, built from the model's nodes
+// tray / dbus menus (GtkPopoverMenu, which tags its popover `.menu`): Bloom panel and rows,
+// built from the model's nodes
 popover.menu>contents {
-  @include glass-panel($spacing-2);
+  --tone: #{$bloom-blue};
+  --tone-ink: #{$bloom-ink};
+  background: $bloom-bg;
+  border: none;
+  border-radius: 20px;
+  padding: 6px;
   min-width: 200px - 2 * $spacing-2;
   @include text-size($font-size-lg);
   font-weight: normal;
@@ -18,19 +22,20 @@ popover.menu>contents {
   }
 
   separator {
-    min-height: 1px;
-    margin: 6px $spacing-1;
-    background-color: $separator;
+    min-height: 0;
+    margin: 3px 0;
+    background: transparent;
   }
 }
 
 popover.menu modelbutton {
-  @include interactive($radius-sm);
-  color: $text;
-  padding: $spacing-2 $spacing-3;
+  min-height: 36px;
+  border-radius: 18px;
+  padding: 0 12px;
 
-  &:disabled {
-    color: $text-faint;
+  &,
+  label {
+    color: $text;
   }
 
   accelerator {
@@ -38,6 +43,27 @@ popover.menu modelbutton {
     font-family: $font-mono;
     font-size: $font-size-sm;
     color: $text-faint;
+  }
+
+  &:hover,
+  &:focus {
+    background-color: var(--tone);
+
+    &,
+    label,
+    accelerator {
+      color: var(--tone-ink);
+    }
+  }
+
+  &:disabled {
+    background-color: transparent;
+
+    &,
+    label,
+    accelerator {
+      color: $text-faint;
+    }
   }
 
   check,
