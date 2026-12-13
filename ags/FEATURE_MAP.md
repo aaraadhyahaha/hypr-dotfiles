@@ -229,7 +229,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
   - `bar/modules/SysMini.tsx` — readout (`cpu`, `ramGb`), popover starts/stops sampling on show/hide.
   - `bar/modules/SysPanel.tsx` — own sampler (`start`/`stop`/`step`): CPU history sparkline (32 bars), memory, temperature, disk meters, top 3 processes.
 - **Model:** `service/systemModel.ts` (`barPercent`: the bar's fixed-width CPU value).
-- **Style:** `_system.scss` (`.sys*`); readout `_bar.scss` (`menubutton.sysmini`).
+- **Style:** Bloom panel, a `bloom-card` per reading (CPU blue, memory violet, temperature amber, disk green; coral when hot or nearly full); `_system.scss` (`.sys*`); readout `_bar.scss` (`menubutton.sysmini`).
 
 ### `bar.screenshot` — screenshot button + session toolbar
 - **Code:** `bar/modules/ScreenshotBtn.tsx` — plain button → `openShot()` (stops a running recording instead). `widget/screenshot/Toolbar.tsx`: mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.

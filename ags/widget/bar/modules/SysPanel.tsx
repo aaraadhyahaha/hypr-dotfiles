@@ -129,14 +129,26 @@ function Meter({
   value: typeof mem
 }) {
   return (
-    <box class="sys-card" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+    <box
+      class={value.as((v) => {
+        const hot =
+          (kind === "temp" && v.frac >= 0.8) ||
+          (kind === "disk" && v.frac > 0.9)
+        const tone = hot
+          ? "coral"
+          : { mem: "violet", temp: "amber", disk: "green" }[kind]
+        return `bloom-card sys-card tone-${tone}`
+      })}
+      orientation={Gtk.Orientation.VERTICAL}
+      spacing={8}
+    >
       <box spacing={8}>
         <Icon name={icon} class="sys-icon" />
         <label class="sys-name" hexpand xalign={0} label={name} />
-        <label class="sys-val" label={value.as((v) => v.text)} />
+        <label class="sys-val bloom-muted" label={value.as((v) => v.text)} />
       </box>
       <Gtk.ProgressBar
-        class={value.as((v) => `sys-track ${kind}${kind === "disk" && v.frac > 0.9 ? " danger" : ""}`)}
+        class="bloom-bar"
         fraction={value.as((v) => v.frac)}
       />
     </box>
@@ -146,10 +158,15 @@ function Meter({
 // system stats popover (SysMini.tsx): CPU history · memory / temperature / disk · top processes
 export default function SysPanel() {
   return (
-    <box class="sys" orientation={Gtk.Orientation.VERTICAL} spacing={10}>
-      <box class="sys-card" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+    <box
+      class="bloom sys"
+      orientation={Gtk.Orientation.VERTICAL}
+      widthRequest={320}
+      spacing={6}
+    >
+      <box class="bloom-card sys-card tone-blue" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
         <box>
-          <label class="sys-cpu" hexpand xalign={0} label={model ? `CPU · ${model}` : "CPU"} />
+          <label class="sys-cpu bloom-muted" hexpand xalign={0} label={model ? `CPU · ${model}` : "CPU"} />
           <label class="sys-cpu-val" label={cpuText} />
         </box>
         <box class="sys-hist" homogeneous spacing={2} heightRequest={H}>
@@ -168,13 +185,13 @@ export default function SysPanel() {
           <box visible={procs.as((l) => i < l.length)}>
             <label hexpand xalign={0} label={procs.as((l) => l[i]?.name ?? "")} />
             <label
-              class="sys-num"
+              class="sys-num bloom-muted"
               widthRequest={48}
               xalign={1}
               label={procs.as((l) => (l[i] ? `${(l[i].cpu * 100).toFixed(1)}%` : ""))}
             />
             <label
-              class="sys-num"
+              class="sys-num bloom-muted"
               widthRequest={64}
               xalign={1}
               label={procs.as((l) => (l[i] ? fmtBytes(l[i].rss) : ""))}

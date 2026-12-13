@@ -1,32 +1,20 @@
-@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
 
-// system stats popover (bar/modules/SysPanel.tsx): 320px, column gap 10
+// system stats popover (bar/modules/SysPanel.tsx): Bloom panel, one tone per card
 .sys {
-  @include glass-panel($spacing-4);
-  min-width: 320px - 2 * $spacing-4;
   @include text-size($font-size-lg);
   font-weight: normal;
-  // same as .cc: a popup's shadow room would blur into a halo
-  box-shadow: none;
 
   label:not(.icon) {
     line-height: 1.2em;
   }
 }
 
-.sys-card {
-  padding: $spacing-3;
-  border-radius: $radius-md;
-  background-color: $glass-card;
-}
-
 .sys-cpu {
   @include text-size($font-size-base);
   font-weight: 600;
-  color: $text-muted;
 }
 
 .sys-cpu-val {
@@ -36,11 +24,11 @@
 
 .sys-bar {
   border-radius: 2px;
-  background-color: rgba($primary, 0.85);
+  background-color: var(--tone);
 }
 
 .sys-icon {
-  color: $text-muted;
+  color: var(--tone);
 }
 
 .sys-name {
@@ -49,20 +37,7 @@
 
 .sys-val {
   @include text-size($font-size-base);
-  color: $text-muted;
   font-feature-settings: "tnum";
-}
-
-progressbar.sys-track {
-  @include glass-track(6px);
-
-  &.temp progress {
-    background-color: $tertiary;
-  }
-
-  &.disk.danger progress {
-    background-color: $error;
-  }
 }
 
 .sys-procs {
@@ -70,17 +45,5 @@ progressbar.sys-track {
 }
 
 .sys-num {
-  color: $text-muted;
   font-feature-settings: "tnum";
-}
-
-
-// Liquid Glass leftovers (core.glass-surface): delete when this surface turns Bloom
-.glass-surface.live > .glass-content {
-  .sys-cpu,
-  .sys-icon,
-  .sys-val,
-  .sys-num {
-    opacity: 0.7;
-  }
 }

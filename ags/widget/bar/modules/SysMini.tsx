@@ -2,9 +2,9 @@ import { Gtk } from "ags/gtk4"
 import { cpu, ramGb } from "../../../service/system"
 import { barPercent } from "../../../service/systemModel"
 import Icon from "../../common/Icon"
-import { Motion, ENTER, onShow } from "../../common/motion"
+import { Motion } from "../../common/motion"
+import { bloomEnter } from "../../common/bloom"
 import SysPanel, { start, stop } from "./SysPanel"
-import GlassSurface from "../../common/GlassSurface"
 
 // CPU and RAM readout; opens the System stats popover
 export default function SysMini() {
@@ -23,18 +23,16 @@ export default function SysMini() {
         </box>
       </box>
       <popover
-        class="qs-pop"
+        class="bloom-pop"
         hasArrow={false}
         $={(self: Gtk.Popover) => {
-          onShow(self, motion, ENTER.popover)
+          bloomEnter(self, motion, "top-right")
           self.connect("show", start)
           self.connect("hide", stop)
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
-          <GlassSurface mode="regular">
-            <SysPanel />
-          </GlassSurface>
+          <SysPanel />
         </Motion>
       </popover>
     </menubutton>
