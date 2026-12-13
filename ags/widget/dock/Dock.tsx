@@ -10,13 +10,14 @@ import type { Position, Rect } from "./types.ts"
 import { DockStrip, PROBES } from "./DockStrip.ts"
 import { DockController } from "./controller.ts"
 import { onTexture, useRenderer, watchTheme } from "./textures.ts"
-import { Visibility, setCurrent } from "./visibility.ts"
+import { Visibility, holdDock, setCurrent } from "./visibility.ts"
+import { DockMenu } from "./Menu.tsx"
 
 // The dock's layer window on the primary monitor. Input and frames live in controller.ts.
 
 const SIDE_LABEL = 220
 
-type Live = { win: Gtk.Window; controller: DockController; origin: () => { x: number; y: number } }
+type Live = { win: Gtk.Window; controller: DockController; menu: () => DockMenu | null; origin: () => { x: number; y: number } }
 let live: Live | null = null
 
 /** what `ags request dock state` reports: the frame in screen (global) logical px */
@@ -34,6 +35,11 @@ export function dockPointer(at: { x: number; y: number } | null): boolean {
   const o = live.origin()
   live.controller.setPointer(at && { x: at.x - o.x, y: at.y - o.y })
   return true
+}
+
+/** `ags request dock debug menu <key>` */
+export function dockMenu(key: string): boolean {
+  return !!live && live.controller.openMenu(key)
 }
 
 export const dockStats = () => live?.controller.stats() ?? null
@@ -63,6 +69,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
   else strip.set_size_request(across, -1)
 
   const controller = new DockController(strip, monitor)
+  let menu: DockMenu | null = null
   controller.setItems(items.get())
 
   const origin = () => {
@@ -99,7 +106,26 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
         // Visibility maps it, after every layer-shell property is set
         visible={false}
       >
-        <overlay>
+        <overlay
+          $={(o) => {
+            const overlay = o as Gtk.Overlay
+            menu = new DockMenu({
+              overlay,
+              position,
+              onOpen: () => {
+                holdDock("menu", true)
+                controller.freeze(true)
+                ;(overlay.get_root() as Astal.Window).keymode = Astal.Keymode.ON_DEMAND
+              },
+              onClose: () => {
+                ;(overlay.get_root() as Astal.Window).keymode = Astal.Keymode.NONE
+                controller.freeze(false)
+                holdDock("menu", false)
+              },
+            })
+            controller.onMenu = (key, rect, alt) => menu?.open(key, rect, alt)
+          }}
+        >
           {strip}
           <box $type="overlay" halign={Gtk.Align.START} valign={Gtk.Align.START}>
             {probeBox}
@@ -131,9 +157,10 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
     setCurrent(vis)
 
     const unsub = [items.subscribe(() => (controller.setItems(items.get()), vis.refresh())), config.subscribe(() => controller.schedule()), onTexture(() => controller.invalidate())]
-    live = { win: w, controller, origin }
+    live = { win: w, controller, menu: () => menu, origin }
     return () => {
       unsub.forEach((u) => u())
+      menu?.dispose()
       vis.dispose()
       setCurrent(null)
       edge?.destroy()

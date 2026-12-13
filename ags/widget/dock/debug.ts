@@ -1,10 +1,10 @@
 import { config, update } from "./store.ts"
 import { items } from "./service.ts"
-import { dockSnapshot, dockStats, dockPointer } from "./Dock"
+import { dockMenu, dockSnapshot, dockStats, dockPointer } from "./Dock"
 import { visibilityRequest } from "./visibility.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | debug pointer <x> <y>|off"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | debug pointer <x> <y>|off | debug menu <key>"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -55,6 +55,10 @@ export function dockRequest(args: string[]): string {
     const at = key === "off" ? null : { x: Number(key), y: Number(rest[0]) }
     if (at && (!Number.isFinite(at.x) || !Number.isFinite(at.y))) return `error: ${USAGE}`
     return dockPointer(at) ? "ok" : "error: no dock"
+  }
+  if (cmd === "debug" && sub === "menu") {
+    if (!key) return `error: ${USAGE}`
+    return dockMenu(key) ? "ok" : "error: no such icon on screen"
   }
   if (cmd === "config" && sub === "get") return JSON.stringify(c)
   if (cmd === "config" && sub === "set") {

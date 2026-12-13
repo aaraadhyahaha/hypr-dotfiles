@@ -5,8 +5,8 @@ import { Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { config } from "./store.ts"
-import { activeAddress, onLaunch, run } from "./service.ts"
-import { decide } from "./clickModel.ts"
+import { activeAddress, focusWindow, onLaunch, run } from "./service.ts"
+import { cycle, decide, scrollSteps } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
 import { TIMING } from "./configModel.ts"
 import { bounce, bounceDone, bounceHeight, bounceStop, done, retarget, still, valueAt } from "./rampModel.ts"
@@ -113,6 +113,11 @@ export class DockController {
   private hypr = AstalHyprland.get_default()
   private ws = 0
   private cleanup: (() => void)[] = []
+  /** the dock opens its menu here: `key` null is the placeholder (separator, empty dock) */
+  onMenu: ((key: string | null, rect: Rect, alt: boolean) => void) | null = null
+  private frozen = false // a menu is open: the magnification stays where it was
+  private scrollAcc = 0
+  private cycling: { key: string; address: string; timer: number } | null = null
 
   constructor(strip: DockStrip, monitor: Gdk.Monitor) {
     this.strip = strip
@@ -125,11 +130,19 @@ export class DockController {
       if (this.pressed && !this.held && Math.hypot(x - this.pressed.x, y - this.pressed.y) > HOLD_SLOP) this.stopHold()
       this.setPointer({ x, y })
     })
+    motion.connect("enter", (_c, x: number, y: number) => this.setPointer({ x, y }))
     motion.connect("leave", () => {
       this.stopHold()
       this.setPointer(null)
     })
     strip.add_controller(motion)
+
+    const scroll = new Gtk.EventControllerScroll({ flags: Gtk.EventControllerScrollFlags.VERTICAL })
+    scroll.connect("scroll", (c: Gtk.EventControllerScroll, _dx: number, dy: number) => {
+      this.scrolled(dy, c.get_unit() === Gdk.ScrollUnit.WHEEL ? "wheel" : "surface")
+      return true
+    })
+    strip.add_controller(scroll)
 
     const click = new Gtk.GestureClick({ button: 0 })
     click.connect("pressed", (g: Gtk.GestureClick, _n: number, x: number, y: number) => {
@@ -138,6 +151,8 @@ export class DockController {
       this.stopHold()
       if (!hit) {
         this.pressed = null
+        // the empty dock: the placeholder menu
+        if (g.get_current_button() === 3 && !this.frozen) this.onMenu?.(null, { x, y, w: 0, h: 0 }, false)
         return
       }
       this.pressed = { key: hit.item.key, x, y }
@@ -168,7 +183,7 @@ export class DockController {
         button: b === 2 ? "middle" : b === 3 ? "right" : "left",
         shift: !!(mods & Gdk.ModifierType.SHIFT_MASK),
         ctrl: !!(mods & Gdk.ModifierType.CONTROL_MASK),
-      })
+      }, !!(mods & Gdk.ModifierType.ALT_MASK))
     })
     strip.add_controller(click)
 
@@ -272,6 +287,7 @@ export class DockController {
   // Same path for real motion and `dock debug pointer`. Entering the rest input region starts
   // hovering; the region then grows to the envelope, and only leaving it (null) stops hovering.
   setPointer(at: { x: number; y: number } | null) {
+    if (this.frozen) return
     const same = at && this.pointer && at.x === this.pointer.x && at.y === this.pointer.y
     this.pointer = at
     if (!same) this.moved = true
@@ -288,6 +304,53 @@ export class DockController {
 
   frame() {
     return this.current
+  }
+
+  /** a menu is open (or closed again): keep the magnification as it was, then let the pointer decide */
+  freeze(on: boolean) {
+    if (this.frozen === on) return
+    this.pressed = null
+    this.held = false
+    this.stopHold()
+    if (on) {
+      this.frozen = true
+    } else {
+      this.frozen = false
+      this.setPointer(null) // the next motion over the dock hovers again
+    }
+    this.schedule()
+  }
+
+  /** `ags request dock debug menu <key>` */
+  openMenu(key: string): boolean {
+    const e = this.entries.find((x) => x.item.key === key)
+    if (!e || !this.onMenu) return false
+    this.activate(key, { button: "right", shift: false, ctrl: false })
+    return true
+  }
+
+  private scrolled(dy: number, unit: "wheel" | "surface") {
+    if (this.frozen || !this.pointer) return
+    const hit = this.hitAt(this.pointer.x, this.pointer.y)
+    if (!hit || hit.item.kind !== "app") return
+    const r = scrollSteps(this.scrollAcc, dy, unit)
+    this.scrollAcc = r.acc
+    if (!r.steps) return
+    const shown = hit.item.app.windows.filter((w) => !w.minimized)
+    if (!shown.length) return
+    // focus lands a query later: a notch burst continues from the last target, not from the old focus
+    const key = hit.item.key
+    const live = this.cycling?.key === key && shown.some((w) => w.address === this.cycling!.address)
+    const focused = activeAddress.get()
+    let at = live ? this.cycling!.address : shown.some((w) => w.address === focused) ? focused! : shown[0].address
+    for (let i = 0; i < Math.abs(r.steps); i++) at = cycle(shown, at, r.steps > 0 ? 1 : -1)
+    if (this.cycling?.timer) GLib.source_remove(this.cycling.timer)
+    const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+      this.cycling = null
+      return GLib.SOURCE_REMOVE
+    })
+    this.cycling = { key, address: at, timer }
+    focusWindow(at, true)
   }
 
   /** the resting body in screen (global) logical px; known before the surface is mapped */
@@ -359,6 +422,7 @@ export class DockController {
 
   dispose() {
     this.stopHold()
+    if (this.cycling?.timer) GLib.source_remove(this.cycling.timer)
     if (this.tickId) this.strip.remove_tick_callback(this.tickId)
     this.tickId = 0
     for (const k of [...this.launching.keys()]) this.cancelLaunch(k)
@@ -415,12 +479,15 @@ export class DockController {
     this.holdTimer = 0
   }
 
-  private activate(key: string, click: Click) {
+  private activate(key: string, click: Click, alt = false) {
     const item = this.list.find((i) => i.key === key)
     if (!item) return
-    if (item.kind === "app") {
+    const rect = this.entries.find((e) => e.item.key === key)?.rect
+    if (item.kind === "separator") {
+      if (click.button === "right" && rect) this.onMenu?.(null, rect, false)
+    } else if (item.kind === "app") {
       const a = decide(item.app, click, activeAddress.get(), config.get().clickFocused)
-      if (a.type === "menu") console.log("dock: menu", key)
+      if (a.type === "menu") rect && this.onMenu?.(key, rect, alt)
       else run(a, item.app)
     } else if (item.kind === "minimized") {
       if (click.button === "left") console.log("dock: restore (T13)", item.win.address)
@@ -535,7 +602,7 @@ export class DockController {
     this.lay = l
     this.entries = entries
 
-    const over = this.pointer ? this.hitAt(this.pointer.x, this.pointer.y) : null
+    const over = this.pointer && !this.frozen ? this.hitAt(this.pointer.x, this.pointer.y) : null
     const text = over ? nameOf(over.item) : null
     const label = over && text ? { text, anchor: over.rect } : null
 

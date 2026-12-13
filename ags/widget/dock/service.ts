@@ -11,6 +11,7 @@ import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import type { Action } from "./clickModel.ts"
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
+import { execAsync } from "ags/process"
 import { hyprDispatch } from "../../service/hypr"
 
 // Windows, installed apps and actions → the dock's item list. No UI.
@@ -227,6 +228,7 @@ function publishCoverage(boxes: Box[], monitorsJson: string) {
 let inFlight = false
 let again = false
 let queued = 0
+let waiters: (() => void)[] = []
 
 function query() {
   if (inFlight) {
@@ -239,7 +241,11 @@ function query() {
     if (again) {
       again = false
       query()
+      return
     }
+    const w = waiters
+    waiters = []
+    w.forEach((f) => f())
   }
   hypr.message_async("j/clients", (_h, res) => {
     try {
@@ -264,6 +270,14 @@ function query() {
       console.error("dock: client query failed", e)
     }
     done()
+  })
+}
+
+/** one fresh `j/clients` query; resolves once `windows` and `items` reflect it */
+export function refresh(): Promise<void> {
+  return new Promise((resolve) => {
+    waiters.push(resolve)
+    query()
   })
 }
 
@@ -338,8 +352,55 @@ export function launch(key: string, opts: { newWindow?: boolean; files?: Gio.Fil
   for (const f of launchHandlers) f(key)
 }
 
-export function focusWindow(address: string) {
+/** a desktop action of the app ("New Window", ...) */
+export function launchAction(key: string, action: string) {
+  const info = key.startsWith("class:") ? null : GioUnix.DesktopAppInfo.new(`${key}.desktop`)
+  if (!info) return
+  try {
+    info.launch_action(action, Gdk.Display.get_default()?.get_app_launch_context() ?? null)
+  } catch (e) {
+    console.error(`dock: action ${action} of ${key} failed`, e)
+    return
+  }
+  for (const f of launchHandlers) f(key)
+}
+
+/** the app's desktop actions: [id, display name] */
+export function actionsOf(key: string): [string, string][] {
+  const info = key.startsWith("class:") ? null : GioUnix.DesktopAppInfo.new(`${key}.desktop`)
+  return (info?.list_actions() ?? []).map((a) => [a, info!.get_action_name(a)])
+}
+
+/** move the app's windows to the workspace in focus; none of them takes focus */
+export function gatherApp(key: string) {
+  const ws = hypr.focusedWorkspace?.id
+  if (ws === undefined) return
+  for (const w of group(key)?.windows ?? []) {
+    if (w.workspaceId === ws) continue
+    const a = addr(w.address)
+    hyprDispatch(`hl.dsp.window.move({ window = "address:${a}", workspace = "${ws}", follow = false })`, ["movetoworkspacesilent", `${ws},address:${a}`])
+  }
+}
+
+/**
+ * Hyprland warps the cursor to a window it focuses. `still` keeps it where it is (scroll cycling
+ * must stay over the dock between two steps): warping is switched off for that one dispatch only,
+ * unless the user's config already has it off. Warping it back afterwards does not work: the
+ * compositor keeps sending scroll to the window under the new position until the next motion.
+ */
+export function focusWindow(address: string, still = false) {
   const a = addr(address)
+  if (still) {
+    const focus = `hl.dsp.focus({ window = "address:${a}" })`
+    const set = (on: boolean) => `eval hl.config({ cursor = { no_warps = ${on} } })`
+    execAsync(["hyprctl", "getoption", "cursor:no_warps", "-j"])
+      .then((out) => {
+        if (JSON.parse(out).bool) return execAsync(["hyprctl", "dispatch", focus])
+        return execAsync(["hyprctl", "--batch", `${set(true)} ; dispatch ${focus} ; ${set(false)}`])
+      })
+      .catch(console.error)
+    return
+  }
   hyprDispatch(`hl.dsp.focus({ window = "address:${a}" })`, ["focuswindow", `address:${a}`])
 }
 

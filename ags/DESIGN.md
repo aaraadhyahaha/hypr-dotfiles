@@ -103,6 +103,7 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 | launcher, files, clipboard, wallpapers | top | Hyprland (layer rule `ags-sheets`) |
 | OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
 | bar popovers | the bar (in only; they leave by fading) | AGS (`ENTER.popover`) |
+| the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu rises from it (`ENTER.riser` / `riserFor`, AGS) |
 | toasts, screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
 | overview | none: zooms out from the desktop | AGS (`ENTER.zoom`) |
 

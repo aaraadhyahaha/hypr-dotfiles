@@ -34,3 +34,30 @@ window.dock-edge,
 .dock-c-sep { color: $outline-variant; }
 .dock-c-track { color: $track-bg; }
 .dock-c-progress { color: $primary; }
+
+// the context menu (Menu.tsx): the bar's popover rows (button.menu-item in _popovers.scss) plus a
+// title, thin separators and a check column
+.dock-menu {
+  min-width: 220px;
+
+  .dock-menu-title {
+    padding: $spacing-2 $spacing-3;
+    font-weight: 600;
+    color: $text-faint;
+  }
+
+  .dock-menu-sep {
+    min-height: 1px;
+    margin: $spacing-1 $spacing-2;
+    background-color: $outline-variant;
+  }
+
+  .dock-menu-check {
+    min-width: 1.2em;
+    font-size: $font-size-lg;
+  }
+
+  button.menu-item:disabled {
+    opacity: 0.5;
+  }
+}

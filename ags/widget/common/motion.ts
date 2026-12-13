@@ -203,6 +203,8 @@ export const ENTER = {
   popover: { from: { y: -24 }, duration: MOTION.enter, ease: EASE.out },
   // menus opened in place on the desktop: no edge to come from, so only a small settle
   menu: { from: { y: -4 }, duration: MOTION.enter, ease: EASE.out },
+  // the dock's menu: rises out of the dock (a side dock uses riserFor)
+  riser: { from: { y: 16 }, duration: MOTION.enter, ease: EASE.out },
   // overview: zoom out from the desktop
   zoom: { from: { scale: 1.04 }, duration: MOTION.enter, ease: EASE.out },
   // toasts: arrive from the screen edge (no fade, so the blur travels with the glass)
@@ -216,6 +218,10 @@ export const ENTER = {
   // a desktop widget appearing on the grid (added from the gallery)
   add: { from: { scale: 0.9, opacity: 0 }, duration: MOTION.enter, ease: EASE.out },
 } satisfies Record<string, Anim>
+
+// the riser from the dock's own edge: bottom rises (+y), a left dock reveals toward the right, a right dock toward the left
+export const riserFor = (edge: "bottom" | "left" | "right"): Anim =>
+  edge === "bottom" ? ENTER.riser : { ...ENTER.riser, from: { x: edge === "left" ? -16 : 16 } }
 
 // a desktop widget dropped into its slot: glide the leftover offset (and lift) back to rest
 export const settle = (from: Pose): Anim => ({ from, duration: MOTION.enter, ease: EASE.out })

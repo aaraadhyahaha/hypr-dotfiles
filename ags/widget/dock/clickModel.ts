@@ -33,3 +33,14 @@ export function decide(
   if (clickFocused === "cycle" && shown.length > 1) return { type: "focus", address: cycle(shown, current.address, 1) }
   return { type: "none" }
 }
+
+/**
+ * Scroll deltas to window-cycling steps. A wheel reports one unit per notch; a touchpad reports
+ * surface px, 120 of which are one step. `acc` carries the remainder between events.
+ */
+export function scrollSteps(acc: number, dy: number, unit: "wheel" | "surface"): { steps: number; acc: number } {
+  const per = unit === "wheel" ? 1 : 120
+  const total = acc + dy
+  const steps = Math.trunc(total / per)
+  return { steps, acc: total - steps * per }
+}

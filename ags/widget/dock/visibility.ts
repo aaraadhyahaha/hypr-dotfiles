@@ -179,6 +179,9 @@ export class Visibility {
 let current: Visibility | null = null
 export const setCurrent = (v: Visibility | null) => (current = v)
 
+/** keep the dock on screen for `reason` (a menu, a drag, keyboard mode) until released */
+export const holdDock = (reason: string, on: boolean) => current?.hold(reason, on)
+
 /** `ags request dock show|hide|toggle|hiding` */
 export function visibilityRequest(cmd: string): string {
   const c = config.get()
