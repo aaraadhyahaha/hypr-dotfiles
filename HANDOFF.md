@@ -1,4 +1,4 @@
-# HANDOFF: Bloom finished; next is dock T13
+# HANDOFF: Bloom finished; dock work deferred
 
 `P` = `~/.config/ags/docs/superpowers/plans/2026-12-13-bloom` (gitignored). `P/README.md`, `P/review.md`.
 
@@ -7,7 +7,7 @@ All 7 review findings fixed, lab-checked in part, committed and on `main` (`be2f
 User restarted and approved it. T9 ticked, `dock` brought up to `main`. 398 tests pass.
 
 ## Remaining
-Next: dock T13 in `~/Projects/config-dock` (separate from Bloom).
+Deferred by the user: dock T13 (Minimize and Hide), to be done along with the other dock features.
 
 ## Open
 - Fused pills over a half-light, half-dark wallpaper can still be hard to read (lab: about 1.5:1 on the
