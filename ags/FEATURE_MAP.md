@@ -203,12 +203,12 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.datemenu` — clock, bell, notification center, calendar
 - **Code:**
-  - `bar/modules/DateMenu.tsx` — `DateMenu()`: bar item (Clock · Sep · bell + count); popover with header (DND + Clear), empty state, grouped list via `<For>`, calendar. `toggleDateMenu` export. Relative times tick only while open (`onOpen`).
+  - `bar/modules/DateMenu.tsx` — `DateMenu()`: bar item (Clock · Sep · bell + count); Bloom popover (`core.bloom`, `.bloom.large.datemenu-panel`) with header (DND + Clear), empty state, grouped list via `<For>` (each group toned by `groupTone` → `toneOfIcon`), calendar. `toggleDateMenu` export. Relative times tick only while open (`onOpen`).
   - `bar/modules/Clock.tsx` — time and date; wakes once a minute (`schedule`) and catches up after suspend.
-  - `bar/modules/DateCalendar.tsx` — month grid, chevrons, scroll to flip months, `reset()` on open.
+  - `bar/modules/DateCalendar.tsx` — today card, month grid, chevrons, scroll to flip months, `reset()` on open.
 - **Model:** `widget/notifications/model.ts` (`groupByApp`, `relTime`); `widget/desktop/dates.ts` (`monthGrid`, `isoDay`).
 - **Uses:** `notif.row`.
-- **Style:** `styles/_datemenu.scss` — `.datemenu-panel`, `.notif-list`, `.group-head`, calendar `.cal-*`; clock in `_bar.scss` (`.date`).
+- **Style:** `styles/_datemenu.scss` — `.datemenu-panel` (also restyles `.notif` rows, only under it: toasts share `notif.row`), `.notif-list`, `.group-head`, `.empty-tile`, calendar `.cal-head`/`.cal-daynum`/`.cal-*`; clock in `_bar.scss` (`.date`).
 
 ### `bar.media` — media pill & popover
 - **Code:** `widget/media/Media.tsx` — `Card` (cover, title/artist, seek slider, shuffle/prev/play/next/repeat, player chips); `Media()` is the bar pill + persistent popover and re-picks the player on status change. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).

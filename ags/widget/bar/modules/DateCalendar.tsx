@@ -5,13 +5,14 @@ import { isoDay, monthGrid } from "../../desktop/dates"
 
 const DAY_NAMES = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
-// Date menu calendar: weekday / long date, month row with chevrons, Monday-first grid.
+// Date menu calendar: today card (weekday / day / month year), month row with chevrons, Monday-first grid.
 // Only the weeks the month touches are drawn. `reset` (on open) jumps back to today.
 export default function DateCalendar({ onReady }: { onReady: (api: { reset: () => void }) => void }) {
   const now = () => GLib.DateTime.new_now_local()
   let year = 0
   let month = 0 // 1-12
   let weekday: Gtk.Label
+  let daynum: Gtk.Label
   let date: Gtk.Label
   let title: Gtk.Label
   let grid: Gtk.Grid
@@ -31,7 +32,7 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
       const cls = ["cal-day"]
       if (!d.inMonth) cls.push("other")
       if (d.iso === today) cls.push("today")
-      const cell = new Gtk.Box({ heightRequest: 34, halign: Gtk.Align.CENTER })
+      const cell = new Gtk.Box({ heightRequest: 32, halign: Gtk.Align.CENTER })
       cell.append(
         new Gtk.Label({ label: String(d.day), cssClasses: cls, valign: Gtk.Align.CENTER }),
       )
@@ -52,7 +53,8 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
     year = t.get_year()
     month = t.get_month()
     weekday.label = t.format("%A") ?? ""
-    date.label = t.format("%-d %B %Y") ?? ""
+    daynum.label = t.format("%-d") ?? ""
+    date.label = t.format("%B %Y") ?? ""
     render()
   }
 
@@ -60,22 +62,24 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
     <box
       class="cal-col"
       orientation={Gtk.Orientation.VERTICAL}
-      spacing={10}
+      spacing={6}
+      hexpand={false}
       $={() => {
         reset()
         onReady({ reset })
       }}
     >
-      <box class="cal-head" orientation={Gtk.Orientation.VERTICAL} spacing={4}>
-        <label class="cal-weekday" xalign={0} $={(self) => (weekday = self)} />
-        <label class="cal-date" xalign={0} $={(self) => (date = self)} />
+      <box class="cal-head" orientation={Gtk.Orientation.VERTICAL}>
+        <label class="cal-weekday" $={(self) => (weekday = self)} />
+        <label class="cal-daynum" $={(self) => (daynum = self)} />
+        <label class="cal-date" $={(self) => (date = self)} />
       </box>
-      <box class="cal-month">
+      <box class="cal-month" spacing={6}>
         <label class="cal-title" hexpand xalign={0} $={(self) => (title = self)} />
-        <button class="cal-nav" tooltipText="Previous month" onClicked={() => step(-1)}>
+        <button class="bloom-round cal-nav" tooltipText="Previous month" onClicked={() => step(-1)}>
           <Icon name="chevron_left" />
         </button>
-        <button class="cal-nav" tooltipText="Next month" onClicked={() => step(1)}>
+        <button class="bloom-round cal-nav" tooltipText="Next month" onClicked={() => step(1)}>
           <Icon name="chevron_right" />
         </button>
       </box>
@@ -86,7 +90,7 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
         $={(self) => {
           grid = self
           DAY_NAMES.forEach((d, i) =>
-            self.attach(new Gtk.Label({ label: d, cssClasses: ["cal-dayname"] }), i, 0, 1, 1),
+            self.attach(new Gtk.Label({ label: d, cssClasses: ["cal-dayname", "bloom-muted"] }), i, 0, 1, 1),
           )
           // scrolling over the month flips it, like the chevrons
           const scroll = new Gtk.EventControllerScroll({
