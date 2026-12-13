@@ -4,9 +4,10 @@ import { Motion, onShow, riserFor } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
 import { config, update } from "./store.ts"
 import { actionsOf, activeAddress, closeApp, focusWindow, gatherApp, items, killApp, launchAction, refresh } from "./service.ts"
+import { buildSettings } from "./Settings.tsx"
 import type { Position, Rect } from "./types.ts"
 
-// The dock's context menu: one popover, its content rebuilt on every open. It hangs from a 1px
+// The dock's context menu (and, with no app key, the settings page): one popover, its content rebuilt on every open. It hangs from a 1px
 // anchor box placed in the dock's overlay at the icon's edge (a popover can't parent to the strip).
 
 type Row = { text: string; check?: boolean; disabled?: boolean; sub?: string; stay?: boolean; ref?: (l: Gtk.Label) => void; onClick: () => void }
@@ -178,8 +179,8 @@ export class DockMenu {
     this.clear()
     const item = key ? items.get().find((i) => i.kind === "app" && i.key === key) : undefined
     if (!item || item.kind !== "app") {
-      // T12 replaces this with the dock settings
-      this.page("main", [this.row({ text: "Dock Settings", disabled: true, onClick: () => {} })])
+      // a separator or the empty dock: the dock's settings
+      this.stack.add_named(buildSettings(), "main")
       this.stack.set_visible_child_name("main")
       return
     }

@@ -62,3 +62,22 @@ window.dock-edge,
     opacity: 0.5;
   }
 }
+
+// the settings page (Settings.tsx): rows of a label and a control. Segments, switches and sliders keep
+// the Control Center's own classes (button.cc-seg, button.switch, .cc-slider), so they look the same.
+.dock-settings {
+  min-width: 340px;
+
+  .dock-set-row {
+    padding: $spacing-1 $spacing-3;
+    min-height: 32px;
+  }
+
+  .dock-set-label {
+    @include text-size($font-size-lg);
+  }
+
+  .dock-set-seg button.cc-seg {
+    padding: $spacing-1 $spacing-3;
+  }
+}

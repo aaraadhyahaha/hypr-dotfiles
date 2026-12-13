@@ -1,6 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { createRoot } from "ags"
+import GLib from "gi://GLib"
 import Gtk4LayerShell from "gi://Gtk4LayerShell"
 import { config } from "./store.ts"
 import { items } from "./service.ts"
@@ -10,18 +11,21 @@ import type { Position, Rect } from "./types.ts"
 import { DockStrip, PROBES } from "./DockStrip.ts"
 import { DockController } from "./controller.ts"
 import { onTexture, useRenderer, watchTheme } from "./textures.ts"
-import { Visibility, holdDock, setCurrent } from "./visibility.ts"
+import { Visibility, addVisibility } from "./visibility.ts"
 import { DockMenu } from "./Menu.tsx"
 
-// The dock's layer window on the primary monitor. Input and frames live in controller.ts.
+// The dock's layer window on each monitor it is shown on (the primary one, or all). Input and frames live in controller.ts.
 
 const SIDE_LABEL = 220
 
 type Live = { win: Gtk.Window; controller: DockController; menu: () => DockMenu | null; origin: () => { x: number; y: number } }
-let live: Live | null = null
+// every dock window that exists; the first is the primary monitor's, which the debug commands drive
+const lives: Live[] = []
+const primary = () => lives[0] ?? null
 
 /** what `ags request dock state` reports: the frame in screen (global) logical px */
 export function dockSnapshot() {
+  const live = primary()
   if (!live) return null
   const f = live.controller.frame()
   const o = live.origin()
@@ -31,6 +35,7 @@ export function dockSnapshot() {
 
 /** screen (global) logical px -> surface coords, same path as real motion */
 export function dockPointer(at: { x: number; y: number } | null): boolean {
+  const live = primary()
   if (!live) return false
   const o = live.origin()
   live.controller.setPointer(at && { x: at.x - o.x, y: at.y - o.y })
@@ -39,10 +44,13 @@ export function dockPointer(at: { x: number; y: number } | null): boolean {
 
 /** `ags request dock debug menu <key>` */
 export function dockMenu(key: string): boolean {
-  return !!live && live.controller.openMenu(key)
+  return !!primary() && primary()!.controller.openMenu(key)
 }
 
-export const dockStats = () => live?.controller.stats() ?? null
+export const dockStats = () => primary()?.controller.stats() ?? null
+
+/** how many dock windows exist (one per monitor in "all") */
+export const dockCount = () => lives.length
 
 function createDock(c: DockConfig, monitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT, BOTTOM } = Astal.WindowAnchor
@@ -87,14 +95,16 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
 
   const controller = new DockController(strip, monitor)
   let menu: DockMenu | null = null
+  let vis!: Visibility // this dock's own: a menu or drag here holds this dock only
   controller.setItems(items.get())
   const zone = () => metricsFor(controller.restSize()).edge + thickness(controller.restSize())
 
+  // a side dock is anchored top and bottom: Hyprland sizes it below the bar, so it ends at the monitor's bottom
   const origin = () => {
     const g = monitor.get_geometry()
     return {
       x: g.x + (position === "right" ? g.width - strip.get_width() : 0),
-      y: g.y + (position === "bottom" ? g.height - strip.get_height() : 0),
+      y: g.y + g.height - strip.get_height(),
     }
   }
 
@@ -131,14 +141,14 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
               overlay,
               position,
               onOpen: () => {
-                holdDock("menu", true)
+                vis.hold("menu", true)
                 controller.freeze(true)
                 ;(overlay.get_root() as Astal.Window).keymode = Astal.Keymode.ON_DEMAND
               },
               onClose: () => {
                 ;(overlay.get_root() as Astal.Window).keymode = Astal.Keymode.NONE
                 controller.freeze(false)
-                holdDock("menu", false)
+                vis.hold("menu", false)
               },
             })
             controller.onMenu = (key, rect, alt) => menu?.open(key, rect, alt)
@@ -170,9 +180,9 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       </window>
     ) as Gtk.Window | null
 
-    const vis = new Visibility({ win: w, edge, monitorName: monitor.get_connector() ?? "", controller, position })
+    vis = new Visibility({ win: w, edge, monitorName: monitor.get_connector() ?? "", controller, position })
+    const removeVis = addVisibility(vis)
     edge && (edge.visible = true)
-    setCurrent(vis)
 
     // the exclusive zone follows the icon size, and only when it is committed (config changes after the
     // pointer is released), never while a resize drag is still going
@@ -187,11 +197,11 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       if (solid && zone() !== zoneNow) Gtk4LayerShell.set_exclusive_zone(w, (zoneNow = zone()))
     }
     controller.onDrag = (on) => {
-      holdDock("drag", on)
+      vis.hold("drag", on)
       ;(w as Astal.Window).keymode = on ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE // Escape cancels
     }
     // files, apps and folders dragged in from outside keep the dock up too
-    controller.onDrop = (on) => holdDock("drag", on)
+    controller.onDrop = (on) => vis.hold("drag", on)
     const keys = new Gtk.EventControllerKey()
     keys.connect("key-pressed", (_c, key: number) => {
       if (key !== Gdk.KEY_Escape || !controller.dragging) return false
@@ -201,35 +211,51 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
     w.add_controller(keys)
 
     const unsub = [items.subscribe(() => (controller.setItems(items.get()), vis.refresh())), config.subscribe(() => (fit(), controller.schedule())), onTexture(() => controller.invalidate())]
-    live = { win: w, controller, menu: () => menu, origin }
+    const entry: Live = { win: w, controller, menu: () => menu, origin }
+    lives.push(entry)
     return () => {
       unsub.forEach((u) => u())
       menu?.dispose()
       vis.dispose()
-      setCurrent(null)
+      removeVis()
       edge?.destroy()
       controller.dispose()
-      if (live?.win === w) live = null
+      lives.splice(lives.indexOf(entry), 1)
       dispose()
       w.destroy()
     }
   })
 }
 
-// One window per (enabled, position, always-or-not): the namespace can't change on a live window.
+// One window per monitor shown on and (position, always-or-not): the namespace can't change on a live window.
+// The set follows config.monitors and the display's monitor list (a monitor plugged or removed rebuilds the docks).
+const REBUILD_DELAY = 150 // a burst of monitor changes is one rebuild
+
 export default function Dock() {
   let key = ""
-  let teardown: (() => void) | null = null
+  let shownOn: Gdk.Monitor[] = []
+  let teardowns: (() => void)[] = []
   const sync = () => {
     const c = config.get()
-    const next = c.enabled ? `${c.position}|${c.mode === "always"}` : ""
-    if (next === key) return
+    const all = app.get_monitors() as Gdk.Monitor[]
+    const targets = c.enabled ? (c.monitors === "all" ? all : all.slice(0, 1)) : []
+    const next = targets.length ? `${c.position}|${c.mode === "always"}|${targets.map((m) => m.get_connector()).join(",")}` : ""
+    if (next === key && targets.length === shownOn.length && targets.every((m, i) => m === shownOn[i])) return
     key = next
-    teardown?.()
-    teardown = null
-    const monitor = app.get_monitors()[0] as Gdk.Monitor | undefined
-    if (next && monitor) teardown = createDock(c, monitor)
+    shownOn = targets
+    teardowns.forEach((t) => t())
+    teardowns = targets.map((m) => createDock(c, m))
   }
   config.subscribe(sync)
+  let timer = 0
+  const list = Gdk.Display.get_default()?.get_monitors() as unknown as { connect(signal: string, f: () => void): number } | undefined
+  list?.connect("items-changed", () => {
+    if (timer) GLib.source_remove(timer)
+    timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REBUILD_DELAY, () => {
+      timer = 0
+      sync()
+      return GLib.SOURCE_REMOVE
+    })
+  })
   sync()
 }

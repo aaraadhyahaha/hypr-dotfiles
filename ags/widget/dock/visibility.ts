@@ -16,6 +16,9 @@ import type { Mode } from "./types.ts"
 /** space the dock takes at the bottom, for layers that ignore exclusive zones (OSD, screenshot bar) */
 const [inset, setInset] = createState(0)
 export const dockInset = inset
+// one entry per dock window (one per monitor in "all"): the layers that read the inset can't tell which monitor they are on
+const insets = new Map<Visibility, number>()
+const publishInset = () => setInset(Math.max(0, ...insets.values()))
 
 type Opts = {
   win: Gtk.Window
@@ -129,8 +132,9 @@ export class Visibility {
     }
     if (position === "bottom" && this.state.visible) {
       const size = controller.restSize()
-      setInset(metricsFor(size).edge + thickness(size))
-    } else setInset(0)
+      insets.set(this, metricsFor(size).edge + thickness(size))
+    } else insets.set(this, 0)
+    publishInset()
   }
 
   private setDock(on: boolean) {
@@ -177,15 +181,20 @@ export class Visibility {
     this.clear()
     if (this.edgeIdle) GLib.source_remove(this.edgeIdle)
     this.unsub.forEach((u) => u())
-    setInset(0)
+    insets.delete(this)
+    publishInset()
   }
 }
 
-let current: Visibility | null = null
-export const setCurrent = (v: Visibility | null) => (current = v)
+// every dock window's Visibility: holds and IPC reach all of them
+const all = new Set<Visibility>()
+export function addVisibility(v: Visibility): () => void {
+  all.add(v)
+  return () => all.delete(v)
+}
 
-/** keep the dock on screen for `reason` (a menu, a drag, keyboard mode) until released */
-export const holdDock = (reason: string, on: boolean) => current?.hold(reason, on)
+/** keep every dock on screen for `reason` (a menu, a drag, keyboard mode) until released */
+export const holdDock = (reason: string, on: boolean) => all.forEach((v) => v.hold(reason, on))
 
 /** `ags request dock show|hide|toggle|hiding` */
 export function visibilityRequest(cmd: string): string {
@@ -195,17 +204,17 @@ export function visibilityRequest(cmd: string): string {
     return "ok"
   }
   if (cmd === "show") {
-    current?.show()
-    return current ? "ok" : "error: no dock"
+    all.forEach((v) => v.show())
+    return all.size ? "ok" : "error: no dock"
   }
   if (cmd === "hide") {
     if (c.mode === "always") update({ mode: "autohide" })
-    else current?.hide()
+    else all.forEach((v) => v.hide())
     return "ok"
   }
   if (cmd === "toggle") {
-    if (!current) return "error: no dock"
-    return visibilityRequest(current.visible ? "hide" : "show")
+    if (!all.size) return "error: no dock"
+    return visibilityRequest([...all].some((v) => v.visible) ? "hide" : "show")
   }
   return "error: unknown command"
 }

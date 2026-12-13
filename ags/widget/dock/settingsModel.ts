@@ -1,0 +1,49 @@
+import { evenSize, ICON_MAX, ICON_MIN, MAG_MAX } from "./configModel.ts"
+import type { DockConfig } from "./configModel.ts"
+
+// What the dock settings popover (Settings.tsx) shows: one row per setting, in order.
+// Pure data and rounding; the widgets only build rows from it.
+
+export type Choice = { value: string; text: string }
+export type SegmentKey = "mode" | "position" | "minimizeInto" | "minimizeEffect" | "clickFocused"
+export type SwitchKey = "magnify" | "showRecent" | "indicators" | "bounce"
+export type SliderKey = "iconSize" | "magnification"
+
+export type Row =
+  | { kind: "segment"; key: SegmentKey; label: string; choices: Choice[] }
+  | { kind: "switch"; key: SwitchKey; label: string }
+  | { kind: "slider"; key: SliderKey; label: string; min: number; max: number; step: number; needs?: SwitchKey }
+
+const seg = (key: SegmentKey, label: string, choices: [string, string][]): Row => ({
+  kind: "segment",
+  key,
+  label,
+  choices: choices.map(([value, text]) => ({ value, text })),
+})
+
+export const ROWS: Row[] = [
+  seg("mode", "Visibility", [["always", "Always"], ["dodge", "Dodge"], ["autohide", "Hide"]]),
+  seg("position", "Position", [["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]),
+  { kind: "slider", key: "iconSize", label: "Icon size", min: ICON_MIN, max: ICON_MAX, step: 2 },
+  { kind: "switch", key: "magnify", label: "Magnification" },
+  { kind: "slider", key: "magnification", label: "Amount", min: 1, max: MAG_MAX, step: 0.05, needs: "magnify" },
+  { kind: "switch", key: "showRecent", label: "Show recent" },
+  { kind: "switch", key: "indicators", label: "Indicators" },
+  { kind: "switch", key: "bounce", label: "Launch animation" },
+  seg("minimizeInto", "Minimize into", [["dock", "Dock"], ["app", "App"]]),
+  seg("minimizeEffect", "Effect", [["genie", "Genie"], ["scale", "Scale"], ["none", "None"]]),
+  seg("clickFocused", "Click focused app", [["cycle", "Cycle"], ["minimize", "Minimize"], ["none", "Nothing"]]),
+]
+
+/** the value a slider position means: icon sizes on even px, magnification in 0.05 steps, both clamped */
+export function sliderValue(key: SliderKey, raw: number): number {
+  if (key === "iconSize") return evenSize(Math.min(ICON_MAX, Math.max(ICON_MIN, raw)))
+  return Math.round(Math.min(MAG_MAX, Math.max(1, raw)) * 20) / 20
+}
+
+export const sliderText = (key: SliderKey, v: number) => (key === "iconSize" ? `${v}` : `${+v.toFixed(2)}x`)
+
+/** the config patch for a row's new value */
+export function patchFor(key: SegmentKey | SwitchKey | SliderKey, value: string | boolean | number): Partial<DockConfig> {
+  return { [key]: value } as Partial<DockConfig>
+}

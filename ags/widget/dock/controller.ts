@@ -116,6 +116,7 @@ export class DockController {
   private strength: Ramp = still(0)
   private lastMain: number | null = null
   private fixed: Fixed | null = null
+  private surface = { w: 0, h: 0 } // the strip's last allocation: a side dock's length is the allocated height, not the monitor's
   private assets = new Map<string, Asset>()
   private ticks = 0
   private tickUs = new Ring()
@@ -176,7 +177,7 @@ export class DockController {
       if (!hit) {
         this.pressed = null
         // the empty dock: the placeholder menu
-        if (g.get_current_button() === 3 && !this.frozen) this.onMenu?.(null, { x, y, w: 0, h: 0 }, false)
+        if (g.get_current_button() === 3 && !this.frozen) this.onMenu?.(null, this.menuAnchor(x, y), false)
         return
       }
       this.pressed = { key: hit.item.key, x, y }
@@ -388,8 +389,15 @@ export class DockController {
     this.schedule()
   }
 
-  /** `ags request dock debug menu <key>` */
+  /** `ags request dock debug menu <key>`; `settings` opens the settings page */
   openMenu(key: string): boolean {
+    if (key === "settings") {
+      // the placeholder, as a right-click in the middle of the empty dock opens it
+      const b = this.current?.body
+      if (!b || !this.onMenu) return false
+      this.onMenu(null, this.menuAnchor(b.x + b.w / 2, b.y + b.h / 2), false)
+      return true
+    }
     const e = this.entries.find((x) => x.item.key === key)
     if (!e || !this.onMenu) return false
     this.activate(key, { button: "right", shift: false, ctrl: false })
@@ -684,17 +692,34 @@ export class DockController {
 
   /** the resting body in screen (global) logical px; known before the surface is mapped */
   restBody(): Rect {
-    const g = this.monitor.get_geometry()
-    const f = this.fixedFor(g.width, g.height)
+    const { x, y, w, h } = this.surfaceBox()
+    const f = this.fixedFor(w, h)
     const m = metricsFor(f.size)
-    const r = toRect(this.position, g.width, g.height, f.rest.start, m.edge, f.rest.end - f.rest.start, thickness(f.size))
-    return { x: r.x + g.x, y: r.y + g.y, w: r.w, h: r.h }
+    const r = toRect(this.position, w, h, f.rest.start, m.edge, f.rest.end - f.rest.start, thickness(f.size))
+    return { x: r.x + x, y: r.y + y, w: r.w, h: r.h }
   }
 
   /** the fitted icon size at rest */
   restSize(): number {
+    const { w, h } = this.surfaceBox()
+    return this.fixedFor(w, h).size
+  }
+
+  /**
+   * The surface in screen (global) logical px: the whole monitor until the strip has been allocated.
+   * A side dock is anchored top and bottom, so Hyprland sizes it below the bar; it ends at the monitor's bottom.
+   */
+  private surfaceBox(): Rect {
     const g = this.monitor.get_geometry()
-    return this.fixedFor(g.width, g.height).size
+    const { w, h } = this.surface.w && this.surface.h ? this.surface : { w: g.width, h: g.height }
+    return { x: g.x + (this.position === "right" ? g.width - w : 0), y: g.y + g.height - h, w, h }
+  }
+
+  /** where a placeholder menu hangs for a click at (x, y): on the body's edge, level with the click */
+  private menuAnchor(x: number, y: number): Rect {
+    const b = this.current?.body
+    if (!b) return { x, y, w: 0, h: 0 }
+    return this.position === "bottom" ? { x, y: b.y, w: 0, h: b.h } : { x: b.x, y, w: b.w, h: 0 }
   }
 
   /** the dock was hidden or is about to be shown: forget the pointer, hover and hops so it appears at rest */
@@ -865,6 +890,7 @@ export class DockController {
     const W = this.strip.get_width()
     const H = this.strip.get_height()
     if (!W || !H) return
+    this.surface = { w: W, h: H }
     const position = this.position
     const cfg = config.get()
     this.prune(now)

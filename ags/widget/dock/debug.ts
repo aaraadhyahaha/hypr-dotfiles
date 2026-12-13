@@ -1,10 +1,10 @@
 import { config, update } from "./store.ts"
 import { items } from "./service.ts"
-import { dockMenu, dockSnapshot, dockStats, dockPointer } from "./Dock"
+import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer } from "./Dock"
 import { visibilityRequest } from "./visibility.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | debug pointer <x> <y>|off | debug menu <key>"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | debug pointer <x> <y>|off | debug menu <key>|settings"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -28,6 +28,7 @@ export function dockRequest(args: string[]): string {
       mode: c.mode,
       position: c.position,
       iconSize: c.iconSize,
+      docks: dockCount(), // one dock window per monitor shown on
       visible: snap?.visible ?? false,
       highlight: snap?.highlight ?? null, // the drop target square while something is dragged over the dock
       items: rows.map((i) => {
