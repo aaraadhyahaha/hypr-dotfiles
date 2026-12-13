@@ -1,4 +1,3 @@
-@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
@@ -12,60 +11,6 @@ popover {
 popover>contents {
   @include panel($spacing-2);
   box-shadow: none;
-}
-
-// popovers whose child draws its own panel (quick settings, pomodoro, desktop menu)
-popover.qs-pop>contents,
-popover.dw-menu-pop>contents {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-}
-
-// power menu (bar/modules/Power.tsx): 200px, padding 8, mono key hints
-// (box only: GtkPopoverMenu also carries .menu)
-box.menu {
-  @include glass-panel($spacing-2);
-  min-width: 200px - 2 * $spacing-2;
-  @include text-size($font-size-lg);
-  font-weight: normal;
-  // same as .cc: a popup's shadow room would blur into a halo
-  box-shadow: none;
-
-  label:not(.icon) {
-    line-height: 1.2em;
-  }
-}
-
-button.menu-item {
-  @include interactive($radius-sm);
-  padding: $spacing-2 $spacing-3;
-  font-weight: normal;
-
-  .icon {
-    font-size: $font-size-4xl;
-  }
-
-  .menu-key {
-    font-family: $font-mono;
-    font-size: $font-size-sm;
-    color: $text-faint;
-  }
-
-  &.danger:hover {
-    background-color: rgba($error, $state-selected);
-    color: $error;
-
-    .menu-key {
-      color: rgba($error, 0.7);
-    }
-  }
-}
-
-// desktop right-click menu (desktop/Desktop.tsx): same rows, heavier labels
-popover.dw-menu-pop button.menu-item {
-  font-weight: 600;
 }
 
 // 36×22 pill switch (quicksettings/Switch.tsx): 16px knob inset 3px
@@ -92,17 +37,5 @@ button.switch {
     .knob {
       background-color: $bloom-ink;
     }
-  }
-}
-
-// Liquid Glass (core.glass-surface) on the power menu: hover is a shader highlight. The surface
-// ink paints every label, so the key hints step back by opacity and the danger row keeps its red.
-.glass-surface.live > .glass-content {
-  button.menu-item.danger:hover label {
-    color: $error;
-  }
-
-  .menu-key {
-    opacity: 0.7;
   }
 }

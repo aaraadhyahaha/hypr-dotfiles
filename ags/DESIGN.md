@@ -25,7 +25,8 @@ Each partial starts with:
 | Use | Token |
 |-----|-------|
 | Bar background | `$bar-bg` (`rgba($surface, .55)`) |
-| Popovers, cards, toasts, OSD | `$panel-bg` (`rgba($surface-container, .82)`) via `@include panel` |
+| Popovers and menus | `$bloom-bg`, solid (`core.bloom`, below) |
+| Cards, toasts, OSD | `$panel-bg` (`rgba($surface-container, .82)`) via `@include panel` |
 | Tiles/rows inside a panel | `$card-bg` (`$surface-container-high`) |
 | Slider / progress troughs | `$track-bg` (`$surface-container-highest`) |
 | Primary text | `$text` (`$on-surface`) |
@@ -73,7 +74,7 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 
 ## Bar
 
-**Glass is the default** (`GLASS.enabled = true`): the bar is a transparent 50px strip with three Liquid Glass capsules, 40px tall and centred: start (launcher, workspaces, title), clock and status; the media pill splits off the clock leftward as a droplet and stays fused to it; it sits outside the centre slot so the clock never moves for it. Neighbouring pills fuse when less than `GLASS.shader.merge / 2` (7px) apart: the status and media pills touch the clock, and the start pill touches its neighbour (media, else the clock) once its title is long enough. One Glass.Area under the content draws every pill (`bar.glass`); content is never refracted. Without gi://Glass the same capsules get the regular material (`$bar-bg` tint, hairline, soft shadow). Glass is only for surfaces that never sit over windows; popups and notifications keep the regular material. With the flag off, the bar is the classic 48px body under Hyprland's layer blur, described below.
+**Glass is the default** (`GLASS.enabled = true`): the bar is a transparent 50px strip with three Liquid Glass capsules, 40px tall and centred: start (launcher, workspaces, title), clock and status; the media pill splits off the clock leftward as a droplet and stays fused to it; it sits outside the centre slot so the clock never moves for it. Neighbouring pills fuse when less than `GLASS.shader.merge / 2` (7px) apart: the status and media pills touch the clock, and the start pill touches its neighbour (media, else the clock) once its title is long enough. One Glass.Area under the content draws every pill (`bar.glass`); content is never refracted. Without gi://Glass the same capsules get the regular material (`$bar-bg` tint, hairline, soft shadow). Glass is only for surfaces that never sit over windows; notifications keep the regular material and popovers are solid Bloom. With the flag off, the bar is the classic 48px body under Hyprland's layer blur, described below.
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - eDP-1 is at scale 1.5, so only even logical positions land on whole pixels. Text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: keep images at even positions and check with a capture. The pill edges sit on half pixels (5px above and below), which the rim hides.
@@ -102,7 +103,7 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 | workspaces | side by side, full-width, no fade | Hyprland (`slide`) |
 | launcher, files, clipboard, wallpapers | top | Hyprland (layer rule `ags-sheets`) |
 | OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
-| bar popovers | the bar (in only; they leave by fading) | AGS (`ENTER.popover`) |
+| popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge`) |
 | the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu rises from it (`ENTER.riser` / `riserFor`, AGS) |
 | toasts, screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
 | overview | none: zooms out from the desktop | AGS (`ENTER.zoom`) |
@@ -132,10 +133,8 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 
 `ENTER` presets (call `motion.animate(preset)` *before* showing; `onShow(popover, motion, preset)` wires a popover):
 
-- `popover`: every bar popover. A 24px drop out of the bar, with no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
 - `bloom`: Bloom menus and popovers (`core.bloom`, set up by `bloomEnter`): scale .86 → 1 on `EASE.pop`, pivoting on the edge they open from (`Motion` origins `top`, `top-left`, `top-right`, `bottom`, `left`, `right`). The panel keeps 6px of transparent bleed so the overshoot isn't clipped by the popup surface. Small panels only.
-- `bloomLarge`: large Bloom panels (Control Center, date menu; class `large`): a 24px slide, no scale, for the frame-rate reason above.
-- `menu`: menus opened in place on the desktop. A 4px settle; they have no edge to come from.
+- `bloomLarge`: large Bloom panels (Control Center, date menu; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
 - `zoom`: overview, 1.04 → 1 (zooming out from the desktop). It captures *before* mapping, so it never opens invisible.
 - `edge`: toasts and the screenshot preview slide in from past the screen edge. There's no fade, so the blur travels with the glass. `LEAVE.edge` slides them back out, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.

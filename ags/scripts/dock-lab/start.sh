@@ -15,12 +15,16 @@ mkdir -p "$lab/run" "$lab/state" "$lab/cache" "$lab/data"
 chmod 700 "$lab/run"
 # isolated data home (trash tests must never see the real Trash), with the icons and fonts linked in
 for d in icons fonts applications; do ln -sfn "$HOME/.local/share/$d" "$lab/data/$d"; done
+# isolated dconf: a throwaway copy of the user's database (the name is a D-Bus path: no hyphens)
+conf=${XDG_CONFIG_HOME:-$HOME/.config}
+[ ! -f "$conf/dconf/user" ] || cp "$conf/dconf/user" "$conf/dconf/dllab"
+echo user-db:dllab >"$lab/dconf-profile"
 
 [ $visible = 1 ] || hyprctl eval 'hl.window_rule({ name = "docklab", match = { class = "^aquamarine$" }, workspace = "special:docklab silent", no_initial_focus = true })' >/dev/null
 host="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 env -u HYPRLAND_INSTANCE_SIGNATURE -u DBUS_SESSION_BUS_ADDRESS \
   XDG_RUNTIME_DIR="$lab/run" WAYLAND_DISPLAY="$host" XDG_STATE_HOME="$lab/state" XDG_CACHE_HOME="$lab/cache" \
-  XDG_DATA_HOME="$lab/data" GTK_A11Y=none DOCKLAB_DIR="$lab" DOCKLAB_SCALE="${1:-1}" DOCKLAB_HYPR="$hypr" DOCKLAB_VISIBLE=$visible \
+  XDG_DATA_HOME="$lab/data" DCONF_PROFILE="$lab/dconf-profile" GTK_A11Y=none DOCKLAB_DIR="$lab" DOCKLAB_SCALE="${1:-1}" DOCKLAB_HYPR="$hypr" DOCKLAB_VISIBLE=$visible \
   setsid Hyprland -c "$here/lab.lua" >"$lab/hyprland.log" 2>&1 &
 echo $! >"$lab/pid"
 

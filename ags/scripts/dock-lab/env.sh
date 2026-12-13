@@ -5,3 +5,5 @@ export DBUS_SESSION_BUS_ADDRESS="$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' "$_l
 export WAYLAND_DISPLAY="$(sed -n 's/^WAYLAND_DISPLAY=//p' "$_lab/session.env")"
 export XDG_RUNTIME_DIR="$_lab/run" XDG_STATE_HOME="$_lab/state" XDG_CACHE_HOME="$_lab/cache" XDG_DATA_HOME="$_lab/data"
 export DOCKLAB_DIR="$_lab"
+# a private copy of dconf (made by start.sh), so the lab never writes the real DND or settings
+export DCONF_PROFILE="$_lab/dconf-profile"

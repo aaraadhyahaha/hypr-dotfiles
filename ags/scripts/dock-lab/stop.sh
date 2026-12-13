@@ -6,3 +6,4 @@ lab=/run/user/$(id -u)/dl
 [ -s "$lab/pid" ] && kill -- -"$(cat "$lab/pid")" 2>/dev/null
 sleep 0.5
 rm -rf "$lab"
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/dconf/dllab"

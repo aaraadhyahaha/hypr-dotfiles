@@ -16,6 +16,8 @@ scripts/dock-lab/stop.sh             # always, when done
 - Each `vpointer.py` call is one device: a drag must be one call (`move ...; down; move ... 20; up`).
 - Launch only harmless apps (kitty, Files, Calculator): `HOME` is shared, so a browser or mail app
   would open the real profile.
+- dconf is a throwaway copy (`~/.config/dconf/dllab`, removed by `stop.sh`): DND and settings
+  written in the lab never reach the real ones.
 - System services are shared (network, Bluetooth, brightness, power, hypridle): never click the Control
   Center, the power menu or caffeine in the lab. PipeWire is not reachable.
 - `ags.log` in `$DOCKLAB_DIR` has the shell's errors. AT-SPI, awww and empty-keyring warnings are expected.

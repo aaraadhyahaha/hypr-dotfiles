@@ -18,7 +18,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 |---|---|---|
 | `core.app` | Startup, IPC requests, window list | `app.ts` |
 | `core.motion` | `<Motion>`, `ENTER`/`LEAVE` presets, easing; motion token source | `widget/common/motion.ts`, `motionTokens.ts` |
-| `core.glass-surface` | Liquid Glass wrapper for any panel/popover (regular/full) | `widget/common/GlassSurface.tsx` |
+| `core.glass-surface` | Liquid Glass wrapper for any panel or card (regular/full) | `widget/common/GlassSurface.tsx` |
 | `core.bloom` | Bloom kit: solid toned popovers/menus (rows, tiles, pills, header, badge, app tones) | `widget/common/bloom.ts`, `bloomModel.ts`, `styles/_bloom.scss` |
 | `core.icons` | Inlay Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
 | `core.appicon` | App identity → themed app icon | `widget/common/appIcon.ts`, `appIconModel.ts` |
@@ -108,9 +108,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` with `{ kind: "surface" }` (`wantedSurface`, `measureRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
 - **Rollout:** `native/glass/HANDOFF.md` › Glass rollout (one element per step).
+- **Used by:** `launcher`, `files`, `clipboard`, `wallpapers`, `osd`, `toasts`, `overview.*`, `shot.*` (toolbar and preview). Popovers are not glass: they are `core.bloom`.
 
 ### `core.bloom`: Bloom menus and popovers
 - **Code:** `widget/common/bloom.ts` — `bloomEnter` (TSX popover: class `bloom-pop`, 6px `BLEED`, `ENTER.bloom` or `ENTER.bloomLarge` for a `large` panel), `bloomPopover` (imperative), factories `bloomRow`, `bloomSwitchRow`, `bloomTile`, `bloomPills`, `bloomHead`, `bloomBadge`, `bloomThumb`, `icon`; `setTone`; app tones `toneOfIcon`/`toneOfFile` (cached, sampled at 24px). Accessor props are followed while mapped (`follow`).
+- **Used by:** `bar.power`, `bar.battery`, `bar.sysmini`, `bar.privacy`, `bar.media`, `bar.datemenu`, `bar.pomodoro`, `cc.*`, `dock.menu`, `dock.settings`, `desktop.*` menus and widget editor. `bar.tray` menus get the same look from `_traymenu.scss` alone.
 - **Pure:** `bloomModel.ts` — `TONES`, `toneFromPixels` (saturated pixels vote for the nearest tone hue; little colour → slate), `nearestTone`, `hsv`, `tankHeight`. Test: `bloomModel.test.ts`.
 - **Style:** `styles/_bloom.scss` (`.bloom`, `.tone-*` → `--tone`/`--tone-press`/`--tone-tint`/`--tone-wash`/`--tone-ink`, `button.bloom-row|bloom-tile|bloom-pill|bloom-round|bloom-cta`, `.bloom-switch`, `.bloom-head`, `.bloom-card`, `.bloom-bare` (corner inset for text/icons with no fill; a label placed straight in the panel gets it unasked), `.bloom-thumb`, `progressbar.bloom-bar`, `scale.bloom-slider`); tones `$bloom-*` in `_tokens.scss`. Motion: `CURVES.pop`/`EASE.pop`, `ENTER.bloom`/`bloomLarge`, origins `top-right`/`left`/`right`. Rules: `DESIGN.md › Bloom menus and popovers`.
 
@@ -477,7 +479,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ## Dock (`widget/dock/`, `scripts/dock-lab/`)
 
 ### `dock.lab` — isolated test lab
-- **Code:** `scripts/dock-lab/` (`README.md` has the commands and warnings). A nested Hyprland on a headless output with its own runtime, state, data dirs and D-Bus; it runs the shell and `hypr/` files of the checkout the scripts are in.
+- **Code:** `scripts/dock-lab/` (`README.md` has the commands and warnings). A nested Hyprland on a headless output with its own runtime, state, data dirs, D-Bus and a throwaway copy of dconf (`~/.config/dconf/dllab`); it runs the shell and `hypr/` files of the checkout the scripts are in.
 - **`start.sh [scale|--visible]`:** boots the lab (`lab.lua` is its Hyprland config), prints `lab up: HEADLESS-1 1920x1080 scale 1`. **`shell.sh`:** (re)starts the shell inside it (`shell.sh stop` stops it). **`env.sh`:** sourced in `( … )`, points `hyprctl`, `grim`, `ags`, `wtype` at the lab and sets `$DOCKLAB_DIR`. **`stop.sh`:** tears the lab down. **`vpointer.py`:** one virtual pointer device per call (`move x y [steps]; down; up; click; sleep ms`).
 
 ### `dock.models` — pure dock logic (`widget/dock/`, no `gi://`, each with a `*.test.ts`)
