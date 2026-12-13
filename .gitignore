@@ -43,3 +43,5 @@ gtk-4.0/gtk-dark.css
 # local only: reference screenshots and Python bytecode
 /ags/native/glass/reference/
 __pycache__/
+fish/functions/lbuild.fish
+fish/functions/lplan.fish
