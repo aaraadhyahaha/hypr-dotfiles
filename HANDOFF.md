@@ -1,7 +1,9 @@
 # HANDOFF: Bloom menus, dock menu fix, uniform bar glass
 
 **Status: plan written, no code yet.** Plan: `ags/docs/superpowers/plans/2026-12-13-bloom/README.md`
-(gitignored, on this machine only; design spec in `design.md` beside it).
+(gitignored, on this machine only). Beside it: `kit.md` + `tasks/` (one brief per subagent) and
+`design.md` (main session only). Agent types `bloom-ui` (Sonnet, medium) and `bloom-ui-high` (Sonnet,
+high) are in `ags/.claude/agents/`, also local only.
 The previous note (fonts, complete) is in git history.
 
 ## Goal
@@ -19,7 +21,9 @@ menu covering the dock and being unclear, and make the bar's Liquid Glass unifor
 - Bar at 1.5: merged pills have pinched necks (smooth-min between capsules that only touch).
 
 ## Remaining
-1. Plan task T0 (worktree), then T1 (Bloom kit + power menu) and continue down the table.
+1. Plan task T0 (worktree), then T1 (Bloom kit + power menu) in the main session.
+2. Then the briefs, by the plan's table. Spawn prompts name only the brief and `kit.md`: the user
+   wants each UI subagent to read nothing else.
 
 Waiting on the user (don't block; defaults stand):
 - Bar merge style: one seamless capsule (default) or never merge, constant gap.
