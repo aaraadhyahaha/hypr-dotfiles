@@ -30,12 +30,13 @@ T9 of the Bloom plan (popover and menu restyle, dock menu fix, uniform bar glass
 5. **Stop. Wait for the user before B.**
 
 ### B. Fixes (the user's process)
-1. One planner: `Agent` with `subagent_type: "general-purpose"`, `model: "sonnet"`, `effort: "xhigh"`. It
-   reviews the findings in `P/review.md` against the code, decides each solution, writes briefs with
-   disjoint files to `P/tasks/F*.md` (like the existing ones), edits no code, and **stops**.
+The **main session runs on Sonnet 5.5 at xhigh effort** (the user sets it: `/model sonnet`, `/effort xhigh`).
+1. The main session itself, no planner agent: review the findings in `P/review.md` against the code, decide
+   each solution, write briefs with disjoint files to `P/tasks/F*.md` (like the existing ones). No code
+   edits. Then **stop**, tell the user the solutions, and wait.
 2. Then fix subagents implement the briefs: `bloom-ui` (medium), `bloom-ui-high` for the hard ones
    (finding 2 at least). Brief rules and prompt: `P/README.md › Spawning`. They work in the `bloom` worktree.
-3. Main reviews, reproduces 1 and 2 in the lab, commits, then repeats A.1–A.4 style go-live.
+3. Main reviews, reproduces 1 and 2 in the lab, commits, then goes live again as in A.1–A.4.
 
 ### C. After
 Rebase branch `dock` (`~/Projects/config-dock`); next dock task is T13. Tick T9 in `P/README.md`.
