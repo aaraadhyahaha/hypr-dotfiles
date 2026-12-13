@@ -1,14 +1,13 @@
-# HANDOFF: Bloom live with review fixes; wrap-up left
+# HANDOFF: Bloom finished; next is dock T13
 
 `P` = `~/.config/ags/docs/superpowers/plans/2026-12-13-bloom` (gitignored). `P/README.md`, `P/review.md`.
 
 ## State
 All 7 review findings fixed, lab-checked in part, committed and on `main` (`be2f336`, same as `bloom`).
-The running shell shows the fixes only after the user restarts it (`agsr`). 398 tests pass.
+User restarted and approved it. T9 ticked, `dock` brought up to `main`. 398 tests pass.
 
 ## Remaining
-1. User restarts the shell and checks it.
-2. Rebase `dock` (`~/Projects/config-dock`); next dock task is T13. Tick T9 in `P/README.md`.
+Next: dock T13 in `~/Projects/config-dock` (separate from Bloom).
 
 ## Open
 - Fused pills over a half-light, half-dark wallpaper can still be hard to read (lab: about 1.5:1 on the
