@@ -138,9 +138,10 @@ export function bloomSwitchRow({
   icon?: string
   tone?: Tone
 }): Gtk.Button {
-  const knob = new Gtk.Box({ halign: Gtk.Align.START })
+  // the knob only moves by halign if it expands; the explicit false stops that reaching the row
+  const knob = new Gtk.Box({ halign: Gtk.Align.START, hexpand: true })
   knob.add_css_class("knob")
-  const track = new Gtk.Box()
+  const track = new Gtk.Box({ hexpand: false, valign: Gtk.Align.CENTER })
   track.add_css_class("bloom-switch")
   track.append(knob)
   const b = bloomRow({ text, icon: name, trail: track, tone, onClick: () => onToggle(!on.get()) })
@@ -308,9 +309,10 @@ export function bloomThumb(path: string, width: number, height: number): Gtk.Wid
   } catch {
     // leave it empty: the box's tint shows
   }
-  const box = new Gtk.Box({ overflow: Gtk.Overflow.HIDDEN, widthRequest: width, heightRequest: height })
+  // a picture asks for its texture's size: as an overlay child it can't widen what holds it
+  const box = new Gtk.Overlay({ overflow: Gtk.Overflow.HIDDEN, halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER })
+  box.set_child(new Gtk.Box({ widthRequest: width, heightRequest: height }))
   box.add_css_class("bloom-thumb")
-  pic.set_hexpand(true)
-  box.append(pic)
+  box.add_overlay(pic)
   return box
 }
