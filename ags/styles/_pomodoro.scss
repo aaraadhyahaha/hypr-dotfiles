@@ -1,16 +1,13 @@
-@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
 
 // pomodoro popover (PomodoroPill.tsx): 332px, column gap 12
-.pomo-card {
-  @include glass-panel($spacing-4);
-  min-width: 332px - 2 * $spacing-4;
+.bloom.pomo-card {
   @include text-size($font-size-lg);
   font-weight: normal;
-  // same as .cc: a popup's shadow room would blur into a halo
-  box-shadow: none;
+  // drawn by the rings and heatmap (currentColor); text is set back below
+  color: var(--tone);
 
   // SF Pro's line box is taller than the mock's; pin it like the CC panels
   label:not(.icon) {
@@ -21,69 +18,46 @@
     font-weight: normal;
   }
 
-  // phase color drives the rings and heatmap (DrawingArea uses currentColor)
-  &.focus {
-    color: $primary;
+  label.pomo-phase,
+  label.pomo-big,
+  label.pomo-step-val {
+    color: $text;
   }
 
-  &.short,
-  &.long {
-    color: $tertiary;
+  // the header sits in from the panel edge like the cards' own text
+  label.pomo-phase {
+    margin: $spacing-1 0 0 $spacing-2;
   }
 
-  .pomo-phase {
-    color: $text-muted;
-    font-weight: 600;
-  }
-
-  .pomo-session {
+  label.pomo-session {
+    margin-right: $spacing-2;
     color: $text-faint;
     @include text-size($font-size-base);
   }
 
   .pomo-big {
-    color: $text;
     @include text-size($font-size-pomo);
     font-weight: 600;
     font-feature-settings: "tnum";
   }
 
   button.pomo-ctl {
-    @include glass-tile($radius-full);
-    min-width: 38px;
-    min-height: 38px;
+    min-width: 36px;
+    min-height: 36px;
     padding: 0;
-    color: $text;
 
     .icon {
       font-size: $font-size-4xl;
     }
 
     &.main {
-      @include on-state;
-      min-width: 52px;
-      min-height: 52px;
+      min-width: 56px;
+      min-height: 56px;
+      border-radius: $radius-full;
 
       .icon {
         font-size: 26px;
       }
-    }
-  }
-
-  &.short button.pomo-ctl.main,
-  &.long button.pomo-ctl.main {
-    background-color: $tertiary;
-
-    &:hover {
-      background-color: color.mix($on-tertiary, $tertiary, $state-hover * 100%);
-    }
-
-    &:active {
-      background-color: color.mix($on-tertiary, $tertiary, $state-pressed * 100%);
-    }
-
-    label {
-      color: $on-tertiary;
     }
   }
 
@@ -99,27 +73,15 @@
     color: $text-muted;
   }
 
-  progressbar.pomo-goal {
-    @include glass-track(6px);
-  }
-
-  &.short progressbar.pomo-goal progress,
-  &.long progressbar.pomo-goal progress {
-    background-color: $tertiary;
-  }
-
   .pomo-step-val {
     min-width: 20px;
-    color: $text;
     font-feature-settings: "tnum";
   }
 
   button.pomo-step-btn {
-    @include glass-tile($radius-full);
-    min-width: 22px;
-    min-height: 22px;
+    min-width: 26px;
+    min-height: 26px;
     padding: 0;
-    color: $text;
 
     .icon {
       font-size: $font-size-xl;
@@ -127,6 +89,7 @@
   }
 
   .pomo-heat {
+    color: var(--tone);
     margin-top: $spacing-2;
   }
 
@@ -142,7 +105,7 @@
       color: $text;
 
       .pomo-streak-icon {
-        color: $primary;
+        color: var(--tone-ink);
       }
     }
 
@@ -153,63 +116,6 @@
 
     .pomo-streak-unit {
       color: $text-muted;
-    }
-  }
-}
-
-// Liquid Glass (core.glass-surface): the phase colour still drives the rings and heatmap
-// (currentColor), the main control stays the solid phase button, muted text steps back.
-.glass-surface.live > .glass-content.pomo-card {
-  &.focus {
-    color: $primary;
-  }
-
-  &.short,
-  &.long {
-    color: $tertiary;
-  }
-
-  .pomo-phase,
-  .pomo-goal-label,
-  .pomo-step-label {
-    opacity: 0.7;
-  }
-
-  .pomo-session,
-  .pomo-streak {
-    opacity: 0.5;
-  }
-
-  button.pomo-ctl.main {
-    background-color: $on-bg;
-
-    &:hover {
-      background-color: color.mix($on-fg, $on-bg, $state-hover * 100%);
-    }
-
-    &:active {
-      background-color: color.mix($on-fg, $on-bg, $state-pressed * 100%);
-    }
-
-    label {
-      color: $on-fg;
-    }
-  }
-
-  &.short button.pomo-ctl.main,
-  &.long button.pomo-ctl.main {
-    background-color: $tertiary;
-
-    &:hover {
-      background-color: color.mix($on-tertiary, $tertiary, $state-hover * 100%);
-    }
-
-    &:active {
-      background-color: color.mix($on-tertiary, $tertiary, $state-pressed * 100%);
-    }
-
-    label {
-      color: $on-tertiary;
     }
   }
 }

@@ -250,7 +250,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
   - `widget/pomodoropill/PomodoroPill.tsx` — `state` bridge from `svc.pomodoro`; `Ring`; `Stepper` (settings ±); `PomodoroPill()` is the pill + popover (big ring, phase, task entry, reset/play/skip, steppers, stats).
   - `widget/pomodoropill/PomodoroStats.tsx` — `Streak`, `Heatmap` (18×7 weeks, animated).
 - **Model:** `widget/pomodoropill/model.ts` (`sessionOf`, `HEAT_*`, `heatCell`, `heatAlpha`). **Test:** `model.test.ts`.
-- **Style:** `styles/_pomodoro.scss` (popover); pill colors `_bar.scss` (`menubutton.pomo`).
+- **Style:** Bloom popover, tone by phase (`PHASE_TONE`: focus coral, short break green, long break blue); `styles/_pomodoro.scss` (popover); pill colors `_bar.scss` (`menubutton.pomo`).
 
 ### `bar.tray`
 - **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Inlay tile or a resampled pixmap (`renderPixmap`). **Style:** `_bar.scss` (`.tray`), menus `_traymenu.scss` (`popover.menu`).
