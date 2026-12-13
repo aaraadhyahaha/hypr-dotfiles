@@ -74,7 +74,7 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 
 ## Bar
 
-**Glass is the default** (`GLASS.enabled = true`): the bar is a transparent 50px strip with three Liquid Glass capsules, 40px tall and centred: start (launcher, workspaces, title), clock and status; the media pill splits off the clock leftward as a droplet and stays fused to it; it sits outside the centre slot so the clock never moves for it. Neighbouring pills fuse when less than `GLASS.shader.merge / 2` (7px) apart: the status and media pills touch the clock, and the start pill touches its neighbour (media, else the clock) once its title is long enough. One Glass.Area under the content draws every pill (`bar.glass`); content is never refracted. Without gi://Glass the same capsules get the regular material (`$bar-bg` tint, hairline, soft shadow). Glass is only for surfaces that never sit over windows; notifications keep the regular material and popovers are solid Bloom. With the flag off, the bar is the classic 48px body under Hyprland's layer blur, described below.
+**Glass is the default** (`GLASS.enabled = true`): the bar is a transparent 50px strip with three Liquid Glass capsules, 40px tall and centred: start (launcher, workspaces, title), clock and status; the media pill splits off the clock leftward as a droplet and stays fused to it; it sits outside the centre slot so the clock never moves for it. Neighbouring pills fuse when less than `GLASS.shader.merge` (14px) apart, and fused pills are judged as one (one ink and tint, measured over the whole fused rect): the status and media pills touch the clock, and the start pill touches its neighbour (media, else the clock) once its title is long enough. One Glass.Area under the content draws every pill (`bar.glass`); content is never refracted. Without gi://Glass the same capsules get the regular material (`$bar-bg` tint, hairline, soft shadow). Glass is only for surfaces that never sit over windows; notifications keep the regular material and popovers are solid Bloom. With the flag off, the bar is the classic 48px body under Hyprland's layer blur, described below.
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - eDP-1 is at scale 1.5, so only even logical positions land on whole pixels. Text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: keep images at even positions and check with a capture. The pill edges sit on half pixels (5px above and below), which the rim hides.
@@ -104,7 +104,7 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 | launcher, files, clipboard, wallpapers | top | Hyprland (layer rule `ags-sheets`) |
 | OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
 | popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge`) |
-| the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu rises from it (`ENTER.riser` / `riserFor`, AGS) |
+| the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu uses the Bloom entrance (`ENTER.bloom`, AGS) |
 | toasts, screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
 | overview | none: zooms out from the desktop | AGS (`ENTER.zoom`) |
 
@@ -153,7 +153,7 @@ Every popover and context menu is a solid Bloom panel (`core.bloom`: `widget/com
 - Panel `$bloom-bg`, radius 20, padding 6, no box-shadow (Hyprland blurs a popup's shadow room into a halo). Rows are 36px pills; tiles 74px on a tint; toggles show a real switch.
 - **Corners: nothing touches or crosses a panel's curve.** A filled box at the panel's padding is concentric (radius 14 = 20 − 6, `$bloom-tile-radius`) or rounder (pill, circle). Bare content (text or icons with no fill of their own) goes 12px further in, 18px from the edge, on the same column as text inside cards and rows, and 8px further off the top and bottom edges: class `bloom-bare` (a label placed straight in the panel gets it unasked). Never a per-widget margin.
 - Hover motion is a CSS transform (a row's content steps 5px right, a tile's icon tilts and grows), so nothing resizes.
-- Gotcha: the bar's glass ink colours every button under a pill, popovers included, and outranks the kit. The kit puts its colours on labels; do the same in surface partials.
+- Gotcha: popover buttons under a bar pill are reset to `color: inherit` (so the pill's glass ink doesn't paint them), and that reset outranks a button colour set by the kit or a partial. Colours still go on `label` / `.icon`.
 
 ## Fields
 

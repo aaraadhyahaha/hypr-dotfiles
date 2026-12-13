@@ -275,16 +275,19 @@ function toneOfPixbuf(pb: GdkPixbuf.Pixbuf): Tone {
 // the tone an image file reads as (album art, an icon file); unreadable or null → slate
 export function toneOfFile(path: string | null): Tone {
   if (!path) return "slate"
-  const hit = cache.get(path)
-  if (hit) return hit
-  let tone: Tone = "slate"
   try {
-    tone = toneOfPixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, SAMPLE, SAMPLE, true))
+    // keyed on the modification time too: a file rewritten in place is read again, a failure is not kept
+    const info = Gio.File.new_for_path(path).query_info("time::modified,time::modified-usec", Gio.FileQueryInfoFlags.NONE, null)
+    const key = `${path}\n${info.get_attribute_uint64("time::modified")}.${info.get_attribute_uint32("time::modified-usec")}`
+    const hit = cache.get(key)
+    if (hit) return hit
+    const tone = toneOfPixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, SAMPLE, SAMPLE, true))
+    cache.set(key, tone)
+    return tone
   } catch {
-    // not an image GdkPixbuf can read
+    // missing, or not an image GdkPixbuf can read
+    return "slate"
   }
-  cache.set(path, tone)
-  return tone
 }
 
 // the tone an app's icon reads as, through the current icon theme

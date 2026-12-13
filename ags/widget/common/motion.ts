@@ -198,8 +198,6 @@ export type Motion = InstanceType<typeof Motion>
 // presets: geometry only for layer surfaces and popups (Hyprland fades those).
 // Sheets, the OSD and the screenshot toolbar have none: Hyprland slides their whole layer.
 export const ENTER = {
-  // the dock's menu: rises out of the dock (a side dock uses riserFor)
-  riser: { from: { y: 16 }, duration: MOTION.enter, ease: EASE.out },
   // Bloom menus and popovers: grow from the edge they open from (Motion origin), overshoot, settle
   bloom: { from: { scale: 0.86 }, duration: MOTION.enter, ease: EASE.pop },
   // large Bloom panels (Control Center, date menu) only slide: re-rasterizing their glyphs and text at a
@@ -218,10 +216,6 @@ export const ENTER = {
   // a desktop widget appearing on the grid (added from the gallery)
   add: { from: { scale: 0.9, opacity: 0 }, duration: MOTION.enter, ease: EASE.out },
 } satisfies Record<string, Anim>
-
-// the riser from the dock's own edge: bottom rises (+y), a left dock reveals toward the right, a right dock toward the left
-export const riserFor = (edge: "bottom" | "left" | "right"): Anim =>
-  edge === "bottom" ? ENTER.riser : { ...ENTER.riser, from: { x: edge === "left" ? -16 : 16 } }
 
 // a desktop widget dropped into its slot: glide the leftover offset (and lift) back to rest
 export const settle = (from: Pose): Anim => ({ from, duration: MOTION.enter, ease: EASE.out })

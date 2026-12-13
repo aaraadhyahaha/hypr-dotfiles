@@ -122,8 +122,14 @@ function desktopMenu(parent: Gtk.Widget) {
   }
   pop.connect("notify::visible", () => {
     if (!pop.visible) return
+    // the wallpaper of the monitor the menu is on
+    const surface = parent.get_native()?.get_surface()
+    const connector = surface ? Gdk.Display.get_default()?.get_monitor_at_surface(surface)?.get_connector() : null
     execAsync(["awww", "query"])
-      .then((out) => fill(parseAwwwQuery(out)[0]?.image ?? null))
+      .then((out) => {
+        const outputs = parseAwwwQuery(out)
+        fill((outputs.find((o) => o.name === connector) ?? outputs[0])?.image ?? null)
+      })
       .catch(() => fill(null))
   })
   panel.append(wall)
