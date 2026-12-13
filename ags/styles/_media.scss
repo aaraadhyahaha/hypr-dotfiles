@@ -22,14 +22,10 @@ menubutton.media-pill>button {
   }
 }
 
-// popover card: 340px, column gap 12
+// popover card; panel, padding and width come from .bloom and the TSX
 .media-card {
-  @include glass-panel($spacing-4);
-  min-width: 340px - 2 * $spacing-4;
   @include text-size($font-size-lg);
   font-weight: normal;
-  // same as .cc: a popup's shadow room would blur into a halo
-  box-shadow: none;
 
   // SF Pro's line box is taller than the mock's; pin it like the CC panels
   label:not(.icon) {
@@ -41,16 +37,22 @@ menubutton.media-pill>button {
   }
 }
 
+.media-head {
+  padding: $spacing-3;
+  border-radius: 14px;
+  background-color: var(--tone-wash);
+}
+
 .cover {
   min-width: 72px;
   min-height: 72px;
   border-radius: $radius-md;
-  background-color: $glass-card;
+  background-color: var(--tone-tint);
 }
 
 .cover-fallback {
   -gtk-icon-size: 32px;
-  color: $text-muted;
+  color: var(--tone-ink);
 }
 
 .media-title {
@@ -60,69 +62,35 @@ menubutton.media-pill>button {
 
 .media-artist {
   margin-top: 2px;
-  color: $text-muted;
 }
 
 .media-album {
   margin-top: 2px;
   @include text-size($font-size-sm);
-  color: $text-faint;
-}
-
-// 4px track, 12px knob
-.seek {
-  scale {
-    padding: 0;
-    margin: 0;
-    min-height: 12px;
-  }
-
-  trough {
-    min-height: 4px;
-    border-radius: $radius-full;
-    background: $glass-track;
-  }
-
-  highlight {
-    border-radius: $radius-full;
-    background: $primary;
-  }
-
-  slider {
-    min-width: 12px;
-    min-height: 12px;
-    margin: -4px 0;
-    border-radius: $radius-full;
-    border: none;
-    box-shadow: none;
-    background: $primary;
-  }
 }
 
 .media-time {
   margin-top: $spacing-1;
   @include text-size($font-size-sm);
-  color: $text-muted;
   font-feature-settings: "tnum";
 }
 
 // shuffle 20 · prev 28 · play 48 · next 28 · repeat 20
 button.media-ctl {
-  @include interactive($radius-full);
   padding: 0;
-  color: $text;
 
   &.side {
-    min-width: 32px;
-    min-height: 32px;
-    color: $text-muted;
-
     .icon {
       font-size: $font-size-5xl;
     }
 
-    &.on {
-      color: $primary;
+    &.on .icon {
+      color: var(--tone);
+    }
+
+    // hover fills the tone, so the icon has to leave it
+    &.on:hover .icon {
+      color: $bloom-ink;
     }
   }
 
@@ -136,47 +104,19 @@ button.media-ctl {
   }
 
   &.main {
-    @include on-state;
     min-width: 48px;
     min-height: 48px;
+    border-radius: $radius-full;
 
     .icon {
       font-size: 26px;
     }
   }
-
-  &:disabled {
-    color: $text-faint;
-  }
 }
 
 button.player-chip {
-  @include glass-tile($radius-full);
   min-height: 22px;
   padding: 0 $spacing-3;
   @include text-size($font-size-sm);
   font-weight: 600;
-
-  &.on {
-    @include on-state;
-  }
-}
-
-// Liquid Glass (core.glass-surface): the chosen player chip is an accent highlight; muted text
-// steps back by opacity under the surface ink. The cover stays opaque content.
-.glass-surface.live > .media-card {
-  button.player-chip.on {
-    background-color: transparent;
-  }
-
-  .media-artist,
-  .media-time,
-  .cover-fallback,
-  button.media-ctl.side:not(.on) {
-    opacity: 0.7;
-  }
-
-  .media-album {
-    opacity: 0.5;
-  }
 }

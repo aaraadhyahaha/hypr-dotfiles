@@ -213,7 +213,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `bar.media` — media pill & popover
 - **Code:** `widget/media/Media.tsx` — `Card` (cover, title/artist, seek slider, shuffle/prev/play/next/repeat, player chips); `Media()` is the bar pill + persistent popover and re-picks the player on status change. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).
 - **Model:** `widget/media/model.ts` (`fmtTime`, `pickPlayer`). **Test:** `model.test.ts`.
-- **Style:** `styles/_media.scss` — pill `menubutton.media-pill`, card `.media-card`, `.seek`, controls `button.media-ctl`, `button.player-chip`.
+- **Style:** Bloom popover, `.media-head` toned by `toneOfFile(cover)`; `styles/_media.scss` — pill `menubutton.media-pill`, card `.media-card`, `.media-head`, controls `button.media-ctl`, `button.player-chip`; seek is `bloom-slider`.
 - **Related:** CC mini player is separate → `cc.media`.
 
 ### `bar.privacy` — mic / camera / screen in use
