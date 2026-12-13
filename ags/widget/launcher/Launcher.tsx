@@ -4,7 +4,7 @@ import { Motion, ENTER, LEAVE, MOTION } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
 import { attachAppDrag, attachFileDrag } from "../common/fileDrag"
-import { appDrop } from "../dock/dropModel.ts"
+import { appDrop, dropTaken } from "../dock/dropModel.ts"
 import Pango from "gi://Pango"
 import Apps from "gi://AstalApps"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
@@ -361,8 +361,10 @@ export default function Launcher() {
             })
             // an app row can be dragged onto the dock to pin it (app rows carry key app:<id>.desktop)
             const appId = !path && a.key?.startsWith("app:") && a.key.endsWith(".desktop") ? a.key.slice(4, -8) : null
+            let taken = 0 // the dock's app-drop count when this row's drag began
             if (appId) attachAppDrag(row, appId, a.iconName, {
                 begin: () => {
+                    taken = appDrop.n
                     dragging = true
                     close()
                 },
@@ -371,7 +373,7 @@ export default function Launcher() {
                     const later = renderLater
                     renderLater = null
                     // the dock says whether it took the app (the drag's own cancel flag is unreliable here)
-                    if (GLib.get_monotonic_time() / 1000 - appDrop.at < 1500) {
+                    if (dropTaken(taken)) {
                         if (later) render(later.keep)
                         return
                     }

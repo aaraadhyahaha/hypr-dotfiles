@@ -3,7 +3,7 @@ import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import { uriList } from "../launcher/filesModel"
 import { fileIcon } from "../launcher/preview"
-import { APP_DRAG_PREFIX } from "../dock/dropModel.ts"
+import { APP_DRAG_PREFIX, APP_MIME } from "../dock/dropModel.ts"
 
 // Drag a file row into any window, like a file manager drag. COPY only: a drop must never move the file.
 // The drag icon is a static themed-icon paintable on a Wayland drag-icon surface that the compositor
@@ -56,15 +56,16 @@ export function attachFileDrag(row: Gtk.Widget, path: string, h: FileDragHandler
 }
 
 /**
- * Drag an app row onto the dock to pin it: the content is `ags-app:<desktop id>` as text, which is
- * nothing a text field would want. Same handlers as a file row; COPY only.
+ * Drag an app row onto the dock to pin it. The content is `ags-app:<desktop id>` under its own mime
+ * type (`APP_MIME`, not `text/plain`), so a terminal or a text field has nothing to take; the dock
+ * reads it by hand. Same handlers as a file row; COPY only.
  */
 export function attachAppDrag(row: Gtk.Widget, desktopId: string, iconName: string | null | undefined, h: FileDragHandlers) {
   const source = new Gtk.DragSource({ actions: Gdk.DragAction.COPY })
   let cancelled = false
 
   source.connect("prepare", () =>
-    Gdk.ContentProvider.new_for_bytes("text/plain;charset=utf-8", bytes(`${APP_DRAG_PREFIX}${desktopId}`)),
+    Gdk.ContentProvider.new_for_bytes(APP_MIME, bytes(`${APP_DRAG_PREFIX}${desktopId}`)),
   )
 
   source.connect("drag-begin", () => {

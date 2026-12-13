@@ -7,15 +7,18 @@ import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { config, update } from "./store.ts"
 import { acceptsFiles, activeAddress, focusWindow, isInstalled, launch, onLaunch, run } from "./service.ts"
-import { cycle, decide, scrollSteps } from "./clickModel.ts"
+import { cycle, decide } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
+import { guardLaunch } from "./launchModel.ts"
+import { pressKind } from "./pressModel.ts"
+import { FRESH_SCROLL, scrollBurst } from "./scrollModel.ts"
 import { TIMING } from "./configModel.ts"
 import { bounce, bounceDone, bounceHeight, bounceStop, done, retarget, still, valueAt } from "./rampModel.ts"
 import type { Bounce, Ramp } from "./rampModel.ts"
 import { withLeaving } from "./itemsModel.ts"
 import { DockDrag } from "./drag.ts"
-import { DRAG_SLOP, pinnedAfterDrop, placeAt } from "./reorderModel.ts"
-import { addStacks, appDrop, fromEntries, fromText, planDrop } from "./dropModel.ts"
+import { DRAG_SLOP, isRemovable, pinnedAfterDrop, placeAt } from "./reorderModel.ts"
+import { addStacks, APP_MIME, fromEntries, fromText, installedOnly, planDrop, takeAppDrop } from "./dropModel.ts"
 import type { Over, Payload, Plan } from "./dropModel.ts"
 import { EASE, MOTION } from "../common/motion"
 import { fitIconSize, hitTest, layout, metricsFor, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
@@ -25,6 +28,7 @@ import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
 import { iconFor, iconTexture, themed } from "./textures.ts"
 import { openPath } from "../files/Files.tsx"
+import { readDropText } from "./dragRead.ts"
 
 // Input, state and frame building for one dock surface. Events record what is wanted and call
 // schedule(); one tick callback on the strip advances the ramps, builds the frame and removes itself
@@ -55,7 +59,7 @@ const draggable = (item: Item) => item.kind === "app" && !item.recent
 
 type Entry = { item: Item; rect: Rect }
 // what is being dragged over the dock from outside: read once the system has the data, planned on every move
-type DropIn = { at: { x: number; y: number }; read: boolean; payload: Payload | null; plan: Plan; key: string | null }
+type DropIn = { at: { x: number; y: number }; read: boolean; reading: boolean; payload: Payload | null; plan: Plan; key: string | null }
 const HIGHLIGHT_GROW = 4 // the square behind a drop target reaches this far past the icon
 // `fresh`: the textures are the right size; until they are, the previous ones (scaled) stand in
 type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null; fresh: boolean }
@@ -131,7 +135,7 @@ export class DockController {
   /** the dock opens its menu here: `key` null is the placeholder (separator, empty dock) */
   onMenu: ((key: string | null, rect: Rect, alt: boolean) => void) | null = null
   private frozen = false // a menu is open: the magnification stays where it was
-  private scrollAcc = 0
+  private scroll = FRESH_SCROLL // touchpad remainder, see scrollModel.ts
   private cycling: { key: string; address: string; timer: number } | null = null
   private drag = new DockDrag(ms)
   private cursor = ""
@@ -176,8 +180,11 @@ export class DockController {
       this.stopHold()
       if (!hit) {
         this.pressed = null
+        // the hover region reaches past the body: a press there is nobody's (no menu, no action)
+        const kind = pressKind(false, g.get_current_button(), this.current?.body ?? null, x, y)
+        if (kind === "none") g.set_state(Gtk.EventSequenceState.DENIED)
         // the empty dock: the placeholder menu
-        if (g.get_current_button() === 3 && !this.frozen) this.onMenu?.(null, this.menuAnchor(x, y), false)
+        else if (!this.frozen) this.onMenu?.(null, this.menuAnchor(x, y), false)
         return
       }
       this.pressed = { key: hit.item.key, x, y }
@@ -248,8 +255,23 @@ export class DockController {
     drop.connect("motion", (_t: Gtk.DropTarget, x: number, y: number) => this.dropMove(drop, x, y))
     drop.connect("notify::value", () => this.dropIn && this.dropMove(drop, this.dropIn.at.x, this.dropIn.at.y))
     drop.connect("leave", () => this.dropEnd())
-    drop.connect("drop", (_t: Gtk.DropTarget, value: unknown, x: number, y: number) => this.dropped(value, x, y))
+    drop.connect("drop", (_t: Gtk.DropTarget, value: unknown, x: number, y: number) => this.dropped(this.readPayload(value), x, y))
     strip.add_controller(drop)
+
+    // the launcher's app rows come under their own mime type, which a DropTarget can't take: read by hand
+    const apps = new Gtk.DropTargetAsync({ formats: Gdk.ContentFormats.new([APP_MIME]), actions: Gdk.DragAction.COPY })
+    apps.connect("accept", (_t: Gtk.DropTargetAsync, d: Gdk.Drop) => d.get_formats().contain_mime_type(APP_MIME))
+    apps.connect("drag-enter", (_t: Gtk.DropTargetAsync, d: Gdk.Drop, x: number, y: number) => this.dropMove(d, x, y))
+    apps.connect("drag-motion", (_t: Gtk.DropTargetAsync, d: Gdk.Drop, x: number, y: number) => this.dropMove(d, x, y))
+    apps.connect("drag-leave", () => this.dropEnd())
+    apps.connect("drop", (_t: Gtk.DropTargetAsync, d: Gdk.Drop, x: number, y: number) => {
+      readDropText(d, APP_MIME, (text) => {
+        const read = { payload: text === null ? null : fromText(text), files: [], dirs: [] }
+        d.finish(this.dropped(read, x, y) ? Gdk.DragAction.COPY : 0)
+      })
+      return true
+    })
+    strip.add_controller(apps)
 
     strip.onResize = () => this.schedule()
     const map = strip.connect("map", () => {
@@ -260,11 +282,12 @@ export class DockController {
     this.ws = this.hypr.connect("notify::focused-workspace", () => this.schedule())
     this.cleanup.push(
       onLaunch((key) => {
-        if (!config.get().bounce || !animationsOn()) return
+        // `launching` also guards a double-click, so it is kept with the bounce off
+        const hop = config.get().bounce && animationsOn()
         const now = nowMs()
         const it = this.list.find((i) => i.key === key)
         this.cancelLaunch(key)
-        this.hops.set(key, bounce(now, HOP_PERIOD))
+        if (hop) this.hops.set(key, bounce(now, HOP_PERIOD))
         const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.launch, () => {
           this.launching.get(key)!.timer = 0
           this.finishLaunch(key, nowMs())
@@ -272,7 +295,7 @@ export class DockController {
           return GLib.SOURCE_REMOVE
         })
         this.launching.set(key, { n: it?.kind === "app" ? it.app.windows.length : 0, timer })
-        this.schedule()
+        if (hop) this.schedule()
       }),
     )
   }
@@ -351,6 +374,7 @@ export class DockController {
   // Same path for real motion and `dock debug pointer`. Entering the rest input region starts
   // hovering; the region then grows to the envelope, and only leaving it (null) stops hovering.
   setPointer(at: { x: number; y: number } | null) {
+    if (!at) this.scroll = FRESH_SCROLL // a half-finished touchpad swipe doesn't outlive the pointer
     if (this.frozen) return
     if (this.drag.active) {
       this.pointer = at // the drag follows the gesture's own coordinates; hover resumes when it ends
@@ -422,7 +446,7 @@ export class DockController {
       this.drag.beginResize({ press, position: this.position, size: f.size, W, H })
     } else if (draggable(hit.item)) {
       const { centres, from } = this.centresOf(f, hit.item.key)
-      this.drag.beginReorder({ item: hit.item, rect: hit.rect, press, at, position: this.position, size: f.size, centres, from, now, W, H })
+      this.drag.beginReorder({ item: hit.item, rect: hit.rect, press, at, position: this.position, size: f.size, centres, from, now, W, H, removable: isRemovable(hit.item.key, config.get().pinned) })
     } else return false
     // the drag takes over from the click, the long press and the magnification
     this.stopHold()
@@ -545,12 +569,12 @@ export class DockController {
   }
 
   /** enter and motion: plan what a drop here would do, and show it */
-  private dropMove(target: Gtk.DropTarget, x: number, y: number): Gdk.DragAction {
+  private dropMove(source: Gtk.DropTarget | Gdk.Drop, x: number, y: number): Gdk.DragAction {
     const W = this.strip.get_width()
     const H = this.strip.get_height()
     if (!W || !H || this.drag.kind === "reorder" || this.drag.kind === "resize") return 0
     if (!this.dropIn) {
-      this.dropIn = { at: { x, y }, read: false, payload: null, plan: "none", key: null }
+      this.dropIn = { at: { x, y }, read: false, reading: false, payload: null, plan: "none", key: null }
       this.stopHold()
       this.pressed = null
       this.onDrop?.(true)
@@ -558,12 +582,20 @@ export class DockController {
     const d = this.dropIn
     d.at = { x, y }
     // preload: the data arrives a moment after the drag enters; until it does nothing is claimed
-    if (!d.read) {
-      const value = target.get_value() as unknown
+    if (!d.read && source instanceof Gtk.DropTarget) {
+      const value = source.get_value() as unknown
       if (value !== null && value !== undefined) {
         d.read = true
-        d.payload = this.readPayload(value).payload
+        d.payload = installedOnly(this.readPayload(value).payload, isInstalled)
       }
+    } else if (!d.read && !d.reading && source instanceof Gdk.Drop) {
+      d.reading = true
+      readDropText(source, APP_MIME, (text) => {
+        if (this.dropIn !== d) return // it left meanwhile
+        d.read = true
+        d.payload = installedOnly(text === null ? null : fromText(text), isInstalled)
+        this.dropMove(source, d.at.x, d.at.y)
+      })
     }
     const { over, hit } = this.overAt(x, y)
     d.plan = d.read ? planDrop(d.payload, over) : "none"
@@ -625,16 +657,17 @@ export class DockController {
     this.schedule()
   }
 
-  private dropped(value: unknown, x: number, y: number): boolean {
+  private dropped(read: { payload: Payload | null; files: Gio.File[]; dirs: string[] }, x: number, y: number): boolean {
     const d = this.dropIn
-    const { payload, files, dirs } = this.readPayload(value)
+    const { files, dirs } = read
+    const payload = installedOnly(read.payload, isInstalled)
     const { over, hit } = this.overAt(x, y)
     const plan = planDrop(payload, over)
     const at = this.drag.kind === "drop" ? this.drag.dropAt : -1
     this.dropEnd()
     if (!d || !payload) return false
     if (plan === "pin") {
-      const keys = payload.apps.filter(isInstalled)
+      const keys = payload.apps
       let apps = this.list.filter(draggable).map((i) => i.key)
       let pinned = config.get().pinned
       const index = at >= 0 ? at : apps.length
@@ -645,7 +678,7 @@ export class DockController {
         apps = placeAt(apps, key, index + n)
       })
       if (pinned.join("\n") !== config.get().pinned.join("\n")) update({ pinned })
-      if (keys.length) appDrop.at = GLib.get_monotonic_time() / 1000
+      if (keys.length) takeAppDrop()
       return keys.length > 0
     }
     if (plan === "open" && hit?.item.kind === "app" && files.length) {
@@ -670,8 +703,8 @@ export class DockController {
     if (this.frozen || !this.pointer) return
     const hit = this.hitAt(this.pointer.x, this.pointer.y)
     if (!hit || hit.item.kind !== "app") return
-    const r = scrollSteps(this.scrollAcc, dy, unit)
-    this.scrollAcc = r.acc
+    const r = scrollBurst(this.scroll, hit.item.key, dy, unit, nowMs(), TIMING.scrollIdle)
+    this.scroll = r.state
     if (!r.steps) return
     const shown = hit.item.app.windows.filter((w) => !w.minimized)
     if (!shown.length) return
@@ -682,7 +715,7 @@ export class DockController {
     let at = live ? this.cycling!.address : shown.some((w) => w.address === focused) ? focused! : shown[0].address
     for (let i = 0; i < Math.abs(r.steps); i++) at = cycle(shown, at, r.steps > 0 ? 1 : -1)
     if (this.cycling?.timer) GLib.source_remove(this.cycling.timer)
-    const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+    const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.scrollIdle, () => {
       this.cycling = null
       return GLib.SOURCE_REMOVE
     })
@@ -843,7 +876,7 @@ export class DockController {
     if (item.kind === "separator") {
       if (click.button === "right" && rect) this.onMenu?.(null, rect, false)
     } else if (item.kind === "app") {
-      const a = decide(item.app, click, activeAddress.get(), config.get().clickFocused)
+      const a = guardLaunch(decide(item.app, click, activeAddress.get(), config.get().clickFocused), click, this.launching.has(key))
       if (a.type === "menu") rect && this.onMenu?.(key, rect, alt)
       else run(a, item.app)
     } else if (item.kind === "minimized") {
@@ -994,8 +1027,8 @@ export class DockController {
     this.entries = entries
 
     const over = this.pointer && !this.frozen && !drag.active ? this.hitAt(this.pointer.x, this.pointer.y) : null
-    const text = drag.removal ? "Remove" : over ? nameOf(over.item) : null
-    const anchor = drag.removal ? ghost?.rect : over?.rect
+    const text = drag.removes ? "Remove" : over ? nameOf(over.item) : null
+    const anchor = drag.removes ? ghost?.rect : over?.rect
     const label = text && anchor ? { text, anchor } : null
     this.setCursor(drag.resizing || over?.item.kind === "separator" ? RESIZE_CURSOR[position] : null)
 

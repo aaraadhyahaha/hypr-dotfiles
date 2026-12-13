@@ -16,6 +16,9 @@ export function placeAt(list: string[], key: string, index: number): string[] {
 /** dragged this far off the dock, letting go removes a pinned icon */
 export const isRemoval = (away: number, iconSize: number) => away > iconSize * 1.5
 
+/** only a pinned app can be removed by dragging it off: a running unpinned one slides back, a `class:` one can't be pinned */
+export const isRemovable = (key: string, pinned: readonly string[]) => !key.startsWith("class:") && pinned.includes(key)
+
 /**
  * `pinned` after dropping `key` at `index` among the other icons of the apps section (`apps`: the
  * keys in shown order, `key` included). The dragged app and every unpinned app left of it become

@@ -3,16 +3,28 @@ import type { Stack } from "./configModel.ts"
 // What dropping something on the dock does. Pure: the controller reads the GTK payload into these
 // shapes and acts on the plan.
 
-/** the launcher's app rows offer `ags-app:<desktop id>` as text */
+/** the launcher's app rows offer `ags-app:<desktop id>` under their own mime type */
 export const APP_DRAG_PREFIX = "ags-app:"
 
 /**
- * When the dock last took an app dropped on it. The launcher asks: under Hyprland a drag's own
- * cancel flag does not say whether a drop was taken (seen in the lab: set after a pin, clear after
- * a release over nothing).
+ * The mime type of a launcher app drag. Not `text/plain`: a terminal or a text field would take
+ * the text, and only the dock knows this type.
+ */
+export const APP_MIME = "application/x-ags-app"
+
+/**
+ * How many app drops the dock has taken. The launcher stores `n` when its drag begins and compares
+ * when it ends (`dropTaken`): under Hyprland a drag's own cancel flag does not say whether a drop
+ * was taken (seen in the lab: set after a pin, clear after a release over nothing).
  * Lives here, not in service.ts, so the launcher can read it without loading the dock service.
  */
-export const appDrop = { at: 0 }
+export const appDrop = { n: 0 }
+
+/** the dock took an app drop */
+export const takeAppDrop = () => ++appDrop.n
+
+/** did the dock take an app drop since the count was `before`? */
+export const dropTaken = (before: number) => appDrop.n !== before
 
 const DESKTOP = ".desktop"
 
@@ -47,6 +59,15 @@ export function fromEntries(entries: Entry[]): Payload {
 export function fromText(text: string): Payload | null {
   const app = appFromText(text)
   return app ? { apps: [app], files: 0, folders: 0 } : null
+}
+
+/**
+ * The payload without the apps that aren't installed: a `.desktop` file that isn't in an applications
+ * folder can't be pinned, so it must not show a placeholder only to be refused at the drop.
+ */
+export function installedOnly(p: Payload | null, isInstalled: (key: string) => boolean): Payload | null {
+  if (!p || !p.apps.length) return p
+  return { ...p, apps: p.apps.filter(isInstalled) }
 }
 
 /** what is under the pointer: `right` is "right of the separator that opens the stacks and trash" */

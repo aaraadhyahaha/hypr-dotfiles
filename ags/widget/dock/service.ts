@@ -8,6 +8,7 @@ import { config } from "./store.ts"
 import { appId, groupWindows, type AppInfo, type RawClient } from "./groupModel.ts"
 import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
 import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
+import { activeFromEvent, focusedAddress } from "./activeModel.ts"
 import type { Action } from "./clickModel.ts"
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
@@ -99,6 +100,8 @@ let urgent = new Set<string>() // addresses; see urgentModel.ts
 let itemsSig = ""
 let windowsSig = ""
 let sessionSig = ""
+// the window that has focus right now ("" on an empty workspace), from `activewindowv2`
+let lastActive = hypr.focusedClient?.address ? addr(hypr.focusedClient.address) : ""
 
 const expand = (p: string) => (p === "~" || p.startsWith("~/") ? GLib.get_home_dir() + p.slice(1) : p)
 
@@ -162,7 +165,8 @@ function recompose() {
     windowsSig = wSig
     setWindows(raw)
   }
-  const active = raw.find((w) => w.focusHistory === 0)?.address ?? null
+  // not `focusHistory === 0`: that stays on the last client after focus moves to an empty workspace
+  const active = focusedAddress(raw, lastActive || null)
   if (active !== activeAddress.get()) setActive(active)
 }
 
@@ -309,7 +313,6 @@ hypr.connect("client-moved", queue)
 hypr.connect("notify::focused-client", queue)
 hypr.connect("notify::focused-workspace", queue)
 // Hyprland repeats activewindowv2 on every title change: only a new address counts
-let lastActive = ""
 hypr.connect("event", (_h, name: string, args: string) => {
   // the one source of urgency: the raw event carries the address even when the typed signal's client is null
   if (name === "urgent") {
@@ -318,7 +321,7 @@ hypr.connect("event", (_h, name: string, args: string) => {
     return
   }
   if (name === "activewindowv2") {
-    const a = addr(args.split(",")[0])
+    const a = activeFromEvent(args) // "" on an empty workspace
     if (a === lastActive) return
     lastActive = a
     urgent = markActive(urgent, a)

@@ -45,6 +45,7 @@ export class DockDrag {
   private centres: number[] = [] // main-axis centres of the other icons, as they were at pick-up
   private index = 0
   private away = false // far enough from the dock that letting go removes it
+  private removable = false // ...if it is pinned: otherwise it only slides back
   private gaps: Gap[] = []
   private start = 0 // resize: size at the press
   private cross0 = 0 // resize: pointer distance from the screen edge at the press
@@ -77,9 +78,14 @@ export class DockDrag {
     return this.kind === "resize" && this.want !== this.start
   }
 
-  /** letting go would remove it */
+  /** letting go would take it off the dock's row (an unpinned running app slides back in) */
   get removal() {
     return this.kind === "reorder" && this.away
+  }
+
+  /** letting go would unpin it: what the "Remove" label announces */
+  get removes() {
+    return this.removal && this.removable
   }
 
   /** the row is not the plain list: placeholders stand in it, or the dragged icon is settling back */
@@ -96,7 +102,7 @@ export class DockDrag {
     return this.hidden === key
   }
 
-  beginReorder(o: { item: Item; rect: Rect; press: Pt; at: Pt; position: Position; size: number; centres: number[]; from: number; now: number; W: number; H: number }) {
+  beginReorder(o: { item: Item; rect: Rect; press: Pt; at: Pt; position: Position; size: number; centres: number[]; from: number; now: number; W: number; H: number; removable: boolean }) {
     this.abort()
     this.kind = "reorder"
     this.key = o.item.key
@@ -108,6 +114,7 @@ export class DockDrag {
     this.centres = o.centres
     this.index = o.from
     this.away = false
+    this.removable = o.removable
     this.gaps = [{ index: o.from, ramp: still(1) }] // its own place, held open
     this.move(o.at, o.now, o.W, o.H)
   }
