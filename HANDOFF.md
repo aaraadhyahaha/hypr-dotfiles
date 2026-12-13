@@ -1,44 +1,62 @@
 # HANDOFF: Bloom menus, dock menu fix, uniform bar glass
 
-**Status: kit, power menu and bar glass done and approved; UI briefs not started.**
-Plan: `ags/docs/superpowers/plans/2026-12-13-bloom/README.md` (gitignored, this machine only; its
-table is ticked up to date). Beside it: `kit.md`, `tasks/`, `design.md` (main session only).
-Agent types `bloom-ui` / `bloom-ui-high` are in `ags/.claude/agents/` (local only).
+`P` = `~/.config/ags/docs/superpowers/plans/2026-12-13-bloom` (gitignored, this machine only).
+Read `P/README.md`; `P/kit.md` and `P/design.md` are beside it.
 
-Work lives on branch `bloom`, worktree `~/Projects/config-bloom` (not merged to `main`; live shell
-untouched).
+## Phase & goal
+Bloom restyle of every popover and menu, plus the dock-menu and bar-glass fixes. All build tasks are
+done on branch `bloom` (worktree `~/Projects/config-bloom`). Only **T9** (cleanup, checks, review, go
+live) is left. It has not been started: the user asked the last session to stop before it.
 
-## Done (on `bloom`)
-- T0 worktree (symlinks `node_modules`, `@girs`, `colors.scss`; excluded via `.git/info/exclude`).
-- T1 `cf069ec`: Bloom kit (`widget/common/bloom.ts`, `bloomModel.ts` + test, `styles/_bloom.scss`,
-  `$bloom-*` tokens), `CURVES.pop`, `ENTER.bloom`/`bloomLarge`, Motion origins top-right/left/right,
-  popover SCSS split into per-brief partials, power menu as Bloom tiles. DESIGN.md + FEATURE_MAP
-  (`core.bloom`) updated.
-- D2 `377d62b` (Sonnet subagent): `BarLayout` + `barSlots` keep the clock exactly centred at an even x;
-  `joinShapes` makes fused pills one shader shape (no neck). Verified in the lab at 1.5.
-- G1 and G3: user tried both in the visible lab at 1.5: "both fine, absolutely nice". Merge style
-  stays the default (one seamless capsule).
-- Tests: 396 pass. `ags bundle` compiles.
+## Done
+- T0, T1, G1, D1, D2, G3, the U wave, M1, G2.
+- C1–C3: Control Center `a9c2312`, its Wi-Fi/Bluetooth/Audio panels `2348004`, date menu `83b4f5f`.
+  Compared with the boards at 1.5, all corners checked. The user was shown the captures and asked for
+  no changes; they declined a fake-player capture of the media card.
 
-## Remaining
-1. U wave (parallel, up to 4): U1 U2 U3 U4 U5 U6 U8 with `bloom-ui`, D1 with `bloom-ui-high`.
-   Spawn prompt exactly as README › Spawning (brief + `kit.md` only). Review each per README ›
-   Reviewing each task, commit with its FEATURE_MAP entry, tick the table.
-2. M1 (main, during the U wave): mock Control Center + calendar on the canvas, then G2 (user approves),
-   then C1–C3.
-3. T9: cleanup, `/code-review`, fast-forward `main`, user restarts the shell; then rebase branch `dock`
-   (`~/Projects/config-dock`, next T13).
+## Open bugs
+None known. Seen once, unchecked: a critical toast looked tall with empty space below its text (lab).
+No toast code changed on `bloom`; not compared with `main`.
 
-## Gotchas learned this session
-- The bar's glass ink rule (`_bar.scss` `glass-ink`: `.glass-pill.ink-* button { color }`) outranks
-  anything on buttons inside bar popovers. Kit colours go on `label`/`.icon`; `kit.md` › Rules says so.
-- GTK accepts CSS `var(--tone)` and it inherits; `rgb(%…)` from `color.mix` is fine.
-- `ags bundle` output is a base64 shell script; decode it to grep the CSS.
-- Visible lab at 1.5: Hyprland rejects 1.5 unless the output size divides by 3. Float the lab window
-  on the host and resize it to 1896x1005 (`hl.dsp.window.float` / `resize` on its address), then
-  `hyprctl eval 'hl.monitor({ output = "WAYLAND-1", mode = "preferred", position = "auto", scale = 1.5 })'`
-  inside the lab, then restart the lab shell. Result: 1264x670 logical.
-- Unverified: the bloom overshoot never clipping at the panel edge; media pill split with D2.
+## Remaining (T9, README › T9)
+1. Remove dead rules: `popover.qs-pop`, `popover.dw-menu-pop`, `box.menu`, `button.menu-item` (all in
+   `_popovers.scss`), `.dock-menu-sep/-check`, unused glass rules.
+2. DESIGN.md; FEATURE_MAP (check `core.bloom` / `core.glass-surface` "used by").
+3. Light theme; open-frame timing no worse than before.
+4. Make `scripts/dock-lab` isolate dconf itself (see Gotchas).
+5. `/code-review`; show the user the findings before fixing.
+6. Rebase `bloom` on `main` (main has handoff commits bloom lacks, so a fast-forward fails as is),
+   then fast-forward `main`. The user restarts the shell.
+7. After that, with the user: check the tray menu on the live shell.
+8. Then rebase branch `dock` (`~/Projects/config-dock`); next dock task is T13.
+
+## How to verify
+```sh
+cd ~/Projects/config-bloom/ags
+npm test                              # 398 pass
+ags bundle app.ts /tmp/bloom-check    # compiles TS + SCSS
+```
+Lab commands: `P/README.md › Lab`. Corner crops:
+`sh P/reference/corners.sh shot.png out.png x1 y1 x2 y2` (panel rect in physical px).
+Last captures: `P/reference/after-cc/` (1–3 are board left, lab right). They show real network and
+device names: never publish them.
 
 ## Cleanup / state
-Lab stopped. No temporary system state. Worktree clean. Live shell untouched.
+Nothing to undo: lab stopped, `~/.config/dconf/dllab` deleted, `bloom` worktree clean, live shell and
+`main` code untouched. Nothing pushed.
+
+## Never seen rendered
+Media popover and the Control Center media card (needs a player), audio rows and app sliders (lab has
+no pipewire), Wi-Fi password entry, privacy popover, tray menu, light theme, bloom overshoot clipping.
+
+## Gotchas
+- **The lab shares the real dconf** (notification history, DND). Isolate it before notifying, clearing
+  or toggling DND in it (README › Lab).
+- Briefs can be wrong: capture every surface before committing.
+- GTK line boxes are taller than the boards': check card and tile heights.
+- A radius on a `scrolledwindow` clips nothing without `overflow={Gtk.Overflow.HIDDEN}`.
+- The bar's glass ink rule outranks anything on buttons inside bar popovers: colour `label`/`.icon`.
+- Widget editors: add a `countdown` or `goal` item to the lab's `state/ags/desktop.json`, restart the
+  lab shell, right-click it › Edit Widget….
+- The lab dock dodges windows: reveal with a move to y=719, then re-read icon positions.
+- `ags bundle` output is a base64 shell script; decode it to grep the CSS.
