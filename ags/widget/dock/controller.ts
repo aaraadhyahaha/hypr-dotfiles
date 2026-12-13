@@ -4,7 +4,7 @@ import cairo from "cairo"
 import { Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
-import { config } from "./store.ts"
+import { config, update } from "./store.ts"
 import { activeAddress, focusWindow, onLaunch, run } from "./service.ts"
 import { cycle, decide, scrollSteps } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
@@ -12,6 +12,8 @@ import { TIMING } from "./configModel.ts"
 import { bounce, bounceDone, bounceHeight, bounceStop, done, retarget, still, valueAt } from "./rampModel.ts"
 import type { Bounce, Ramp } from "./rampModel.ts"
 import { withLeaving } from "./itemsModel.ts"
+import { DockDrag } from "./drag.ts"
+import { DRAG_SLOP, pinnedAfterDrop } from "./reorderModel.ts"
 import { EASE, MOTION } from "../common/motion"
 import { fitIconSize, hitTest, layout, metricsFor, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
 import type { Layout, Slot } from "./layoutModel.ts"
@@ -27,6 +29,7 @@ import { openPath } from "../files/Files.tsx"
 
 const HOLD_SLOP = 8
 const PRESSED_OPACITY = 0.7
+const RESIZE_CURSOR = { bottom: "ns-resize", left: "ew-resize", right: "ew-resize" } as const
 
 function iconOf(item: Item) {
   if (item.kind === "app") return iconFor(item.app)
@@ -44,8 +47,12 @@ function nameOf(item: Item): string | null {
   return null
 }
 
+/** an icon of the apps section: the ones that can be dragged to reorder */
+const draggable = (item: Item) => item.kind === "app" && !item.recent
+
 type Entry = { item: Item; rect: Rect }
-type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null }
+// `fresh`: the textures are the right size; until they are, the previous ones (scaled) stand in
+type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null; fresh: boolean }
 // what depends only on the item list, config and surface, not on the pointer
 type Fixed = { sig: string; slots: Slot[]; size: number; length: number; mag: number; rest: Layout }
 
@@ -94,6 +101,7 @@ export class DockController {
   private held = false
   private holdTimer = 0
   private entries: Entry[] = []
+  private cells: (Item | null)[] = [] // what each slot of `lay` holds: null is a drag placeholder
   private lay: Layout | null = null
   private current: DockFrame | null = null
   private region = ""
@@ -118,6 +126,11 @@ export class DockController {
   private frozen = false // a menu is open: the magnification stays where it was
   private scrollAcc = 0
   private cycling: { key: string; address: string; timer: number } | null = null
+  private drag = new DockDrag(ms)
+  private cursor = ""
+  private press: { x: number; y: number; hit: { item: Item; rect: Rect } | null } | null = null // the drag gesture's press
+  /** a drag began (`on`) or ended: the dock stays up, and Escape needs the keyboard */
+  onDrag: ((on: boolean, kind: "reorder" | "resize") => void) | null = null
 
   constructor(strip: DockStrip, monitor: Gdk.Monitor) {
     this.strip = strip
@@ -186,6 +199,29 @@ export class DockController {
       }, !!(mods & Gdk.ModifierType.ALT_MASK))
     })
     strip.add_controller(click)
+
+    // a press that moves DRAG_SLOP becomes a drag of an app icon (reorder, remove) or a separator (resize)
+    const drag = new Gtk.GestureDrag({ button: Gdk.BUTTON_PRIMARY })
+    drag.connect("drag-begin", (_g: Gtk.GestureDrag, x: number, y: number) => {
+      this.press = this.frozen || this.drag.active ? null : { x, y, hit: this.hitAt(x, y) }
+    })
+    drag.connect("drag-update", (g: Gtk.GestureDrag, dx: number, dy: number) => {
+      const press = this.press
+      if (!press) return
+      const at = { x: press.x + dx, y: press.y + dy }
+      if (!this.drag.active) {
+        if (Math.hypot(dx, dy) < DRAG_SLOP || this.held || this.frozen) return
+        if (!this.beginDrag(press, at)) {
+          this.press = null // not draggable: it stays a click
+          return
+        }
+        g.set_state(Gtk.EventSequenceState.CLAIMED) // the click gesture is denied
+      }
+      this.dragTo(at)
+    })
+    drag.connect("drag-end", () => this.endDrag())
+    drag.connect("cancel", () => this.endDrag(true))
+    strip.add_controller(drag)
 
     strip.onResize = () => this.schedule()
     const map = strip.connect("map", () => {
@@ -288,6 +324,10 @@ export class DockController {
   // hovering; the region then grows to the envelope, and only leaving it (null) stops hovering.
   setPointer(at: { x: number; y: number } | null) {
     if (this.frozen) return
+    if (this.drag.active) {
+      this.pointer = at // the drag follows the gesture's own coordinates; hover resumes when it ends
+      return
+    }
     const same = at && this.pointer && at.x === this.pointer.x && at.y === this.pointer.y
     this.pointer = at
     if (!same) this.moved = true
@@ -327,6 +367,116 @@ export class DockController {
     if (!e || !this.onMenu) return false
     this.activate(key, { button: "right", shift: false, ctrl: false })
     return true
+  }
+
+  // ── dragging (state and geometry live in drag.ts) ─────────────────────────
+
+  get dragging() {
+    return this.drag.active
+  }
+
+  /** an app icon is picked up (reorder), a separator is grabbed (resize), or the press stays a click */
+  private beginDrag(press: { x: number; y: number; hit: { item: Item; rect: Rect } | null }, at: { x: number; y: number }): boolean {
+    const hit = press.hit
+    const W = this.strip.get_width()
+    const H = this.strip.get_height()
+    if (!hit || !W || !H) return false
+    const f = this.fixedFor(W, H)
+    const now = nowMs()
+    if (hit.item.kind === "separator") {
+      this.drag.beginResize({ press, position: this.position, size: f.size, W, H })
+    } else if (draggable(hit.item)) {
+      // the other icons' centres as they rest now: the drop index counts the ones the icon has passed
+      const centres: number[] = []
+      let from = 0
+      this.shown.forEach((item, n) => {
+        if (!draggable(item) || this.presence.get(item.key)?.to === 0) return
+        if (item.key === hit.item.key) from = centres.length
+        else centres.push(f.rest.items[n].start + f.rest.items[n].size / 2)
+      })
+      this.drag.beginReorder({ item: hit.item, rect: hit.rect, press, at, position: this.position, size: f.size, centres, from, now, W, H })
+    } else return false
+    // the drag takes over from the click, the long press and the magnification
+    this.stopHold()
+    this.pressed = null
+    this.held = false
+    this.hovering = false
+    this.applyRegion()
+    this.onDrag?.(true, this.drag.kind!)
+    this.schedule()
+    return true
+  }
+
+  private dragTo(at: { x: number; y: number }) {
+    this.pointer = at
+    this.moved = true
+    this.drag.move(at, nowMs(), this.strip.get_width(), this.strip.get_height())
+    this.schedule()
+  }
+
+  /** Escape, a cancelled gesture, or the dock going away: put everything back as it was */
+  cancelDrag() {
+    this.endDrag(true)
+  }
+
+  private endDrag(cancel = false) {
+    const d = this.drag
+    const kind = d.kind
+    this.press = null // a cancelled drag stays over until the button is released
+    if (!kind) return
+    if (kind === "resize") {
+      const want = d.want
+      const changed = d.resized
+      d.abort()
+      if (changed && !cancel) update({ iconSize: want })
+    } else this.dropIcon(cancel)
+    this.onDrag?.(false, kind)
+    this.setPointer(this.pointer) // hover resumes where the pointer is
+    this.schedule()
+  }
+
+  /**
+   * Let go of a lifted icon. Dropped in the row: `pinned` takes its new order. Dragged off the dock:
+   * it is unpinned (a running app slides back into the running group). The ghost glides into the
+   * icon's slot, or fades where it was dropped; the row's placeholders fade as the icon's own slot grows.
+   */
+  private dropIcon(cancel: boolean) {
+    const W = this.strip.get_width()
+    const H = this.strip.get_height()
+    const now = nowMs()
+    const { key, index, removal } = this.drag.release(now, W, H)
+    const pinned = config.get().pinned
+    const live = () => this.list.some((i) => i.key === key)
+    const away = removal && !cancel
+    if (live() && !cancel) {
+      if (away) {
+        this.presence.set(key, still(0)) // its slot closes at once; the ghost does the leaving
+        if (pinned.includes(key)) update({ pinned: pinned.filter((k) => k !== key) })
+      } else {
+        const next = pinnedAfterDrop(pinned, this.list.filter(draggable).map((i) => i.key), key, index)
+        if (next && next.join("\n") !== pinned.join("\n")) update({ pinned: next })
+      }
+    }
+    if (live()) {
+      if (!away) this.presence.set(key, retarget(still(0), 1, now, ms(MOTION.base), EASE.out))
+      else if (this.presence.get(key)?.to !== 1) this.presence.set(key, retarget(still(0), 1, now, ms(MOTION.enter), EASE.out))
+    }
+    this.drag.settleInto(now, !away && live() ? this.slotRect(key, W, H) : null)
+  }
+
+  /** where `key` rests (surface coords), or null if it is not in the row */
+  private slotRect(key: string, W: number, H: number): Rect | null {
+    const f = this.fixedFor(W, H)
+    const n = f.slots.findIndex((s) => s.key === key)
+    if (n < 0) return null
+    const m = metricsFor(f.size)
+    return toRect(this.position, W, H, snap(f.rest.items[n].start, this.surfaceScale()), m.edge + m.pad, f.size, f.size)
+  }
+
+  private setCursor(name: string | null) {
+    if ((name ?? "") === this.cursor) return
+    this.cursor = name ?? ""
+    this.strip.set_cursor_from_name(name)
   }
 
   private scrolled(dy: number, unit: "wheel" | "surface") {
@@ -370,6 +520,7 @@ export class DockController {
 
   /** the dock was hidden or is about to be shown: forget the pointer, hover and hops so it appears at rest */
   reset() {
+    this.cancelDrag()
     this.stopHold()
     this.pressed = null
     this.held = false
@@ -393,8 +544,8 @@ export class DockController {
     const m = metricsFor(size)
     // a magnified icon reaches past the body
     if (cross < 0 || cross > m.edge + Math.max(thickness(size), m.pad + this.lay.items[n].size)) return null
-    const item = this.shown[n]
-    if (!item || this.presence.get(item.key)?.to === 0) return null // gone or leaving
+    const item = this.cells[n]
+    if (!item || this.presence.get(item.key)?.to === 0) return null // a placeholder, gone or leaving
     return this.entries.find((e) => e.item === item) ?? null
   }
 
@@ -421,6 +572,7 @@ export class DockController {
   }
 
   dispose() {
+    this.drag.abort()
     this.stopHold()
     if (this.cycling?.timer) GLib.source_remove(this.cycling.timer)
     if (this.tickId) this.strip.remove_tick_callback(this.tickId)
@@ -457,7 +609,7 @@ export class DockController {
 
   /** presence ramps or hops still running (build() has already dropped the finished ones) */
   private animating(now: number) {
-    if (this.hops.size) return true
+    if (this.hops.size || this.drag.busy(now)) return true
     for (const r of this.presence.values()) if (!done(r, now)) return true
     return false
   }
@@ -519,14 +671,12 @@ export class DockController {
   private assetFor(item: Item, size: number, mag: number, scale: number): Asset {
     const sig = `${size}|${mag}|${scale}`
     let a = this.assets.get(item.key)
-    if (a && a.sig === sig && (!a.icon || (a.rest && (mag <= 1 || a.hi)))) return a
+    if (a && a.sig === sig && a.fresh) return a
     const icon = a ? a.icon : iconOf(item)
-    a = {
-      icon,
-      sig,
-      rest: icon ? iconTexture(icon, Math.round(size * scale)) : null,
-      hi: icon && mag > 1 ? iconTexture(icon, Math.round(size * mag * scale)) : null,
-    }
+    const rest = icon ? iconTexture(icon, Math.round(size * scale)) : null
+    const hi = icon && mag > 1 ? iconTexture(icon, Math.round(size * mag * scale)) : null
+    // a new size's textures load lazily: the old ones (scaled) stand in, so the icons don't blink out
+    a = { icon, sig, rest: rest ?? a?.rest ?? null, hi: hi ?? a?.hi ?? null, fresh: !icon || (!!rest && (mag <= 1 || !!hi)) }
     this.assets.set(item.key, a)
     return a
   }
@@ -538,22 +688,37 @@ export class DockController {
     const position = this.position
     const cfg = config.get()
     this.prune(now)
+    const drag = this.drag
+    drag.step(now)
     const list = this.shown
     const scale = this.surfaceScale()
     const f = this.fixedFor(W, H)
-    const { size, mag } = f
+    const { mag } = f
+    // a resize drag paints the size the dock would settle at, from the textures it already has
+    const size = drag.resizing ? fitIconSize(f.slots, drag.want, f.length, mag) : f.size
+    const k = size / f.size
     const strength = valueAt(this.strength, now, EASE.out)
     const at = strength > 0 ? this.lastMain : null
     let busy = false
     for (const r of this.presence.values()) if (!done(r, now)) busy = true
-    const slots = busy
+    let slots = busy
       ? f.slots.map((s) => {
           const r = this.presence.get(s.key)
           return r ? { ...s, presence: valueAt(r, now, easeOf(r)) } : s
         })
       : f.slots
-    const l = at === null && !busy ? f.rest : layout(slots, size, f.length, at, strength, mag)
-    const settled = strength === 0 && !busy
+    let cells: (Item | null)[] = list
+    if (drag.arranging) {
+      const presence = (key: string) => {
+        const r = this.presence.get(key)
+        return r ? valueAt(r, now, easeOf(r)) : 1
+      }
+      const row = drag.arrange(list, presence, (key) => this.presence.get(key)?.to === 0, now)
+      slots = row.slots
+      cells = row.cells
+    }
+    const l = at === null && !busy && !drag.arranging && size === f.size ? f.rest : layout(slots, size, f.length, at, strength, mag)
+    const settled = strength === 0 && !busy && !drag.busy(now)
     const m = metricsFor(size)
     const th = thickness(size)
     const workspace = this.hypr.focusedWorkspace?.id ?? -1
@@ -565,7 +730,8 @@ export class DockController {
     const separators: Rect[] = []
     const entries: Entry[] = []
     l.items.forEach((p, n) => {
-      const item = list[n]
+      const item = cells[n]
+      if (!item) return // a placeholder
       const main = pos(p.start)
       if (p.sep) {
         const line = pos(p.start + p.size / 2 - 0.5)
@@ -574,7 +740,8 @@ export class DockController {
         entries.push({ item, rect: r })
         return
       }
-      const tex = this.assetFor(item, size, mag, scale)
+      if (drag.hides(item.key)) return // the ghost is settling into this slot
+      const tex = this.assetFor(item, f.size, mag, scale)
       if (!tex.icon) return
       const wins = item.kind === "app" ? item.app.windows : []
       const resting = Math.abs(p.scale - 1) < 0.001 && p.presence >= 1
@@ -587,7 +754,7 @@ export class DockController {
         rect,
         rest: tex.rest,
         hi: tex.hi,
-        scale: resting ? 1 : p.scale,
+        scale: (resting ? 1 : p.scale) * k,
         presence: p.presence,
         opacity: p.presence * (this.pressed?.key === item.key ? PRESSED_OPACITY : 1),
         dots: {
@@ -599,12 +766,32 @@ export class DockController {
         progress: null,
       })
     })
+    // the lifted icon is drawn last; "Remove" says letting go would unpin it
+    const ghost = drag.ghost(now, strength, W, H)
+    if (ghost && drag.item) {
+      const tex = this.assetFor(drag.item, f.size, mag, scale)
+      icons.push({
+        key: drag.item.key,
+        rect: ghost.rect,
+        rest: tex.rest,
+        hi: tex.hi,
+        scale: ghost.scale,
+        presence: 1,
+        opacity: ghost.opacity,
+        dots: { n: 0, here: false, urgent: false },
+        badge: null,
+        progress: null,
+      })
+    }
     this.lay = l
+    this.cells = cells
     this.entries = entries
 
-    const over = this.pointer && !this.frozen ? this.hitAt(this.pointer.x, this.pointer.y) : null
-    const text = over ? nameOf(over.item) : null
-    const label = over && text ? { text, anchor: over.rect } : null
+    const over = this.pointer && !this.frozen && !drag.active ? this.hitAt(this.pointer.x, this.pointer.y) : null
+    const text = drag.removal ? "Remove" : over ? nameOf(over.item) : null
+    const anchor = drag.removal ? ghost?.rect : over?.rect
+    const label = text && anchor ? { text, anchor } : null
+    this.setCursor(drag.resizing || over?.item.kind === "separator" ? RESIZE_CURSOR[position] : null)
 
     this.current = { position, body, radius: m.radius, pad: m.pad, icons, separators, label }
     this.strip.setFrame(this.current)

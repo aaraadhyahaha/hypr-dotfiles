@@ -5,7 +5,7 @@ import Gtk4LayerShell from "gi://Gtk4LayerShell"
 import { config } from "./store.ts"
 import { items } from "./service.ts"
 import { envelope, LABEL_SPACE, metricsFor, thickness } from "./layoutModel.ts"
-import type { DockConfig } from "./configModel.ts"
+import { ICON_MAX, type DockConfig } from "./configModel.ts"
 import type { Position, Rect } from "./types.ts"
 import { DockStrip, PROBES } from "./DockStrip.ts"
 import { DockController } from "./controller.ts"
@@ -63,14 +63,32 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
   }
   const strip = new DockStrip(probes)
 
-  const mag = c.magnify ? c.magnification : 1
-  const across = envelope(c.iconSize, mag) + (position === "bottom" ? 0 : SIDE_LABEL - LABEL_SPACE)
-  if (position === "bottom") strip.set_size_request(-1, across)
-  else strip.set_size_request(across, -1)
+  // The surface's size across the dock is the envelope of the BIGGEST icons, so the icon size can change
+  // (a resize drag, `config set iconSize`) without the surface changing: Hyprland animates a layer's
+  // geometry (`layers` in animations.lua), which would drop the dock below the screen edge for 320ms and
+  // shift the pointer's coordinates under a drag, and `no_anim` would kill the dodge/autohide slide.
+  // The input region keeps the empty part click-through.
+  let across = 0
+  const acrossFor = () => {
+    const c = config.get()
+    const mag = c.magnify ? c.magnification : 1
+    return envelope(ICON_MAX, mag) + (position === "bottom" ? 0 : SIDE_LABEL - LABEL_SPACE)
+  }
+  const setAcross = () => {
+    const next = acrossFor()
+    if (next === across) return false
+    const shrinks = next < across
+    across = next
+    if (position === "bottom") strip.set_size_request(-1, across)
+    else strip.set_size_request(across, -1)
+    return shrinks
+  }
+  setAcross()
 
   const controller = new DockController(strip, monitor)
   let menu: DockMenu | null = null
   controller.setItems(items.get())
+  const zone = () => metricsFor(controller.restSize()).edge + thickness(controller.restSize())
 
   const origin = () => {
     const g = monitor.get_geometry()
@@ -88,7 +106,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
           const self = obj as Gtk.Window
           useRenderer(strip)
           watchTheme()
-          if (solid) Gtk4LayerShell.set_exclusive_zone(self, metricsFor(c.iconSize).edge + thickness(c.iconSize))
+          if (solid) Gtk4LayerShell.set_exclusive_zone(self, zone())
           self.connect("realize", () => {
             self.get_native()?.get_surface()?.connect("notify::scale", () => controller.schedule())
             controller.schedule()
@@ -156,7 +174,31 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
     edge && (edge.visible = true)
     setCurrent(vis)
 
-    const unsub = [items.subscribe(() => (controller.setItems(items.get()), vis.refresh())), config.subscribe(() => controller.schedule()), onTexture(() => controller.invalidate())]
+    // the exclusive zone follows the icon size, and only when it is committed (config changes after the
+    // pointer is released), never while a resize drag is still going
+    let zoneNow = solid ? zone() : 0
+    const fit = () => {
+      if (setAcross()) {
+        // a layer surface keeps its largest size: ask for the natural one again across the dock,
+        // and keep the length along it (anchored at both ends, the compositor sizes it)
+        w.set_default_size(position === "bottom" ? w.get_width() : -1, position === "bottom" ? -1 : w.get_height())
+        w.queue_resize()
+      }
+      if (solid && zone() !== zoneNow) Gtk4LayerShell.set_exclusive_zone(w, (zoneNow = zone()))
+    }
+    controller.onDrag = (on) => {
+      holdDock("drag", on)
+      ;(w as Astal.Window).keymode = on ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE // Escape cancels
+    }
+    const keys = new Gtk.EventControllerKey()
+    keys.connect("key-pressed", (_c, key: number) => {
+      if (key !== Gdk.KEY_Escape || !controller.dragging) return false
+      controller.cancelDrag()
+      return true
+    })
+    w.add_controller(keys)
+
+    const unsub = [items.subscribe(() => (controller.setItems(items.get()), vis.refresh())), config.subscribe(() => (fit(), controller.schedule())), onTexture(() => controller.invalidate())]
     live = { win: w, controller, menu: () => menu, origin }
     return () => {
       unsub.forEach((u) => u())
