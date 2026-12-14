@@ -18,7 +18,8 @@
 #                       Logical px within the shot (read them off the scale-1 shot); BGX BGY = a
 #                       background point, else the rect's median. Text = its darkest pixel, or its
 #                       lightest on a dark background. Prints and appends to $UI_OUT/contrast.txt
-#   rec NAME MS CMD…    record CMD and MS after it; writes NAME.strip.png (frames in a grid) + NAME/ frames
+#   rec NAME MS CMD…    record CMD and MS after it; writes NAME.strip.png (frames in a grid) + NAME/ frames.
+#                       With UI_REC=0 (run.sh sets it in cases that skip motion) it only runs CMD and waits MS
 #
 # Rules: never click the Control Center's toggles, the power menu or caffeine (system services are
 # the real ones). Launch only harmless apps. Leave the shell as you found it: close what you open.
@@ -100,6 +101,7 @@ print("%.2f #%02x%02x%02x on %.3f" % ((max(t, b) + 0.05) / (min(t, b) + 0.05), *
 esc() { wtype -k Escape; pause 400; }
 rec() {
   n=$1 ms=$2; shift 2
+  if [ "${UI_REC:-1}" = 0 ]; then "$@"; pause "$ms"; return; fi
   f="$UI_OUT/$n.mkv"
   # lossless (so unchanged frames are identical and get dropped from the strip), real 60fps timestamps
   t0=$(date +%s%N)
@@ -115,9 +117,12 @@ rec() {
   # cut from 50ms before the action: the file's time 0 is about when the recorder started
   ss=$(awk "BEGIN { s = ($t1 - $t0) / 1e9 - 0.05; print (s < 0 ? 0 : s) }")
   mkdir -p "$UI_OUT/$n"
-  # full-size frames at 60fps for 1:1 checks; the strip drops repeated frames and shows each at 480px
-  ffmpeg -loglevel error -ss "$ss" -i "$f" -vf fps=60 "$UI_OUT/$n/%03d.png"
-  ffmpeg -loglevel error -ss "$ss" -i "$f" -vf "fps=60,mpdecimate=hi=1:lo=1:frac=0,scale='min(480,iw)':-1" -fps_mode vfr "$UI_OUT/$n/s%03d.png"
+  # one decode, two outputs: full-size frames at 60fps for 1:1 checks (light compression: it's speed
+  # that matters, they're scratch), and the strip's frames, with repeats dropped and each at 480px
+  ffmpeg -loglevel error -ss "$ss" -i "$f" -filter_complex \
+    "[0:v]fps=60,split=2[full][s];[s]mpdecimate=hi=1:lo=1:frac=0,scale='min(480,iw)':-1[strip]" \
+    -map '[full]' -compression_level 1 "$UI_OUT/$n/%03d.png" \
+    -map '[strip]' -fps_mode vfr "$UI_OUT/$n/s%03d.png"
   magick montage "$UI_OUT/$n"/s*.png -tile 6x -geometry '+2+2' -background '#202020' "$UI_OUT/$n.strip.png" || true
   rm -f "$UI_OUT/$n"/s*.png "$f"
 }
