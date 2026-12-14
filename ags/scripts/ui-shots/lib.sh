@@ -7,9 +7,17 @@
 #   region_of NS [PAD]  region = the layer with namespace NS (plus PAD px), e.g. region_of launcher 16
 #   shot NAME           PNG of the output (or region) → NAME.png
 #   ptr 'CMDS'          virtual pointer: 'move X Y [STEPS]; click; sleep MS; down; up; scroll DY'
-#   hover X Y           move the pointer there and let the hover settle
+#   hover X Y [check]   approach, then land on X Y, and let the hover settle. With `check`, returns 1
+#                       (and logs to $UI_OUT/warnings.txt) when nothing near X Y changed on screen
 #   keys ARGS…          wtype ARGS (keys hello / keys -k Escape / keys -M ctrl -k a -m ctrl)
+#   settle [MS]         wait after the last key (default 800) so async rows (calc, files) and the
+#                       selection droplet finish: use it before every shot that follows typing
 #   esc                 Escape
+#   contrast NAME X Y W H [BGX BGY]
+#                       WCAG ratio of the text in a rect of shot NAME.png against its background.
+#                       Logical px within the shot (read them off the scale-1 shot); BGX BGY = a
+#                       background point, else the rect's median. Text = its darkest pixel, or its
+#                       lightest on a dark background. Prints and appends to $UI_OUT/contrast.txt
 #   rec NAME MS CMD…    record CMD and MS after it; writes NAME.strip.png (frames in a grid) + NAME/ frames
 #
 # Rules: never click the Control Center's toggles, the power menu or caffeine (system services are
@@ -35,8 +43,60 @@ shot() {
   else grim -o "$OUTPUT" "$UI_OUT/$1.png"; fi
 }
 ptr() { python3 -I "$UI_LAB/vpointer.py" "$W" "$H" "$1"; }
-hover() { ptr "move $1 $2 10; sleep 250"; }
+# A pointer that jumps straight onto a target can get no usable motion: the launcher, for one, arms
+# hover only after the pointer really moves inside it, and selects a row on `enter`. So approach from
+# DY px away (above, then below on the retry), then land. `check` compares a box around the target.
+hover() {
+  x=$1 y=$2 dy=${HOVER_DY:-40}
+  if [ "${3:-}" != check ]; then
+    ptr "move $x $((y - dy)) 4; sleep 120; move $x $y 4; sleep 250"
+    return 0
+  fi
+  box="$((x - 200)),$((y - 30)) 400x60"
+  grim -g "$box" "$UI_OUT/.hover0.png"
+  for from in $((y - dy)) $((y + dy)); do
+    ptr "move $x $from 4; sleep 120; move $x $y 4; sleep 250"
+    grim -g "$box" "$UI_OUT/.hover1.png"
+    if ! cmp -s "$UI_OUT/.hover0.png" "$UI_OUT/.hover1.png"; then
+      rm -f "$UI_OUT"/.hover?.png
+      return 0
+    fi
+  done
+  rm -f "$UI_OUT"/.hover?.png
+  echo "hover $x $y: nothing changed" | tee -a "$UI_OUT/warnings.txt" >&2
+  return 1
+}
 keys() { wtype "$@"; }
+settle() { pause "${1:-800}"; }
+contrast() {
+  n=$1 f="$UI_OUT/$1.png" at="$2,$3 ${4}x$5"
+  [ -f "$f" ] || { echo "contrast: no shot $n" >&2; return 1; }
+  r=$(awk -v s="$SCALE" -v x="$2" -v y="$3" -v w="$4" -v h="$5" \
+    'BEGIN { printf "%dx%d+%d+%d", w * s + 0.5, h * s + 0.5, x * s + 0.5, y * s + 0.5 }')
+  bg=""
+  [ $# -ge 7 ] && bg=$(awk -v s="$SCALE" -v x="$6" -v y="$7" \
+    'BEGIN { printf "3x3+%d+%d", x * s - 0.5, y * s - 0.5 }')  # 3x3 around the point
+  # WCAG 2 relative luminance, as in widget/bar/glass/glassModel.ts (lin, luminance, contrast)
+  out=$( { magick "$f" -crop "$r" +repage -depth 8 rgb:- | base64 -w0; echo
+           [ -z "$bg" ] || magick "$f" -crop "$bg" +repage -depth 8 rgb:- | base64 -w0; echo; } |
+    python3 -I -c '
+import base64, sys
+rows = sys.stdin.read().split("\n")
+px = lambda b: [tuple(b[i:i + 3]) for i in range(0, len(b) - 2, 3)]
+lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+lum = lambda p: 0.2126 * lin(p[0] / 255) + 0.7152 * lin(p[1] / 255) + 0.0722 * lin(p[2] / 255)
+rect = sorted(px(base64.b64decode(rows[0])), key=lum)
+if not rect: sys.exit("contrast: empty rect")
+back = px(base64.b64decode(rows[1])) if len(rows) > 1 and rows[1] else []
+b = sum(map(lum, back)) / len(back) if back else lum(rect[len(rect) // 2])
+ink = rect[-1] if b < 0.18 else rect[0]  # 0.18: where black and white text tie
+t = lum(ink)
+print("%.2f #%02x%02x%02x on %.3f" % ((max(t, b) + 0.05) / (min(t, b) + 0.05), *ink, b))
+') || return 1
+  set -- $out
+  echo "$n $at $1" >>"$UI_OUT/contrast.txt"
+  echo "contrast $n $at: $1 (ink $2, background luminance $4)"
+}
 esc() { wtype -k Escape; pause 400; }
 rec() {
   n=$1 ms=$2; shift 2
