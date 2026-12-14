@@ -282,9 +282,10 @@ export function actionItems(intent: Intent): Item[] {
     case "screenshot":
       return [{
         name: "Screenshot",
-        description: "Shift+Enter: open in region mode",
+        description: "Area, window or screen",
         symbol: "screenshot_region",
         hint: "Open",
+        altHint: "Capture a region",
         launch: () => toggleShotMenu(),
         alt: () => afterHide(screenshotRegion),
       }]

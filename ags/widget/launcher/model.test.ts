@@ -3,9 +3,11 @@ import assert from "node:assert/strict"
 import {
   bump,
   cleanCalc,
+  footerActions,
   frecencyScore,
   looksLikeMath,
   parseEmojiData,
+  placeExtras,
   qalcExpr,
   rank,
   searchEmoji,
@@ -143,4 +145,30 @@ test("qalcExpr disables mixed units for conversions only", () => {
   assert.equal(qalcExpr("100 usd in inr"), "100 usd to -inr")
   assert.equal(qalcExpr("  12*7 "), "12*7")
   assert.equal(qalcExpr("sqrt(2)"), "sqrt(2)")
+})
+
+test("placeExtras puts launcher rows after the top apps for a short query", () => {
+  assert.deepEqual(placeExtras(["a1", "a2", "a3", "a4"], ["x"], "fi"), ["a1", "a2", "a3", "x", "a4"])
+  assert.deepEqual(placeExtras(["a1"], ["x"], "sea"), ["a1", "x"])
+  assert.deepEqual(placeExtras([], ["x"], "rec"), ["x"])
+})
+
+test("placeExtras lets launcher rows lead once the query reads as intent", () => {
+  assert.deepEqual(placeExtras(["a1", "a2"], ["x"], "sear"), ["x", "a1", "a2"])
+  assert.deepEqual(placeExtras(["a1"], ["x", "y"], "wallpapers"), ["x", "y", "a1"])
+})
+
+test("footerActions lists the selected row's keys in order", () => {
+  const go = () => {}
+  assert.deepEqual(footerActions({ name: "Firefox", launch: go }), [{ label: "Open", keys: ["↵"] }])
+  assert.deepEqual(footerActions({ name: "f", hint: "Open", launch: go, alt: go, altHint: "Show in folder", extra: go, extraHint: "Copy" }), [
+    { label: "Open", keys: ["↵"] },
+    { label: "Show in folder", keys: ["⇧", "↵"] },
+    { label: "Copy", keys: ["Alt", "↵"] },
+  ])
+})
+
+test("footerActions is empty for a message row or no selection", () => {
+  assert.deepEqual(footerActions({ name: "No recent files yet" }), [])
+  assert.deepEqual(footerActions(undefined), [])
 })

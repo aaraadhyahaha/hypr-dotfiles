@@ -73,6 +73,9 @@ $track-bg: $surface-container-highest;
 // colors.scss doesn't expose the matugen mode, so read it off the surface lightness.
 $is-dark: color.channel($surface, "lightness", $space: hsl) < 50%;
 $glass-panel: rgba($surface-container, 0.62);
+// search sheets (launcher, files, clipboard) sit over windows: near-solid, so nothing behind them
+// draws shapes inside (PRINCIPLES.md › Precedents, "Search sheets are near-solid")
+$sheet-fill: rgba($surface-container, 0.92);
 $glass-card: rgba(#fff, 0.55);
 $glass-track: rgba($on-surface, 0.1);
 $glass-field: rgba($surface, 0.45);

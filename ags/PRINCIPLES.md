@@ -263,6 +263,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **Popovers are solid, not glass.** P1 and P11 over novelty. Glass over windows read as noise, so glass stays on surfaces that never sit over windows.
 - **Panels lost their rims.** P11: a rim had no job once state edges existed.
 - **The open state energizes the pill instead of filling it.** P5 and P9: a flat accent fill turned muddy over complementary backdrops.
+- **Search sheets are near-solid.** Launcher, files and clipboard sit over windows; their see-through glass let a card or
+  window behind them draw hard-edged blocks inside the panel. P1 beat P8 (the kit's translucent sheet): `$sheet-fill`
+  (92%). Ruled by the user, 2026-12-13 launcher review.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

@@ -14,7 +14,7 @@ import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { readFile, writeFile } from "ags/file"
-import { takeMode, looksLikeMath, cleanCalc, qalcExpr, webUrl, parseEmojiData, searchEmoji, bump, rank, type Emoji, type Frecency, type Item, type Mode } from "./model"
+import { takeMode, looksLikeMath, cleanCalc, qalcExpr, webUrl, parseEmojiData, searchEmoji, bump, rank, placeExtras, footerActions, type Emoji, type Frecency, type Item, type Mode } from "./model"
 import { parseAction, riskyPrefix } from "./actionsModel"
 import { actionItems, refreshActions } from "./actions"
 import { type Recent, matchRecent, mergePaths, tildePath } from "./filesModel"
@@ -44,6 +44,7 @@ const BROWSER_ICON =
 const webItem = (q: string): Item => ({
     name: `Search Google for "${q}"`,
     iconName: BROWSER_ICON,
+    hint: "Search",
     launch: () => openUrl(webUrl(q)),
 })
 
@@ -51,7 +52,9 @@ const calcItem = (q: string, result: string): Item => ({
     name: result,
     description: q,
     iconName: "accessories-calculator",
+    hint: "Copy",
     launch: () => copy(result),
+    altHint: "Copy with sum",
     alt: () => copy(`${q} = ${result}`),
 })
 
@@ -61,6 +64,7 @@ const emojiItem = (e: Emoji): Item => ({
     key: `emoji:${e.glyph}`,
     name: e.name,
     glyph: e.glyph,
+    hint: "Copy",
     launch: () => copy(e.glyph),
 })
 
@@ -73,15 +77,18 @@ const runInTerminal = (cmd: string) =>
 const shellItems = (cmd: string): Item[] => [
     {
         name: `Run ${cmd}`,
-        description: "Shift+Enter: run in terminal",
+        description: "In the background",
         iconName: "kitty",
+        hint: "Run",
         launch: () => runDetached(cmd),
+        altHint: "Run in terminal",
         alt: () => runInTerminal(cmd),
     },
     {
         name: "Run in terminal",
         description: cmd,
         iconName: "kitty",
+        hint: "Run",
         launch: () => runInTerminal(cmd),
     },
 ]
@@ -172,6 +179,7 @@ export default function Launcher() {
     let debounce: { cancel: () => void } | null = null
     let seq = 0
     let body: Gtk.Box
+    let foot: Gtk.Box
     let pane: Gtk.Box
     let paneMotion: Motion
     // what the pane shows (a path, or "" for the placeholder) and the load in flight
@@ -236,13 +244,33 @@ export default function Launcher() {
         win.visible = false
     }
 
+    // footer: the selected row's actions, primary (↵) at the right end; keeps its height when
+    // empty so the card never changes size for it (P3)
+    const showFooter = (item?: Item) => {
+        let c
+        while ((c = foot.get_first_child())) foot.remove(c)
+        for (const { label, keys } of footerActions(item).reverse()) {
+            const action = new Gtk.Box({ spacing: 6 })
+            action.add_css_class("lnch-foot-action")
+            action.append(new Gtk.Label({ label }))
+            for (const k of keys) {
+                const cap = new Gtk.Label({ label: k })
+                cap.add_css_class("lnch-key")
+                action.append(cap)
+            }
+            foot.append(action)
+        }
+    }
+
     const setSel = (i: number) => {
-        if (!rows.length) return
+        if (!rows.length) { showFooter(); return }
         sel = (i + rows.length) % rows.length
         rows.forEach((r, idx) =>
             // "selected": the glass's droplet, sliding to the new row
-            idx === sel ? (r.add_css_class("sel"), r.add_css_class("selected")) : (r.remove_css_class("sel"), r.remove_css_class("selected")))
+            // a message row (no action) is never drawn as selected: it can't be acted on (P5)
+            idx === sel && results[idx]?.launch ? (r.add_css_class("sel"), r.add_css_class("selected")) : (r.remove_css_class("sel"), r.remove_css_class("selected")))
         showPreview(results[sel])
+        showFooter(results[sel])
         const a = rows[sel].get_allocation()
         const adj = scroller.get_vadjustment()
         if (a.y < adj.value) adj.value = a.y
@@ -316,17 +344,16 @@ export default function Launcher() {
                 meter.add_css_class("lnch-level")
                 row.append(meter)
             }
-            if (a.launch) {
-                const keys = [
-                    a.hint ? `↵ ${a.hint}` : "↵",
-                    a.alt && a.altHint && `⇧↵ ${a.altHint}`,
-                    a.extra && a.extraHint && `Alt↵ ${a.extraHint}`,
-                ].filter(Boolean).join("   ")
-                const hint = new Gtk.Label({ label: keys, valign: Gtk.Align.CENTER })
-                hint.add_css_class("lnch-hint")
-                row.append(hint)
-            } else {
+            // the selected row's keys are named in the footer (showFooter), not on the row
+            if (!a.launch) {
+                // a message, not a result: a centred stack (symbol over text), like the preview's placeholder
                 row.add_css_class("info")
+                row.orientation = Gtk.Orientation.VERTICAL
+                row.spacing = 4
+                tile.halign = Gtk.Align.CENTER
+                text.halign = Gtk.Align.CENTER
+                name.xalign = 0.5
+                text.get_last_child()?.set_property("xalign", 0.5)
             }
             const click = new Gtk.GestureClick()
             // released, not pressed: a drag claims the press and resets this gesture
@@ -460,9 +487,10 @@ export default function Launcher() {
         setPane(mode === "files")
 
         if (mode === "calc") {
-            results = []
-            render()
-            if (q) calc(q, (it) => { if (it) { results = [it]; render() } })
+            // the last answer stays until the new one lands: clearing first flashed an empty card
+            // and re-ramped the selection on every keystroke (P3)
+            if (!q) { results = []; render(); return }
+            calc(q, (it) => { results = it ? [it] : []; render() })
             return
         }
         if (mode === "emoji") {
@@ -506,7 +534,7 @@ export default function Launcher() {
         const intent = parseAction(t)
         const acts = intent ? actionItems(intent) : []
         const risky = intent ? riskyPrefix(t, intent) : false
-        const base = [...(risky ? [] : acts), ...extras, ...found].slice(0, MAX)
+        const base = [...(risky ? [] : acts), ...placeExtras(found, extras, t)].slice(0, MAX)
         const tail = [...(risky ? acts : []), ...(t ? [webItem(t)] : [])]
         results = [...base, ...tail]
         render()
@@ -676,6 +704,7 @@ export default function Launcher() {
                         <Motion $={(self) => (paneMotion = self)} widthRequest={PREVIEW_W} hexpand={false} />
                     </box>
                 </box>
+                <box $={(self) => (foot = self)} class="lnch-foot" halign={Gtk.Align.END} spacing={16} />
             </box>
             </GlassSurface>
         </window>

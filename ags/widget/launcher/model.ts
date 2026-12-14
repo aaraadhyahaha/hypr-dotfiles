@@ -140,6 +140,27 @@ export function rank<T>(
   return head.concat(items.slice(window))
 }
 
+// The footer names the selected row's keys (one place for every mode, P8). Listed in key order:
+// ↵ first, then ⇧↵, then Alt↵; a message row (no launch) has none.
+export type FooterAction = { label: string; keys: string[] }
+export function footerActions(item?: Item | null): FooterAction[] {
+  if (!item?.launch) return []
+  const out: FooterAction[] = [{ label: item.hint ?? "Open", keys: ["↵"] }]
+  if (item.alt) out.push({ label: item.altHint ?? "Alternate", keys: ["⇧", "↵"] })
+  if (item.extra) out.push({ label: item.extraHint ?? "More", keys: ["Alt", "↵"] })
+  return out
+}
+
+// Launcher rows (Search Files, Recent Files, Wallpapers) match by prefix, so a 2–3 letter query
+// that is really an app's start ("fi" → Firefox) would put them first. They lead only once the
+// query reads as intent (EXTRAS_LEAD chars); below that they follow the best EXTRAS_AFTER apps.
+export const EXTRAS_LEAD = 4
+export const EXTRAS_AFTER = 3
+export function placeExtras<T>(apps: T[], extras: T[], query: string): T[] {
+  if (query.trim().length >= EXTRAS_LEAD) return [...extras, ...apps]
+  return [...apps.slice(0, EXTRAS_AFTER), ...extras, ...apps.slice(EXTRAS_AFTER)]
+}
+
 export function webUrl(q: string): string {
   return "https://www.google.com/search?q=" + encodeURIComponent(q)
 }

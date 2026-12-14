@@ -13,6 +13,7 @@ window.Files {
 
   .card {
     @include glass-panel($spacing-2);
+    background: $sheet-fill;
     min-width: 520px - 2 * $spacing-2;
     @include text-size($font-size-lg);
     font-weight: normal;
@@ -73,6 +74,7 @@ window.Files {
 // launcher: 520px, padding 8 · 46px search field · rows with a 32px icon tile
 .lnch {
   @include glass-panel($spacing-2);
+  background: $sheet-fill;
   min-width: 520px - 2 * $spacing-2;
   @include text-size($font-size-lg);
   font-weight: normal;
@@ -187,6 +189,24 @@ window.Files {
   color: $text-faint;
 }
 
+// footer (Raycast-style): the selected row's actions, keys after their names, ↵ rightmost.
+// Always one line tall, so the card doesn't resize when a message row has no actions.
+.lnch-foot {
+  min-height: 24px;
+  margin-top: $spacing-1;
+  padding: 0 $spacing-2;
+  @include text-size($font-size-sm);
+  color: $text-muted;
+}
+
+// a key: a hairline outline, no fill (P11: one effect, its job is "this is a key")
+.lnch-key {
+  min-width: 18px;
+  padding: 0 $spacing-1;
+  border: 1px solid $glass-hairline;
+  border-radius: $radius-xs;
+}
+
 // the active mode's tab, left of the field (Calc, Emoji, Run, Web, Files)
 .lnch-mode {
   margin-right: $spacing-2;
@@ -218,18 +238,9 @@ window.Files {
     opacity: 0.75;
   }
 
-  .lnch-hint {
-    opacity: 0;
-  }
-
   &.sel {
     background-color: $secondary-container;
     color: $on-secondary-container;
-
-    .lnch-hint {
-      opacity: 1;
-      color: $on-secondary-container;
-    }
 
     .lnch-level progress {
       background-color: $on-secondary-container;
@@ -240,10 +251,25 @@ window.Files {
     }
   }
 
-  // informational row (no action): selection reads as focus, not a button
-  &.info.sel {
-    background-color: rgba($on-surface, $state-hover);
-    color: inherit;
+  // a message row (no action: no recent files, no match, indexing): bare centred text, never
+  // selected; the symbol goes frameless like the preview pane's placeholder
+  &.info {
+    padding: $spacing-4 $spacing-3;
+
+    .lnch-tile {
+      border-color: transparent;
+      background-color: transparent;
+    }
+
+    .name {
+      @include text-size($font-size-base);
+      font-weight: normal;
+    }
+
+    .desc {
+      color: $text-muted;
+      opacity: 1;
+    }
   }
 }
 
@@ -302,12 +328,16 @@ window.Files {
 window.Clip,
 window.Files,
 window.Launcher {
+  // regular glass reads this as its body: near-solid over windows (glass.ts › readColors)
+  .glass-fill {
+    color: $sheet-fill;
+  }
+
   .glass-surface.live > .glass-content {
     .row,
     .row:hover,
     .row.sel,
-    .lnch-row.sel,
-    .lnch-row.info.sel {
+    .lnch-row.sel {
       background-color: transparent;
       color: inherit;
     }
@@ -332,14 +362,8 @@ window.Launcher {
       opacity: 0.5;
     }
 
-    // the selected row's key hints show, at the faint step (they used to be hidden)
-    .lnch-row .lnch-hint {
-      opacity: 0;
-    }
-
-    .lnch-row.sel .lnch-hint {
-      color: inherit;
-      opacity: 0.5;
+    .lnch-foot {
+      opacity: 0.7;
     }
 
     // accent text keeps its colour past the surface ink: quick-action symbols, the mode tab
@@ -373,14 +397,22 @@ window.Launcher {
         background-color: transparent;
       }
 
+      // readable text takes the muted step (≥ 4.5:1 on the pane in both modes); only the
+      // placeholder's symbol stays faint
       .code,
       .entry,
-      .meta {
+      .meta,
+      .hint,
+      .where {
         opacity: 0.7;
       }
 
-      .hint,
-      .where,
+      // the placeholder's box is `.empty` too: it must not take the sheet's `.empty` step on top
+      // of its own text steps (0.7 × 0.7 left the hint at ~2:1)
+      .lnch-preview-visual.empty {
+        opacity: 1;
+      }
+
       .empty .symbol {
         opacity: 0.5;
       }
