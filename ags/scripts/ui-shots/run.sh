@@ -55,7 +55,7 @@ linked="node_modules @girs native docs"
 mkdir -p "$copy"
 tar -C "$repo" --exclude=./.git $(for d in $linked; do printf ' --exclude=./%s' "$d"; done) -cf - . | tar -C "$copy" -xf -
 for d in $linked; do ln -s "$repo/$d" "$copy/$d"; done
-[ -z "$rev" ] || git -C "$repo" archive "$rev" -- . $(for d in $linked; do printf " :!%s" "$d"; done) | tar -x -C "$copy"
+[ -z "$rev" ] || git -C "$repo" archive "$rev" -- . $(for d in $linked; do printf " :(exclude)%s" "$d"; done) | tar -x -C "$copy"
 
 # matugen config: the user's [config] section, plus only the ags template, written into the copy
 mconf="$work/matugen.toml"
