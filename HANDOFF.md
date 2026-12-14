@@ -1,65 +1,73 @@
-# HANDOFF: UI review system built; launcher review next
+# HANDOFF: launcher review finished and pushed; next surface is the user's pick
 
-There is no phase plan for this work (no `composed-pondering-aurora.md`). Its "plan" is the
-`ui-review` skill (`ags/.claude/skills/ui-review/SKILL.md`). Repo root is `~/.config`; the shell is `ags/`.
+There is no phase plan (`composed-pondering-aurora.md` doesn't exist for this work). The "plan" is the
+`ui-review` skill (`ags/.claude/skills/ui-review/SKILL.md`, local only). Repo root is `~/.config`; the shell is `ags/`.
 
 ## Goal
-Premium UI/UX through a closed loop. The surface is rendered in the nested lab and judged on pixels by a
-fresh critic (`ui-critic` agent) against written principles. One fix at a time, with before/after proof.
-The user rules on taste and on principle conflicts.
+Premium UI/UX through a closed loop. The surface is shot in the nested lab and judged by a fresh `ui-critic`
+against `ags/PRINCIPLES.md`. One fix at a time, with before/after proof. The user rules on taste and conflicts.
 
-## Done (committed on main)
-- `b0824cb` `ags/PRINCIPLES.md`: P1–P11, a conflict order, precedents. The user approved the order, the
-  limits (≤3 type sizes, 2 weights, 1 accent per surface) and the 5 precedents. Rule they added: on any
-  conflict a precedent doesn't cover, always ask the user, naming the order's suggested winner.
-  `ags/CLAUDE.md` points at it.
-- `121cfaf` tooling:
-  - `ags/scripts/ui-shots/run.sh`, `lib.sh`, `recipes/launcher.sh`: lab shots per scale × wallpaper × mode,
-    compare sheets, 60fps motion strips.
-  - `ags/scripts/ui-lint.sh`.
-  - The lab hides the start-hyprland warning.
-  - FEATURE_MAP `ui.review`.
-- Local only (`.claude/` is gitignored): the `ags/.claude/agents/ui-critic.md` agent (Opus, Read/Glob, no code)
-  and the `ags/.claude/skills/ui-review/SKILL.md` skill.
-- Tested on the launcher. A full matrix (scale 1, indigo_garden + pastel_layers, dark + light) is in
-  `~/.cache/ui-shots/launcher/matrix/`. Open and close strips work.
+## Done (committed and pushed to origin/main)
+- `890b205`: launcher brief + 3 reference images (`ags/docs/ui-review/launcher/`). The recipe
+  `scripts/ui-shots/recipes/launcher.sh` shoots 15 states + open/close strips. Fix: `run.sh -r REV` crashed on `:!@girs`.
+- `da25e59` launcher fixes. Critic verdict was **pass** after 3 rounds:
+  - `$sheet-fill` (92%) for launcher/files/clipboard. New precedent "Search sheets are near-solid" (P1 over P8, user ruling).
+  - `placeExtras` (model.ts): launcher rows lead only at 4+ chars. "fi" → Firefox.
+  - Message rows (`.lnch-row.info`) are centred and never selected.
+  - Files pane text ≥4.5:1 in both modes.
+  - Action footer: `footerActions`/`showFooter`, `.lnch-foot`/`.lnch-key`. It replaces the per-row hints and is in the kit in DESIGN.md.
+  - Calc mode keeps the last answer while typing (no empty card per keystroke).
+- Tests: 402 pass (`npm test`). `scripts/ui-lint.sh` ok.
+
+## Open bugs
+- **Calc error shows "0"** (P6). `12*)(` gives a selected "0" row that Enter copies. The user didn't pick it this round: ask before fixing.
+- Critic minors, not acted on:
+  - The overlay scrollbar crosses the selected row's fill.
+  - With an empty field, the caret touches the "S" of the placeholder.
+  - Emoji are small in emoji-mode rows.
+  - Shell mode shows "Run in terminal" twice, as row 2 and in the footer. Row 2 is kept for pointer users (P7).
+  - The footer's ⇧/↵ keys are faint at scale 1.
+  - Emoji search "smile" returns only the cat.
 
 ## Remaining
-1. **Launcher review** (`launcher`) with the `ui-review` skill. The user attaches 1–3 reference images
-   after /clear. Save them to `ags/docs/ui-review/launcher/refs/`, write `brief.md` there (skill step 0),
-   then take before shots at both scales:
-   `scripts/ui-shots/run.sh launcher -r HEAD -l before -w "indigo_garden.png pastel_layers.png" -m "dark light"`
-   That's about 2.5 min. Then spawn `ui-critic` and follow the skill.
-2. A candidate finding the critic should confirm or reject on its own: in light mode the selected row barely
-   stands out (`matrix/compare/results.png`).
-3. Pre-existing lint issues (`scripts/ui-lint.sh --all`): `pulse 1.4s` hardcoded in `_base.scss`/`_bar.scss`,
-   10 odd-px spacings. Ask the user before touching them.
+1. The user checks on the real screen (unverified):
+   - how the near-solid panel feels;
+   - whether the footer keys are legible at scale 1;
+   - whether the selection droplet re-animates per keystroke in calc mode;
+   - open/close smoothness and crispness.
+2. The recipe's calc shots now pause 800ms (was 400, which raced the selection). Not re-run since.
+3. The user picks the next surface to review with the `ui-review` skill. They attach refs after /clear.
+4. Pre-existing lint (`scripts/ui-lint.sh --all`):
+   - `pulse 1.4s` is hardcoded in `_base.scss`/`_bar.scss`;
+   - 10 odd-px spacings.
 
-## Parked (from Bloom, still open)
-- Dock T13 (Minimize and Hide) is deferred by the user, to be done with the other dock features.
-- Fused glass pills over a half-light, half-dark wallpaper read at about 1.5:1 on the clock (`lightGlass` mixes
-  in linear light). Ask the user before changing it.
+   Ask before touching them.
+
+## Parked (from Bloom, unchanged)
+- Dock T13 (Minimize and Hide) is deferred, to be done with the other dock features.
+- Fused glass pills over a half-light wallpaper read at ~1.5:1 on the clock. Ask first.
 - Idle pomodoro "25:00" is nearly invisible on light glass.
-- Never seen on screen: low-battery/recording red, battery ≥92% limit text, media/privacy popovers,
-  tray submenus, second-monitor thumbnail.
-- Battery/system popovers drop 1–3 frames in the bounce.
+- Popover bounce drops 1–3 frames.
+- Never seen on screen: low-battery/recording red, battery ≥92% text, media/privacy popovers, tray submenus,
+  second-monitor thumbnail.
 
 ## How to verify
-- Tests: `cd ~/.config/ags && npm test` (398 passed at the last run. This session changed no TS, so it didn't rerun them).
-- Lint: `scripts/ui-lint.sh` (added lines vs HEAD), `--all` for the whole tree.
-- Shots: `scripts/ui-shots/run.sh <recipe> [-s "1 1.5"] [-w walls] [-m "dark light"] [-r REV] [-l label]`.
-  The output path is printed at the end: `~/.cache/ui-shots/<recipe>/<label>/`.
+- `cd ~/.config/ags && npm test` · `scripts/ui-lint.sh` (`--all` for the whole tree)
+- Shots: `scripts/ui-shots/run.sh launcher [-s "1 1.5"] -w "indigo_garden.png pastel_layers.png" -m "dark light" [-r REV] -l LABEL`
+  → `~/.cache/ui-shots/launcher/LABEL/` (a full matrix takes ~6 min). The before/after of this review are in `before/` and `after/` there.
 
 ## Cleanup / state
-None. The lab is stopped, and there are no uncommitted changes.
+None. The lab is stopped, there are no uncommitted changes, and main = origin/main.
 
 ## Gotchas
-- `run.sh` uses `scripts/dock-lab`, and only one lab can run at a time. It refuses if `/run/user/1000/dl` exists, so run `scripts/dock-lab/stop.sh` first.
-- Recordings must be of a small `region`: full-screen 1080p capture drops frames. Open the surface once,
-  run `region_of <namespace> 16`, close it, then `rec` (see `recipes/launcher.sh`). The first open takes about 0.7s.
-- Strips show order and shape, not smoothness. Motion feel and crispness on eDP-1 are the user's call.
-- `hyprctl layers` geometry is logical px, and `grim -g` takes logical px. Don't pass `-o` together with `-g`.
-- Popovers (date menu, Control Center) aren't layers, so `region_of` can't find them. Use `region X Y W H`.
-- Never click the Control Center toggles, the power menu or caffeine in the lab: system services are shared.
-- No `rsync`/`bc` on this machine. `run.sh` copies with tar and links `native/` (280 MB), `docs`, `node_modules`, `@girs`.
-- The user wants the main session's context kept under 220K: delegate lab runs to subagents where possible.
+- Regular glass takes its body opacity from the `.glass-fill` probe's CSS `color` (glass.ts › readColors),
+  not from the panel's background. Override it per window (see `_launcher.scss`, `_overview.scss`).
+- Under live glass, text colour is the surface ink; muted/faint are **opacity** steps (0.7 / 0.5), and nested
+  classes stack. The `.empty` step hit the preview placeholder twice.
+- Hover selects a row in the launcher, so a "hover" shot is a selection shot. The lab's pointer warp sometimes
+  sends no motion: the 1-indigo_garden-dark hover cell keeps Chrome selected.
+- Async rows (calc) need ≥400ms after the last key before a shot, or the droplet is caught mid-ramp.
+- `run.sh` reads the recipe from the working tree even with `-r REV`: only the shell code comes from REV.
+- Only one lab at a time (`scripts/dock-lab/stop.sh` if `/run/user/1000/dl` exists).
+- Never click Control Center toggles, the power menu or caffeine in the lab.
+- Keep the main session under ~220K context: delegate lab runs where possible.
