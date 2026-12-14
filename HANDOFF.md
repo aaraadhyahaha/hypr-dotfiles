@@ -11,7 +11,7 @@ against `ags/PRINCIPLES.md`. One fix at a time, with before/after proof. The use
 - `890b205`: launcher brief + 3 reference images (`ags/docs/ui-review/launcher/`). The recipe
   `scripts/ui-shots/recipes/launcher.sh` shoots 15 states + open/close strips. Fix: `run.sh -r REV` crashed on `:!@girs`.
 - `da25e59` launcher fixes. Critic verdict was **pass** after 3 rounds:
-  - `$sheet-fill` (92%) for launcher/files/clipboard. New precedent "Search sheets are near-solid" (P1 over P8, user ruling).
+  - `$sheet-fill` (87%; was 92% in `da25e59`, tuned by the user in `c70e5cf`) for launcher/files/clipboard. New precedent "Search sheets are near-solid" (P1 over P8, user ruling).
   - `placeExtras` (model.ts): launcher rows lead only at 4+ chars. "fi" → Firefox.
   - Message rows (`.lnch-row.info`) are centred and never selected.
   - Files pane text ≥4.5:1 in both modes.
