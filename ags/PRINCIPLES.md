@@ -265,7 +265,7 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **The open state energizes the pill instead of filling it.** P5 and P9: a flat accent fill turned muddy over complementary backdrops.
 - **Search sheets are near-solid.** Launcher, files and clipboard sit over windows; their see-through glass let a card or
   window behind them draw hard-edged blocks inside the panel. P1 beat P8 (the kit's translucent sheet): `$sheet-fill`
-  (92%). Ruled by the user, 2026-12-13 launcher review.
+  (87%). Ruled by the user, 2026-12-13 launcher review.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

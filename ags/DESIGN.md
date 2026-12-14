@@ -157,7 +157,7 @@ Every popover and context menu is a solid Bloom panel (`core.bloom`: `widget/com
 
 ## Search sheets
 
-Launcher, files and clipboard sit over windows, so their regular glass body is near-solid: `$sheet-fill` (`$surface-container` at 92%), set on the window's `.glass-fill` probe and on the glass-off card. Anything behind them may only tint the panel, never draw shapes in it (PRINCIPLES.md › Precedents).
+Launcher, files and clipboard sit over windows, so their regular glass body is near-solid: `$sheet-fill` (`$surface-container` at 87%), set on the window's `.glass-fill` probe and on the glass-off card. Anything behind them may only tint the panel, never draw shapes in it (PRINCIPLES.md › Precedents).
 
 - **Action footer:** the selected row's actions are named once, in a one-line footer under the list (`.lnch-foot`), never on the rows: name then keys, in key order ↵, ⇧↵, Alt↵, with ↵ at the right end. Keys are `.lnch-key`: a hairline outline, no fill. The footer keeps its height when a message row has no actions. Every launchable row names its ↵ action (`hint`, "Open" when unset) and its ⇧↵/Alt↵ ones (`altHint`/`extraHint`); a subtitle never spells out a key.
 - **Message rows** (no recent files, no match, indexing) have no action: they're a centred symbol over text, never selected.
