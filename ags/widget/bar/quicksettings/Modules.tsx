@@ -1,8 +1,7 @@
 import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
-import { Accessor, createBinding, createComputed, createState, onCleanup } from "ags"
+import { createBinding, createComputed, createState, onCleanup } from "ags"
 import { timeout } from "ags/time"
-import Pango from "gi://Pango"
 import AstalWp from "gi://AstalWp?version=0.1"
 import AstalNotifd from "gi://AstalNotifd?version=0.1"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
@@ -12,7 +11,7 @@ import {
   NIGHT_K, nightOn, checkNight, toggleNight,
   planeOn, checkPlane, setPlane,
   grayOn, checkGray, toggleGray,
-  CELL, GAP,
+  GAP,
 } from "./cc"
 import { themeMode, setTheme } from "./theme"
 import { recording, elapsed, toggleRecording, fmtElapsed } from "../../../service/recorder"
@@ -20,75 +19,7 @@ import { screenshotRegion } from "../../screenshot/Screenshot"
 import { openPowerMenu } from "../modules/Power"
 import { LAYER_GONE } from "../../common/motion"
 import { wifiIcon, btIcon } from "../../common/icons"
-import Icon from "../../common/Icon"
-
-// `$` of a widget that wears `on` while its state is on. The glass adds its own classes (ink-*,
-// hl-ink-*) to shapes and buttons, and a reactive `class` would replace them all.
-export const onClass = (on?: Accessor<boolean>) => (self: Gtk.Widget) => {
-  if (!on) return
-  const sync = () =>
-    on.get() ? self.add_css_class("on") : self.remove_css_class("on")
-  sync()
-  onCleanup(on.subscribe(sync))
-}
-
-// a two-cell capsule: the round well toggles; the text beside it opens the panel, or toggles too
-function Capsule({ icon, title, sub, on, onToggle, onOpen }: {
-  icon: string | Accessor<string>
-  title: string
-  sub?: Accessor<string>
-  on: Accessor<boolean>
-  onToggle: () => void
-  onOpen?: () => void
-}) {
-  return (
-    <box class="cc-mod cc-capsule" widthRequest={CELL * 2 + GAP} heightRequest={CELL} $={onClass(on)}>
-      <button class="cc-well" valign={Gtk.Align.CENTER} tooltipText={title} onClicked={onToggle} $={onClass(on)}>
-        <Icon name={icon} fill />
-      </button>
-      <button class="cc-capsule-text" hexpand onClicked={() => (onOpen ?? onToggle)()}>
-        <box>
-          <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-            <label class="cc-title" xalign={0} wrap={!sub} lines={2} maxWidthChars={9} label={title} />
-            {sub && (
-              <label
-                class="cc-sub"
-                xalign={0}
-                maxWidthChars={10}
-                ellipsize={Pango.EllipsizeMode.END}
-                label={sub}
-              />
-            )}
-          </box>
-          {onOpen && <Icon name="chevron_right" class="cc-chevron" />}
-        </box>
-      </button>
-    </box>
-  )
-}
-
-// a one-cell round control: a toggle when it has `on`, otherwise an action
-function Round({ icon, label, on, sensitive = true, onClick }: {
-  icon: string | Accessor<string>
-  label: string | Accessor<string>
-  on?: Accessor<boolean>
-  sensitive?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      class="cc-mod cc-round"
-      $={onClass(on)}
-      widthRequest={CELL}
-      heightRequest={CELL}
-      sensitive={sensitive}
-      tooltipText={label}
-      onClicked={onClick}
-    >
-      <Icon name={icon} fill />
-    </button>
-  )
-}
+import { Capsule, Round } from "../../common/modules"
 
 export function Wifi() {
   const wifi = AstalNetwork.get_default().wifi

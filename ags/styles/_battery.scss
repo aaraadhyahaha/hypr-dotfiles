@@ -2,51 +2,8 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// battery popover (bar/modules/BatteryPanel.tsx): panel, pills and switch row come from the Bloom kit
-.batt-tank {
-  border-radius: 14px;
-  background-color: $track-bg;
-}
-
-.batt-fill {
-  background-color: var(--tone);
-}
-
-.batt-limit {
-  min-height: 0;
-  border-top: 2px dashed $text;
-}
-
-.batt-limit-text {
-  @include text-size($font-size-sm);
-  font-weight: 600;
-  margin: $spacing-2 $spacing-3;
-
-  &.covered {
-    color: $bloom-ink;
-  }
-}
-
-.batt-read {
-  margin: 0 0 14px 18px;
-
-  // sits on the filled tone
-  label {
-    color: $bloom-ink;
-  }
-
-  &.low label {
-    color: $text;
-  }
-}
-
-.batt-pct {
-  @include text-size($font-size-tank);
-  font-weight: 700;
-  font-feature-settings: "tnum";
-}
-
-.batt-status {
-  @include text-size($font-size-xl);
-  font-weight: 600;
+// battery popover (bar/modules/BatteryPanel.tsx): glass modules; everything shared is
+// _quicksettings.scss's `.cc`
+.bloom.large.cc.batt .batt-glyph {
+  font-size: 40px;
 }

@@ -1,15 +1,10 @@
-import { Gtk } from "ags/gtk4"
 import { cpu, ramGb } from "../../../service/system"
 import { barPercent } from "../../../service/systemModel"
 import Icon from "../../common/Icon"
-import { Motion } from "../../common/motion"
-import { bloomEnter } from "../../common/bloom"
-import SysPanel, { start, stop } from "./SysPanel"
+import SysPanel from "./SysPanel"
 
 // CPU and RAM readout; opens the System stats popover
 export default function SysMini() {
-  let motion: Motion
-
   return (
     <menubutton class="sysmini">
       <box spacing={14}>
@@ -22,19 +17,7 @@ export default function SysMini() {
           <label label={ramGb} />
         </box>
       </box>
-      <popover
-        class="bloom-pop"
-        hasArrow={false}
-        $={(self: Gtk.Popover) => {
-          bloomEnter(self, motion, "top-right")
-          self.connect("show", start)
-          self.connect("hide", stop)
-        }}
-      >
-        <Motion origin="top" $={(self) => (motion = self)}>
-          <SysPanel />
-        </Motion>
-      </popover>
+      <SysPanel />
     </menubutton>
   )
 }

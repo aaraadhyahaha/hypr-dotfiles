@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { toastTimeout, relTime, groupByApp } from "./model.ts"
+import { toastTimeout, relTime, groupByApp, notifSummary } from "./model.ts"
 
 test("expireTimeout -1 means the server default", () => {
   assert.equal(toastTimeout({ expireTimeout: -1, urgency: 1 }), 5000)
@@ -62,4 +62,11 @@ test("groupByApp: same-second notifications fall back to id order", () => {
 
 test("groupByApp: empty list gives no groups", () => {
   assert.deepEqual(groupByApp([]), [])
+})
+
+test("notifSummary names a lone app and counts several", () => {
+  assert.equal(notifSummary([]), "None")
+  assert.equal(notifSummary([{ app: "Slack", items: [1, 2] }]), "2 from Slack")
+  assert.equal(notifSummary([{ app: "", items: [1] }]), "1 from 1 app")
+  assert.equal(notifSummary([{ app: "A", items: [1] }, { app: "B", items: [1, 2] }]), "3 from 2 apps")
 })

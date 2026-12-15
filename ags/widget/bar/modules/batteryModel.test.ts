@@ -22,10 +22,12 @@ test("batteryStatus: charging, full and the plugged-in hold", () => {
   assert.equal(batteryStatus({ ...base, discharging: false, toEmpty: 999 }), "Plugged in")
 })
 
-test("health reads capacity as a fraction or a percentage, cycles only when known", () => {
-  assert.equal(health(0.94, 412), "Health 94% · 412 cycles")
-  assert.equal(health(55.36, 0), "Health 55%")
-  assert.equal(health(0, 0), "")
+test("health reads capacity as a fraction or a percentage, 0 when unknown", () => {
+  assert.equal(health(0.94), 0.94)
+  assert.equal(health(55), 0.55)
+  assert.equal(health(104), 1)
+  assert.equal(health(0), 0)
+  assert.equal(health(NaN), 0)
 })
 
 test("watts hides an idle rate", () => {

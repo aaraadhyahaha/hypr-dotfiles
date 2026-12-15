@@ -50,8 +50,7 @@ $font-size-5xl: 20px;
 $font-size-6xl: 24px;
 $font-size-7xl: 32px;
 $font-size-date: 22px;
-$font-size-pomo: 46px;
-$font-size-today: 46px; // date menu: today's day number
+$font-size-pomo: 46px; // a glass card's large reading (.cc-big)
 
 // motion: $ease, $ease-out, $ease-in, $dur-fast, $dur, $dur-enter, $dur-exit, … come from the
 // generated _motion.scss (forwarded above). Hyprland fades every AGS layer and popup (blur and tint
@@ -138,4 +137,7 @@ $bloom-tones: (
 
 // the glyph or knob on an on-state's white fill (Control Center)
 $glass-on-fg: color.scale($bloom-blue, $lightness: -45%, $saturation: 30%);
-$font-size-tank: 64px;
+
+// a warning on glass (low battery, recording, a reading past its limit), per ink
+$glass-alert-light: $bloom-coral;
+$glass-alert-dark: color.scale($bloom-coral, $lightness: -45%, $saturation: 10%);

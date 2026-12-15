@@ -1,37 +1,22 @@
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
-@use "bloom" as *;
 
-// date menu (DateMenu.tsx): Bloom panel, notifications (hexpand) | 290px calendar
-.datemenu-panel {
-  @include text-size($font-size-lg);
-  font-weight: normal;
+// date menu (DateMenu.tsx, DateCalendar.tsx): two columns of glass modules, notifications and the
+// calendar. Everything shared is _quicksettings.scss's `.cc`; toasts share NotifRow, so its rules
+// stay under the panel.
+.bloom.large.cc.datemenu-panel {
 
-  // SF Pro's line box is taller than the mock's; pin it like the CC panels
-  label:not(.icon) {
-    line-height: 1.2em;
+  .notif-lead {
+    margin-left: 6px;
   }
 
-  .notif-body {
-    line-height: 1.4em;
+  .notif-clear {
+    margin-right: $spacing-3;
   }
 
-  .notif-head {
-    padding: 2px 2px 0 12px;
-  }
-
-  .notif-title {
-    @include text-size($font-size-4xl);
-    font-weight: 700;
-  }
-
-  button.dnd.on {
-    background-color: var(--tone);
-
-    .icon {
-      color: $bloom-ink;
-    }
+  .notif-card {
+    padding: $spacing-3;
   }
 
   scrolledwindow,
@@ -39,73 +24,44 @@
     background: transparent;
   }
 
-  // rows cut off by the scroll edge follow the panel's curve
+  // rows cut off by the scroll edge follow the card's curve
   scrolledwindow {
-    border-radius: $bloom-tile-radius;
+    border-radius: $radius-md;
   }
 
-  .empty {
-    min-height: 300px;
-    border-radius: $bloom-tile-radius;
-    background-color: var(--tone-tint);
-  }
-
-  .empty-tile {
-    min-width: 52px;
-    min-height: 52px;
-    border-radius: 16px;
-    background-color: var(--tone);
-    transform: rotate(-5deg);
-
-    .icon {
-      font-size: $font-size-date;
-      color: $bloom-ink;
-    }
-  }
-
-  .empty-text {
-    font-weight: 600;
+  .empty .icon {
+    font-size: $font-size-7xl;
   }
 
   .group-head {
-    padding: 0 4px 0 12px;
+    padding-left: $spacing-1;
   }
 
-  .group-app {
-    @include text-size($font-size-base);
-    font-weight: 700;
-    color: var(--tone-ink);
-  }
-
-  .group-time {
-    @include text-size($font-size-sm);
-  }
-
-  // dismiss buttons, per group and per row
+  // dismiss buttons, per group and per row: their hover is the glass's
   button.x {
-    @include interactive($radius-full);
-    min-width: 26px;
-    min-height: 26px;
+    min-width: 24px;
+    min-height: 24px;
     padding: 0;
+    border-radius: $radius-full;
 
     .icon {
-      font-size: $font-size-3xl;
-    }
-
-    &:hover {
-      background-color: var(--tone);
-
-      .icon {
-        color: $bloom-ink;
-      }
+      font-size: $font-size-xl;
     }
   }
 
-  // rows: toasts share NotifRow, so everything stays under the panel
   .notif {
-    padding: 10px;
-    border-radius: $bloom-tile-radius;
-    background-color: var(--tone-tint);
+    padding: 0 0 0 $spacing-1;
+    border-radius: 0;
+    background-color: transparent;
+    @include text-size($font-size-base);
+
+    .summary {
+      font-weight: 600;
+    }
+
+    .notif-body {
+      line-height: 1.35em;
+    }
 
     // shares a line with the summary: keep it from making that line taller than the text
     button.x {
@@ -122,108 +78,99 @@
     }
   }
 
-  .notif-tile {
-    border-radius: $radius-md;
-    background-color: var(--tone);
-    color: $bloom-ink;
-
-    .icon {
-      color: $bloom-ink;
-    }
-
-    .notif-image {
-      border-radius: $radius-md;
-    }
-
-    &.bare {
-      background-color: transparent;
-    }
-  }
-
-  .notif .actions button {
-    min-height: 30px;
-    padding: 0 12px;
-    border: none;
-    border-radius: $radius-full;
-    background-color: var(--tone-wash);
-    background-image: none;
+  // critical: the warning tint on its tile, since an edge has no row to sit on here
+  .notif.critical {
     box-shadow: none;
-    @include text-size($font-size-base);
-    font-weight: 600;
 
-    &:hover {
-      background-color: var(--tone);
+    .notif-tile:not(.bare) {
+      background-color: $bloom-coral;
 
-      label {
+      .icon {
         color: $bloom-ink;
       }
     }
+  }
 
-    &:active {
-      background-color: var(--tone-press);
+  .notif-tile:not(.bare) {
+    background-color: rgba($on-surface, $state-selected);
+  }
+
+  .notif .actions button {
+    min-height: 28px;
+    padding: 0 $spacing-3;
+    border-radius: $radius-full;
+    background-color: rgba($on-surface, $state-selected);
+  }
+
+  .cal-lead {
+    margin-left: 6px;
+  }
+
+  // today, here and in the grid: the kit's on-look, a white disc with a blue number
+  .cal-disc {
+    @include text-size($font-size-4xl);
+    font-weight: 700;
+  }
+
+  .cal-disc,
+  .cal-day.today {
+    background-color: $on-bg;
+    color: $on-fg;
+  }
+
+  .cal-dayname {
+    font-weight: 600;
+    padding: $spacing-1 0;
+  }
+
+  .cal-day {
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: $radius-full;
+    @include text-size($font-size-base);
+    font-weight: 500;
+
+    &.other {
+      opacity: 0.4;
+    }
+
+    &.today {
+      font-weight: 700;
     }
   }
 }
 
-// calendar (DateCalendar.tsx): today card, month row, 32px day circles, Monday first
-.cal-col {
-  min-width: 290px;
-}
-
-.cal-head {
-  padding: 12px;
-  border-radius: $bloom-tile-radius;
-  background-color: var(--tone-wash);
-}
-
-.cal-weekday {
-  @include text-size($font-size-base);
-  font-weight: 600;
-  color: var(--tone-ink);
-}
-
-.cal-daynum {
-  @include text-size($font-size-today);
-  font-weight: 700;
-}
-
-.cal-date {
-  @include text-size($font-size-base);
-  opacity: 0.85;
-}
-
-.cal-month {
-  padding: 0 2px 0 12px;
-}
-
-.cal-title {
-  font-weight: 700;
-}
-
-.cal-grid {
-  padding-bottom: 4px;
-}
-
-.cal-dayname {
-  @include text-size($font-size-sm);
-  font-weight: 600;
-  padding: $spacing-1 0;
-}
-
-.cal-day {
-  min-width: 32px;
-  min-height: 32px;
-  border-radius: $radius-full;
-  @include text-size($font-size-base);
-  font-weight: 500;
-
-  &.other {
-    opacity: 0.4;
+@mixin datemenu-ink($ink) {
+  .notif-body {
+    color: rgba($ink, 0.82); // as .cc-sub
   }
 
-  &.today {
-    background-color: $bloom-blue;
-    color: $bloom-ink;
-    font-weight: 700;
+  .notif-tile:not(.bare),
+  .notif .actions button {
+    background-color: rgba($ink, $state-selected);
+  }
+}
+
+.bloom.large.cc.datemenu-panel .glass-surface.live {
+  .ink-light {
+    @include datemenu-ink($glass-ink-light);
+  }
+
+  .ink-dark {
+    @include datemenu-ink($glass-ink-dark);
+  }
+
+  .glass-shape .notif.critical .notif-tile:not(.bare) {
+    background-color: $bloom-coral;
+
+    label.icon {
+      color: $bloom-ink;
+    }
+  }
+
+  .glass-shape label.cal-disc,
+  .glass-shape label.cal-day.today {
+    background-color: $glass-tint;
+    color: $glass-on-fg;
   }
 }

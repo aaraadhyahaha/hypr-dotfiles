@@ -20,6 +20,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `core.motion` | `<Motion>`, `ENTER`/`LEAVE` presets, easing; motion token source | `widget/common/motion.ts`, `motionTokens.ts` |
 | `core.glass-surface` | Liquid Glass wrapper for any panel or card (regular/full) | `widget/common/GlassSurface.tsx` |
 | `core.bloom` | Bloom kit: solid toned popovers/menus (rows, tiles, pills, header, badge, app tones) | `widget/common/bloom.ts`, `bloomModel.ts`, `styles/_bloom.scss` |
+| `core.modules` | Glass module kit: capsules, rounds, gauges, segments, and the popover that holds them | `widget/common/modules.tsx`, `styles/_quicksettings.scss` |
 | `core.icons` | Inlay Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
 | `core.appicon` | App identity → themed app icon | `widget/common/appIcon.ts`, `appIconModel.ts` |
 | `core.filedrag` | Drag a file row into any window | `widget/common/fileDrag.ts` |
@@ -98,6 +99,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Tokens:** `widget/common/motionTokens.ts` is the single source (`DURATIONS`, `COMPOSITOR`, `CURVES`). `npm run motion` (`scripts/motion.ts` → `motionTokensModel.ts`, tested by `motionTokensModel.test.ts`) generates SCSS `$dur*`/`$ease*` in `styles/_motion.scss` (forwarded by `_tokens.scss`) and `~/.config/hypr/conf/motion.lua`. Rules: `DESIGN.md › Motion`.
 - **Touches:** every popover and layer window.
 
+### `core.modules` — the glass module kit
+- **Code:** `widget/common/modules.tsx` — `ModulePopover` (a popover of modules under a bar item: `width` in cells, glass mode from the column it covers, `enterWhenInked`, `warmGlass`; solid Bloom panel without glass), `ModuleGlass` (one `GlassSurface` whose shapes are `cc-card` / `cc-capsule` / `cc-round`, at most 8), `moduleClass`, `cells(n)` (px across n cells), `Capsule`, `Round` (optional `value` under the glyph), `Segments`, `Gauge` (ring capsule, `hot` = alert), `Ring` (optional `mark` dot), `onClass` (toggles a class without rebinding `class`, which would wipe the glass's ink classes). Entrance, floors and warm-up: `glassPopover.ts`; `CELL`/`GAP`/`CARD_RADIUS`/`glassModeUnder`: `cc.ts`.
+- **Style:** `styles/_quicksettings.scss` (`.cc-mod`, `.cc-card`, `.cc-capsule`, `.cc-round`, `.cc-fill`, `.cc-disc`, `.cc-big`, `.cc-play`, `.cc-seg`, `.cc-gauge`, `.cc-alert`, `.cc-scale`, the `cc-ink` mixin).
+- **Used by:** `cc.modules`, `bar.datemenu`, `bar.media`, `bar.sysmini`, `bar.battery`, `bar.pomodoro`, `bar.screenshot`.
+
 ### `core.icons`
 - **Fonts:** Inlay Symbols / Symbols Fill / Glyphs, built by `~/Projects/inlay-icons/symbols.py` (Material Symbols names; installed by its `build.py`); tokens `$font-symbols`, `$font-symbols-fill`, `$font-icon`. **Add a new icon name there first.**
 - **Code:** `widget/common/Icon.tsx` (ligature label, `fill` variant) · `widget/common/icons.ts` (`wifiIcon`, `btIcon`, `volumeIcon`, `batteryIcon`).
@@ -116,8 +122,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `core.bloom`: Bloom menus and popovers
 - **Code:** `widget/common/bloom.ts` — `bloomEnter` (TSX popover: class `bloom-pop`, 6px `BLEED`, `ENTER.bloom` or `ENTER.bloomLarge` for a `large` panel), `bloomFrame` (the same frame with no entrance, for glass popovers), `bloomPopover` (imperative), factories `bloomRow`, `bloomSwitchRow`, `bloomTile`, `bloomPills`, `bloomHead`, `bloomBadge`, `bloomThumb`, `icon`; `setTone`; app tones `toneOfIcon`/`toneOfFile` (cached, sampled at 24px). Accessor props are followed while mapped (`follow`).
 - **Used by:** `bar.power`, `bar.battery`, `bar.sysmini`, `bar.privacy`, `bar.media`, `bar.datemenu`, `bar.pomodoro` (frame only), `cc.*`, `dock.menu`, `dock.previews`, `dock.settings`, `desktop.*` menus and widget editor. `bar.tray` menus get the same look from `_traymenu.scss` alone.
-- **Pure:** `bloomModel.ts` — `TONES`, `toneFromPixels` (saturated pixels vote for the nearest tone hue; little colour → slate), `nearestTone`, `hsv`, `tankHeight`. Test: `bloomModel.test.ts`.
-- **Style:** `styles/_bloom.scss` (`.bloom`, `.tone-*` → `--tone`/`--tone-press`/`--tone-tint`/`--tone-wash`/`--tone-ink`, `button.bloom-row|bloom-tile|bloom-pill|bloom-round|bloom-cta`, `.bloom-switch`, `.bloom-head`, `.bloom-card`, `.bloom-bare` (corner inset for text/icons with no fill; a label placed straight in the panel gets it unasked), `.bloom-thumb`, `progressbar.bloom-bar`, `scale.bloom-slider`); tones `$bloom-*` in `_tokens.scss`. Motion: `CURVES.pop`/`EASE.pop`, `ENTER.bloom`/`bloomLarge`, origins `top-right`/`left`/`right`. Rules: `DESIGN.md › Bloom menus and popovers`.
+- **Pure:** `bloomModel.ts` — `TONES`, `toneFromPixels` (saturated pixels vote for the nearest tone hue; little colour → slate), `nearestTone`, `hsv`. Test: `bloomModel.test.ts`.
+- **Style:** `styles/_bloom.scss` (`.bloom`, `.tone-*` → `--tone`/`--tone-press`/`--tone-tint`/`--tone-wash`/`--tone-ink`, `button.bloom-row|bloom-tile|bloom-pill|bloom-round|bloom-cta`, `.bloom-switch`, `.bloom-head`, `.bloom-card`, `.bloom-bare` (corner inset for text/icons with no fill; a label placed straight in the panel gets it unasked), `.bloom-thumb`, `scale.bloom-slider`); tones `$bloom-*` in `_tokens.scss`. Motion: `CURVES.pop`/`EASE.pop`, `ENTER.bloom`/`bloomLarge`, origins `top-right`/`left`/`right`. Rules: `DESIGN.md › Bloom menus and popovers`.
 
 ### `core.surface`
 - **Code:** `widget/common/surface.ts` — `surfaceTop()`: top margin (16% of monitor height) for launcher, files, clipboard.
@@ -208,17 +214,17 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.datemenu` — clock, bell, notification center, calendar
 - **Code:**
-  - `bar/modules/DateMenu.tsx` — `DateMenu()`: bar item (Clock · Sep · bell + count); Bloom popover (`core.bloom`, `.bloom.large.datemenu-panel`) with header (DND + Clear), empty state, grouped list via `<For>` (each group toned by `groupTone` → `toneOfIcon`), calendar. `toggleDateMenu` export. Relative times tick only while open (`onOpen`).
+  - `bar/modules/DateMenu.tsx` — `DateMenu()`: bar item (Clock · Sep · bell + count); `ModulePopover` (`core.modules`, `.datemenu-panel`), eight cells in two columns: `head` capsule (summary, Clear All) + Do Not Disturb round over the `notifications` card (groups via `<For>`, scrolls inside the calendar's height, empty state), and the calendar. `toggleDateMenu` export. Relative times tick only while open (`onVisible`).
   - `bar/modules/Clock.tsx` — time and date; wakes once a minute (`schedule`) and catches up after suspend.
-  - `bar/modules/DateCalendar.tsx` — today card, month grid, chevrons, scroll to flip months, `reset()` on open.
-- **Model:** `widget/notifications/model.ts` (`groupByApp`, `relTime`); `widget/desktop/dates.ts` (`monthGrid`, `isoDay`).
-- **Uses:** `notif.row`.
-- **Style:** `styles/_datemenu.scss` — `.datemenu-panel` (also restyles `.notif` rows, only under it: toasts share `notif.row`), `.notif-list`, `.group-head`, `.empty-tile`, calendar `.cal-head`/`.cal-daynum`/`.cal-*`; clock in `_bar.scss` (`.date`).
+  - `bar/modules/DateCalendar.tsx` — today capsule (click: back to this month), month card: always six weeks, chevrons, scroll to flip months, `reset()` on open.
+- **Model:** `widget/notifications/model.ts` (`groupByApp`, `notifSummary`, `relTime`); `widget/desktop/dates.ts` (`monthGrid`, `isoDay`).
+- **Uses:** `notif.row`, `core.modules`.
+- **Style:** `styles/_datemenu.scss` — all under `.datemenu-panel` (also restyles `.notif` rows there: toasts share `notif.row`), `.notif-card`, `.group-head`, `.empty`, `.cal-disc`, `.cal-day`; clock and `.count` in `_bar.scss`.
 
 ### `bar.media` — media pill & popover
-- **Code:** `widget/media/Media.tsx` — `Card` (cover, title/artist, seek slider, shuffle/prev/play/next/repeat, player chips); `Media()` is the bar pill + persistent popover and re-picks the player on status change. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).
+- **Code:** `widget/media/Media.tsx` — `Media()` is the bar pill (`Progress`: a ring for the track's position, a note for live streams; dimmed while paused) + persistent `ModulePopover` (`.media-panel`) and re-picks the player on status change: `Now` card (cover, title, artist, album, seek), `Transport` (shuffle round · previous/play/next capsule · repeat round), player segments when there are several. `controlsOf` follows the current player for the controls, whose glass shapes outlive it. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).
 - **Model:** `widget/media/model.ts` (`fmtTime`, `pickPlayer`). **Test:** `model.test.ts`.
-- **Style:** Bloom popover, `.media-head` toned by `toneOfFile(cover)`; `styles/_media.scss` — pill `menubutton.media-pill`, card `.media-card`, `.media-head`, controls `button.media-ctl`, `button.player-chip`; seek is `bloom-slider`.
+- **Style:** `styles/_media.scss` — pill `menubutton.media-pill(.paused)`, popover `.media-panel`; the rest is `core.modules`.
 - **Related:** CC mini player is separate → `cc.media`.
 
 ### `bar.privacy` — mic / camera / screen in use
@@ -231,27 +237,27 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.sysmini` — CPU/RAM readout + System popover
 - **Code:**
-  - `bar/modules/SysMini.tsx` — readout (`cpu`, `ramGb`), popover starts/stops sampling on show/hide.
-  - `bar/modules/SysPanel.tsx` — own sampler (`start`/`stop`/`step`): CPU history sparkline (32 bars), memory, temperature, disk meters, top 3 processes.
+  - `bar/modules/SysMini.tsx` — readout (`cpu`, `ramGb`).
+  - `bar/modules/SysPanel.tsx` — the `ModulePopover` (`.sys`) and its own sampler (`start`/`stop`/`step`, only while open): CPU card with `History` (24 bars), `Gauge`s for memory, temperature and disk, top 3 processes.
 - **Model:** `service/systemModel.ts` (`barPercent`: the bar's fixed-width CPU value).
-- **Style:** Bloom panel, a `bloom-card` per reading (CPU blue, memory violet, temperature amber, disk green; coral when hot or nearly full); `_system.scss` (`.sys*`); readout `_bar.scss` (`menubutton.sysmini`).
+- **Style:** `core.modules`, all in ink; a gauge turns `.cc-alert` when hot (80 °C) or nearly full (90%); `_system.scss` (`.sys`); readout `_bar.scss` (`menubutton.sysmini`).
 
 ### `bar.screenshot` — screenshot button + session toolbar
-- **Code:** `bar/modules/ScreenshotBtn.tsx` — plain button → `openShot()` (stops a running recording instead). `widget/screenshot/Toolbar.tsx`: mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
+- **Code:** `bar/modules/ScreenshotBtn.tsx` — plain button → `openShot()` (stops a running recording instead). `widget/screenshot/Toolbar.tsx`: a row of glass modules (`core.modules`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
 - **Model:** `widget/screenshot/model.ts` (`TIMERS`, `nextTimer`, `timerLabel`, `FPS`, `nextFps`, `fpsLabel`, `windowGeometry`, plus the session geometry: `hitTest`, `dragRect`, `CURSOR`, `defaultRect`, `geometry`, `windowAt`, `physicalCrop`). **Test:** `model.test.ts`.
 - **Calls into:** `shot.capture` (photo), `svc.recorder` (video).
-- **Style:** `styles/_screenshot.scss` (`.tb*`, `.mode`, `.kind`).
+- **Style:** `core.modules`; `styles/_screenshot.scss` (`.shot-bar`, `.shot-go`).
 
 ### `bar.battery` — battery item & popover
 - **Code:**
-  - `bar/modules/Battery.tsx` — icon + %, low = pulse; popover refreshes profile on show.
-  - `bar/modules/BatteryPanel.tsx` — power profiles via `powerprofilesctl` (`PROFILES`, `setPowerProfile`); UPower D-Bus battery device (`findBattery`, `sync`; health, cycles, `toggleLimit`, watts); `refresh()` on open; layout `BatteryPanel()`: a charge tank (`.batt-fill` height from `tankHeight`, dashed limit line), `bloomPills` profiles, `bloomSwitchRow` limit; panel tone follows profile, coral at 20% or less (`core.bloom`).
+  - `bar/modules/Battery.tsx` — icon + %, low = pulse; its popover is `BatteryPanel`.
+  - `bar/modules/BatteryPanel.tsx` — power profiles via `powerprofilesctl` (`PROFILES`, `setPowerProfile`); UPower D-Bus battery device (`findBattery`, `sync`; health, cycles, `toggleLimit`, watts); `refresh()` on open; layout `BatteryPanel()`: a `ModulePopover` (`core.modules`): charge card (ring with a dot at the charge limit, `.cc-alert` at 20% or less), profile `Segments`, Charge Limit `Capsule`, health `Gauge`.
 - **Model:** `bar/modules/batteryModel.ts` (`dur`, `batteryStatus`, `health`, `watts`). **Test:** `batteryModel.test.ts`.
-- **Style:** `_battery.scss` (`.batt*`, `.batt-tank`); bar item `_bar.scss` (`.battery`, `menubutton.battery.low`).
+- **Style:** `core.modules`; `_battery.scss` (`.batt-glyph`); bar item `_bar.scss` (`.battery`, `menubutton.battery.low`).
 
 ### `bar.pomodoro` — pomodoro pill & popover
 - **Code:**
-  - `widget/pomodoropill/PomodoroPill.tsx` — `state` bridge from `svc.pomodoro`; `Ring`; `PomodoroPill()` is the pill + Liquid Glass popover on the Control Center's grid, one `GlassSurface` (`SHAPES`): `TimerCard` (time, `status` line, reset/skip, play inside the ring), `Task` capsule, settings round, `TodayCard` (a homogeneous stack: history, or the `Stepper` rows while `editing`). `column()` = where it sits, for `glassModeUnder` (`cc.shell`).
+  - `widget/pomodoropill/PomodoroPill.tsx` — `state` bridge from `svc.pomodoro`; `PomodoroPill()` is the pill + `ModulePopover` (`core.modules`): `TimerCard` (time, `status` line, reset/skip, play inside the ring), `Task` capsule, settings round, `TodayCard` (a homogeneous stack: history, or the `Stepper` rows while `editing`).
   - `widget/pomodoropill/PomodoroStats.tsx` — `Streak`, `GoalBar` (one segment per session), `Heatmap` (18×7 weeks, animated).
 - **Model:** `widget/pomodoropill/model.ts` (`sessionOf`, `HEAT_*`, `heatCell`, `heatAlpha`). **Test:** `model.test.ts`.
 - **Style:** `.bloom.large.cc.pomo-panel` reuses the `.cc` module rules; `styles/_pomodoro.scss` adds the rest. Everything, rings included, is in the glass's ink; glyphs on white buttons are the Control Center's blue (`$glass-on-fg`); phases have no colour. Pill `_bar.scss` (`menubutton.pomo`).
@@ -270,7 +276,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ## 4. Control Center (`widget/bar/quicksettings/`)
 
 ### `cc.modules` — module grid
-- **Code:** `Modules.tsx` — `Capsule`, `Round`, `onClass` (toggles `.on` without rebinding `class`, which would wipe the glass's ink classes); `Wifi`, `Bluetooth`, `Dnd` (capsules), `NightLight`, `DarkMode` (`theme.ts`), `Actions` (two rows of round buttons: airplane, mic, screenshot, record, grayscale, settings, lock, power). `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
+- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth`, `Dnd` (capsules), `NightLight`, `DarkMode` (`theme.ts`), `Actions` (two rows of round buttons: airplane, mic, screenshot, record, grayscale, settings, lock, power). `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
 - **Style:** `_quicksettings.scss` (`.cc-mod`, `.cc-capsule`, `.cc-well`, `.cc-round`, `.cc-slider`, `.cc-media`; solid fallback under `.cc:not(.cc-live)`).
 
 ### `cc.shell` — pill, popover, page stack, glass

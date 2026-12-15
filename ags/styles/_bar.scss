@@ -1,4 +1,3 @@
-@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
@@ -162,6 +161,16 @@ window.Bar.glass-nocontent .body {
   menubutton.datemenu>button .sep {
     background-color: rgba($ink, 0.5);
     transition: background-color $dur-enter $ease;
+  }
+
+  // how many notifications wait: in the ink, like the rest of the pill
+  .count {
+    background-color: rgba($ink, $state-selected);
+    color: $ink;
+  }
+
+  .media-pill-artist {
+    color: rgba($ink, 0.72);
   }
 
   // the button rule above reaches into popovers too and would paint their unlabelled children
@@ -456,8 +465,8 @@ menubutton.battery.low>button {
   min-height: 16px;
   padding: 0 5px;
   border-radius: $radius-full;
-  background: $primary;
-  color: $on-primary;
+  background: rgba($on-surface, $state-selected);
+  color: $on-surface;
   @include text-size($font-size-xs);
   font-weight: 700;
 }
@@ -490,8 +499,8 @@ menubutton.pomo.idle>button {
 
 // state colours on glass: the ink rule would paint over the red of low battery and recording
 $glass-alerts: (
-  ink-light: $bloom-coral,
-  ink-dark: color.scale($bloom-coral, $lightness: -45%, $saturation: 10%),
+  ink-light: $glass-alert-light,
+  ink-dark: $glass-alert-dark,
 );
 
 @each $ink, $c in $glass-alerts {

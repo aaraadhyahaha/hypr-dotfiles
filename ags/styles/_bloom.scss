@@ -390,21 +390,7 @@ button.bloom-cta {
   background-color: var(--tone-tint);
 }
 
-// ── progress and slider ─────────────────────────────────────────────────────
-
-progressbar.bloom-bar {
-  trough {
-    min-height: 6px;
-    border-radius: $radius-full;
-    background-color: rgba($on-surface, $state-selected);
-  }
-
-  progress {
-    min-height: 6px;
-    border-radius: $radius-full;
-    background-color: var(--tone);
-  }
-}
+// ── slider ─────────────────────────────────────────────────────────────────
 
 scale.bloom-slider {
   padding: 0;

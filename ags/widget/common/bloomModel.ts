@@ -59,7 +59,3 @@ export function toneFromPixels(rgba: ArrayLike<number>): Tone {
   for (const [t, n] of votes) if (n > most) [best, most] = [t, n]
   return best
 }
-
-// px of a `height` tank filled at `percent` (clamped 0–100, rounded to whole px)
-export const tankHeight = (percent: number, height: number) =>
-  Math.round((Math.min(100, Math.max(0, Number.isFinite(percent) ? percent : 0)) / 100) * height)

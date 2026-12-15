@@ -12,111 +12,60 @@ menubutton.media-pill>button {
     background-color: rgba($on-surface, $state-hover);
   }
 
-  .media-eq {
-    color: $primary;
-  }
-
   .media-pill-artist {
     font-weight: 500;
     color: $text-muted;
   }
 }
 
-// popover card; panel, padding and width come from .bloom and the TSX
-.media-card {
-  @include text-size($font-size-lg);
-  font-weight: normal;
+// as the paused pomodoro
+menubutton.media-pill.paused>button {
+  opacity: 0.75;
+}
 
-  // SF Pro's line box is taller than the mock's; pin it like the CC panels
-  label:not(.icon) {
-    line-height: 1.2em;
+// player popover (Media.tsx): glass modules; everything shared is _quicksettings.scss's `.cc`
+.bloom.large.cc.media-panel {
+
+  .media-cover {
+    min-width: 72px;
+    min-height: 72px;
+    border-radius: $radius-md;
   }
 
-  button {
-    font-weight: normal;
-  }
-}
-
-.media-head {
-  padding: $spacing-3;
-  border-radius: 14px;
-  background-color: var(--tone-wash);
-}
-
-.cover {
-  min-width: 72px;
-  min-height: 72px;
-  border-radius: $radius-md;
-  background-color: var(--tone-tint);
-}
-
-.cover-fallback {
-  -gtk-icon-size: 32px;
-  color: var(--tone-ink);
-}
-
-.media-title {
-  @include text-size($font-size-2xl);
-  font-weight: 700;
-}
-
-.media-artist {
-  margin-top: 2px;
-}
-
-.media-album {
-  margin-top: 2px;
-  @include text-size($font-size-sm);
-}
-
-.media-time {
-  margin-top: $spacing-1;
-  @include text-size($font-size-sm);
-  font-feature-settings: "tnum";
-}
-
-// shuffle 20 · prev 28 · play 48 · next 28 · repeat 20
-button.media-ctl {
-  padding: 0;
-
-  &.side {
-    .icon {
-      font-size: $font-size-5xl;
-    }
-
-    &.on .icon {
-      color: var(--tone-ink);
-    }
-
-    // hover fills the tone, so the icon has to leave it
-    &.on:hover .icon {
-      color: $bloom-ink;
-    }
+  .media-title {
+    @include text-size($font-size-2xl);
+    font-weight: 600;
   }
 
-  &.skip {
+  .media-transport {
+    padding: 0 $spacing-1;
+  }
+
+  button.media-skip {
     min-width: 40px;
     min-height: 40px;
-
-    .icon {
-      font-size: 28px;
-    }
-  }
-
-  &.main {
-    min-width: 48px;
-    min-height: 48px;
     border-radius: $radius-full;
 
     .icon {
       font-size: 26px;
     }
-  }
-}
 
-button.player-chip {
-  min-height: 22px;
-  padding: 0 $spacing-3;
-  @include text-size($font-size-sm);
-  font-weight: 600;
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
+
+  button.cc-play .icon {
+    font-size: 28px;
+  }
+
+  // one line of names: lower than a grid row
+  .media-players {
+    padding: $spacing-1;
+
+    button.cc-seg {
+      min-height: 32px;
+      padding: 0 $spacing-2;
+    }
+  }
 }

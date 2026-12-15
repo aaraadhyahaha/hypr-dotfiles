@@ -4,7 +4,8 @@
 @use "mixins" as *;
 @use "bloom" as *;
 
-// Control Center (widget/bar/quicksettings): a four-column grid of modules (sizes in Modules.tsx).
+// The module kit (core.modules, widget/common/modules.tsx): the Control Center and every glass popover
+// are a grid of these modules. What only one popover has lives in its own partial.
 
 // bar pill: night light shows only while on
 .cc-pill-night {
@@ -76,8 +77,101 @@ $cc-well: 40px;
     background-color: rgba($on-surface, $state-selected);
   }
 
-  button.cc-fill:hover {
-    background-color: rgba($on-surface, $state-selected + $state-pressed);
+  button.cc-fill {
+    min-width: 26px;
+    min-height: 26px;
+
+    .icon {
+      font-size: $font-size-xl;
+    }
+
+    &.cc-ctl {
+      min-width: 32px;
+      min-height: 32px;
+
+      .icon {
+        font-size: $font-size-4xl;
+      }
+    }
+
+    &:hover {
+      background-color: rgba($on-surface, $state-selected + $state-pressed);
+    }
+
+    &:focus-visible {
+      outline-offset: 2px;
+    }
+  }
+
+  // a glyph or number in a well-sized disc, at the start of a capsule
+  .cc-disc {
+    min-width: $cc-well;
+    min-height: $cc-well;
+    border-radius: $radius-full;
+  }
+
+  .icon.cc-disc {
+    font-size: $font-size-4xl;
+  }
+
+  .cc-card {
+    padding: $spacing-4;
+    border-radius: $cc-module-radius;
+  }
+
+  // a card's one large reading
+  .cc-big {
+    @include text-size($font-size-pomo);
+    font-weight: 600;
+    font-feature-settings: "tnum";
+    line-height: 1.05em;
+    margin-left: -2px; // optical: the digits' side bearing
+  }
+
+  // the primary action: the white button
+  button.cc-play {
+    border-radius: $radius-full;
+
+    .icon {
+      font-size: 34px;
+    }
+
+    &:focus-visible {
+      outline-offset: 2px;
+    }
+  }
+
+  // one choice of a capsule
+  button.cc-seg {
+    min-height: 56px;
+    border-radius: $radius-full;
+
+    label:not(.icon) {
+      @include text-size($font-size-sm);
+      font-weight: 600;
+    }
+
+    .icon {
+      font-size: $font-size-5xl;
+    }
+  }
+
+  .cc-gauge {
+    padding: 0 $spacing-2 0 10px; // the longest name ("Temperature") just fits two cells
+
+    .icon {
+      font-size: $font-size-4xl;
+    }
+  }
+
+  // a reading past its limit: the only colour a reading takes
+  .cc-alert,
+  .cc-alert .icon {
+    color: $error;
+  }
+
+  .cc-sub {
+    font-feature-settings: "tnum";
   }
 
   // a capsule that opens a panel says so
@@ -123,6 +217,15 @@ $cc-well: 40px;
 
   .icon {
     font-size: 24px;
+  }
+
+  // a value under the glyph
+  &.valued .icon {
+    font-size: $font-size-5xl;
+  }
+
+  &:disabled {
+    opacity: 0.45;
   }
 }
 
@@ -190,36 +293,36 @@ $cc-well: 40px;
       background-color: rgba($on-surface, $state-selected + $state-pressed);
     }
   }
+}
 
-  scale.cc-scale {
-    padding: 0;
-    min-height: 28px;
+.cc scale.cc-scale {
+  padding: 0;
+  min-height: 28px;
 
-    trough {
-      min-height: 6px;
-      border-radius: $radius-full;
-      background-color: rgba($on-surface, $state-selected);
-    }
+  trough {
+    min-height: 6px;
+    border-radius: $radius-full;
+    background-color: rgba($on-surface, $state-selected);
+  }
 
-    &:hover trough {
-      background-color: rgba($on-surface, $state-selected + $state-pressed);
-    }
+  &:hover trough {
+    background-color: rgba($on-surface, $state-selected + $state-pressed);
+  }
 
-    highlight {
-      min-height: 6px;
-      border-radius: $radius-full;
-      background-color: $on-surface;
-    }
+  highlight {
+    min-height: 6px;
+    border-radius: $radius-full;
+    background-color: $on-surface;
+  }
 
-    slider {
-      min-width: 20px;
-      min-height: 20px;
-      margin: -7px;
-      border: none;
-      border-radius: $radius-full;
-      background-color: $glass-tint;
-      box-shadow: 0 1px 3px rgba($shadow, 0.4);
-    }
+  slider {
+    min-width: 20px;
+    min-height: 20px;
+    margin: -7px;
+    border: none;
+    border-radius: $radius-full;
+    background-color: $glass-tint;
+    box-shadow: 0 1px 3px rgba($shadow, 0.4);
   }
 }
 
@@ -235,8 +338,18 @@ $cc-well: 40px;
   }
 
   .cc-capsule button.cc-well.on,
-  button.cc-round.on {
+  button.cc-round.on,
+  button.cc-play.on,
+  button.cc-seg.on {
     @include on-state;
+
+    label {
+      color: $on-fg;
+    }
+  }
+
+  button.cc-seg:not(.on):hover {
+    background-color: rgba($on-surface, $state-hover);
   }
 }
 
@@ -316,7 +429,19 @@ $cc-well: 40px;
   }
 
   .cc-capsule button.cc-well.on label.icon,
-  button.cc-round.on label.icon {
+  button.cc-round.on label,
+  button.cc-play.on label.icon,
+  button.cc-seg.on label {
     color: $glass-on-fg;
+  }
+
+  .ink-light .cc-alert,
+  .ink-light .cc-alert label.icon {
+    color: $glass-alert-light;
+  }
+
+  .ink-dark .cc-alert,
+  .ink-dark .cc-alert label.icon {
+    color: $glass-alert-dark;
   }
 }

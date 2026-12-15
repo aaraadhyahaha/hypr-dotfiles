@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { hsv, nearestTone, tankHeight, toneFromPixels } from "./bloomModel.ts"
+import { hsv, nearestTone, toneFromPixels } from "./bloomModel.ts"
 
 const fill = (n: number, ...px: number[]) => Array.from({ length: n }, () => px).flat()
 
@@ -39,12 +39,4 @@ test("toneFromPixels: a grey tile with a small colour mark is still that colour"
 test("toneFromPixels: the bigger colour wins", () => {
   const px = [...fill(10, 120, 90, 240, 255), ...fill(3, 60, 180, 90, 255)]
   assert.equal(toneFromPixels(px), "violet")
-})
-
-test("tankHeight clamps and rounds", () => {
-  assert.equal(tankHeight(50, 170), 85)
-  assert.equal(tankHeight(-5, 170), 0)
-  assert.equal(tankHeight(140, 170), 170)
-  assert.equal(tankHeight(NaN, 170), 0)
-  assert.equal(tankHeight(33, 170), 56)
 })

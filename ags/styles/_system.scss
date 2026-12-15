@@ -2,44 +2,25 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// system stats popover (bar/modules/SysPanel.tsx): Bloom panel, one tone per card
-.sys {
-  @include text-size($font-size-lg);
-  font-weight: normal;
+// system popover (bar/modules/SysPanel.tsx): glass modules; everything shared is
+// _quicksettings.scss's `.cc`. It is all readings, so its text is one step up from the kit's.
+.bloom.large.cc.sys {
 
-  label:not(.icon) {
-    line-height: 1.2em;
+  .cc-title,
+  .sys-proc {
+    @include text-size($font-size-lg);
   }
-}
 
-.sys-cpu {
-  @include text-size($font-size-base);
-  font-weight: 600;
-}
+  .cc-sub {
+    @include text-size($font-size-base);
+  }
 
-.sys-cpu-val {
-  font-weight: 600;
-  font-feature-settings: "tnum";
-}
+  // "Temperature" at this size just fits two cells
+  .cc-gauge {
+    padding: 0 6px 0 $spacing-2;
+  }
 
-.sys-bar {
-  border-radius: 2px;
-  background-color: var(--tone);
-}
-
-.sys-icon {
-  color: var(--tone-ink);
-}
-
-.sys-name {
-  font-weight: 600;
-}
-
-.sys-val {
-  @include text-size($font-size-base);
-  font-feature-settings: "tnum";
-}
-
-.sys-num {
-  font-feature-settings: "tnum";
+  .sys-free {
+    margin-right: $spacing-3;
+  }
 }

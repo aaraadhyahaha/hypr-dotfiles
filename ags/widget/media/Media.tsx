@@ -1,79 +1,113 @@
 import { Gtk } from "ags/gtk4"
-import { createBinding, createComputed, createState, For, onCleanup, With } from "ags"
+import { Accessor, createBinding, createComputed, createState, For, onCleanup, With } from "ags"
 import Pango from "gi://Pango"
 import Gio from "gi://Gio"
 import AstalMpris from "gi://AstalMpris"
-import { Motion, MOTION } from "../common/motion"
-import { bloomEnter, setTone, toneOfFile } from "../common/bloom"
+import { MOTION } from "../common/motion"
+import { ModulePopover, Ring, Round, cells, onClass } from "../common/modules"
+import { CELL, GAP } from "../bar/quicksettings/cc"
 import { fmtTime, pickPlayer } from "./model"
 import { coverCss } from "./coverCss"
 import Icon from "../common/Icon"
 import { appIcon } from "../common/appIcon"
 
-const playing = (p: AstalMpris.Player) =>
-  createBinding(p, "playbackStatus").as((s) => s === AstalMpris.PlaybackStatus.PLAYING)
+const PLAYING = AstalMpris.PlaybackStatus.PLAYING
 
-function Card({ player }: { player: AstalMpris.Player }) {
+// what the controls show of the current player. They are glass shapes, which must outlive a change
+// of player, so they read this instead of binding to one player.
+type Controls = {
+  playing: boolean
+  shuffle: AstalMpris.Shuffle
+  loop: AstalMpris.Loop
+  canPrevious: boolean
+  canNext: boolean
+}
+const NONE: Controls = {
+  playing: false,
+  shuffle: AstalMpris.Shuffle.UNSUPPORTED,
+  loop: AstalMpris.Loop.UNSUPPORTED,
+  canPrevious: false,
+  canNext: false,
+}
+
+function controlsOf(current: Accessor<AstalMpris.Player | null>): Accessor<Controls> {
+  const [controls, setControls] = createState(NONE)
+  let off = () => {}
+  const follow = () => {
+    off()
+    const p = current.get()
+    const read = () =>
+      setControls(
+        p
+          ? {
+              playing: p.playbackStatus === PLAYING,
+              shuffle: p.shuffleStatus,
+              loop: p.loopStatus,
+              canPrevious: p.canGoPrevious,
+              canNext: p.canGoNext,
+            }
+          : NONE,
+      )
+    const ids = p
+      ? ["playback-status", "shuffle-status", "loop-status", "can-go-previous", "can-go-next"].map((n) =>
+          p.connect(`notify::${n}`, read),
+        )
+      : []
+    off = () => ids.forEach((id) => p?.disconnect(id))
+    read()
+  }
+  follow()
+  const unsub = current.subscribe(follow)
+  onCleanup(() => {
+    unsub()
+    off()
+  })
+  return controls
+}
+
+function Text({ cls, label }: { cls: string; label: Accessor<string> }) {
+  return (
+    <label
+      class={cls}
+      xalign={0}
+      maxWidthChars={1}
+      hexpand
+      ellipsize={Pango.EllipsizeMode.END}
+      visible={label.as(Boolean)}
+      label={label}
+    />
+  )
+}
+
+// cover, title, artist, album · seek
+function Now({ player }: { player: AstalMpris.Player }) {
   const length = createBinding(player, "length")
   const position = createBinding(player, "position")
   const canSeek = createBinding(player, "canSeek")
   const seekable = createComputed(() => canSeek() && length() > 0)
   const cover = createBinding(player, "coverArt")
-  const album = createBinding(player, "album")
-  const shuffle = createBinding(player, "shuffleStatus")
-  const loop = createBinding(player, "loopStatus")
 
   return (
-    <box
-      orientation={Gtk.Orientation.VERTICAL}
-      spacing={12}
-      $={(self) => {
-        const tone = () => setTone(self, toneOfFile(cover.get()))
-        tone()
-        onCleanup(cover.subscribe(tone))
-      }}
-    >
-      <box class="media-head" spacing={14}>
-        <box class="cover" valign={Gtk.Align.START} overflow={Gtk.Overflow.HIDDEN} homogeneous>
+    <box orientation={Gtk.Orientation.VERTICAL} spacing={12}>
+      <box spacing={14}>
+        <box class="cc-cover media-cover" valign={Gtk.Align.CENTER} overflow={Gtk.Overflow.HIDDEN} homogeneous>
           <box visible={cover.as(Boolean)} css={cover.as(coverCss)} />
           <image
-            class="cover-fallback"
             visible={cover.as((c) => !c)}
-            gicon={
-              appIcon(player.entry, player.identity) ??
-              new Gio.ThemedIcon({ name: "audio-x-generic-symbolic" })
-            }
+            pixelSize={40}
+            gicon={appIcon(player.entry, player.identity) ?? new Gio.ThemedIcon({ name: "audio-x-generic-symbolic" })}
           />
         </box>
-        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-          <label
-            class="media-title"
-            xalign={0}
-            maxWidthChars={24}
-            ellipsize={Pango.EllipsizeMode.END}
-            label={createBinding(player, "title").as((t) => t || player.identity)}
-          />
-          <label
-            class="media-artist bloom-sub"
-            xalign={0}
-            maxWidthChars={26}
-            ellipsize={Pango.EllipsizeMode.END}
-            label={createBinding(player, "artist").as((a) => a || "")}
-          />
-          <label
-            class="media-album bloom-muted"
-            xalign={0}
-            maxWidthChars={30}
-            ellipsize={Pango.EllipsizeMode.END}
-            visible={album.as(Boolean)}
-            label={album.as((a) => a || "")}
-          />
+        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand spacing={2}>
+          <Text cls="media-title" label={createBinding(player, "title").as((t) => t || player.identity)} />
+          <Text cls="cc-sub" label={createBinding(player, "artist").as((a) => a || "")} />
+          <Text cls="cc-sub" label={createBinding(player, "album").as((a) => a || "")} />
         </box>
       </box>
 
-      <box class="seek bloom-bare" orientation={Gtk.Orientation.VERTICAL} visible={seekable}>
+      <box orientation={Gtk.Orientation.VERTICAL} visible={seekable}>
         <Gtk.Scale
-          class="bloom-slider"
+          class="cc-scale"
           drawValue={false}
           $={(self) => {
             const sync = () => {
@@ -92,57 +126,88 @@ function Card({ player }: { player: AstalMpris.Player }) {
           }}
         />
         <box>
-          <label class="media-time bloom-muted" hexpand xalign={0} label={position.as(fmtTime)} />
-          <label class="media-time bloom-muted" xalign={1} label={length.as(fmtTime)} />
+          <label class="cc-sub media-time" hexpand xalign={0} label={position.as(fmtTime)} />
+          <label class="cc-sub media-time" xalign={1} label={length.as(fmtTime)} />
         </box>
       </box>
+    </box>
+  )
+}
 
-      <box class="media-controls" halign={Gtk.Align.CENTER} spacing={28}>
+// shuffle · previous, play, next · repeat
+function Transport({ current, controls }: { current: Accessor<AstalMpris.Player | null>; controls: Accessor<Controls> }) {
+  const [on] = createState(true) // the one primary action: always the white button
+  const L = AstalMpris.Loop
+  return (
+    <box spacing={GAP}>
+      <Round
+        icon="shuffle"
+        label="Shuffle"
+        on={controls.as((c) => c.shuffle === AstalMpris.Shuffle.ON)}
+        sensitive={controls.as((c) => c.shuffle !== AstalMpris.Shuffle.UNSUPPORTED)}
+        onClick={() => current.get()?.shuffle()}
+      />
+      <box class="cc-mod cc-capsule media-transport" widthRequest={cells(2)} heightRequest={CELL} homogeneous>
         <button
-          class={shuffle.as((s) =>
-            s === AstalMpris.Shuffle.ON
-              ? "bloom-round media-ctl side on"
-              : "bloom-round media-ctl side",
-          )}
+          class="media-skip"
           valign={Gtk.Align.CENTER}
-          tooltipText="Shuffle"
-          sensitive={shuffle.as((s) => s !== AstalMpris.Shuffle.UNSUPPORTED)}
-          onClicked={() => player.shuffle()}
-        >
-          <Icon name="shuffle" />
-        </button>
-        <button
-          class="bloom-round media-ctl skip"
-          valign={Gtk.Align.CENTER}
-          sensitive={createBinding(player, "canGoPrevious")}
-          onClicked={() => player.previous()}
+          halign={Gtk.Align.CENTER}
+          tooltipText="Previous"
+          sensitive={controls.as((c) => c.canPrevious)}
+          onClicked={() => current.get()?.previous()}
         >
           <Icon name="skip_previous" fill />
         </button>
-        <button class="bloom-cta media-ctl main" onClicked={() => player.play_pause()}>
-          <Icon name={playing(player).as((p) => (p ? "pause" : "play_arrow"))} fill />
+        <button
+          class="cc-play"
+          $={onClass(on)}
+          valign={Gtk.Align.CENTER}
+          halign={Gtk.Align.CENTER}
+          widthRequest={50}
+          heightRequest={50}
+          tooltipText={controls.as((c) => (c.playing ? "Pause" : "Play"))}
+          onClicked={() => current.get()?.play_pause()}
+        >
+          <Icon name={controls.as((c) => (c.playing ? "pause" : "play_arrow"))} fill />
         </button>
         <button
-          class="bloom-round media-ctl skip"
+          class="media-skip"
           valign={Gtk.Align.CENTER}
-          sensitive={createBinding(player, "canGoNext")}
-          onClicked={() => player.next()}
+          halign={Gtk.Align.CENTER}
+          tooltipText="Next"
+          sensitive={controls.as((c) => c.canNext)}
+          onClicked={() => current.get()?.next()}
         >
           <Icon name="skip_next" fill />
         </button>
-        <button
-          class={loop.as((l) =>
-            l === AstalMpris.Loop.TRACK || l === AstalMpris.Loop.PLAYLIST
-              ? "bloom-round media-ctl side on"
-              : "bloom-round media-ctl side",
-          )}
-          valign={Gtk.Align.CENTER}
-          tooltipText="Repeat"
-          sensitive={loop.as((l) => l !== AstalMpris.Loop.UNSUPPORTED)}
-          onClicked={() => player.loop()}
-        >
-          <Icon name={loop.as((l) => (l === AstalMpris.Loop.TRACK ? "repeat_one" : "repeat"))} />
-        </button>
+      </box>
+      <Round
+        icon={controls.as((c) => (c.loop === L.TRACK ? "repeat_one" : "repeat"))}
+        label="Repeat"
+        on={controls.as((c) => c.loop === L.TRACK || c.loop === L.PLAYLIST)}
+        sensitive={controls.as((c) => c.loop !== L.UNSUPPORTED)}
+        onClick={() => current.get()?.loop()}
+      />
+    </box>
+  )
+}
+
+// the pill's lead: how far the track is, or a note when the player has no length (a live stream)
+function Progress({ player }: { player: AstalMpris.Player }) {
+  const length = createBinding(player, "length")
+  const position = createBinding(player, "position")
+  return (
+    <box valign={Gtk.Align.CENTER}>
+      <box visible={length.as((l) => l > 0)}>
+        <Ring
+          size={16}
+          line={2.5}
+          frac={() => (player.length > 0 ? player.position / player.length : 0)}
+          on={position}
+        />
+      </box>
+      <box visible={length.as((l) => l <= 0)}>
+        <Icon name="music_note" fill />
       </box>
     </box>
   )
@@ -171,12 +236,12 @@ export default function Media() {
     return p
   })
 
+  const controls = controlsOf(current)
   let lastScroll = 0
-  let motion: Motion
 
   return (
     <box visible={current.as(Boolean)}>
-      <menubutton class="media-pill">
+      <menubutton class={controls.as((c) => (c.playing ? "media-pill" : "media-pill paused"))}>
         <box spacing={8}>
           <Gtk.EventControllerScroll
             flags={Gtk.EventControllerScrollFlags.VERTICAL}
@@ -193,11 +258,7 @@ export default function Media() {
             {(player) =>
               player && (
                 <box spacing={8}>
-                  <Icon
-                    name={playing(player).as((p) => (p ? "graphic_eq" : "music_note"))}
-                    fill
-                    class="media-eq"
-                  />
+                  <Progress player={player} />
                   <label
                     maxWidthChars={28}
                     ellipsize={Pango.EllipsizeMode.END}
@@ -215,40 +276,22 @@ export default function Media() {
             }
           </With>
         </box>
-        <popover class="bloom-pop" hasArrow={false} $={(self) => bloomEnter(self, motion, "top")}>
-          <Motion origin="top" $={(self) => (motion = self)}>
-            <box
-              class="bloom media-card"
-              orientation={Gtk.Orientation.VERTICAL}
-              widthRequest={340}
-              spacing={6}
-            >
-              {/* own box: With re-inserts its child, which would otherwise land after the chips */}
-              <box orientation={Gtk.Orientation.VERTICAL}>
-                <With value={current}>{(player) => player && <Card player={player} />}</With>
-              </box>
-              <box
-                class="players"
-                halign={Gtk.Align.START}
-                spacing={6}
-                visible={players.as((l) => l.length > 1)}
-              >
-                <For each={players}>
-                  {(p) => (
-                    <button
-                      class={current.as((c) =>
-                        c === p ? "bloom-round player-chip bloom-cta" : "bloom-round player-chip",
-                      )}
-                      onClicked={() => setPreferred(p.busName)}
-                    >
-                      <label label={p.identity} />
-                    </button>
-                  )}
-                </For>
-              </box>
-            </box>
-          </Motion>
-        </popover>
+        <ModulePopover class="media-panel" height={330}>
+          {/* the card outlives its player: it is the glass shape */}
+          <box class="cc-mod cc-card" orientation={Gtk.Orientation.VERTICAL} widthRequest={cells(4)}>
+            <With value={current}>{(player) => player && <Now player={player} />}</With>
+          </box>
+          <Transport current={current} controls={controls} />
+          <box class="cc-mod cc-capsule media-players" homogeneous visible={players.as((l) => l.length > 1)}>
+            <For each={players}>
+              {(p) => (
+                <button class="cc-seg" $={onClass(current.as((c) => c === p))} onClicked={() => setPreferred(p.busName)}>
+                  <label maxWidthChars={12} ellipsize={Pango.EllipsizeMode.END} label={p.identity} />
+                </button>
+              )}
+            </For>
+          </box>
+        </ModulePopover>
       </menubutton>
     </box>
   )

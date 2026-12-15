@@ -70,7 +70,7 @@ export default function NotifRow({
           {showApp ? (
             <label class="app" hexpand xalign={0} label={n.appName} />
           ) : (
-            <label class="summary" hexpand xalign={0} wrap label={n.summary} />
+            <label class="summary" hexpand xalign={0} wrap wrapMode={Pango.WrapMode.WORD_CHAR} label={n.summary} />
           )}
           {toast ? (
             <label class="notif-time" label={relTime(Math.floor(Date.now() / 1000), n.time)} />
@@ -80,11 +80,12 @@ export default function NotifRow({
             </button>
           )}
         </box>
-        <label class="summary" xalign={0} wrap maxWidthChars={cap} visible={showApp} label={n.summary} />
+        <label class="summary" xalign={0} wrap wrapMode={Pango.WrapMode.WORD_CHAR} maxWidthChars={cap} visible={showApp} label={n.summary} />
         <label
           class="notif-body"
           xalign={0}
           wrap
+          wrapMode={Pango.WrapMode.WORD_CHAR}
           maxWidthChars={cap}
           useMarkup
           visible={!!n.body}

@@ -1,12 +1,15 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Icon from "../../common/Icon"
+import { cells as span } from "../../common/modules"
+import { CELL, GAP } from "../quicksettings/cc"
 import { isoDay, monthGrid } from "../../desktop/dates"
 
 const DAY_NAMES = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
-// Date menu calendar: today card (weekday / day / month year), month row with chevrons, Monday-first grid.
-// Only the weeks the month touches are drawn. `reset` (on open) jumps back to today.
+// Date menu calendar, two glass modules: a capsule for today (click: back to this month) and a card
+// with the month, Monday first. Always six weeks, so flipping months never resizes the popover.
+// `reset` (on open) jumps back to today.
 export default function DateCalendar({ onReady }: { onReady: (api: { reset: () => void }) => void }) {
   const now = () => GLib.DateTime.new_now_local()
   let year = 0
@@ -25,10 +28,7 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
 
     days.forEach((w) => grid.remove(w))
     days = []
-    const cells = monthGrid(year, month)
-    // drop trailing weeks that are all next month
-    while (cells.length > 7 && cells.slice(-7).every((d) => !d.inMonth)) cells.splice(-7)
-    cells.forEach((d, i) => {
+    monthGrid(year, month).forEach((d, i) => {
       const cls = ["cal-day"]
       if (!d.inMonth) cls.push("other")
       if (d.iso === today) cls.push("today")
@@ -60,49 +60,55 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
 
   return (
     <box
-      class="cal-col"
       orientation={Gtk.Orientation.VERTICAL}
-      spacing={6}
-      hexpand={false}
+      spacing={GAP}
       $={() => {
         reset()
         onReady({ reset })
       }}
     >
-      <box class="cal-head" orientation={Gtk.Orientation.VERTICAL}>
-        <label class="cal-weekday" $={(self) => (weekday = self)} />
-        <label class="cal-daynum" $={(self) => (daynum = self)} />
-        <label class="cal-date" $={(self) => (date = self)} />
-      </box>
-      <box class="cal-month" spacing={6}>
-        <label class="cal-title" hexpand xalign={0} $={(self) => (title = self)} />
-        <button class="bloom-round cal-nav" tooltipText="Previous month" onClicked={() => step(-1)}>
-          <Icon name="chevron_left" />
-        </button>
-        <button class="bloom-round cal-nav" tooltipText="Next month" onClicked={() => step(1)}>
-          <Icon name="chevron_right" />
+      <box class="cc-mod cc-capsule" widthRequest={span(4)} heightRequest={CELL}>
+        <box class="cal-lead" valign={Gtk.Align.CENTER}>
+          <label class="cc-disc cal-disc" $={(self) => (daynum = self)} />
+        </box>
+        <button class="cc-capsule-text" hexpand tooltipText="Back to Today" onClicked={reset}>
+          <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER}>
+            <label class="cc-title" xalign={0} $={(self) => (weekday = self)} />
+            <label class="cc-sub" xalign={0} $={(self) => (date = self)} />
+          </box>
         </button>
       </box>
-      <Gtk.Grid
-        class="cal-grid"
-        columnHomogeneous
-        rowSpacing={2}
-        $={(self) => {
-          grid = self
-          DAY_NAMES.forEach((d, i) =>
-            self.attach(new Gtk.Label({ label: d, cssClasses: ["cal-dayname", "bloom-muted"] }), i, 0, 1, 1),
-          )
-          // scrolling over the month flips it, like the chevrons
-          const scroll = new Gtk.EventControllerScroll({
-            flags: Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE,
-          })
-          scroll.connect("scroll", (_, _dx, dy) => {
-            step(dy > 0 ? 1 : -1)
-            return true
-          })
-          self.add_controller(scroll)
-        }}
-      />
+      <box class="cc-mod cc-card cal-card" orientation={Gtk.Orientation.VERTICAL} widthRequest={span(4)} spacing={6}>
+        <box spacing={8}>
+          <label class="cc-title" hexpand xalign={0} $={(self) => (title = self)} />
+          <button class="cc-fill glass-solid" tooltipText="Previous Month" onClicked={() => step(-1)}>
+            <Icon name="chevron_left" />
+          </button>
+          <button class="cc-fill glass-solid" tooltipText="Next Month" onClicked={() => step(1)}>
+            <Icon name="chevron_right" />
+          </button>
+        </box>
+        <Gtk.Grid
+          class="cal-grid"
+          columnHomogeneous
+          rowSpacing={2}
+          $={(self) => {
+            grid = self
+            DAY_NAMES.forEach((d, i) =>
+              self.attach(new Gtk.Label({ label: d, cssClasses: ["cal-dayname", "cc-sub"] }), i, 0, 1, 1),
+            )
+            // scrolling over the month flips it, like the chevrons
+            const scroll = new Gtk.EventControllerScroll({
+              flags: Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE,
+            })
+            scroll.connect("scroll", (_, _dx, dy) => {
+              step(dy > 0 ? 1 : -1)
+              return true
+            })
+            self.add_controller(scroll)
+          }}
+        />
+      </box>
     </box>
   )
 }

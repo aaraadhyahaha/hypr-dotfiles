@@ -2,7 +2,6 @@ import app from "ags/gtk4/app"
 import { Astal } from "ags/gtk4"
 import { closeShot, openShot } from "./Screenshot"
 import Toolbar from "./Toolbar"
-import GlassSurface from "../common/GlassSurface"
 import { dockInset } from "../dock/visibility"
 
 // opens / closes the whole session (the `toggle-shotmenu` IPC, the Print bind, the launcher)
@@ -27,9 +26,7 @@ export default function ShotMenu() {
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}
     >
-      <GlassSurface mode="regular" radius={999}>
-        <Toolbar />
-      </GlassSurface>
+      <Toolbar />
     </window>
   )
 }

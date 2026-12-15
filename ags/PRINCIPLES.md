@@ -271,6 +271,10 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **Pomodoro is Liquid Glass too.** The second exception to "Popovers are solid, not glass": the Control Center's grid,
   glass and ink. Rings stay in the ink and glyphs on white buttons are the Control Center's blue: phase-coloured
   rings, then phase-coloured glyphs (a red pause), were rejected. Ruled by the user, 2026-12-15.
+- **The bar's centre, system, screenshot and battery surfaces are glass modules too.** The user asked for them to match
+  the Control Center and Pomodoro (2026-12-15), so the date menu, media, system and battery popovers and the screenshot
+  toolbar share its grid, ink and white on-states, and their fixed tones are gone. One colour stays: a reading past its
+  limit (low battery, heat, a full disk) takes the alert coral (P5). That last part is a default, not yet ruled on.
 - **Control Center ink: per module, with a contrast floor.** Ink follows each module's backdrop and the glass dims behind
   white text until it reads. P10 (every wallpaper) over P5/P8 (identical buttons may differ in ink), against the conflict
   order. All-white ink was rejected. Ruled 2026-12-15, `cc` review.

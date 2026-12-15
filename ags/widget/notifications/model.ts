@@ -36,3 +36,10 @@ export function groupByApp<T extends { appName: string; time: number; id: number
   }
   return [...groups].map(([app, items]) => ({ app, items }))
 }
+
+// "None", "3 from Slack", "5 from 2 apps"
+export function notifSummary(groups: { app: string; items: unknown[] }[]): string {
+  const n = groups.reduce((sum, g) => sum + g.items.length, 0)
+  if (n === 0) return "None"
+  return `${n} from ${groups.length === 1 && groups[0].app ? groups[0].app : `${groups.length} app${groups.length === 1 ? "" : "s"}`}`
+}
