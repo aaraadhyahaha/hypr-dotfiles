@@ -63,12 +63,15 @@ export const GLASS = {
   },
 
   // Light glass, adaptive content (lightGlass in glassModel.ts): the glass is a light lift of
-  // `base`; the content flips to dark ink over bright backdrops. If the ink still falls short of
-  // `contrast` (or `worst` over a busy backdrop), dark ink gets up to `max` tint, light ink up to `maxDim` dimming.
+  // `base`; the content is white until the glass is as bright as `flip`, then dark. Dark ink short
+  // of `contrast` (or `worst` over a busy backdrop) gets up to `max` tint; light ink short of
+  // `worst` on the mean (or `lightWorst` on the brightest tenth) gets up to `maxDim` dimming.
   // Backdrop luminance is measured once per wallpaper/layout, never per frame.
   tint: {
     contrast: 4.5,
     worst: 3, // against the backdrop's worst tenth: bold bar text over busy wallpapers
+    flip: 0.36, // glass luminance (a mid-light grey): white content below, dark from here up
+    lightWorst: 2, // white over the brightest tenth: below this the whole pill dims
     regular: { base: 0.08, max: 0.3, maxDim: 0.35 },
     clear: { base: 0.03, max: 0.15, maxDim: 0.5 },
   },

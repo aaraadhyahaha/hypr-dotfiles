@@ -390,7 +390,7 @@ export class BarGlass {
     if (this.mode === "regular") return this.judgeRegular(r)
     const a = this.area!
     const tint = this.variant === "clear" ? GLASS.tint.clear : (PRESETS[this.preset].tint ?? GLASS.tint.regular)
-    const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, ...tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY }
+    const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, flip: GLASS.tint.flip, lightWorst: GLASS.tint.lightWorst, ...tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY }
     const back = a.measure_luminance(r.x, r.y, r.w, r.h)
     // a busy backdrop (stripes, surf) is judged by its darkest and brightest tenth, not the mean
     // frost evens a busy backdrop out, pulling its worst parts toward the mean

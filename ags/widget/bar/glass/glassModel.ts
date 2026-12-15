@@ -45,8 +45,10 @@ export const luminance = ({ r, g, b }: RGB) => 0.2126 * lin(r) + 0.7152 * lin(g)
 export const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 
 export type GlassSpec = {
-  contrast: number // the content's target contrast against the glass over the mean backdrop
-  worst: number // and against the glass over the backdrop's worst tenth (busy wallpapers)
+  contrast: number // dark content's target contrast against the glass over the mean backdrop
+  worst: number // and against the glass over the backdrop's worst tenth; light content's target on the mean
+  lightWorst: number // light content's floor over the backdrop's brightest tenth, before the glass dims
+  flip: number // glass luminance from which the content turns dark
   base: number // the glass tint (a light lift) every pill gets
   max: number // the most tint dark content may add over a mid backdrop
   maxDim: number // the most dimming light content may add over a bright backdrop
@@ -57,22 +59,26 @@ export type GlassSpec = {
 
 // Light glass, adaptive content (Liquid Glass): the glass stays a light lift and the CONTENT
 // flips: dark ink over bright backdrops, light ink over dark ones, whichever reads better.
-// The ink is picked from the mean luminance `back`. If it falls short of `contrast` there, or
-// of `worst` against the worst part of the backdrop (`dark`: its darkest tenth, for dark ink;
-// `bright`: its brightest, for light ink), the glass helps a little: more of the light tint
-// behind dark ink (up to max), or a dimming layer behind light ink (up to maxDim).
+// The ink is light until the glass over the mean luminance `back` reaches `flip`. That is well
+// above where WCAG's ratio would turn it dark (about 0.2): the ratio overrates dark ink on
+// saturated blues and violets, where white reads far better. Dark ink needs `contrast` on the
+// mean and `worst` on the backdrop's darkest tenth (`dark`); light ink, bold in the bar, needs
+// `worst` on the mean and only `lightWorst` on the brightest tenth (`bright`): a dimming layer
+// covers the whole pill, so one bright end must not turn it smoky. If short, the glass helps a
+// little: more of the light tint behind dark ink (up to max), or dimming behind light ink (up to
+// maxDim).
 // Mixing is modelled in linear light, which is what the eye compares.
 export function lightGlass(
   back: number, s: GlassSpec, dark = back, bright = back,
 ): { ink: "light" | "dark"; tint: number; dim: number } {
   const mixedAt = (y: number, a: number) => y * (1 - a) + s.tint * a
   const y0 = mixedAt(back, s.base)
-  const ink = contrast(s.inkLight, y0) >= contrast(s.inkDark, y0) ? "light" : "dark"
+  const ink = y0 < s.flip ? "light" : "dark"
   if (ink === "light") {
     // the brightest glass light ink still passes on: dim the glass down to it
-    const ceil = (c: number) => (s.inkLight + 0.05) / c - 0.05
-    const need = (y: number, c: number) => Math.max(0, 1 - ceil(c) / Math.max(mixedAt(y, s.base), 1e-6))
-    const dim = Math.max(need(back, s.contrast), need(Math.max(bright, back), s.worst))
+    const need = (y: number, c: number) =>
+      Math.max(0, 1 - ((s.inkLight + 0.05) / c - 0.05) / Math.max(mixedAt(y, s.base), 1e-6))
+    const dim = Math.max(need(back, s.worst), need(Math.max(bright, back), s.lightWorst))
     return { ink, tint: s.base, dim: Math.min(s.maxDim, dim) }
   }
   const ok = (a: number) =>

@@ -56,7 +56,7 @@ test("luminance and contrast follow WCAG", () => {
   assert.equal(Math.round(contrast(1, 0)), 21)
 })
 
-const SPEC = { contrast: 4.5, worst: 3, base: 0.08, max: 0.3, maxDim: 0.4, inkLight: 1, inkDark: 0.003, tint: 1 }
+const SPEC = { contrast: 4.5, worst: 3, flip: 0.36, lightWorst: 2, base: 0.08, max: 0.3, maxDim: 0.4, inkLight: 1, inkDark: 0.003, tint: 1 }
 
 test("light glass over a dark backdrop: light ink, base tint, no dimming", () => {
   assert.deepEqual(lightGlass(0.02, SPEC), { ink: "light", tint: 0.08, dim: 0 })
@@ -66,12 +66,25 @@ test("light glass over a bright backdrop flips the content to dark ink, glass st
   assert.deepEqual(lightGlass(0.8, SPEC), { ink: "dark", tint: 0.08, dim: 0 })
 })
 
+test("saturated blue and violet keep white content", () => {
+  for (const c of [{ r: 0.09, g: 0.44, b: 0.79 }, { r: 0.23, g: 0.18, b: 0.73 }]) {
+    assert.equal(lightGlass(luminance(c), SPEC).ink, "light")
+  }
+  assert.equal(lightGlass(luminance({ r: 0.59, g: 0.81, b: 0.64 }), SPEC).ink, "dark") // pale green
+})
+
+test("a pill with one bright end stays clear glass", () => {
+  // the right pill over sequoia: violet for most of its width, teal at one end
+  assert.equal(lightGlass(0.13, SPEC, 0.044, 0.4).dim, 0)
+})
+
 test("mid backdrop: the chosen ink gets just enough help to pass", () => {
   for (let back = 0.1; back <= 0.4; back += 0.01) {
     const g = lightGlass(back, SPEC)
     const y = (back * (1 - g.tint) + g.tint) * (1 - g.dim)
     const ink = g.ink === "light" ? SPEC.inkLight : SPEC.inkDark
-    assert.ok(contrast(ink, y) >= 4.5 - 1e-3, `back ${back.toFixed(2)}: ${JSON.stringify(g)}`)
+    const want = g.ink === "light" ? SPEC.worst : SPEC.contrast
+    assert.ok(contrast(ink, y) >= want - 1e-3, `back ${back.toFixed(2)}: ${JSON.stringify(g)}`)
     assert.ok(g.tint <= SPEC.max && g.dim <= SPEC.maxDim)
   }
 })
