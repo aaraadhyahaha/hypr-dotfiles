@@ -93,6 +93,13 @@ export async function run(cmd: string | string[]) {
 export const NIGHT_K = 4000
 export const [nightOn, setNightOn] = createState(false)
 
+// the bar pill's moon. It widens the pill, and the popover is centred on the pill, so while the
+// Control Center is open the pill keeps its width and catches up once it closes.
+export const [pillNight, setPillNight] = createState(nightOn.get())
+const syncPill = () => !open.get() && setPillNight(nightOn.get())
+nightOn.subscribe(syncPill)
+open.subscribe(syncPill)
+
 export const checkNight = () =>
   run(["sh", "-c", "pgrep -x hyprsunset >/dev/null && echo 1 || echo 0"]).then((o) =>
     setNightOn(o.trim() === "1"),

@@ -5,7 +5,7 @@ import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import AstalWp from "gi://AstalWp?version=0.1"
 import { Motion, ENTER, MOTION } from "../../common/motion"
 import {
-  open, setOpen, setPopover, nightOn, page, setPage, glassMode, pickGlassMode, GAP, CARD_RADIUS,
+  open, setOpen, setPopover, pillNight, page, setPage, glassMode, pickGlassMode, GAP, CARD_RADIUS,
 } from "./cc"
 import Icon from "../../common/Icon"
 import { wifiIcon, btIcon, volumeIcon } from "../../common/icons"
@@ -129,7 +129,7 @@ export default function QuickSettings() {
           }}
         />
         <Gtk.GestureClick button={2} onPressed={() => (speaker.mute = !speaker.mute)} />
-        <box visible={nightOn}>
+        <box visible={pillNight}>
           <Icon name="nightlight" fill class="cc-pill-night" />
         </box>
         {wifi && <Icon name={wifiIcon(wifi)} fill />}
