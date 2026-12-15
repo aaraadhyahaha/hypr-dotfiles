@@ -13,6 +13,8 @@
 #   settle [MS]         wait after the last key (default 800) so async rows (calc, files) and the
 #                       selection droplet finish: use it before every shot that follows typing
 #   esc                 Escape
+#   expect_layer NAME up|gone NS
+#                       behaviour check: is the layer NS on screen? Appends pass/FAIL to $UI_OUT/behaviour.txt
 #   contrast NAME X Y W H [BGX BGY]
 #                       WCAG ratio of the text in a rect of shot NAME.png against its background.
 #                       Logical px within the shot (read them off the scale-1 shot); BGX BGY = a
@@ -68,6 +70,11 @@ hover() {
   return 1
 }
 keys() { wtype "$@"; }
+expect_layer() {
+  got=$(hyprctl layers -j | jq -r --arg ns "$3" 'if any(.[].levels[][]; .namespace == $ns) then "up" else "gone" end')
+  res=pass; [ "$got" = "$2" ] || res=FAIL
+  echo "$res $1: $3 $got, wanted $2" | tee -a "$UI_OUT/behaviour.txt"
+}
 settle() { pause "${1:-800}"; }
 contrast() {
   n=$1 f="$UI_OUT/$1.png" at="$2,$3 ${4}x$5"
