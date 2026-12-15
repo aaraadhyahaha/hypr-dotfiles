@@ -108,3 +108,9 @@ window.GlassDemo {
 .glass-demo-title {
   font-weight: 700;
 }
+
+// a popover's shapes stay hidden until their ink is judged at the final position (glass.ts ›
+// measureNow / placed): a glyph never opens in the wrong ink
+.glass-surface.live .glass-shape.glass-pending {
+  opacity: 0;
+}

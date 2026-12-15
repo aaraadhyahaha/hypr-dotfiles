@@ -108,13 +108,13 @@ export default function BluetoothPanel() {
     <Panel tone="violet" title="Bluetooth" sub={status} on={powered} onToggle={() => bt.toggle()}>
       <List>
         <For each={list}>{(d: Device) => <DeviceRow d={d} />}</For>
+        <label
+          class="bloom-bare bloom-muted"
+          xalign={0}
+          visible={list.as((l) => l.length === 0)}
+          label={powered.as((p) => (p ? "No devices" : "Bluetooth is off"))}
+        />
       </List>
-      <label
-        class="bloom-bare bloom-muted"
-        xalign={0}
-        visible={list.as((l) => l.length === 0)}
-        label={powered.as((p) => (p ? "No devices" : "Bluetooth is off"))}
-      />
       <Sep />
       <box orientation={Gtk.Orientation.VERTICAL} sensitive={powered}>
         {bloomRow({

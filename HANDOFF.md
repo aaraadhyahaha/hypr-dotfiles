@@ -28,26 +28,28 @@ the glass engine), `runner` for lab matrices and tests, `ui-critic` for review, 
   8 cases, 40/40 behaviour pass, no warnings, all 184 contrast lines pass (lowest: a 3.20:1 chevron, limit 3).
   The round-3 sheets were not opened by eye, and no round-3 critic ran (skipped on purpose, see Process).
 
-## Open: decisions for the user (ask them first)
-1. **Panel darkness (taste).** `lightWorst: 6` in `QuickSettings.tsx` (`LARGE_FLOOR`) makes the panels near-solid dark
-   navy on sequoia at 1.5, because one bright stripe sets the dimming for the whole panel. Compare
-   `~/.cache/ui-shots/cc/check5/1.5-sequoia-dark/panel-wifi.png` (now) with
-   `~/.cache/ui-shots/cc/after2/1.5-sequoia-dark/panel-wifi.png` (before). Option A: keep 6 (readable everywhere,
-   recommended). Option B: 5 (more wallpaper shows; some sub lines fall to ~3.5 to 4.1:1 at scale 1 on stripes).
-2. **Commit as is?** (This WIP commit exists; the question is whether the review is done.) The icon change in
-   `~/Projects/inlay-icons` (symbols.py, fonts/) is uncommitted there.
-3. **Rewrite the `ui-review` skill** with the faster process (below)? yes/no.
-4. Minors, fix only if the user asks: Wi-Fi list clips a row through its name at the scroll edge; Bluetooth panel has
-   ~16px extra above its divider with one device; lower round buttons' glyphs open white then settle dark on sequoia
-   (P4); panels wider than the grid; no back button in panels; raw "PipeWire ALSA [continuum]" stream name; DND has no
-   On/Off line; light-theme modules over a window are pale slabs; content shows on bare wallpaper a few frames before
-   the lens ramps.
+## Decided 2026-12-15 (user answers)
+1. Panel darkness: keep `lightWorst: 6` (recorded in PRINCIPLES Precedents).
+2. Review done; commit both (ags on `cc-revamp`, and `~/Projects/inlay-icons`).
+3. `ui-review` skill rewritten with the faster process (done).
+4. Minors the user asked to fix, and their state after lab checks `fix1`/`fix2`/`glassgate1`/`glassgate2`:
+   - Glyph flash (P4): fixed. `glass.ts` `track()`/`reset()` add `glass-pending` (opacity 0) to every shape until its first
+     measure (window shapes) or the `measureLater` batch (popovers). Side effect: the CC opens ~3-4 frames later with
+     bare wallpaper first (open.strip.png). Launcher and desktop-widget shots checked, fine; other glass surfaces
+     (OSD, toasts, overview, screenshot, files, clipboard, wallpapers) not shot.
+   - DND capsule shows an On/Off sub line: done.
+   - Wi-Fi row clipped at the scroll edge: `Panel.tsx` `List` trims its height to whole rows and snaps scrolling to a row
+     edge after a 90ms settle delay. Not verified by eye (static shots can't show scrolling); the snap is an instant
+     jump, and a taller row (password prompt) could still clip.
+   - Bluetooth extra gap above the divider: NOT fixed. Two attempts (empty label out of the tree, then moved into the
+     `List` box) left `panel-bt.png` pixel-identical. About 10 logical px extra vs the Wi-Fi panel's last row. Needs a
+     measurement of the `List` allocated height, not another guess.
+   - Still open minors (not asked): panels wider than the grid; no back button in panels; raw "PipeWire ALSA
+     [continuum]" stream name; light-theme modules over a window are pale slabs.
 
 ## Remaining
-1. Ask the user the decisions above (the prompt at the end of the previous reply asks them).
-2. Apply the answers (one number in `QuickSettings.tsx` for 1; the skill edit for 3), re-shoot with 2 cases only,
-   record the user's panel ruling in PRINCIPLES Precedents or DESIGN.md.
-3. Once the user is satisfied: show the sheets and CANNOT JUDGE list below, then a final commit.
+1. Optional: fix the Bluetooth gap by measuring; shoot the other glass surfaces against the `glass-pending` gate.
+2. Show the user the sheets and CANNOT JUDGE list; add: open latency of the CC after the gate.
 
 ## Process (what to do differently)
 Check changes in 2 lab cases (sequoia 1.5 dark + one pastel); full matrix once at the end for the user; one critic

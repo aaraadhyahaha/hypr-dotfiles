@@ -278,6 +278,10 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   Ruled 2026-12-15.
 - **Capsules that open a panel show a chevron.** P5 (no hover-only actions) over matching macOS Tahoe, which shows none.
   Ruled 2026-12-15.
+- **Control Center panels stay dark enough to read everywhere.** P10 (readable on every wallpaper) over P8 (more
+  wallpaper showing through): the large-glass floor keeps `lightWorst: 6`, so on busy wallpapers like sequoia the Wi-Fi,
+  Bluetooth and audio panels are near-solid dark. Option 5 was rejected: sub lines fell to about 3.5 to 4.1:1 on stripes.
+  Ruled 2026-12-15, `cc` review.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

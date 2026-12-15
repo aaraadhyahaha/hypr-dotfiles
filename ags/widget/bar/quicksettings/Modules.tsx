@@ -141,6 +141,7 @@ export function Dnd() {
     <Capsule
       icon="do_not_disturb_on"
       title="Do Not Disturb"
+      sub={dnd.as((d) => (d ? "On" : "Off"))}
       on={dnd}
       onToggle={() => (notifd.dontDisturb = !notifd.dontDisturb)}
     />

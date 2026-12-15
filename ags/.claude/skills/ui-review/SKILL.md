@@ -7,6 +7,10 @@ description: Review and improve one surface of the AGS shell (launcher, a popove
 
 One surface per run. Pixels are the evidence; the user is the final judge of taste and feel.
 
+**Keep it short.** The user found the long loop too slow (2026-12-15). The shape is: brief, one full before matrix,
+fixes checked in 2 lab cases, one critic pass, one full after matrix for the user. No critic loop and no repeated
+full matrices. Taste, conflicts and minors go to the user, not into the loop.
+
 ## 0. Brief (before touching anything)
 
 Write `docs/ui-review/<feature-id>/brief.md` (FEATURE_MAP ID, e.g. `launcher`, `cc.wifi`):
@@ -30,7 +34,11 @@ the power menu or caffeine, which act on the real system. Copy `recipes/launcher
   `pause`: async rows and the selection droplet are caught mid-ramp otherwise.
 - Every text state gets a `contrast NAME X Y W H` line after its shot: titles, subtitles, hints,
   placeholders, footer keys. Rects are logical px read off the scale-1 shot. The ratios land in
-  `<case>/contrast.txt`; the critic quotes them, so no ratio is ever judged by eye.
+  `<case>/contrast.txt`; the critic quotes them, so no ratio is ever judged by eye. The recipe must print
+  `FAIL` for any line under its limit (text under 4.5, glyphs and controls under 3), so nobody has to read
+  files by eye to find them. Still read `contrast.txt` yourself after every run: a `runner` summary once said
+  "no problems" when four lines were under limit. Quick table:
+  `cd ~/.cache/ui-shots/<id>/<label> && sort -k4 -n */contrast.txt | head`.
 - Rects are fixed pixels: after any layout change, crop each one out of its shot and look before trusting
   its ratio. A rect that has drifted onto other ink still returns a number.
 - Hover with `hover X Y check || :`. A failed hover lands in `<case>/warnings.txt`; read it with the shots.
@@ -79,9 +87,10 @@ says what kind of thing, not how it sits in this shell. The launcher's action fo
   brief: files, lines, the finding, the principle. Keep tokens low.
 - After each fix: `scripts/ui-lint.sh` (must pass), the tests of any `*Model.ts` you touched, then
   a quick shot of the affected state. Kit changes go to `DESIGN.md` in the same change (P8).
-- Intermediate checks use 1–2 cases, never the full matrix: e.g.
-  `run.sh <id> -s 1.5 -w <wall> -m dark -l fix1` (add `-m "dark light"` when the fix touches colour).
-  Open the shot and its `contrast.txt` yourself.
+- Checks use exactly 2 cases, never the full matrix: sequoia at 1.5 dark plus one pastel wallpaper, e.g.
+  `run.sh <id> -s 1.5 -w "sequoia.jpg pastel_layers.png" -m dark -l fixN` (about 1.5 min; add `-m "dark light"`
+  only when the fix touches colour). Use a new label every run. Open the shot, `contrast.txt` and
+  `behaviour.txt` yourself. Never run two lab runs at once.
 
 ## 4. After shots and re-review
 
@@ -89,16 +98,15 @@ says what kind of thing, not how it sits in this shell. The launcher's action fo
 scripts/ui-shots/run.sh <id> -l after <same -w/-m as before>
 ```
 
-The full matrix (~6 min) goes to the `runner` subagent: give it the exact command and a Bash timeout of
+The full matrix (~6 min), run once at the end for the user, goes to the `runner` subagent: give it the exact command and a Bash timeout of
 600000, and ask for only the output path and any failures (failed cases, `warnings.txt` lines, FAIL lines
 in `behaviour.txt`). Then open the compare sheets yourself.
 
-Spawn `ui-critic` again with both the before and after dirs. Ask it to verify the fixed findings and
-look for regressions. Loop until VERDICT is pass: no material findings, not zero nits.
-Max three rounds; then bring what is left to the user.
-
-The first review runs the critic as defined (Opus). Verify-only rounds (round 2 on) pass
-`model: "sonnet"` to the Agent call: they check named findings against new shots, which needs less.
+There is no critic loop. The one critic pass is step 2, on the before shots. Fixes are checked by you, in the
+2-case runs of step 3, against `contrast.txt`, `behaviour.txt` and the shots you open. Run the critic a second
+time only when the user asks, or after a layout-level change (new pattern, new layout); then pass both the
+before and after dirs and `model: "sonnet"` (verify-only), and take its verdict once, with no further rounds.
+Whatever is left (minors, taste) goes to the user as a list.
 
 ## 5. Hand to the user
 

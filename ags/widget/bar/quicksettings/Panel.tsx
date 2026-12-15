@@ -1,6 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor } from "ags"
 import Pango from "gi://Pango"
+import GLib from "gi://GLib"
 import Icon from "../../common/Icon"
 import { glassAvailable } from "../glass/lib"
 import Switch from "./Switch"
@@ -91,15 +92,60 @@ export const Section = ({ label }: { label: string }) => (
 
 export const Sep = () => <box class="pnl-sep" />
 
-// a scrolling list that grows to its content, up to `max` px
+// a scrolling list that grows to its content, up to `max` px. Rows are never cut through their
+// text: the height is trimmed to a whole number of rows and scrolling settles on a row edge.
 export function List({ max = 320, children }: { max?: number; children?: JSX.Element | JSX.Element[] }) {
+  const GAP = 2
+  const setup = (sw: Gtk.ScrolledWindow) => {
+    const adj = sw.vadjustment
+    const box = sw.get_child() as Gtk.Viewport
+    const inner = () => box.get_child() as Gtk.Widget | null
+    const tops = () => {
+      const out: number[] = []
+      for (let c = inner()?.get_first_child(); c; c = c.get_next_sibling())
+        if (c.get_visible()) out.push(c.get_allocation().y)
+      return out
+    }
+    let last = 0
+    let busy = false
+    let timer = 0
+    adj.connect("changed", () => {
+      const first = inner()?.get_first_child()
+      const h = first?.get_height() ?? 0
+      if (h <= 0) return
+      const fit = Math.max(1, Math.floor((max + GAP) / (h + GAP))) * (h + GAP) - GAP
+      if (sw.maxContentHeight !== fit) sw.maxContentHeight = fit
+    })
+    adj.connect("value-changed", () => {
+      if (busy) return
+      const dir = adj.value - last
+      last = adj.value
+      if (timer) GLib.source_remove(timer)
+      // settle delay: wait for the scroll to stop before snapping (not a motion duration)
+      timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 90, () => {
+        timer = 0
+        const end = adj.upper - adj.pageSize
+        const v = adj.value
+        if (v <= 0.5 || v >= end - 0.5) return GLib.SOURCE_REMOVE
+        const t = tops()
+        const target = dir >= 0 ? t.find((y) => y >= v - 0.5) : [...t].reverse().find((y) => y <= v + 0.5)
+        if (target === undefined || Math.abs(target - v) < 0.5) return GLib.SOURCE_REMOVE
+        busy = true
+        adj.value = Math.min(target, end)
+        last = adj.value
+        busy = false
+        return GLib.SOURCE_REMOVE
+      })
+    })
+  }
   return (
     <Gtk.ScrolledWindow
+      $={setup}
       hscrollbarPolicy={Gtk.PolicyType.NEVER}
       propagateNaturalHeight
       maxContentHeight={max}
     >
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={2}>
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
         {children}
       </box>
     </Gtk.ScrolledWindow>

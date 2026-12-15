@@ -325,6 +325,8 @@ export class BarGlass {
   }
 
   track(name: string, widget: Gtk.Widget, radius = this.radius) {
+    // hidden until its ink is judged: before that its glyphs would wear the CSS default (white)
+    widget.add_css_class("glass-pending")
     this.pills.push(this.newPill(name, widget, radius))
   }
 
@@ -340,6 +342,7 @@ export class BarGlass {
   // next show ramps the lens in from 0 again (the compositor fades the surface out itself)
   reset() {
     for (const p of this.pills) {
+      p.widget?.add_css_class("glass-pending")
       p.shown = false
       p.target = null
       p.rect = null
@@ -418,7 +421,10 @@ export class BarGlass {
       GLib.idle_add(GLib.PRIORITY_LOW, () => {
         const ps = [...this.toMeasure]
         this.toMeasure.clear()
-        for (const q of ps) this.measure(q)
+        for (const q of ps) {
+          this.measure(q)
+          q.widget?.remove_css_class("glass-pending")
+        }
         this.push()
         return GLib.SOURCE_REMOVE
       })
@@ -434,6 +440,9 @@ export class BarGlass {
     }
     Object.assign(p, this.judge(p.target, p.name))
     this.wear(p, p.ink)
+    // a window's shape is judged where it is; a popover's first measure runs before it is
+    // placed, so it stays hidden until the settled re-measure (measureLater's batch)
+    if (!this.popover) p.widget?.remove_css_class("glass-pending")
   }
 
   // the only code that touches the ink classes
@@ -531,7 +540,8 @@ export class BarGlass {
 
   // the popup surface was laid out: only now is a popover's position known
   private placed() {
-    if (!this.area?.get_mapped() || this.originKey() === this.judgedAt) return
+    if (!this.area?.get_mapped()) return
+    if (this.originKey() === this.judgedAt) return
     this.pushOrigin()
     this.measureAll()
     this.refreshHighlights()
@@ -873,6 +883,7 @@ export class BarGlass {
       this.snapUntil = GLib.get_monotonic_time() / 1000 + MOTION.enter
     } else this.ramp(p, 1)
     this.measure(p)
+    if (this.popover) this.measureLater(p) // the settled judgement lifts `glass-pending`
   }
 
   private hide(p: Pill) {
