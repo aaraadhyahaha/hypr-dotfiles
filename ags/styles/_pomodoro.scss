@@ -2,115 +2,129 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// pomodoro popover (PomodoroPill.tsx): 332px, column gap 12
-.bloom.pomo-card {
-  @include text-size($font-size-lg);
-  font-weight: normal;
-  // drawn by the rings and heatmap (currentColor); text is set back below
-  color: var(--tone);
+// Pomodoro popover (PomodoroPill.tsx): glass modules on the Control Center's grid. Modules, ink,
+// titles and fills are _quicksettings.scss's `.cc` rules; this is only what differs.
+// Colour: everything, the ring included, is in the glass's ink; the glyph on a white (on) button is
+// the Control Center's blue. The phase has no colour of its own.
+.bloom.large.cc.pomo-panel {
 
-  // SF Pro's line box is taller than the mock's; pin it like the CC panels
-  label:not(.icon) {
-    line-height: 1.2em;
+  .pomo-card {
+    border-radius: $radius-xl + $spacing-1;
   }
 
-  button {
-    font-weight: normal;
+  .pomo-timer {
+    padding: $spacing-4;
   }
 
-  label.pomo-phase,
-  label.pomo-big,
-  label.pomo-step-val {
-    color: $text;
-  }
-
-  label.pomo-session {
-    color: $text-faint;
-    @include text-size($font-size-base);
+  .pomo-today {
+    padding: 14px $spacing-4;
   }
 
   .pomo-big {
     @include text-size($font-size-pomo);
     font-weight: 600;
     font-feature-settings: "tnum";
+    line-height: 1.05em;
+    margin-left: -2px; // optical: the digits' side bearing
   }
 
-  button.pomo-ctl {
-    min-width: 36px;
-    min-height: 36px;
-    padding: 0;
+  button.cc-fill {
+    min-width: 26px;
+    min-height: 26px;
 
     .icon {
-      font-size: $font-size-4xl;
+      font-size: $font-size-xl;
     }
 
-    &.main {
-      min-width: 56px;
-      min-height: 56px;
-      border-radius: $radius-full;
+    &.pomo-ctl {
+      min-width: 32px;
+      min-height: 32px;
 
       .icon {
-        font-size: 26px;
+        font-size: $font-size-4xl;
       }
+    }
+
+    &:focus-visible {
+      outline-offset: 2px;
     }
   }
 
-  entry.pomo-task {
-    @include glass-field;
-    border-radius: $radius-md + 2px; // concentric: the mixin's own radius would win over the kit
-    color: $text;
-    min-height: 30px;
-    padding: 0 $spacing-3;
+  button.pomo-play {
+    border-radius: $radius-full;
+
+    .icon {
+      font-size: 34px;
+    }
+
+    &:focus-visible {
+      outline-offset: 2px;
+    }
   }
 
-  .pomo-goal-label,
-  .pomo-step-label {
-    color: $text-muted;
+  .pomo-task {
+    padding: 0 $spacing-5 0 14px;
+
+    .cc-fill {
+      min-width: 40px;
+      min-height: 40px;
+      font-size: $font-size-4xl;
+    }
+  }
+
+  entry {
+    @include flat-button;
+    @include text-size($font-size-base);
+    padding: 0;
+    color: $on-surface;
+
+    placeholder {
+      color: $on-surface-variant;
+      opacity: 1; // GTK fades placeholders again on top of the colour
+    }
+  }
+
+  .pomo-streak .icon {
+    font-size: $font-size-xl;
+  }
+
+  .pomo-goal {
+    margin: 9px 0 10px;
   }
 
   .pomo-step-val {
-    min-width: 20px;
+    min-width: 44px;
+    font-weight: 600;
     font-feature-settings: "tnum";
   }
 
-  button.pomo-step-btn {
-    min-width: 26px;
-    min-height: 26px;
-    padding: 0;
+  // without glass: play wears the shell's on-state, as the Control Center's toggles do
+  &:not(.cc-live) button.pomo-play {
+    @include on-state;
+  }
+}
 
-    .icon {
-      font-size: $font-size-xl;
+@mixin pomo-ink($ink) {
+  entry {
+    color: $ink;
+    caret-color: $ink;
+
+    placeholder {
+      color: rgba($ink, 0.82); // as .cc-sub
     }
   }
+}
 
-  .pomo-heat {
-    color: var(--tone);
-    margin-top: $spacing-2;
+.bloom.large.cc.pomo-panel .glass-surface.live {
+  button.pomo-play.on label.icon {
+    color: $glass-on-fg;
   }
 
-  .pomo-streak {
-    color: $text-faint;
-    transition: $transition;
+  .ink-light {
+    @include pomo-ink($glass-ink-light);
+  }
 
-    .pomo-streak-icon {
-      font-size: $font-size-xl;
-    }
-
-    &.lit {
-      color: $text;
-
-      .pomo-streak-icon {
-        color: var(--tone-ink);
-      }
-    }
-
-    .pomo-streak-val {
-      font-weight: 600;
-      font-feature-settings: "tnum";
-    }
-
-    .pomo-streak-unit {
-      color: $text-muted;
-    }
+  .ink-dark {
+    @include pomo-ink($glass-ink-dark);
   }
 }

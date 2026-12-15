@@ -469,7 +469,8 @@ button.icon-btn.on {
   @include on-state;
 }
 
-// pomodoro pill (phase colors; shape comes from the shared rule above)
+// pomodoro pill: ring and time in the pill's own ink, never the phase's colour
+// (shape comes from the shared rule above)
 menubutton.pomo>button {
   transition: $transition;
 
@@ -479,25 +480,12 @@ menubutton.pomo>button {
   }
 }
 
-menubutton.pomo.focus>button {
-  color: $primary;
-}
-
-menubutton.pomo.short>button,
-menubutton.pomo.long>button {
-  color: $tertiary;
-}
-
 menubutton.pomo.paused>button {
   opacity: 0.75;
 }
 
 menubutton.pomo.idle>button {
   opacity: 0.55;
-}
-
-menubutton.pomo>button .pomo-time {
-  color: $text;
 }
 
 // state colours on glass: the ink rule would paint over the red of low battery and recording

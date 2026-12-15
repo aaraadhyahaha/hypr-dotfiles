@@ -6,7 +6,7 @@ import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
 import { MOTION } from "../../common/motion"
 import type { GlassMode } from "../glass/glass"
-import { glassModeFor } from "./ccModel"
+import { glassModeFor, type Column } from "./ccModel"
 import { cellToPx, sizePx } from "../../desktop/layout"
 import * as desktop from "../../desktop/store"
 
@@ -29,7 +29,10 @@ export const toggleCC = () => (pop?.visible ? pop.popdown() : pop?.popup())
 // which glass the popover wears, picked as it shows (ccModel.ts). Asked over Hyprland's socket:
 // synchronous and spawns nothing, so the first frame already has it.
 export const [glassMode, setGlassMode] = createState<GlassMode>("regular")
-export function pickGlassMode() {
+export const pickGlassMode = () => setGlassMode(glassModeUnder())
+
+// the same for any popover under the bar, given the column it covers
+export function glassModeUnder(column?: Column): GlassMode {
   try {
     const hypr = AstalHyprland.get_default()
     const ask = (what: string) => JSON.parse(hypr.message(what))
@@ -37,10 +40,10 @@ export function pickGlassMode() {
     const widgets = desktop.items
       .get()
       .map((it) => ({ ...cellToPx(grid, it.col, it.row), ...sizePx(it.size, grid) }))
-    setGlassMode(glassModeFor(ask("j/clients"), ask("j/monitors"), widgets, ask("j/layers")))
+    return glassModeFor(ask("j/clients"), ask("j/monitors"), widgets, ask("j/layers"), column)
   } catch (e) {
     console.error(`cc: ${e}`)
-    setGlassMode("regular") // safe over anything
+    return "regular" // safe over anything
   }
 }
 

@@ -24,7 +24,7 @@ import Icon from "../../common/Icon"
 
 // `$` of a widget that wears `on` while its state is on. The glass adds its own classes (ink-*,
 // hl-ink-*) to shapes and buttons, and a reactive `class` would replace them all.
-const onClass = (on?: Accessor<boolean>) => (self: Gtk.Widget) => {
+export const onClass = (on?: Accessor<boolean>) => (self: Gtk.Widget) => {
   if (!on) return
   const sync = () =>
     on.get() ? self.add_css_class("on") : self.remove_css_class("on")

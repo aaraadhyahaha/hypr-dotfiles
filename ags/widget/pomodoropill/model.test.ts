@@ -20,7 +20,7 @@ test("sessionOf: a break skipped into before any session reads as the first", ()
 })
 
 test("heatAlpha spans the faint empty cell up to full at the goal", () => {
-  assert.equal(heatAlpha(0, 8), 0.06)
+  assert.equal(heatAlpha(0, 8), 0.1)
   assert.equal(heatAlpha(8, 8), 1)
   assert.equal(heatAlpha(20, 8), 1)
   const half = heatAlpha(4, 8)

@@ -34,23 +34,25 @@ export type HyprLayers = Record<
 >
 export type Rect = { x: number; y: number; w: number; h: number }
 
-// the popover's column: top-right, from just under the bar (logical px)
-const COLUMN_W = 360
-const COLUMN_H = 600
+// a popover's column: `right` px in from the monitor's right edge, down from just under the bar
+// (logical px). Default: the Control Center's.
+export type Column = { right: number; w: number; h: number }
+const CC_COLUMN: Column = { right: 0, w: 360, h: 600 }
 
 export function glassModeFor(
   clients: HyprClient[],
   monitors: HyprMonitor[],
   widgets: Rect[] = [], // the desktop widgets, relative to the desktop layer
   layers: HyprLayers = {},
+  column = CC_COLUMN,
 ): "regular" | "full" {
   const m = monitors.find((m) => m.focused)
   if (!m || m.specialWorkspace.name !== "") return "regular"
 
-  const right = m.x + (m.transform % 2 ? m.height : m.width) / m.scale
-  const left = right - COLUMN_W
+  const right = m.x + (m.transform % 2 ? m.height : m.width) / m.scale - column.right
+  const left = right - column.w
   const top = m.y + m.reserved[1]
-  const bottom = top + COLUMN_H
+  const bottom = top + column.h
   const under = (x: number, y: number, w: number, h: number) =>
     x < right && x + w > left && y < bottom && y + h > top
 

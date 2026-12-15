@@ -70,6 +70,16 @@ $cc-well: 40px;
     color: $on-surface-variant;
   }
 
+  // a small control or glyph disc with its own resting fill
+  .cc-fill {
+    border-radius: $radius-full;
+    background-color: rgba($on-surface, $state-selected);
+  }
+
+  button.cc-fill:hover {
+    background-color: rgba($on-surface, $state-selected + $state-pressed);
+  }
+
   // a capsule that opens a panel says so
   .cc-chevron {
     color: $on-surface-variant;
@@ -257,11 +267,13 @@ $cc-well: 40px;
   }
 
   .cc-cover,
+  .cc-fill,
   button.cc-well,
   button.cc-slider-more {
     background-color: rgba($ink, $state-selected);
   }
 
+  button.cc-fill:hover,
   button.cc-slider-more:hover {
     background-color: rgba($ink, $state-selected + $state-pressed);
   }

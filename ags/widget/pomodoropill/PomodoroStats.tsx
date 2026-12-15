@@ -11,20 +11,37 @@ pomodoro.subscribe(() => setStreak(pomodoro.streak))
 export function Streak() {
   return (
     <box
-      class={streak.as((n) => (n > 0 ? "pomo-streak lit" : "pomo-streak"))}
-      spacing={5}
+      class="pomo-streak"
+      spacing={4}
       valign={Gtk.Align.CENTER}
     >
       <Icon name="local_fire_department" fill class="pomo-streak-icon" />
-      <label class="pomo-streak-val" label={streak.as((n) => String(n))} />
-      <label class="pomo-streak-unit" label={streak.as((n) => (n === 1 ? "day" : "days"))} />
+      <label class="cc-title" label={streak.as((n) => String(n))} />
+      <label class="cc-sub" label={streak.as((n) => (n === 1 ? "day" : "days"))} />
     </box>
   )
 }
 
-// content width of the 332px panel (padding 16); cells stretch to the real width
-const WIDTH = 300
+// content width of the 318px card (padding 16); cells stretch to the real width
+const WIDTH = 286
 const ANIM_MS = 900
+
+// today against the daily goal, one segment per session
+export function GoalBar() {
+  const self = canvas(
+    "pomo-goal",
+    (s, w, h, c) => {
+      const goal = Math.max(1, pomodoro.settings.goal)
+      const gap = goal > 12 ? 2 : 4
+      const seg = (w - gap * (goal - 1)) / goal
+      for (let i = 0; i < goal; i++)
+        fill(s, roundRect(i * (seg + gap), 0, seg, h, h / 2), shade(c, i < pomodoro.today.sessions ? c.alpha : 0.18))
+    },
+    { contentWidth: WIDTH, contentHeight: 5, hexpand: true, vexpand: false },
+  )
+  pomodoro.subscribe(() => self.queue_draw())
+  return self
+}
 
 const startOfToday = (): Date => {
   const t = new Date()

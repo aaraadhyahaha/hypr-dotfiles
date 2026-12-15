@@ -35,7 +35,7 @@ Each partial starts with:
 | Separators, hairlines | `$outline-variant` |
 | Accent (fills, active dots, progress) | `$primary` / `$on-primary` |
 | List selection (launcher row, audio device) | `$secondary-container` / `$on-secondary-container` |
-| Break / secondary accent (pomodoro) | `$tertiary` / `$on-tertiary` |
+| Pomodoro | ink, rings included; glyphs on white buttons `$glass-on-fg`. Phases have no colour |
 | Destructive | `$error` / `$on-error` |
 | Urgent / critical (urgent workspace pip, critical notification edge) | `$error` |
 
@@ -55,7 +55,7 @@ Interactive elements overlay `$on-surface` at fixed alphas:
 
 ## On-state rule
 
-Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segment, Caffeine, the pomodoro play button — uses `@include on-state`: solid `$primary` background with `$on-primary` content. List selection is the exception: it uses `$secondary-container`, so it doesn't compete with the toggles. The Control Center under live glass is the other: on is a white circle (round modules) or white well (capsules) drawn by the shader, with a blue glyph; its no-glass fallback keeps `on-state`.
+Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segment, Caffeine — uses `@include on-state`: solid `$primary` background with `$on-primary` content. List selection is the exception: it uses `$secondary-container`, so it doesn't compete with the toggles. The Control Center under live glass is the other: on is a white circle (round modules) or white well (capsules) drawn by the shader, with a blue glyph; its no-glass fallback keeps `on-state`.
 
 ## Spacing, radii, type
 
@@ -148,9 +148,9 @@ Window titles cross-fade with no travel, so text never shimmers. Never hard-code
 
 ## Bloom menus and popovers
 
-Every popover and context menu is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`); the bar keeps its Liquid Glass, popovers don't. The one exception is the Control Center (PRINCIPLES.md › Precedents): no backing panel, each module its own glass shape (`GlassSurface` `shapes`), and each of its panels one glass shape with a rim.
+Every popover and context menu is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`); the bar keeps its Liquid Glass, popovers don't. The exceptions are the Control Center and Pomodoro, which shares its grid and rules (PRINCIPLES.md › Precedents): no backing panel, each module its own glass shape (`GlassSurface` `shapes`), and each of its panels one glass shape with a rim.
 - **Control Center grid**: four 72px cells, 10px apart (`CELL`, `GAP`). Capsules and round buttons are fully round; media and slider cards have radius 24. A capsule that opens a panel (Wi-Fi, Bluetooth) shows a faint chevron at its right end; one that only toggles (DND) shows none. Dark Mode is a half-filled circle (`contrast`), Night Light the crescent. Panels are one shape each with `shadow: 0` too (a shadow is cut off flat at the area's edge and shows as square patches outside the corners).
-- **Control Center ink floor** (`FLOOR` in `QuickSettings.tsx`): white at 4.5:1 on a module's mean backdrop and 3:1 on its brightest tenth, dimming the glass up to 85%. Large glass (the media card via `shapeTint`, and the three panels) asks 6 on the brightest tenth: its mean says little about one line of text, and sub lines are drawn at 82% ink. The cost is panels that go near-solid dark over a wallpaper with a bright stripe. Over a window or a desktop widget the popover is tinted (`regular`), not full. Two areas, at most 8 shapes each, `merge` and `shadow` 0 (neighbours must not fuse; a shadow is cut off at the area's edge).
+- **Control Center ink floor** (`FLOOR` in `glassPopover.ts`): white at 4.5:1 on a module's mean backdrop and 3:1 on its brightest tenth, dimming the glass up to 85%. Large glass (the media card via `shapeTint`, and the three panels) asks 6 on the brightest tenth: its mean says little about one line of text, and sub lines are drawn at 82% ink. The cost is panels that go near-solid dark over a wallpaper with a bright stripe. Over a window or a desktop widget the popover is tinted (`regular`), not full. Two areas, at most 8 shapes each, `merge` and `shadow` 0 (neighbours must not fuse; a shadow is cut off at the area's edge).
 - **Glass mode** is picked as the popover shows (`ccModel.ts`): `full` (refracts the wallpaper) only over bare desktop, else `regular`. Ink follows each shape's backdrop, not the theme.
 - **Colour comes from the thing clicked**: an app's icon, a power action, a power profile, a privacy kind. Seven fixed tones (`$bloom-*`, never wallpaper-derived); `tone-<name>` sets `--tone`, `--tone-tint`, `--tone-wash`, `--tone-ink`. Text on a filled tone is always `$bloom-ink`. App tones come from `toneFromPixels` (`bloomModel.ts`).
 - **Clickable looks clickable at rest**: every row, tile and pill has an icon or a control, and hover fills it with its tone. Headers and read-outs are centred or large and never react to hover. Disabled is dimmed with no hover.

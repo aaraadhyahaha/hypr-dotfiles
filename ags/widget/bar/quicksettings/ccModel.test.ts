@@ -93,3 +93,11 @@ test("a desktop widget under the column counts like a window", () => {
   // no desktop layer on the focused monitor: its widgets are on another screen
   assert.equal(glassModeFor([], [monitor], [over], {}), "full")
 })
+
+test("a column further in ignores what is right of it", () => {
+  const right = (monitor.width / monitor.scale) + monitor.x
+  const widget = { x: right - 100, y: 100, w: 80, h: 80 }
+  const layers = { [monitor.name]: { levels: { "1": [{ namespace: "desktop", x: 0, y: 0, w: right, h: 1000 }] } } }
+  assert.equal(glassModeFor([], [monitor], [widget], layers), "regular")
+  assert.equal(glassModeFor([], [monitor], [widget], layers, { right: 150, w: 330, h: 450 }), "full")
+})
