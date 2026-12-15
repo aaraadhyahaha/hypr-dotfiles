@@ -10,9 +10,11 @@ export const TIMING = {
   hide: 400, // pointer left, or a window moved over the dock
   spring: 600, // a drag rests on an app icon
   hold: 500, // press and hold opens the menu
-  preview: 450, // pointer rests on a running app
+  preview: 200, // pointer rests on a running app
+  previewShoot: 80, // the same, when its windows are captured, so the pictures are there when the previews open
+  previewRenew: 400, // previews stay open on an older picture: take a new one
   previewSwitch: 120, // another icon crossed on the way from the dock to the previews
-  previewClose: 250, // pointer left the icon and the previews
+  previewClose: 180, // pointer left the icon and the previews
   previewShrunk: 1200, // the same, when closing a card moved the previews from under the pointer
   launch: 8000, // give up waiting for a launched app's window
   scrollIdle: 500, // a scroll burst is over: forget its remainder and the window it was cycling to

@@ -136,11 +136,13 @@ export class DockController {
   /** the dock opens its menu here: `key` null is the placeholder (separator, empty dock) */
   onMenu: ((key: string | null, rect: Rect, alt: boolean) => void) | null = null
   /** the icon under the pointer changed; `outward`: the pointer is heading away from the dock */
-  onHover: ((item: Item | null, rect: Rect | null, outward: boolean) => void) | null = null
+  onHover: ((item: Item | null, outward: boolean) => void) | null = null
   /** an icon was pressed, or the dock went away: no previews until the pointer is on another one */
   onHoverEnd: ((key: string | null) => void) | null = null
-  /** this icon's previews are open: they stand in for its name */
-  previewing: string | null = null
+  /** where the icon whose previews are open is now: magnification moves it under the pointer */
+  onFollow: ((rect: Rect) => void) | null = null
+  private previewing: string | null = null // this icon's previews are open: they stand in for its name
+  private catchUp: Ramp = still(0) // px the magnification still trails a pointer that came back from the previews
   private hovered: string | null = null // last reported to onHover
   private outward = false
   private frozen = false // a menu is open: the magnification stays where it was
@@ -402,9 +404,15 @@ export class DockController {
         const was = toAxes(this.position, W, H, from.x, from.y)
         this.outward = to.cross - was.cross > Math.abs(to.main - was.main)
       }
+      // back from the previews somewhere else along the dock: glide there, the shape was held
+      if (!from && this.hovering && this.lastMain !== null) {
+        const now = nowMs()
+        const behind = this.lastMain + valueAt(this.catchUp, now, EASE.out) - to.main
+        this.catchUp = retarget(still(behind), 0, now, ms(MOTION.base), EASE.out)
+      }
       this.lastMain = to.main
     }
-    const inside = at && this.within(at, this.hovering)
+    const inside = at ? this.within(at, this.hovering) : this.hovering && this.previewing !== null
     if (!!inside !== this.hovering) {
       this.hovering = !!inside
       this.applyRegion()
@@ -414,6 +422,13 @@ export class DockController {
 
   frame() {
     return this.current
+  }
+
+  /** this icon's previews are open (null: closed). The dock keeps its shape while the pointer is in them. */
+  preview(key: string | null) {
+    this.previewing = key
+    if (!key && !this.pointer && !this.frozen) this.setPointer(null) // nothing holds the shape any more
+    this.schedule()
   }
 
   /** a menu is open (or closed again): keep the magnification as it was, then let the pointer decide */
@@ -797,6 +812,7 @@ export class DockController {
     this.lastMain = null
     this.hovering = false
     this.strength = still(0)
+    this.catchUp = still(0)
     this.hops.clear()
     this.hovered = null
     this.onHoverEnd?.(null)
@@ -881,7 +897,7 @@ export class DockController {
 
   /** presence ramps or hops still running (build() has already dropped the finished ones) */
   private animating(now: number) {
-    if (this.hops.size || this.drag.busy(now)) return true
+    if (this.hops.size || this.drag.busy(now) || !done(this.catchUp, now)) return true
     for (const r of this.presence.values()) if (!done(r, now)) return true
     return false
   }
@@ -980,7 +996,7 @@ export class DockController {
     const size = drag.resizing ? fitIconSize(f.slots, drag.want, f.length, mag) : f.size
     const k = size / f.size
     const strength = valueAt(this.strength, now, EASE.out)
-    const at = strength > 0 ? this.lastMain : null
+    const at = strength > 0 && this.lastMain !== null ? this.lastMain + valueAt(this.catchUp, now, EASE.out) : null
     let busy = false
     for (const r of this.presence.values()) if (!done(r, now)) busy = true
     let slots = busy
@@ -1074,10 +1090,13 @@ export class DockController {
     this.entries = entries
 
     const over = this.pointer && !this.frozen && !drag.active ? this.hitAt(this.pointer.x, this.pointer.y) : null
-    if ((over?.item.key ?? null) !== this.hovered) {
+    // not while the icons still glide under the pointer: it would name the ones passing by
+    if (done(this.catchUp, now) && (over?.item.key ?? null) !== this.hovered) {
       this.hovered = over?.item.key ?? null
-      this.onHover?.(over?.item ?? null, over?.rect ?? null, this.outward)
+      this.onHover?.(over?.item ?? null, this.outward)
     }
+    const previewed = this.previewing && entries.find((e) => e.item.key === this.previewing)
+    if (previewed) this.onFollow?.(previewed.rect)
     const text = drag.removes ? "Remove" : over && over.item.key !== this.previewing ? nameOf(over.item) : null
     const anchor = drag.removes ? ghost?.rect : over?.rect
     const label = text && anchor ? { text, anchor } : null

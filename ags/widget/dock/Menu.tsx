@@ -19,7 +19,7 @@ type Opts = {
   extent: () => number
   onOpen: () => void
   onClose: () => void
-  onShowAll: (key: string, at: Rect) => void
+  onShowAll: (key: string) => void
 }
 
 const SIDE = { bottom: Gtk.PositionType.TOP, left: Gtk.PositionType.RIGHT, right: Gtk.PositionType.LEFT }
@@ -214,7 +214,7 @@ export class DockMenu {
     panel.append(keep)
 
     if (n) {
-      panel.append(this.row({ text: "Show All Windows", icon: "grid_view", onClick: () => this.o.onShowAll(app.key, this.at) }))
+      panel.append(this.row({ text: "Show All Windows", icon: "grid_view", onClick: () => this.o.onShowAll(app.key) }))
       if (focused && app.windows.some((w) => w.address === focused))
         panel.append(this.row({ text: "Minimize", icon: "remove", onClick: () => minimize(focused).catch(console.error) }))
       if (app.windows.some((w) => !w.minimized))

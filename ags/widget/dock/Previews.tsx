@@ -4,9 +4,10 @@ import { createState } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { bloomPopover, icon, setTone, toneOfIcon } from "../common/bloom"
-import { ENTER, Motion } from "../common/motion"
+import { EASE, ENTER, MOTION, Motion } from "../common/motion"
 import { pickPlayer } from "../media/model"
 import { config } from "./store.ts"
+import { TIMING } from "./configModel.ts"
 import { appKeyOf, closeWindow, focusWindow, items, windows, type WindowInfo } from "./service.ts"
 import { iconFor } from "./textures.ts"
 import { decode, rm, RUN, shoot } from "./capture.ts"
@@ -16,7 +17,7 @@ import type { Item, Position, Rect, Win } from "./types.ts"
 
 // Hover a running app (or a minimized window): one card per window with its picture, plus the app's media
 // controls. previewModel.ts decides when it opens and closes. The popover takes no grab, so the dock under it
-// keeps working; opened from the menu ("sticky") it does, so a click elsewhere or Escape closes it.
+// keeps working, and it follows its icon as the magnification moves it; opened from the menu ("sticky") it does, so a click elsewhere or Escape closes it.
 
 type Opts = {
   overlay: Gtk.Overlay
@@ -26,6 +27,8 @@ type Opts = {
   /** the monitor's size, logical px */
   room: () => Size
   scale: () => number
+  /** where an icon is now (overlay px) */
+  rectOf: (key: string) => Rect | null
   /** on screen or not, and for which icon */
   onOpen: (key: string, sticky: boolean) => void
   onClose: () => void
@@ -40,7 +43,10 @@ const CARD = { w: 16, h: 64 }
 const PANEL = { w: 64, h: 160 }
 
 type Shell = { pop: Gtk.Popover; holder: Gtk.Box }
-type Card = { address: string; root: Gtk.Widget; title: Gtk.Label; picture: (t: Gdk.Texture) => void }
+type Card = { address: string; root: Gtk.Widget; title: Gtk.Label; picture: (t: Gdk.Texture, fade: boolean) => void }
+type Shot = { texture: Gdk.Texture; w: number; h: number; at: number } // w×h in device px, taken `at` (ms)
+const FRESH = 1000 // ms: a picture this young is not taken again
+const nowMs = () => GLib.get_monotonic_time() / 1000
 let shots = 0 // numbers the files, so two openings never share one
 
 /** the windows an icon stands for */
@@ -71,6 +77,12 @@ export class DockPreviews {
   private timer = 0
   private at: Rect = { x: 0, y: 0, w: 0, h: 0 } // the icon under the pointer
   private cards: Card[] = []
+  private taken = new Map<string, Shot>() // the last picture of each window: shown at once, then renewed
+  private taking = new Map<string, Promise<Shot | null>>()
+  private ahead = 0 // timer: capture for the icon the pointer rests on, before its previews open
+  private point: { x: number; y: number } | null = null // where the popover points now
+  private glide: { x: number; y: number; t0: number } | null = null // from one icon to the next
+  private gliding = 0
   private opening = 0
   private unsub: () => void
 
@@ -82,7 +94,11 @@ export class DockPreviews {
 
     this.shells = { hover: this.shell(false), sticky: this.shell(true) }
     this.now = this.shells.hover
-    this.unsub = items.subscribe(() => this.sync())
+    this.unsub = items.subscribe(() => {
+      const open = new Set(windows.get().map((w) => w.address))
+      for (const a of this.taken.keys()) if (!open.has(a)) this.taken.delete(a)
+      this.sync()
+    })
   }
 
   private shell(autohide: boolean): Shell {
@@ -100,22 +116,41 @@ export class DockPreviews {
   }
 
   /** the pointer moved onto another icon (or off them all) */
-  hover(item: Item | null, rect: Rect | null, outward: boolean) {
+  hover(item: Item | null, outward: boolean) {
     const key = item && hasPreviews(item) ? item.key : null
-    if (rect && key) this.at = rect
     this.send({ type: "hover", key, outward })
+    this.stopAhead()
+    if (!key || this.state.open || this.state.over !== key) return
+    this.ahead = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.previewShoot, () => {
+      this.ahead = 0
+      const p = this.plan(windowsOf(key))
+      p.known.slice(0, MAX_SHOTS).forEach((w, n) => w && this.take(w, p.sizes[n]).catch(console.error))
+      return GLib.SOURCE_REMOVE
+    })
+  }
+
+  /** the open previews' icon is here now */
+  follow(rect: Rect) {
+    if (!this.state.open) return
+    this.at = rect
+    this.place()
+  }
+
+  private stopAhead() {
+    if (this.ahead) GLib.source_remove(this.ahead)
+    this.ahead = 0
   }
 
   /** open for `key` until a click elsewhere */
-  show(key: string, at: Rect) {
+  show(key: string) {
     if (!windowsOf(key).length) return
     this.dismiss(null)
-    this.at = at
     this.send({ type: "show", key })
   }
 
   /** close, and stay closed while the pointer remains on `key` (the icon it is on was just pressed) */
   dismiss(key = this.state.muted) {
+    this.stopAhead()
     this.send({ type: "dismiss", key })
   }
 
@@ -152,18 +187,13 @@ export class DockPreviews {
     if (!wins.length) return this.dismiss(null)
     const { sticky } = this.state
     const cold = !this.anchor.get_mapped()
+    const was = this.now.pop.get_visible() ? this.point : null
+    this.at = this.o.rectOf(key) ?? this.at
     this.o.onOpen(key, sticky) // holds the dock on screen
     this.now = sticky ? this.shells.sticky : this.shells.hover
     this.build(key, wins)
+    if (was && this.now.pop.get_visible()) return this.glideFrom(was) // straight from one app to the next
     this.place()
-    if (this.now.pop.get_visible()) {
-      // straight from one app to the next: the same popover, moved once the anchor has its new place
-      this.anchor.add_tick_callback(() => {
-        if (this.now.pop.get_visible()) this.now.pop.present()
-        return GLib.SOURCE_REMOVE
-      })
-      return
-    }
     if (!cold) return this.now.pop.popup()
     // a hidden dock's surface needs a moment before it can carry a popup (as in Menu.tsx)
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
@@ -176,16 +206,47 @@ export class DockPreviews {
 
   private close() {
     this.opening++
-    this.now.pop.popdown()
-    this.clear()
+    this.glide = null
+    this.point = null
+    this.cards = []
+    const { pop } = this.now
+    pop.popdown()
+    // a popover that closes under the pointer (a card was clicked) gets no "leave", so the next time it opens
+    // GTK reports no "enter" either and it would close again: every opening has a popover of its own
+    const kind = this.now === this.shells.sticky ? "sticky" : "hover"
+    this.now = this.shells[kind] = this.shell(kind === "sticky")
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => (pop.unparent(), GLib.SOURCE_REMOVE)) // not inside its own click
     this.o.onClose()
   }
 
   private place() {
     const { position, overlay, extent } = this.o
     const p = menuPoint(position, this.at, overlay.get_width(), overlay.get_height(), extent(), GAP)
-    this.anchor.marginStart = Math.max(0, Math.round(p.x))
-    this.anchor.marginTop = Math.max(0, Math.round(p.y))
+    const g = this.glide
+    const left = g ? 1 - EASE.out(Math.min(1, (nowMs() - g.t0) / MOTION.base)) : 0
+    const x = Math.max(0, Math.round(p.x + (g ? g.x * left : 0)))
+    const y = Math.max(0, Math.round(p.y + (g ? g.y * left : 0)))
+    if (this.point?.x === x && this.point.y === y) return
+    this.point = { x, y }
+    for (const { pop } of [this.shells.hover, this.shells.sticky]) pop.set_pointing_to(new Gdk.Rectangle({ x, y, width: 1, height: 1 }))
+    if (this.now.pop.get_visible()) this.now.pop.present()
+  }
+
+  /** the popover is on screen at `was`: glide to the icon it belongs to now */
+  private glideFrom(was: { x: number; y: number }) {
+    const { position, overlay, extent } = this.o
+    const to = menuPoint(position, this.at, overlay.get_width(), overlay.get_height(), extent(), GAP)
+    const on = Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
+    this.glide = on ? { x: was.x - to.x, y: was.y - to.y, t0: nowMs() } : null
+    this.place()
+    if (!this.glide || this.gliding) return
+    this.gliding = this.anchor.add_tick_callback(() => {
+      if (this.glide && nowMs() - this.glide.t0 >= MOTION.base) this.glide = null
+      this.place()
+      if (this.glide) return GLib.SOURCE_CONTINUE
+      this.gliding = 0
+      return GLib.SOURCE_REMOVE
+    })
   }
 
   private clear() {
@@ -216,16 +277,21 @@ export class DockPreviews {
 
   // ---------- content ----------
 
-  private build(key: string, wins: Win[]) {
-    this.clear()
+  /** the windows' cards: how big, in which rows, and the windows the compositor knows */
+  private plan(wins: Win[]) {
     const info = new Map(windows.get().map((w) => [w.address, w]))
     const room = this.o.room()
     const shape = wins.map((w) => info.get(w.address) ?? { w: 0, h: 0 })
     const wide = this.o.position === "bottom"
     const extent = this.o.extent()
     const free = { w: room.w - PANEL.w - (wide ? 0 : extent), h: room.h - PANEL.h - (wide ? extent : 0) }
-    const { sizes, rows } = arrange(shape, free, CARD, wide)
+    const known = wins.map((w) => info.get(w.address) ?? null)
+    return { known, ...arrange(shape, free, CARD, wide) }
+  }
 
+  private build(key: string, wins: Win[]) {
+    this.clear()
+    const { known, sizes, rows } = this.plan(wins)
     const appKey = wins[0].appKey
     const gicon = iconFor({ desktopId: appKey.startsWith("class:") ? null : appKey, key: appKey })
     const panel = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 })
@@ -249,7 +315,7 @@ export class DockPreviews {
     if (media) panel.append(media)
     this.now.holder.append(panel)
     this.cards.slice(0, MAX_SHOTS).forEach((c, n) => {
-      const w = info.get(c.address)
+      const w = known[n]
       if (w) this.picture(c, w, sizes[n]).catch(console.error)
     })
   }
@@ -291,27 +357,63 @@ export class DockPreviews {
     const root = new Gtk.Overlay({ child: main })
     root.add_overlay(x)
 
-    const picture = (t: Gdk.Texture) => {
+    let shown: Gtk.Picture | null = null
+    const picture = (t: Gdk.Texture, fade: boolean) => {
+      if (shown) return shown.set_paintable(t) // a newer picture of the same window: no fade
+      shown = new Gtk.Picture({ paintable: t, contentFit: Gtk.ContentFit.FILL, canShrink: true, hexpand: true, vexpand: true })
       const m = new Motion()
-      m.append(new Gtk.Picture({ paintable: t, contentFit: Gtk.ContentFit.FILL, canShrink: true, hexpand: true, vexpand: true }))
+      m.append(shown)
       face.add_overlay(m)
-      m.animate({ ...ENTER.swap, done: () => placeholder.set_visible(false) })
+      if (fade) m.animate({ ...ENTER.swap, done: () => placeholder.set_visible(false) })
+      else placeholder.set_visible(false)
     }
     return { address: win.address, root, title, picture }
   }
 
-  /** capture a window for its card; the file is gone as soon as it is read */
+  /** the last picture at once, then a new one when the previews stay open */
   private async picture(card: Card, w: WindowInfo, size: Size) {
+    const box = this.box(size)
+    const old = this.taken.get(w.address)
+    const usable = !!old && old.w === box.w && old.h === box.h
+    if (usable) card.picture(old.texture, false)
+    if (usable) {
+      // capturing costs the compositor frames: not while the pointer runs along the dock
+      await new Promise<void>((go) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.previewRenew, () => (go(), GLib.SOURCE_REMOVE)))
+      if (!this.cards.includes(card) || nowMs() - old.at < FRESH) return
+    }
+    const shot = await this.take(w, size)
+    if (shot && this.cards.includes(card)) card.picture(shot.texture, true)
+  }
+
+  private box(size: Size): Size {
+    const scale = this.o.scale()
+    return { w: Math.round(size.w * scale), h: Math.round(size.h * scale) }
+  }
+
+  /** capture a window, once however many ask for it at the same time */
+  private take(w: WindowInfo, size: Size): Promise<Shot | null> {
+    const box = this.box(size)
+    const id = `${w.address}|${box.w}x${box.h}`
+    let job = this.taking.get(id)
+    if (!job) {
+      job = this.capture(w, box).finally(() => this.taking.delete(id))
+      this.taking.set(id, job)
+    }
+    return job
+  }
+
+  /** the file is gone as soon as it is read */
+  private async capture(w: WindowInfo, box: Size): Promise<Shot | null> {
     GLib.mkdir_with_parents(DIR, 0o700)
     const path = `${DIR}/${w.address}-${++shots}.ppm`
-    if (!(await shoot(w.stableId, path))) return rm(path)
-    const scale = this.o.scale()
-    const box = { w: Math.round(size.w * scale), h: Math.round(size.h * scale) }
+    if (!(await shoot(w.stableId, path))) return rm(path), null
     const full = cover(w, box)
     const pixbuf = await decode(path, full.w, full.h)
-    if (!pixbuf || !this.cards.includes(card)) return
+    if (!pixbuf) return null
     const cut = pixbuf.new_subpixbuf(0, 0, Math.min(box.w, pixbuf.get_width()), Math.min(box.h, pixbuf.get_height()))
-    card.picture(Gdk.Texture.new_for_pixbuf(cut))
+    const shot = { texture: Gdk.Texture.new_for_pixbuf(cut), w: box.w, h: box.h, at: nowMs() }
+    if (windows.get().some((x) => x.address === w.address)) this.taken.set(w.address, shot)
+    return shot
   }
 }
 

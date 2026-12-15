@@ -51,10 +51,9 @@ export function dockMenu(key: string): boolean {
 /** `ags request dock debug previews <key>` */
 export function dockPreviews(key: string): boolean {
   const live = primary()
-  const rect = live?.controller.rectOf(key)
   const item = items.get().find((i) => i.key === key)
-  if (!live || !rect || !item || !hasPreviews(item)) return false
-  live.previews()?.show(key, rect)
+  if (!live || !live.controller.rectOf(key) || !item || !hasPreviews(item)) return false
+  live.previews()?.show(key)
   return true
 }
 
@@ -163,7 +162,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
                 controller.freeze(false)
                 vis.hold("menu", false)
               },
-              onShowAll: (key, at) => previews?.show(key, at),
+              onShowAll: (key) => previews?.show(key),
             })
             controller.onMenu = (key, rect, alt) => (previews?.dismiss(), menu?.open(key, rect, alt))
             const grab = (on: boolean) => {
@@ -177,20 +176,20 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
               extent: () => controller.menuExtent(),
               room: () => ({ w: monitor.get_geometry().width, h: monitor.get_geometry().height }),
               scale: () => overlay.get_native()?.get_surface()?.get_scale() ?? monitor.get_scale(),
+              rectOf: (key) => controller.rectOf(key),
               onOpen: (key, sticky) => {
                 vis.hold("previews", true)
-                controller.previewing = key
-                controller.schedule() // the name label goes
+                controller.preview(key)
                 if (sticky) grab((grabbed = true))
               },
               onClose: () => {
-                controller.previewing = null
-                controller.schedule()
+                controller.preview(null)
                 if (grabbed) grab((grabbed = false))
                 vis?.hold("previews", false)
               },
             })
-            controller.onHover = (item, rect, outward) => previews?.hover(item, rect, outward)
+            controller.onHover = (item, outward) => previews?.hover(item, outward)
+            controller.onFollow = (rect) => previews?.follow(rect)
             controller.onHoverEnd = (key) => previews?.dismiss(key)
           }}
         >
