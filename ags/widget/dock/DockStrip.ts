@@ -9,12 +9,12 @@ import { thumbRects } from "./minimizeModel.ts"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
-export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress", "drop"] as const
+export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress", "drop", "thumb-edge"] as const
 type Probe = (typeof PROBES)[number]
 
 const DOT = 4
 const BAR = 4
-const THUMB_RADIUS = 6
+const THUMB_RADIUS = 8
 
 // reused: GTK copies them on every call
 const R = new Graphene.Rect()
@@ -104,6 +104,7 @@ export const DockStrip = GObject.registerClass(
         }
       }
 
+      const dpr = this.get_native()?.get_surface()?.get_scale() ?? 1
       if (f.highlight) {
         s.push_rounded_clip(RR.init_from_rect(rect(f.highlight), f.highlight.w * 0.22))
         s.append_color(c("drop"), rect(f.highlight))
@@ -115,11 +116,14 @@ export const DockStrip = GObject.registerClass(
         if (!tex && !i.thumb) continue
         if (i.opacity < 1) s.push_opacity(i.opacity)
         if (i.thumb) {
-          const t = thumbRects(i.rect, i.thumb.get_width(), i.thumb.get_height(), i.scale)
+          const t = thumbRects(i.rect, i.scale, dpr)
           s.push_rounded_clip(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale))
           if (i.scale === 1 && i.thumbRest) s.append_texture(i.thumbRest, rect(t.picture))
           else s.append_scaled_texture(i.thumb, Gsk.ScalingFilter.TRILINEAR, rect(t.picture))
           s.pop()
+          // without an edge a dark window melts into the dock
+          const edge = c("thumb-edge")
+          s.append_border(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale), [1, 1, 1, 1], [edge, edge, edge, edge])
           if (tex && i.scale === 1) s.append_texture(tex, rect(t.corner))
           else if (tex) s.append_scaled_texture(tex, Gsk.ScalingFilter.TRILINEAR, rect(t.corner))
         } else if (i.scale === 1) s.append_texture(tex!, rect(i.rect))

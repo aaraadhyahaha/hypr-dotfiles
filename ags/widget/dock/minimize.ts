@@ -11,7 +11,7 @@ import { dropThumb, setThumb } from "./textures.ts"
 const RUN = GLib.getenv("XDG_RUNTIME_DIR") ?? GLib.get_tmp_dir()
 const STATE = `${RUN}/ags-dock-minimized.json`
 const THUMBS = `${RUN}/ags-dock-thumbs`
-const THUMB_PX = 320 // covers the biggest magnified icon at scale 2
+const THUMB_PX = 480 // the dock shows a part of it (thumbCrop), up to twice the icon size
 const CAPTURE_LIMIT = 150 // a slow capture must not hold the window back
 const SETTLE = 150 // long enough for Hyprland to have placed the window without animating it
 

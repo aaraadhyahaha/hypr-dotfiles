@@ -4,6 +4,7 @@ import GLib from "gi://GLib"
 import GdkPixbuf from "gi://GdkPixbuf"
 import { Gdk, Gtk } from "ags/gtk4"
 import { appIcon } from "../common/appIcon"
+import { thumbCrop } from "./minimizeModel.ts"
 
 // icon → texture cache. Misses return null at once and load one per low-priority idle,
 // so nothing is decoded on the startup path; `onTexture` fires when one arrives.
@@ -96,7 +97,9 @@ const thumbs = new Map<string, Thumb>()
 export const thumbOf = (address: string) => thumbs.get(address)?.full ?? null
 export function setThumb(address: string, path: string) {
   try {
-    const pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
+    const whole = GdkPixbuf.Pixbuf.new_from_file(path)!
+    const c = thumbCrop(whole.get_width(), whole.get_height())
+    const pixbuf = whole.new_subpixbuf(c.x, c.y, c.side, c.side).copy()! // a copy lets the rest go
     thumbs.set(address, { pixbuf, full: Gdk.Texture.new_for_pixbuf(pixbuf), exact: null })
     listeners.forEach((f) => f())
   } catch (e) {
@@ -105,12 +108,12 @@ export function setThumb(address: string, path: string) {
 }
 export const dropThumb = (address: string) => void thumbs.delete(address)
 
-/** the thumbnail at exactly w×h device px, for the resting dock: sharper than the GPU's scaling */
-export function thumbAt(address: string, w: number, h: number): Gdk.Texture | null {
+/** the thumbnail at exactly px×px device px, for the resting dock: sharper than the GPU's scaling */
+export function thumbAt(address: string, px: number): Gdk.Texture | null {
   const t = thumbs.get(address)
   if (!t) return null
-  if (t.exact?.get_width() !== w || t.exact.get_height() !== h) {
-    const small = t.pixbuf.scale_simple(w, h, GdkPixbuf.InterpType.BILINEAR)
+  if (t.exact?.get_width() !== px) {
+    const small = t.pixbuf.scale_simple(px, px, GdkPixbuf.InterpType.BILINEAR)
     t.exact = small && Gdk.Texture.new_for_pixbuf(small)
   }
   return t.exact

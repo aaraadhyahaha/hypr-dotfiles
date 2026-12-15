@@ -488,7 +488,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - `pressModel.ts`: `pressKind`, `inside` (a press beside the body is nobody's; right-click opens settings only inside the body). Test: `pressModel.test.ts`.
 - `scrollModel.ts`: `scrollBurst`, `FRESH_SCROLL` (touchpad remainder per icon, dropped after `TIMING.scrollIdle`). Test: `scrollModel.test.ts`.
 - `reorderModel.ts`: `dropIndex`, `placeAt`, `isRemoval`, `isRemovable` (only a pinned, non-`class:` app shows "Remove") (drag reorder). Tests: `reorderModel.test.ts`, `removableModel.test.ts`.
-- `minimizeModel.ts`: `record`, `forget`, `reconcile`, `ordered`, `parseMin` (hidden-window bookkeeping), `restoreSet`, `cornerSize`, `thumbRects` (thumbnail geometry). Test: `minimizeModel.test.ts`.
+- `minimizeModel.ts`: `record`, `forget`, `reconcile`, `ordered`, `parseMin` (hidden-window bookkeeping), `restoreSet`, `thumbCrop` (the part of the window a thumbnail shows), `cornerSize`, `thumbRects` (thumbnail geometry on physical px). Test: `minimizeModel.test.ts`.
 - `badgeModel.ts`: `mergeEntry`, `unseen`, `badgeFor` (Unity LauncherEntry + notification badges). Test: `badgeModel.test.ts`.
 - `genieModel.ts`: `strips` (genie effect strip geometry). Test: `genieModel.test.ts`.
 

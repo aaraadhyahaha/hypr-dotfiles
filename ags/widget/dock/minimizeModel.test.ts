@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { cornerSize, forget, ordered, parseMin, reconcile, record, restoreSet, thumbRects, IN_FLIGHT } from "./minimizeModel.ts"
+import { cornerSize, forget, ordered, parseMin, reconcile, record, restoreSet, thumbCrop, thumbRects, IN_FLIGHT } from "./minimizeModel.ts"
 import { MIN_WORKSPACE } from "./groupModel.ts"
 
 const at = (address: string, workspace: string) => ({ address, workspace })
@@ -44,19 +44,23 @@ test("clicking a hidden app restores all it hid; a minimized window comes back a
   assert.deepEqual(restoreSet({}, ["x"], "x"), ["x"])
 })
 
-test("a thumbnail keeps its shape, and its app icon stays inside the square", () => {
-  const sq = { x: 100, y: 10, w: 48, h: 48 }
-  for (const [w, h] of [[1920, 1080], [400, 1200], [300, 300]]) {
-    const { picture, corner } = thumbRects(sq, w, h)
-    assert.equal(Math.max(picture.w, picture.h), 48)
-    assert.ok(Math.abs(picture.w - (picture.h * w) / h) <= 4) // rounded to even px
-    for (const v of [...Object.values(picture), ...Object.values(corner)]) assert.equal(v % 2, 0)
-    // magnified: the same picture, larger
-    const big = thumbRects({ x: 100, y: 10, w: 72, h: 72 }, w, h, 1.5)
-    assert.equal(big.picture.w, picture.w * 1.5)
-    assert.equal(big.corner.w, corner.w * 1.5)
-    assert.ok(corner.x + corner.w <= 148 + 1e-9 && corner.y + corner.h <= 58 + 1e-9)
-    assert.ok(corner.x >= 100 && corner.y >= 10)
+test("a thumbnail is a square cut from inside the window", () => {
+  for (const [w, h] of [[480, 270], [200, 480], [300, 300], [480, 1]]) {
+    const c = thumbCrop(w, h)
+    assert.ok(c.side >= 1 && c.x + c.side <= w && c.y + c.side <= h)
   }
+})
+
+test("thumbnail and app icon sit on physical px at rest, at every scale", () => {
+  for (const dpr of [1, 1.2, 1.25, 1.5, 2]) {
+    const sq = { x: Math.round(101 * dpr) / dpr, y: 10, w: 48, h: 48 }
+    const { picture, corner } = thumbRects(sq, 1, dpr)
+    for (const v of [...Object.values(picture), ...Object.values(corner)])
+      assert.ok(Math.abs(v * dpr - Math.round(v * dpr)) < 1e-6, `${v} at ${dpr}`)
+    assert.ok(Math.abs(corner.x + corner.w - (sq.x + 48)) <= 1 / dpr)
+  }
+  // magnified: the same layout, larger
+  const { picture } = thumbRects({ x: 0, y: 0, w: 72, h: 72 }, 1.5, 1)
+  assert.deepEqual(picture, { x: 3, y: 3, w: 66, h: 66 })
   assert.equal(cornerSize(48), 20)
 })

@@ -40,29 +40,31 @@ export function restoreSet(s: MinState, windows: string[], address: string): str
 const CORNER = 0.4 // the app icon on a thumbnail, of the icon square
 export const cornerSize = (size: number) => evenSize(size * CORNER)
 
+// The whole window would be an unreadable strip at icon size. The tile shows a square of it, from the
+// top left: that is where a window's title, first lines and sidebar are.
+const ZOOM = 0.6 // of the window's shorter side
+export function thumbCrop(w: number, h: number): { x: number; y: number; side: number } {
+  return { x: 0, y: 0, side: Math.max(1, Math.round(Math.min(w, h) * ZOOM)) }
+}
+
+const INSET = 2 // the icon theme's tiles leave this much of a 48px square empty
+
 /**
- * A w×h picture fitted in the icon square, and the app icon on the picture's bottom-right corner.
- * `scale`: the square's magnification. At rest (1) everything sits on even px, so it is drawn unfiltered.
+ * Where a thumbnail's picture and its app icon go in the icon square. `scale`: the square's
+ * magnification. At rest (1) both land on physical px (`dpr`), so they are drawn unfiltered.
  */
-export function thumbRects(square: Rect, w: number, h: number, scale = 1): { picture: Rect; corner: Rect } {
+export function thumbRects(square: Rect, scale: number, dpr: number): { picture: Rect; corner: Rect } {
   const size = square.w / scale
-  const fit = Math.min(size / w, size / h)
-  const pw = Math.max(2, evenSize(w * fit))
-  const ph = Math.max(2, evenSize(h * fit))
-  const px = 2 * Math.floor((size - pw) / 4)
-  const py = 2 * Math.floor((size - ph) / 4)
+  const inset = (size * INSET) / 48
   const c = cornerSize(size)
-  const hang = evenSize(c / 4) // it reaches past the picture, never past the square
-  const at = (x: number, y: number, rw: number, rh: number): Rect => ({
-    x: square.x + x * scale,
-    y: square.y + y * scale,
-    w: rw * scale,
-    h: rh * scale,
+  const snap = (v: number) => (scale === 1 ? Math.round(v * dpr) / dpr : v)
+  const at = (off: number, side: number): Rect => ({
+    x: snap(square.x + off * scale),
+    y: snap(square.y + off * scale),
+    w: snap(side * scale),
+    h: snap(side * scale),
   })
-  return {
-    picture: at(px, py, pw, ph),
-    corner: at(Math.min(px + pw + hang, size) - c, Math.min(py + ph + hang, size) - c, c, c),
-  }
+  return { picture: at(inset, size - 2 * inset), corner: at(size - c, c) }
 }
 
 /** oldest first */

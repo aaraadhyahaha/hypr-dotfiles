@@ -925,8 +925,8 @@ export class DockController {
     const thumb = item.kind === "minimized" ? (thumbOf(item.win.address) ?? a?.thumb ?? null) : null
     let thumbRest = a?.thumbRest ?? null
     if (thumb && item.kind === "minimized") {
-      const { picture } = thumbRects({ x: 0, y: 0, w: size, h: size }, thumb.get_width(), thumb.get_height())
-      thumbRest = thumbAt(item.win.address, Math.round(picture.w * scale), Math.round(picture.h * scale)) ?? thumbRest
+      const { picture } = thumbRects({ x: 0, y: 0, w: size, h: size }, 1, scale)
+      thumbRest = thumbAt(item.win.address, Math.round(picture.w * scale)) ?? thumbRest
     }
     const px = thumb ? cornerSize(size) : size
     const rest = icon ? iconTexture(icon, Math.round(px * scale)) : null
