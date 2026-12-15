@@ -892,7 +892,7 @@ export class DockController {
     } else if (item.kind === "stack") {
       if (click.button === "left") openPath(item.path)
     } else if (item.kind === "trash") {
-      if (click.button === "left") execAsync(["xdg-open", "trash:///"]).catch(console.error)
+      if (click.button === "left") execAsync(["nautilus", "--new-window", "trash:///"]).catch(console.error)
     }
   }
 
