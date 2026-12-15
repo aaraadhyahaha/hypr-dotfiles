@@ -6,7 +6,7 @@ import { Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { config, update } from "./store.ts"
-import { acceptsFiles, activeAddress, focusWindow, isInstalled, launch, onLaunch, run } from "./service.ts"
+import { acceptsFiles, activeAddress, focusWindow, isInstalled, launch, onLaunch, restore, run } from "./service.ts"
 import { cycle, decide } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
 import { guardLaunch } from "./launchModel.ts"
@@ -16,6 +16,7 @@ import { TIMING } from "./configModel.ts"
 import { bounce, bounceDone, bounceHeight, bounceStop, done, retarget, still, valueAt } from "./rampModel.ts"
 import type { Bounce, Ramp } from "./rampModel.ts"
 import { withLeaving } from "./itemsModel.ts"
+import { cornerSize, thumbRects } from "./minimizeModel.ts"
 import { DockDrag } from "./drag.ts"
 import { DRAG_SLOP, isRemovable, pinnedAfterDrop, placeAt } from "./reorderModel.ts"
 import { addStacks, APP_MIME, fromEntries, fromText, installedOnly, planDrop, takeAppDrop } from "./dropModel.ts"
@@ -26,7 +27,7 @@ import type { Layout, Slot } from "./layoutModel.ts"
 import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
-import { iconFor, iconTexture, themed } from "./textures.ts"
+import { iconFor, iconTexture, themed, thumbAt, thumbOf } from "./textures.ts"
 import { openPath } from "../files/Files.tsx"
 import { readDropText } from "./dragRead.ts"
 
@@ -40,7 +41,7 @@ const RESIZE_CURSOR = { bottom: "ns-resize", left: "ew-resize", right: "ew-resiz
 
 function iconOf(item: Item) {
   if (item.kind === "app") return iconFor(item.app)
-  if (item.kind === "minimized") return iconFor({ desktopId: null, key: item.win.appKey })
+  if (item.kind === "minimized") return iconFor({ desktopId: item.win.appKey.startsWith("class:") ? null : item.win.appKey, key: item.win.appKey })
   if (item.kind === "stack") return themed("folder-download")
   if (item.kind === "trash") return themed(item.full ? "user-trash-full" : "user-trash")
   return null
@@ -62,7 +63,7 @@ type Entry = { item: Item; rect: Rect }
 type DropIn = { at: { x: number; y: number }; read: boolean; reading: boolean; payload: Payload | null; plan: Plan; key: string | null }
 const HIGHLIGHT_GROW = 4 // the square behind a drop target reaches this far past the icon
 // `fresh`: the textures are the right size; until they are, the previous ones (scaled) stand in
-type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null; fresh: boolean }
+type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null; thumb: Gdk.Texture | null; thumbRest: Gdk.Texture | null; fresh: boolean }
 // what depends only on the item list, config and surface, not on the pointer
 type Fixed = { sig: string; slots: Slot[]; size: number; length: number; mag: number; rest: Layout }
 
@@ -888,7 +889,8 @@ export class DockController {
       if (a.type === "menu") rect && this.onMenu?.(key, rect, alt)
       else run(a, item.app)
     } else if (item.kind === "minimized") {
-      if (click.button === "left") console.log("dock: restore (T13)", item.win.address)
+      if (click.button === "left" && !click.ctrl) restore([item.win.address]).catch(console.error)
+      else if (click.button !== "middle" && rect) this.onMenu?.(item.win.appKey, rect, alt)
     } else if (item.kind === "stack") {
       if (click.button === "left") openPath(item.path)
     } else if (item.kind === "trash") {
@@ -919,10 +921,18 @@ export class DockController {
     let a = this.assets.get(item.key)
     if (a && a.sig === sig && a.fresh) return a
     const icon = a ? a.icon : iconOf(item)
-    const rest = icon ? iconTexture(icon, Math.round(size * scale)) : null
-    const hi = icon && mag > 1 ? iconTexture(icon, Math.round(size * mag * scale)) : null
+    // a leaving item's thumbnail is already dropped: it keeps the one it had
+    const thumb = item.kind === "minimized" ? (thumbOf(item.win.address) ?? a?.thumb ?? null) : null
+    let thumbRest = a?.thumbRest ?? null
+    if (thumb && item.kind === "minimized") {
+      const { picture } = thumbRects({ x: 0, y: 0, w: size, h: size }, thumb.get_width(), thumb.get_height())
+      thumbRest = thumbAt(item.win.address, Math.round(picture.w * scale), Math.round(picture.h * scale)) ?? thumbRest
+    }
+    const px = thumb ? cornerSize(size) : size
+    const rest = icon ? iconTexture(icon, Math.round(px * scale)) : null
+    const hi = icon && mag > 1 ? iconTexture(icon, Math.round(px * mag * scale)) : null
     // a new size's textures load lazily: the old ones (scaled) stand in, so the icons don't blink out
-    a = { icon, sig, rest: rest ?? a?.rest ?? null, hi: hi ?? a?.hi ?? null, fresh: !icon || (!!rest && (mag <= 1 || !!hi)) }
+    a = { icon, sig, rest: rest ?? a?.rest ?? null, hi: hi ?? a?.hi ?? null, thumb, thumbRest, fresh: !icon || (!!rest && (mag <= 1 || !!hi)) }
     this.assets.set(item.key, a)
     return a
   }
@@ -1001,6 +1011,8 @@ export class DockController {
         rect,
         rest: tex.rest,
         hi: tex.hi,
+        thumb: tex.thumb,
+        thumbRest: tex.thumbRest,
         scale: (resting ? 1 : p.scale) * k,
         presence: p.presence,
         opacity: p.presence * (this.pressed?.key === item.key ? PRESSED_OPACITY : 1),
@@ -1022,6 +1034,8 @@ export class DockController {
         rect: ghost.rect,
         rest: tex.rest,
         hi: tex.hi,
+        thumb: null,
+        thumbRest: null,
         scale: ghost.scale,
         presence: 1,
         opacity: ghost.opacity,

@@ -5,11 +5,13 @@ import Hyprland from "gi://AstalHyprland"
 import { Gdk } from "ags/gtk4"
 import { createState } from "ags"
 import { config } from "./store.ts"
-import { appId, groupWindows, type AppInfo, type RawClient } from "./groupModel.ts"
+import { appId, groupWindows, MIN_WORKSPACE, type AppInfo, type RawClient } from "./groupModel.ts"
 import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
 import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import { activeFromEvent, focusedAddress } from "./activeModel.ts"
 import type { Action } from "./clickModel.ts"
+import { ordered, restoreSet } from "./minimizeModel.ts"
+import { capture, dropRecord, minState, moveQuietly, putRecord, syncRecords } from "./minimize.ts"
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
 import { execAsync } from "ags/process"
@@ -137,6 +139,10 @@ function recompose() {
   for (const k of prevRunning) if (!keys.has(k)) recent = pushRecent(recent, k, c.pinned)
   prevRunning = keys
 
+  // hidden apps have no thumbnails, and a window still on its way has none yet
+  const parked = new Map(groups.flatMap((g) => g.windows.filter((w) => w.minimized).map((w) => [w.address, w] as const)))
+  const minimized = ordered(minState()).flatMap((a) => (minState()[a].hidden ? [] : (parked.get(a) ?? [])))
+
   const next = composeItems({
     pinned: c.pinned,
     installed: map,
@@ -144,7 +150,7 @@ function recompose() {
     order: unpinnedOrder,
     recent,
     showRecent: c.showRecent,
-    minimized: [],
+    minimized,
     minimizeInto: c.minimizeInto,
     stacks: c.stacks.map((s) => expand(s.path)),
     trash: { enabled: c.trash, full: false }, // T15 fills it
@@ -170,12 +176,13 @@ function recompose() {
   if (active !== activeAddress.get()) setActive(active)
 }
 
-let lastMode = config.get().mode
+let last = config.get()
 config.subscribe(() => {
   recompose()
-  if (config.get().mode === lastMode) return
-  lastMode = config.get().mode
-  queue() // coverage is only fetched outside "always"
+  const c = config.get()
+  const changed = c.mode !== last.mode || c.enabled !== last.enabled
+  last = c
+  if (changed) queue() // coverage is only fetched outside "always"; switching the dock off restores the windows
 })
 
 // ---------- windows ----------
@@ -200,7 +207,7 @@ function parse(text: string): { list: WindowInfo[]; boxes: Box[] } {
       workspaceId: c.workspace?.id ?? 0,
       focusHistory: c.focusHistoryID ?? -1,
       urgent: false,
-      minimized: false,
+      minimized: c.workspace?.name === MIN_WORKSPACE,
       x: c.at?.[0] ?? 0,
       y: c.at?.[1] ?? 0,
       w: c.size?.[0] ?? 0,
@@ -257,7 +264,9 @@ function query() {
       raw = parsed.list
       const live = new Set(raw.map((w) => w.address))
       urgent = keepLive(urgent, live)
+      syncRecords(raw)
       recompose()
+      afterQuery()
       if (config.get().mode !== "always") {
         // the dock is the only consumer; a second ~3ms query keeps the two views consistent
         hypr.message_async("j/monitors", (_m, r2) => {
@@ -326,6 +335,17 @@ hypr.connect("event", (_h, name: string, args: string) => {
     lastActive = a
     urgent = markActive(urgent, a)
   }
+  // an app's own minimize button
+  if (name === "minimized") {
+    const [a, on] = args.split(",")
+    if (on?.trim() === "1") minimize(addr(a.trim())).catch(console.error)
+    else if (raw.some((w) => w.minimized && w.address === addr(a.trim()))) restore([addr(a.trim())]).catch(console.error)
+    return
+  }
+  if (name === "activespecialv2") {
+    surfaced = args.split(",")[1] === MIN_WORKSPACE
+    if (surfaced) GLib.timeout_add(GLib.PRIORITY_DEFAULT, SURFACE_SETTLE, () => (putAway().catch(console.error), GLib.SOURCE_REMOVE))
+  }
   if (EVENTS.has(name)) queue()
 })
 queue()
@@ -383,12 +403,101 @@ export function actionsOf(key: string): [string, string][] {
   return (info?.list_actions() ?? []).map((a) => [a, info!.get_action_name(a)])
 }
 
+// ---------- minimize and restore ----------
+
+const busy = new Set<string>() // windows on their way in or out
+let surfaced = false // the hidden workspace is on screen
+const SURFACE_SETTLE = 60 // showing it focuses its last window first, then the one that was asked for
+
+/** park windows on the hidden workspace; `hidden`: their app was hidden, so they get no thumbnail */
+async function park(addresses: string[], hidden: boolean): Promise<boolean> {
+  // off: nothing could bring them back. A window the dock can't group would never get an item
+  if (!config.get().enabled) return false
+  const grouped = new Set(items.get().flatMap((i) => (i.kind === "app" ? i.app.windows.map((w) => w.address) : [])))
+  const list = raw.filter((w) => addresses.includes(w.address) && !w.minimized && !busy.has(w.address) && grouped.has(w.address))
+  if (!list.length) return false
+  list.forEach((w) => busy.add(w.address))
+  try {
+    const thumbs = hidden ? [] : await Promise.all(list.map((w) => capture(w.address, w.stableId)))
+    // the record is saved before the window goes, so a crash in between loses nothing
+    for (const w of list) putRecord(w.address, w.workspaceId, hidden)
+    thumbs.forEach((make) => make())
+    await moveQuietly(list, MIN_WORKSPACE)
+    await refresh()
+    for (const w of list) if (!raw.some((r) => r.address === w.address && r.minimized)) dropRecord(w.address)
+    return raw.some((r) => r.minimized && list.some((w) => w.address === r.address))
+  } finally {
+    list.forEach((w) => busy.delete(w.address))
+  }
+}
+
+export const minimize = (address: string) => park([addr(address)], false)
+
+export const hideApp = (key: string) => park((group(key)?.windows ?? []).map((w) => w.address), true)
+
+/** bring windows back; the first one takes focus */
+export async function restore(addresses: string[], opts: { to?: "current" | "origin"; focus?: boolean } = {}) {
+  const list = addresses.map(addr).filter((a) => !busy.has(a) && raw.some((w) => w.address === a && w.minimized))
+  if (!list.length) return
+  const here = hypr.focusedWorkspace
+  const current = !here ? "1" : here.id > 0 ? String(here.id) : `name:${here.name}`
+  const to = opts.to ?? config.get().restoreTo
+  const targets = new Map<string, string[]>()
+  for (const a of list) {
+    const origin = minState()[a]?.origin ?? 0
+    const ws = to === "origin" && origin > 0 ? String(origin) : current // 0 or special: not a place to go back to
+    targets.set(ws, [...(targets.get(ws) ?? []), a])
+  }
+  list.forEach((a) => busy.add(a))
+  try {
+    // the window that takes focus goes last, so its workspace is the one left on screen
+    const first = opts.focus === false ? undefined : list[0]
+    const moves = [...targets].sort(([, a]) => (first && a.includes(first) ? 1 : -1))
+    for (const [ws, group] of moves)
+      await moveQuietly(group.map((address) => ({ address })), ws, first && group.includes(first) ? first : undefined)
+    await refresh()
+    for (const a of list) if (!raw.some((w) => w.address === a && w.minimized)) dropRecord(a)
+  } finally {
+    list.forEach((a) => busy.delete(a))
+  }
+}
+
+/** the window minimized last, with the rest of its app if that was hidden */
+export function restoreNewest(): boolean {
+  const newest = ordered(minState()).pop()
+  const app = items.get().flatMap((i) => (i.kind === "app" && i.app.windows.some((w) => w.address === newest) ? [i.app] : []))[0]
+  if (!newest || !app) return false
+  run({ type: "restore", address: newest }, app)
+  return true
+}
+
+/** no dock, no way back: switched off, every window goes back where it was */
+function afterQuery() {
+  if (config.get().enabled) return
+  const parked = raw.filter((w) => w.minimized).map((w) => w.address)
+  if (parked.length) restore(parked, { to: "origin", focus: false }).catch(console.error)
+}
+
+/**
+ * Something focused a parked window (a notification, the app itself), and Hyprland answered by showing
+ * the whole hidden workspace: restore just that window, whose focus puts the workspace away again.
+ */
+async function putAway() {
+  await refresh()
+  if (!surfaced || busy.size) return // a restore under way ends with the workspace hidden
+  await restore([lastActive])
+  if (surfaced) await hyprDispatch('hl.dsp.workspace.toggle_special("dockmin")', ["togglespecialworkspace", "dockmin"])
+}
+
 /** move the app's windows to the workspace in focus; none of them takes focus */
 export function gatherApp(key: string) {
   const ws = hypr.focusedWorkspace?.id
   if (ws === undefined) return
-  for (const w of group(key)?.windows ?? []) {
-    if (w.workspaceId === ws) continue
+  const windows = group(key)?.windows ?? []
+  const parked = windows.filter((w) => w.minimized).map((w) => w.address)
+  if (parked.length) restore(parked, { to: "current", focus: false }).catch(console.error)
+  for (const w of windows) {
+    if (w.workspaceId === ws || w.minimized) continue
     const a = addr(w.address)
     hyprDispatch(`hl.dsp.window.move({ window = "address:${a}", workspace = "${ws}", follow = false })`, ["movetoworkspacesilent", `${ws},address:${a}`])
   }
@@ -402,6 +511,10 @@ export function gatherApp(key: string) {
  */
 export function focusWindow(address: string, still = false) {
   const a = addr(address)
+  if (raw.some((w) => w.address === a && w.minimized)) {
+    restore([a]).catch(console.error)
+    return
+  }
   if (still) {
     const focus = `hl.dsp.focus({ window = "address:${a}" })`
     const set = (on: boolean) => `eval hl.config({ cursor = { no_warps = ${on} } })`
@@ -433,5 +546,7 @@ export function killApp(key: string) {
 export function run(action: Action, app: AppGroup) {
   if (action.type === "launch") launch(app.key, { newWindow: app.windows.length > 0 })
   else if (action.type === "focus") focusWindow(action.address)
-  else if (action.type === "restore" || action.type === "minimize") console.log("dock: T13")
+  else if (action.type === "minimize") minimize(action.address).catch(console.error)
+  else if (action.type === "restore")
+    restore(restoreSet(minState(), app.windows.map((w) => w.address), action.address)).catch(console.error)
 }

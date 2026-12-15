@@ -1,10 +1,10 @@
 import { config, update } from "./store.ts"
-import { items } from "./service.ts"
+import { activeAddress, hideApp, items, minimize, restoreNewest } from "./service.ts"
 import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer } from "./Dock"
 import { visibilityRequest } from "./visibility.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | debug pointer <x> <y>|off | debug menu <key>|settings"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -52,6 +52,15 @@ export function dockRequest(args: string[]): string {
     })
   }
   if (cmd === "show" || cmd === "hide" || cmd === "toggle" || cmd === "hiding") return visibilityRequest(cmd)
+  if (cmd === "minimize" || cmd === "hide-app") {
+    const a = activeAddress.get()
+    const app = items.get().flatMap((i) => (i.kind === "app" && i.app.windows.some((w) => w.address === a) ? [i.app] : []))[0]
+    if (!c.enabled) return "error: the dock is off"
+    if (!a || !app) return "error: no window in focus"
+    ;(cmd === "minimize" ? minimize(a) : hideApp(app.key)).catch(console.error)
+    return "ok"
+  }
+  if (cmd === "restore") return restoreNewest() ? "ok" : "error: nothing is minimized"
   if (cmd === "stats") return JSON.stringify(dockStats())
   if (cmd === "debug" && sub === "pointer") {
     const at = key === "off" ? null : { x: Number(key), y: Number(rest[0]) }

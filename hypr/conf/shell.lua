@@ -12,6 +12,8 @@ hl.bind(mod .. " + W",           ags("toggle-wallpapers"))
 hl.bind(mod .. " + G",           ags("toggle-widgets")) -- desktop edit mode + gallery
 hl.bind(mod .. " + TAB",         ags("toggle-overview"))
 hl.bind(mod .. " + A",           ags("toggle-cc")) -- Control Center
+hl.bind(mod .. " + H",           ags("dock minimize")) -- the window goes into the dock
+hl.bind(mod .. " + SHIFT + H",   ags("dock hide-app"))
 hl.bind("Print",                 ags("toggle-shotmenu"))
 hl.bind("SHIFT + Print",         ags("screenshot-full"))
 hl.bind(mod .. " + SHIFT + R",   hl.dsp.exec_cmd("sh -c 'ags quit; sleep 0.3; setsid ~/.config/hypr/scripts/ags-run.sh'"))

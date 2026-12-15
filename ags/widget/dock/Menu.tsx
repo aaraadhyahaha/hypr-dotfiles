@@ -3,7 +3,7 @@ import { createState } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
 import { bloomBadge, bloomHead, bloomPopover, bloomRow, bloomSwitchRow, setTone, toneOfIcon } from "../common/bloom"
 import { config, update } from "./store.ts"
-import { actionsOf, activeAddress, closeApp, focusWindow, gatherApp, items, killApp, launchAction, refresh } from "./service.ts"
+import { actionsOf, activeAddress, closeApp, focusWindow, gatherApp, hideApp, items, killApp, launchAction, minimize, refresh } from "./service.ts"
 import { buildSettings } from "./Settings.tsx"
 import { iconFor } from "./textures.ts"
 import { menuPoint } from "./menuModel.ts"
@@ -211,6 +211,10 @@ export class DockMenu {
     panel.append(keep)
 
     if (n) {
+      if (focused && app.windows.some((w) => w.address === focused))
+        panel.append(this.row({ text: "Minimize", icon: "remove", onClick: () => minimize(focused).catch(console.error) }))
+      if (app.windows.some((w) => !w.minimized))
+        panel.append(this.row({ text: "Hide", icon: "visibility", onClick: () => hideApp(app.key).catch(console.error) }))
       panel.append(this.row({ text: "Gather Windows Here", icon: "select_window", onClick: () => gatherApp(app.key) }))
       const [force] = this.force
       panel.append(

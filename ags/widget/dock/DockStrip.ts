@@ -5,6 +5,7 @@ import Pango from "gi://Pango"
 import { Gdk, Gtk } from "ags/gtk4"
 import type { DockFrame } from "./frame.ts"
 import type { Rect } from "./types.ts"
+import { thumbRects } from "./minimizeModel.ts"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
@@ -13,6 +14,7 @@ type Probe = (typeof PROBES)[number]
 
 const DOT = 4
 const BAR = 4
+const THUMB_RADIUS = 6
 
 // reused: GTK copies them on every call
 const R = new Graphene.Rect()
@@ -110,10 +112,18 @@ export const DockStrip = GObject.registerClass(
 
       for (const i of f.icons) {
         const tex = i.scale === 1 ? i.rest : (i.hi ?? i.rest)
-        if (!tex) continue
+        if (!tex && !i.thumb) continue
         if (i.opacity < 1) s.push_opacity(i.opacity)
-        if (i.scale === 1) s.append_texture(tex, rect(i.rect))
-        else s.append_scaled_texture(tex, Gsk.ScalingFilter.TRILINEAR, rect(i.rect))
+        if (i.thumb) {
+          const t = thumbRects(i.rect, i.thumb.get_width(), i.thumb.get_height(), i.scale)
+          s.push_rounded_clip(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale))
+          if (i.scale === 1 && i.thumbRest) s.append_texture(i.thumbRest, rect(t.picture))
+          else s.append_scaled_texture(i.thumb, Gsk.ScalingFilter.TRILINEAR, rect(t.picture))
+          s.pop()
+          if (tex && i.scale === 1) s.append_texture(tex, rect(t.corner))
+          else if (tex) s.append_scaled_texture(tex, Gsk.ScalingFilter.TRILINEAR, rect(t.corner))
+        } else if (i.scale === 1) s.append_texture(tex!, rect(i.rect))
+        else s.append_scaled_texture(tex!, Gsk.ScalingFilter.TRILINEAR, rect(i.rect))
         if (i.opacity < 1) s.pop()
       }
 

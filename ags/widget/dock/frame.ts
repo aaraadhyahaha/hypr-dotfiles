@@ -8,6 +8,8 @@ export type DrawIcon = {
   rect: Rect
   rest: Gdk.Texture | null // exact size, drawn at scale 1
   hi: Gdk.Texture | null // magnified size, drawn (filtered) while scaled
+  thumb: Gdk.Texture | null // a minimized window: its picture, with the textures above in its corner
+  thumbRest: Gdk.Texture | null // the picture at its exact resting size
   scale: number
   presence: number // 0..1: appearing or leaving
   opacity: number // includes presence

@@ -90,6 +90,32 @@ export function iconFor(app: { desktopId: string | null; key: string }): Gio.Ico
 
 export const themed = (name: string): Gio.Icon => new Gio.ThemedIcon({ name })
 
+// thumbnails of minimized windows, by window address (minimize.ts makes the files)
+type Thumb = { pixbuf: GdkPixbuf.Pixbuf; full: Gdk.Texture; exact: Gdk.Texture | null }
+const thumbs = new Map<string, Thumb>()
+export const thumbOf = (address: string) => thumbs.get(address)?.full ?? null
+export function setThumb(address: string, path: string) {
+  try {
+    const pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
+    thumbs.set(address, { pixbuf, full: Gdk.Texture.new_for_pixbuf(pixbuf), exact: null })
+    listeners.forEach((f) => f())
+  } catch (e) {
+    console.error("dock: thumbnail unreadable", e)
+  }
+}
+export const dropThumb = (address: string) => void thumbs.delete(address)
+
+/** the thumbnail at exactly w×h device px, for the resting dock: sharper than the GPU's scaling */
+export function thumbAt(address: string, w: number, h: number): Gdk.Texture | null {
+  const t = thumbs.get(address)
+  if (!t) return null
+  if (t.exact?.get_width() !== w || t.exact.get_height() !== h) {
+    const small = t.pixbuf.scale_simple(w, h, GdkPixbuf.InterpType.BILINEAR)
+    t.exact = small && Gdk.Texture.new_for_pixbuf(small)
+  }
+  return t.exact
+}
+
 // a new icon theme invalidates every texture
 let hooked = false
 export function watchTheme() {
