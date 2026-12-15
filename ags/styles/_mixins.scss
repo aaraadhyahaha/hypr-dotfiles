@@ -179,5 +179,6 @@ $transition: color $dur-fast $ease, background-color $dur-fast $ease, border-col
   placeholder,
   text placeholder {
     color: $text-faint;
+    opacity: 1; // GTK fades placeholders again on top of the colour (2.6:1 dark, 1.9:1 light)
   }
 }

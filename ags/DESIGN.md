@@ -164,7 +164,7 @@ Launcher, files and clipboard sit over windows, so their regular glass body is n
 
 ## Fields
 
-Text entries use `@include field`: a translucent `rgba($surface, .5)` fill, so the layer blur shows through. It never uses `$card-bg`.
+Text entries use `@include field`: a translucent `rgba($surface, .5)` fill, so the layer blur shows through. It never uses `$card-bg`. Its placeholder is `$text-faint` at full opacity: GTK's own placeholder fade stacks on the colour and made it unreadable.
 
 ## Desktop widgets
 
