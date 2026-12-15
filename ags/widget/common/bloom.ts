@@ -64,16 +64,21 @@ const largeEnter = (from: From): Anim => {
   return { ...ENTER.bloomLarge, from: pose }
 }
 
-// TSX popovers: grow out of `from` with a small overshoot each time `pop` shows.
-// A `large` panel (Control Center, date menu) only slides: scaling it costs frames.
-export function bloomEnter(pop: Gtk.Popover, motion: Motion, from: From) {
+// a Bloom popover without its entrance: no arrow, and the bleed round its Motion
+export function bloomFrame(pop: Gtk.Popover, motion: Motion) {
   pop.add_css_class("bloom-pop")
   pop.set_has_arrow(false)
-  motion.origin = from
   motion.set_margin_top(BLEED)
   motion.set_margin_bottom(BLEED)
   motion.set_margin_start(BLEED)
   motion.set_margin_end(BLEED)
+}
+
+// TSX popovers: grow out of `from` with a small overshoot each time `pop` shows.
+// A `large` panel (Control Center, date menu) only slides: scaling it costs frames.
+export function bloomEnter(pop: Gtk.Popover, motion: Motion, from: From) {
+  bloomFrame(pop, motion)
+  motion.origin = from
   const panel = motion.get_first_child()
   const anim = panel?.has_css_class("large") ? largeEnter(from) : ENTER.bloom
   onShow(pop, motion, anim)

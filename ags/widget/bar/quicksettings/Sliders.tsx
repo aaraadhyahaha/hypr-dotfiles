@@ -41,7 +41,7 @@ function SliderRow({ title, low, high, value, onChange, onMore }: {
         />
         <Icon name={high} fill class="cc-slider-high" />
         {onMore && (
-          <button class="cc-slider-more" valign={Gtk.Align.CENTER} tooltipText="Sound Settings" onClicked={onMore}>
+          <button class="cc-slider-more glass-solid" valign={Gtk.Align.CENTER} tooltipText="Sound Settings" onClicked={onMore}>
             <Icon name="speaker" fill />
           </button>
         )}

@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   atRest,
+  capShapes,
   dropletShape,
   edgesOf,
   highlightInk,
@@ -255,4 +256,11 @@ test("joinShapes keeps far, off-row and solo pills apart", () => {
   assert.equal(joinShapes([r(0, 100), r(100, 50)], 14, [false, true]).length, 2)
   const g = joinShapes([r(300, 50), r(0, 100), r(100, 50)], 14)
   assert.deepEqual(g.map((x) => x.members), [[0], [1, 2]])
+})
+
+test("capShapes keeps order, and drops rejected shapes first past the limit", () => {
+  const even = (n: number) => n % 2 === 0
+  assert.deepEqual(capShapes([1, 2, 3], 3, even), [1, 2, 3])
+  assert.deepEqual(capShapes([1, 2, 3, 4], 3, even), [1, 2, 4])
+  assert.deepEqual(capShapes([2, 4, 6, 8], 3, even), [2, 4, 6])
 })

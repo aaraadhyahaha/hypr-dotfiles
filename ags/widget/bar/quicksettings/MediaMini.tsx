@@ -21,7 +21,7 @@ function Player({ player }: { player: AstalMpris.Player | null }) {
   const icon = player && appIcon(player.entry, player.identity)
 
   return (
-    <box class="cc-mod cc-media" orientation={Gtk.Orientation.VERTICAL} widthRequest={SIZE} heightRequest={SIZE}>
+    <box orientation={Gtk.Orientation.VERTICAL} vexpand>
       <box class="cc-cover" halign={Gtk.Align.START} overflow={Gtk.Overflow.HIDDEN}>
         {cover && <box widthRequest={44} visible={cover.as(Boolean)} css={cover.as(coverCss)} />}
         <box hexpand halign={Gtk.Align.CENTER} visible={cover ? cover.as((c) => !c) : true}>
@@ -66,8 +66,9 @@ export default function MediaMini() {
   const players = createBinding(AstalMpris.get_default(), "players")
   const current = createComputed(() => pickPlayer(players()))
 
+  // this box is the module (a glass shape, so it must stay); the player inside is replaced
   return (
-    <box>
+    <box class="cc-mod cc-media" orientation={Gtk.Orientation.VERTICAL} widthRequest={SIZE} heightRequest={SIZE}>
       <With value={current}>{(p) => <Player player={p} />}</With>
     </box>
   )

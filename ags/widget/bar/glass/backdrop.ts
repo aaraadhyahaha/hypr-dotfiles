@@ -41,8 +41,20 @@ function mtimeMs(path: string): number | null {
 
 export type Prepared = { path: string; image: string; width: number; height: number }
 
+// Every glass area on an output (the bar, each popover surface) reads the same file, so
+// prepares run one at a time (two writing it at once fail) and an unchanged wallpaper is
+// decoded only once.
+let queue: Promise<unknown> = Promise.resolve()
+const written = new Map<string, string>() // output → the arguments of the file on disk
+
 // Writes ~/.cache/ags-glass/<output>.glw for what awww shows on `output` now.
-export async function prepare(output: string): Promise<Prepared | null> {
+export function prepare(output: string): Promise<Prepared | null> {
+  const next = queue.then(() => write(output))
+  queue = next.catch(() => {})
+  return next
+}
+
+async function write(output: string): Promise<Prepared | null> {
   const q = parseAwwwQuery(await execAsync(["awww", "query"])).find((o) => o.name === output)
   if (!q?.image) return null
   const dir = awwwCacheDir()
@@ -56,7 +68,12 @@ export async function prepare(output: string): Promise<Prepared | null> {
   const [width, height] = physicalDim(q.width, q.height, q.scale)
   GLib.mkdir_with_parents(CACHE, 0o700)
   const path = `${CACHE}/${output}.glw`
-  await execAsync([PREP, q.image, `${width}`, `${height}`, mode.resize, mode.gravity, mode.filter, "000000ff", path])
+  const args = [q.image, `${width}`, `${height}`, mode.resize, mode.gravity, mode.filter, "000000ff", path]
+  const key = `${args.join("\n")}\n${mtimeMs(q.image)}`
+  if (written.get(output) !== key || !GLib.file_test(path, GLib.FileTest.EXISTS)) {
+    await execAsync([PREP, ...args])
+    written.set(output, key)
+  }
   return { path, image: q.image, width, height }
 }
 

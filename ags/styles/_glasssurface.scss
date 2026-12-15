@@ -12,6 +12,19 @@
   box-shadow: none;
 }
 
+// shape surfaces (`shapes`): each shape widget is its own glass, so its material goes too
+.glass-surface.live .glass-shape {
+  &,
+  &:hover,
+  &:active,
+  &:checked,
+  &:selected {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
 // hover / press / open / selected are highlights drawn by the shader (glass.ts › wantedSurface);
 // `.glass-solid` controls (switches, a play button) keep their own fills
 .glass-surface.live .glass-content {
@@ -27,7 +40,7 @@
   }
 }
 
-// content ink: the glass picks light or dark per surface (regularGlass / lightGlass).
+// content ink: the glass picks light or dark per surface, or per shape (regularGlass / lightGlass).
 // Conversions add their own muted-text rules with this mixin's colour.
 @mixin surface-ink($ink) {
   color: $ink;
@@ -48,6 +61,14 @@
 }
 
 .glass-surface.live > .glass-content.ink-dark {
+  @include surface-ink($glass-ink-dark);
+}
+
+.glass-surface.live .glass-shape.ink-light {
+  @include surface-ink($glass-ink-light);
+}
+
+.glass-surface.live .glass-shape.ink-dark {
   @include surface-ink($glass-ink-dark);
 }
 

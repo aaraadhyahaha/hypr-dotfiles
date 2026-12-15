@@ -2,7 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk } from "ags/gtk4"
 import { type Accessor } from "ags"
 import { GLASS } from "../bar/glass/config"
-import { BarGlass, type GlassMode, type PlatterKind } from "../bar/glass/glass"
+import { BarGlass, MAX_SHAPES, type GlassMode, type PlatterKind, type TintSpec } from "../bar/glass/glass"
 import { glassAvailable } from "../bar/glass/lib"
 
 // GlassSurface (core.glass-surface): Liquid Glass for any panel, card or popover beyond the bar.
@@ -15,10 +15,14 @@ import { glassAvailable } from "../bar/glass/lib"
 // - "full": only ever over the wallpaper (desktop cards): refracts it like the bar.
 //   `mode` may be an Accessor (the desktop cards go regular in edit mode).
 //
-// The one child is the content and also the glass's shape: its bounds, at `radius`. Its own
-// CSS fill goes transparent (`.glass-surface.live > .glass-content`); its items' hover / open
-// / on / selected states become highlights (glass.ts › wantedSurface); `platters` are static
-// nested glass (cards, tiles) under them. Without glass
+// `shapes` (class → radius) splits the surface into several shapes: each matching widget under
+// the content is its own glass with its own ink and highlights, and the content draws none.
+//
+// Otherwise the one child is the content and also the glass's shape: its bounds, at `radius`.
+// Its own CSS fill goes transparent (`.glass-surface.live > .glass-content`); its items' hover /
+// open / on / selected states become highlights (glass.ts › wantedSurface); `platters` are
+// static nested glass (cards, tiles) under them. A selected `.glass-keep` row keeps its own
+// highlight; otherwise selection is one droplet that travels. Without glass
 // (GLASS.enabled off, or gi://Glass failed to import) the content is returned untouched, so its
 // existing material CSS is the fallback.
 
@@ -29,6 +33,16 @@ export type GlassSurfaceProps = {
   // CSS class → platter: static nested glass on those widgets (cards, tiles, today), tinted
   // with the content's ink or the accent; their own CSS fill should go under glass
   platters?: Record<string, PlatterKind>
+  // CSS class → corner radius (999 = capsule / circle): every widget under the content with one
+  // of these classes is its own shape (at most 8 per surface; a match isn't searched further).
+  // They're found once, at construction; a hidden one draws nothing. It may be a button (a
+  // round toggle): then its own on / hover / press states are its highlights.
+  shapes?: Record<string, number>
+  rim?: boolean // keep the preset's rim light (surfaces have none by default)
+  // shader params for this surface, over the defaults (e.g. { merge: 0 }: shapes never fuse)
+  params?: Partial<Record<keyof typeof GLASS.shader, number>>
+  // this surface's own adaptive tint: contrast floors, ink flip, how much it may tint or dim
+  tintSpec?: TintSpec
   // Press rule: a surface never squishes or lights up as a whole; only its pressed controls
   // (buttons, tiles, toggles, rows) squish, through their highlights. A press on an empty
   // area does nothing. `pressable` opts in only a surface that is itself one control.
@@ -42,13 +56,33 @@ export type GlassSurfaceProps = {
 // mapped surfaces, for `ags request glass-surface …`
 export const surfaces = new Set<BarGlass>()
 
-export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, pressable = false, snapIn = false, class: cls = "", children }: GlassSurfaceProps) {
+// the first widget with a shape class on each branch under `root`
+function findShapes(root: Gtk.Widget, shapes: Record<string, number>) {
+  const found: { name: string; widget: Gtk.Widget; radius: number }[] = []
+  const walk = (w: Gtk.Widget) => {
+    for (let c = w.get_first_child(); c; c = c.get_next_sibling()) {
+      if (c instanceof Gtk.Popover) continue
+      const widget: Gtk.Widget = c
+      const cls = Object.keys(shapes).find((k) => widget.has_css_class(k))
+      if (cls) found.push({ name: `${cls}:${found.length}`, widget, radius: shapes[cls] })
+      else walk(widget)
+    }
+  }
+  walk(root)
+  return found
+}
+let warned = false
+
+export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, shapes, rim = false, params, tintSpec, pressable = false, snapIn = false, class: cls = "", children }: GlassSurfaceProps) {
   const content = children as unknown as Gtk.Widget
   if (!glassAvailable()) return content
 
   const initial = typeof mode === "string" ? mode : mode.get()
   const connector = app.get_monitors()[0]?.get_connector() ?? ""
-  const glass = new BarGlass(connector, { mode: initial, kind: "surface", radius, itemRadius, platters, pressable, snapIn })
+  const glass = new BarGlass(connector, {
+    mode: initial, kind: "surface", radius, itemRadius, platters, pressable, snapIn,
+    shaped: !!shapes, switches: typeof mode !== "string", rim, params, tintSpec,
+  })
   if (!glass.area) return content
 
   const overlay = new Gtk.Overlay({ cssClasses: ["glass-surface", "live", ...cls.split(" ").filter(Boolean)] })
@@ -61,7 +95,17 @@ export default function GlassSurface({ mode = "regular", radius = GLASS.surface.
   overlay.add_overlay(probe)
 
   glass.host = overlay // a popover's events never reach its parent window
-  glass.track("surface", content)
+  if (shapes) {
+    const found = findShapes(content, shapes)
+    if (found.length > MAX_SHAPES && !warned) {
+      warned = true
+      console.warn(`glass: ${found.length} shapes on one surface, only ${MAX_SHAPES} are drawn`)
+    }
+    for (const s of found) {
+      s.widget.add_css_class("glass-shape")
+      glass.track(s.name, s.widget, s.radius)
+    }
+  } else glass.track("surface", content)
   // only mapped surfaces are listed: a removed toast must not stay referenced here
   overlay.connect("map", () => surfaces.add(glass))
   overlay.connect("unmap", () => {

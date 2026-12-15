@@ -6,7 +6,7 @@
 # panel chevrons are clicked, and the keyboard check never presses Enter.
 #
 # Click targets are logical px from the output's top-right corner: "dx y". Update them with the layout.
-: "${CC_WIFI:=232 153}" "${CC_BT:=44 153}" "${CC_AUDIO:=44 371}" "${CC_TILE:=327 224}" "${CC_HALF:=300 153}"
+: "${CC_WIFI:=257 101}" "${CC_BT:=253 183}" "${CC_AUDIO:=54 441}" "${CC_TILE:=224 595}" "${CC_HALF:=257 101}" "${CC_ON:=60 265}"
 
 at() { echo "$((W - $1)) $2"; }
 panel_region() { region $((W - 420)) 0 420 "$((H < 760 ? H : 760))"; }
@@ -26,22 +26,35 @@ stop_player() { kill "$pp" 2>/dev/null || :; pause 500; }
 cover="$UI_OUT/.cover.png"
 magick -size 256x256 gradient:'#e0563a-#5b2a86' -fill '#ffd27a' -draw 'circle 128,110 128,60' "$cover"
 
+# park the pointer: the last case leaves it on a button, whose tooltip lands in the shots
+ptr "move 4 $((H - 4)) 6"
 pause 600
 column "$UI_OUT/.closed.png"
 panel_region
 rec open 900 req toggle-cc
 pause 800
 shot rest
-# uptime, Wi-Fi sub, a tile's sub, a stat name, the footer
-contrast rest 92 94 78 14; contrast rest 78 155 40 14; contrast rest 44 240 30 14
-contrast rest 46 442 24 14; contrast rest 46 563 96 15
+# Wi-Fi title and sub, a two-line title, the player's text, the slider titles
+contrast rest 141 87 34 13; contrast rest 141 102 40 12; contrast rest 141 251 34 13
+contrast rest 253 160 70 14; contrast rest 94 322 45 13; contrast rest 94 405 37 13
+# glyphs (3:1): airplane and grayscale (the brightest backdrop), the blue glyph on an on-state
+contrast rest 104 503 21 21; contrast rest 104 584 21 21; contrast rest 349 255 22 21
+
+# an off capsule: DND is the one toggle the lab owns (its dconf is a throwaway copy)
+dnd=$(gsettings get io.astal.notifd dont-disturb)
+gsettings set io.astal.notifd dont-disturb false; pause 600; shot dnd-off
+gsettings set io.astal.notifd dont-disturb true; pause 600; shot dnd-on
+gsettings set io.astal.notifd dont-disturb "$dnd"; pause 400
 
 hover $(at $CC_TILE); shot hover-tile
+contrast hover-tile 186 585 21 21
 hover $(at $CC_HALF); shot hover-half
+hover $(at $CC_ON); shot hover-on
 ptr "move 4 $((H - 4)) 6"; pause 300
 
 player "Dark Bird Is Home and Other Very Long Song Titles" "The Tallest Man On Earth" "$cover"
 shot media
+contrast media 254 146 128 14; contrast media 254 162 128 13
 stop_player
 player "Again Again" "Oh No Oh My"
 shot media-noart
@@ -80,6 +93,8 @@ TERM
 hyprctl eval "hl.exec_cmd('kitty --config NONE sh $UI_OUT/.term.sh')" >/dev/null
 pause 2000
 req toggle-cc; pause 900; shot over-window
+contrast over-window 141 87 34 13; contrast over-window 141 102 40 12; contrast over-window 104 503 21 21
 esc
 hyprctl clients -j | jq -r '.[] | select(.class == "kitty") | .pid' | while read -r p; do kill "$p" 2>/dev/null || :; done
 region
+cp "$DOCKLAB_DIR/ags.log" "$UI_OUT/ags.log" 2>/dev/null || :

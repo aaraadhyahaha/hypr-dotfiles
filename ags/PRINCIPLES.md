@@ -269,6 +269,15 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **The Control Center is Liquid Glass.** The user's ruling over "Popovers are solid, not glass" (P1, P11), for this
   popover only: the project's own shader (`Glass.Area`), not CSS or compositor blur alone. Ruled 2026-12-15, `cc` revamp.
   Same review: header, CPU/RAM/Temp graphs and the battery line leave the panel (they stay in the bar's popovers).
+- **Control Center ink: per module, with a contrast floor.** Ink follows each module's backdrop and the glass dims behind
+  white text until it reads. P10 (every wallpaper) over P5/P8 (identical buttons may differ in ink), against the conflict
+  order. All-white ink was rejected. Ruled 2026-12-15, `cc` review.
+- **The Control Center goes tinted over desktop widgets.** P6: full glass paints wallpaper over a widget under it, so a
+  widget under the panel counts like a window. Ruled 2026-12-15.
+- **Night Light and Dark Mode differ by shape.** P5: Dark Mode gets a half-filled circle, Night Light keeps the crescent.
+  Ruled 2026-12-15.
+- **Capsules that open a panel show a chevron.** P5 (no hover-only actions) over matching macOS Tahoe, which shows none.
+  Ruled 2026-12-15.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

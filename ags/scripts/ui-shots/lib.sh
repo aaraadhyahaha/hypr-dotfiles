@@ -18,8 +18,8 @@
 #   contrast NAME X Y W H [BGX BGY]
 #                       WCAG ratio of the text in a rect of shot NAME.png against its background.
 #                       Logical px within the shot (read them off the scale-1 shot); BGX BGY = a
-#                       background point, else the rect's median. Text = its darkest pixel, or its
-#                       lightest on a dark background. Prints and appends to $UI_OUT/contrast.txt
+#                       background point, else the rect's median. Text = its darkest or lightest
+#                       pixel, whichever contrasts more. Prints and appends to $UI_OUT/contrast.txt
 #   rec NAME MS CMD…    record CMD and MS after it; writes NAME.strip.png (frames in a grid) + NAME/ frames.
 #                       With UI_REC=0 (run.sh sets it in cases that skip motion) it only runs CMD and waits MS
 #
@@ -97,7 +97,10 @@ rect = sorted(px(base64.b64decode(rows[0])), key=lum)
 if not rect: sys.exit("contrast: empty rect")
 back = px(base64.b64decode(rows[1])) if len(rows) > 1 and rows[1] else []
 b = sum(map(lum, back)) / len(back) if back else lum(rect[len(rect) // 2])
-ink = rect[-1] if b < 0.18 else rect[0]  # 0.18: where black and white text tie
+# the ink is whichever extreme stands out more: glass keeps white text on mid backgrounds, where
+# a fixed light/dark threshold would pick the darkest background pixel as the text
+ratio = lambda y: (max(y, b) + 0.05) / (min(y, b) + 0.05)
+ink = max((rect[0], rect[-1]), key=lambda p: ratio(lum(p)))
 t = lum(ink)
 print("%.2f #%02x%02x%02x on %.3f" % ((max(t, b) + 0.05) / (min(t, b) + 0.05), *ink, b))
 ') || return 1

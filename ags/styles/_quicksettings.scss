@@ -11,7 +11,6 @@
   color: $tertiary;
 }
 
-// DIRECTION TRIAL: three materials behind CC_STYLE (glass | solid | tone); two go once one is picked.
 $cc-pad: $spacing-3;
 $cc-module-radius: $radius-xl + $spacing-1; // cards: media, sliders
 $cc-well: 40px;
@@ -34,6 +33,28 @@ $cc-well: 40px;
     }
   }
 
+  // outside the well: a ring on its own fill would vanish when it is on
+  button.cc-well:focus-visible {
+    outline-offset: 2px;
+  }
+
+  scale:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: -2px;
+    border-radius: $radius-full;
+  }
+
+  // on-state toggles keep their fill under the pointer, so the glyph answers too
+  button.cc-well .icon,
+  button.cc-round .icon {
+    transition: $transition, transform $dur $ease-out;
+  }
+
+  button.cc-well:hover .icon,
+  button.cc-round:hover .icon {
+    transform: scale(1.1);
+  }
+
   label {
     color: $on-surface;
   }
@@ -48,15 +69,6 @@ $cc-well: 40px;
     @include text-size($font-size-sm);
     color: $on-surface-variant;
   }
-}
-
-// (0,4,0): must outrank the button reset above, or the round modules lose their fill
-.bloom.large.cc .cc-mod {
-  background-color: $surface-container-high;
-}
-
-.bloom.large.cc button.cc-round:hover {
-  background-color: color.mix($on-surface, $surface-container-high, $state-pressed * 100%);
 }
 
 .cc .cc-capsule {
@@ -79,10 +91,11 @@ $cc-well: 40px;
     }
   }
 
+  // its highlight and focus ring: a capsule inside the capsule, clear of the well
   button.cc-capsule-text {
-    padding: 0 $spacing-1 0 10px;
-    margin: $spacing-2 0;
-    border-radius: $radius-lg;
+    padding: 0 $spacing-1 0 6px;
+    margin: $spacing-2 0 $spacing-2 $spacing-1;
+    border-radius: $radius-full;
 
     &:hover {
       background-color: rgba($on-surface, $state-hover);
@@ -96,7 +109,6 @@ $cc-well: 40px;
   .icon {
     font-size: 24px;
   }
-
 }
 
 .cc .cc-media {
@@ -174,6 +186,10 @@ $cc-well: 40px;
       background-color: rgba($on-surface, $state-selected);
     }
 
+    &:hover trough {
+      background-color: rgba($on-surface, $state-selected + $state-pressed);
+    }
+
     highlight {
       min-height: 6px;
       border-radius: $radius-full;
@@ -192,49 +208,94 @@ $cc-well: 40px;
   }
 }
 
-// A · glass: no panel, each module floats on Hyprland's blur; on = white well, blue glyph
-.bloom.large.cc.style-glass {
-  background-color: transparent;
-
+// without glass (GlassSurface returns the bare content): one solid Bloom panel, filled modules,
+// on = the shell's on-state
+.bloom.large.cc:not(.cc-live) {
   .cc-mod {
-    background-color: rgba($surface-container, 0.55);
-    box-shadow: inset 0 0 0 1px $glass-hairline;
+    background-color: $surface-container-high;
   }
 
   button.cc-round:hover {
-    background-color: rgba($surface-container-highest, 0.75);
+    background-color: color.mix($on-surface, $surface-container-high, $state-pressed * 100%);
   }
 
-  .cc-capsule.on button.cc-well,
+  .cc-capsule button.cc-well.on,
   button.cc-round.on {
-    background-color: $glass-tint;
-
-    .icon {
-      color: color.scale($bloom-blue, $lightness: -45%, $saturation: 30%);
-    }
+    @include on-state;
   }
 }
 
-// B · solid: one Bloom panel; on = the shell's on-state ($primary)
-.bloom.large.cc.style-solid {
-  .cc-capsule.on button.cc-well,
-  button.cc-round.on {
-    background-color: $on-bg;
+// live glass: no panel; the modules are drawn by GlassSurface (two of them, .cc-glass)
+.bloom.large.cc.cc-live {
+  background-color: transparent;
+}
 
-    .icon {
-      color: $on-fg;
+// the shader's accent: an on-state is a white circle (a round) or a white well
+.cc-glass .glass-accent {
+  color: $glass-tint;
+}
+
+// ink and translucent fills follow each shape's backdrop (.ink-* on the shape, set by the glass)
+@mixin cc-ink($ink) {
+  label,
+  image {
+    color: $ink;
+  }
+
+  .cc-sub,
+  .cc-cover-fallback {
+    color: rgba($ink, 0.72);
+  }
+
+  .cc-cover,
+  button.cc-well,
+  button.cc-slider-more {
+    background-color: rgba($ink, $state-selected);
+  }
+
+  button.cc-slider-more:hover {
+    background-color: rgba($ink, $state-selected + $state-pressed);
+  }
+
+  scale.cc-scale {
+    trough {
+      background-color: rgba($ink, $state-selected);
     }
+
+    highlight {
+      background-color: $ink;
+    }
+
+    &:hover trough {
+      background-color: rgba($ink, $state-selected + $state-pressed);
+    }
+  }
+
+  // the focus ring in the ink: it contrasts with the glass by construction
+  &:focus-visible,
+  button:focus-visible,
+  scale:focus-visible {
+    outline-color: $ink;
   }
 }
 
-// C · tone: one Bloom panel; each control's on colour is its Bloom tone
-.bloom.large.cc.style-tone {
-  .cc-capsule.on button.cc-well,
-  button.cc-round.on {
-    background-color: var(--tone);
+.bloom.large.cc .glass-surface.live {
+  .ink-light {
+    @include cc-ink($glass-ink-light);
+  }
 
-    .icon {
-      color: $bloom-ink;
-    }
+  .ink-dark {
+    @include cc-ink($glass-ink-dark);
+  }
+
+  // the white highlight is the on fill: nothing may cover it, and its glyph is blue (these
+  // outrank the ink above and GlassSurface's .hl-ink-* rules)
+  .cc-capsule button.cc-well.on {
+    background-color: transparent;
+  }
+
+  .cc-capsule button.cc-well.on label.icon,
+  button.cc-round.on label.icon {
+    color: $glass-on-fg;
   }
 }

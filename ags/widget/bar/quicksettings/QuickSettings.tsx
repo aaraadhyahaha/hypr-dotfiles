@@ -1,19 +1,42 @@
+import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import AstalWp from "gi://AstalWp?version=0.1"
 import { Motion, ENTER } from "../../common/motion"
-import { open, setOpen, setPopover, nightOn, page, setPage, GAP } from "./cc"
+import {
+  open, setOpen, setPopover, nightOn, page, setPage, glassMode, pickGlassMode, GAP, CARD_RADIUS,
+} from "./cc"
 import Icon from "../../common/Icon"
 import { wifiIcon, btIcon, volumeIcon } from "../../common/icons"
 import Sliders from "./Sliders"
 import MediaMini from "./MediaMini"
 import { Wifi, Bluetooth, Dnd, NightLight, DarkMode, Actions } from "./Modules"
-import GLib from "gi://GLib"
 import WifiPanel from "./WifiPanel"
 import BluetoothPanel from "./BluetoothPanel"
 import AudioPanel from "./AudioPanel"
-import { bloomEnter } from "../../common/bloom"
+import { bloomEnter, bloomFrame } from "../../common/bloom"
+import GlassSurface from "../../common/GlassSurface"
+import { glassAvailable } from "../glass/lib"
+
+// CSS class → corner radius of each glass module. A surface holds at most 8, so the grid is two.
+const TOP_SHAPES = {
+  "cc-capsule": 999,
+  "cc-media": CARD_RADIUS,
+  "cc-round": 999,
+  "cc-slider": CARD_RADIUS,
+}
+const ACTION_SHAPES = { "cc-round": 999 }
+const PANEL_RADIUS = 32
+// the modules sit at their area's edges, so a drop shadow would be cut off flat: no shadow, and
+// no merging across the grid's gaps
+const MODULE_PARAMS = { merge: 0, shadow: 0 }
+// DIRECTION TRIAL: CC_INK=module (or unset) | floor | white, for the user to choose between.
+// floor: ink per module, white at 4.5:1 on the mean backdrop and 3:1 on its brightest tenth
+// (dark ink at 4.5:1); white: the same floors, and white ink everywhere (flip out of reach).
+const FLOOR = { worst: 4.5, lightWorst: 3, maxDim: 0.85 } // DIRECTION TRIAL
+const INK_TRIALS = { floor: FLOOR, white: { ...FLOOR, flip: 2 } } // DIRECTION TRIAL
+const INK = INK_TRIALS[GLib.getenv("CC_INK") as keyof typeof INK_TRIALS] // DIRECTION TRIAL
 
 // bar pill (night light · wifi · bluetooth · volume; scroll = volume, middle-click = mute)
 // and the Control Center popover, which also hosts the Wi-Fi / Bluetooth / Audio panels
@@ -22,6 +45,8 @@ export default function QuickSettings() {
   const bt = AstalBluetooth.get_default()
   const speaker = AstalWp.get_default()!.audio.defaultSpeaker
   let motion: Motion
+  // live Liquid Glass: modules float with no panel behind them, and each panel is one shape
+  const glass = glassAvailable()
 
   // popup() from the keybind doesn't check the button, so open state is a class
   return (
@@ -44,15 +69,22 @@ export default function QuickSettings() {
       <popover
         class="bloom-pop"
         hasArrow={false}
-        $={(self) => {
+        $={(self: Gtk.Popover) => {
           setPopover(self)
           self.connect("notify::visible", () => {
             setOpen(self.visible)
             if (!self.visible) setPage("cc")
           })
-          bloomEnter(self, motion, "top-right")
-          // a panel replaces the Control Center in place and grows in like a fresh popover
-          page.subscribe(() => self.visible && page.get() !== "cc" && motion.animate(ENTER.bloomLarge))
+          if (glass) {
+            // the glass's lens ramp is the entrance: nothing slides
+            bloomFrame(self, motion)
+            // runs before the first frame is drawn
+            self.connect("show", pickGlassMode)
+          } else {
+            bloomEnter(self, motion, "top-right")
+            // a panel replaces the Control Center in place and grows in like a fresh popover
+            page.subscribe(() => self.visible && page.get() !== "cc" && motion.animate(ENTER.bloomLarge))
+          }
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
@@ -67,33 +99,61 @@ export default function QuickSettings() {
             <box
               $type="named"
               name="cc"
-              class={`bloom large cc style-${GLib.getenv("CC_STYLE") ?? "glass"}`}
+              class={glass ? "bloom large cc cc-live" : "bloom large cc"}
               orientation={Gtk.Orientation.VERTICAL}
               spacing={GAP}
             >
-              <box spacing={GAP}>
+              <GlassSurface
+                mode={glassMode}
+                shapes={TOP_SHAPES}
+                radius={CARD_RADIUS}
+                rim
+                params={MODULE_PARAMS}
+                tintSpec={INK} // DIRECTION TRIAL
+                class="cc-glass"
+              >
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
-                  <Wifi />
-                  <Bluetooth />
+                  <box spacing={GAP}>
+                    <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
+                      <Wifi />
+                      <Bluetooth />
+                    </box>
+                    <MediaMini />
+                  </box>
+                  <box spacing={GAP}>
+                    <Dnd />
+                    <NightLight />
+                    <DarkMode />
+                  </box>
+                  <Sliders />
                 </box>
-                <MediaMini />
-              </box>
-              <box spacing={GAP}>
-                <Dnd />
-                <NightLight />
-                <DarkMode />
-              </box>
-              <Sliders />
-              <Actions />
+              </GlassSurface>
+              <GlassSurface
+                mode={glassMode}
+                shapes={ACTION_SHAPES}
+                radius={999}
+                rim
+                params={MODULE_PARAMS}
+                tintSpec={INK} // DIRECTION TRIAL
+                class="cc-glass"
+              >
+                <Actions />
+              </GlassSurface>
             </box>
             <box $type="named" name="wifi">
-              <WifiPanel />
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim tintSpec={INK /* DIRECTION TRIAL */}>
+                <WifiPanel />
+              </GlassSurface>
             </box>
             <box $type="named" name="bt">
-              <BluetoothPanel />
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim tintSpec={INK /* DIRECTION TRIAL */}>
+                <BluetoothPanel />
+              </GlassSurface>
             </box>
             <box $type="named" name="audio">
-              <AudioPanel />
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim tintSpec={INK /* DIRECTION TRIAL */}>
+                <AudioPanel />
+              </GlassSurface>
             </box>
           </Gtk.Stack>
         </Motion>

@@ -21,14 +21,19 @@ import { openPowerMenu } from "../modules/Power"
 import { LAYER_GONE } from "../../common/motion"
 import { wifiIcon, btIcon } from "../../common/icons"
 import Icon from "../../common/Icon"
-import type { Tone } from "../../common/bloom"
 
-const cls = (base: string, on?: Accessor<boolean>) =>
-  on ? on.as((o) => (o ? `${base} on` : base)) : base
+// `$` of a widget that wears `on` while its state is on. The glass adds its own classes (ink-*,
+// hl-ink-*) to shapes and buttons, and a reactive `class` would replace them all.
+const onClass = (on?: Accessor<boolean>) => (self: Gtk.Widget) => {
+  if (!on) return
+  const sync = () =>
+    on.get() ? self.add_css_class("on") : self.remove_css_class("on")
+  sync()
+  onCleanup(on.subscribe(sync))
+}
 
 // a two-cell capsule: the round well toggles; the text beside it opens the panel, or toggles too
-function Capsule({ tone, icon, title, sub, on, onToggle, onOpen }: {
-  tone: Tone
+function Capsule({ icon, title, sub, on, onToggle, onOpen }: {
   icon: string | Accessor<string>
   title: string
   sub?: Accessor<string>
@@ -37,8 +42,8 @@ function Capsule({ tone, icon, title, sub, on, onToggle, onOpen }: {
   onOpen?: () => void
 }) {
   return (
-    <box class={cls(`cc-mod cc-capsule tone-${tone}`, on)} widthRequest={CELL * 2 + GAP} heightRequest={CELL}>
-      <button class="cc-well" valign={Gtk.Align.CENTER} tooltipText={title} onClicked={onToggle}>
+    <box class="cc-mod cc-capsule" widthRequest={CELL * 2 + GAP} heightRequest={CELL} $={onClass(on)}>
+      <button class="cc-well" valign={Gtk.Align.CENTER} tooltipText={title} onClicked={onToggle} $={onClass(on)}>
         <Icon name={icon} fill />
       </button>
       <button class="cc-capsule-text" hexpand onClicked={() => (onOpen ?? onToggle)()}>
@@ -60,8 +65,7 @@ function Capsule({ tone, icon, title, sub, on, onToggle, onOpen }: {
 }
 
 // a one-cell round control: a toggle when it has `on`, otherwise an action
-function Round({ tone, icon, label, on, sensitive = true, onClick }: {
-  tone: Tone
+function Round({ icon, label, on, sensitive = true, onClick }: {
   icon: string | Accessor<string>
   label: string | Accessor<string>
   on?: Accessor<boolean>
@@ -70,7 +74,8 @@ function Round({ tone, icon, label, on, sensitive = true, onClick }: {
 }) {
   return (
     <button
-      class={cls(`cc-mod cc-round tone-${tone}`, on)}
+      class="cc-mod cc-round"
+      $={onClass(on)}
       widthRequest={CELL}
       heightRequest={CELL}
       sensitive={sensitive}
@@ -87,13 +92,12 @@ export function Wifi() {
   if (!wifi) {
     const [off] = createState(false)
     const [sub] = createState("Unavailable")
-    return <Capsule tone="blue" icon="wifi_off" title="Wi-Fi" sub={sub} on={off} onToggle={() => {}} />
+    return <Capsule icon="wifi_off" title="Wi-Fi" sub={sub} on={off} onToggle={() => {}} />
   }
   const enabled = createBinding(wifi, "enabled")
   const ssid = createBinding(wifi, "ssid")
   return (
     <Capsule
-      tone="blue"
       icon={wifiIcon(wifi)}
       title="Wi-Fi"
       sub={createComputed(() => (!enabled() ? "Off" : ssid() || "Not connected"))}
@@ -117,7 +121,6 @@ export function Bluetooth() {
   })
   return (
     <Capsule
-      tone="violet"
       icon={btIcon(bt)}
       title="Bluetooth"
       sub={sub}
@@ -133,7 +136,6 @@ export function Dnd() {
   const dnd = createBinding(notifd, "dontDisturb")
   return (
     <Capsule
-      tone="violet"
       icon="do_not_disturb_on"
       title="Do Not Disturb"
       on={dnd}
@@ -147,7 +149,6 @@ export function NightLight() {
   onCleanup(afterOpen(checkNight))
   return (
     <Round
-      tone="amber"
       icon="nightlight"
       label={nightOn.as((o) => (o ? `Night Light: ${NIGHT_K} K` : "Night Light"))}
       on={nightOn}
@@ -161,7 +162,6 @@ export function DarkMode() {
   const dark = themeMode.as((m) => m !== "light")
   return (
     <Round
-      tone="blue"
       icon="dark_mode"
       label="Dark Mode"
       on={dark}
@@ -199,11 +199,10 @@ export function Actions() {
   return (
     <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
       <box spacing={GAP}>
-        <Round tone="slate" icon="flight" label="Airplane Mode" on={planeOn} onClick={() => setPlane(!planeOn.get())} />
-        <Round tone="orange" icon="mic_off" label="Mute Microphone" on={micMuted} onClick={() => (mic.mute = !mic.mute)} />
-        <Round tone="green" icon="screenshot_region" label="Screenshot Region" onClick={() => afterClose(screenshotRegion)} />
+        <Round icon="flight" label="Airplane Mode" on={planeOn} onClick={() => setPlane(!planeOn.get())} />
+        <Round icon={micMuted.as((m) => (m ? "mic_off" : "mic"))} label="Mute Microphone" on={micMuted} onClick={() => (mic.mute = !mic.mute)} />
+        <Round icon="screenshot_region" label="Screenshot Region" onClick={() => afterClose(screenshotRegion)} />
         <Round
-          tone="coral"
           icon="radio_button_checked"
           label={createComputed(() =>
             recording() ? `Stop Recording (${fmtElapsed(elapsed())})` : canRecord ? "Record Screen" : "Record Screen: wf-recorder missing",
@@ -214,10 +213,10 @@ export function Actions() {
         />
       </box>
       <box spacing={GAP}>
-        <Round tone="slate" icon="filter_b_and_w" label="Grayscale" on={grayOn} onClick={toggleGray} />
-        <Round tone="slate" icon="settings" label="Settings" onClick={act(() => run(["nwg-look"]))} />
-        <Round tone="blue" icon="lock" label="Lock" onClick={act(() => run(["loginctl", "lock-session"]))} />
-        <Round tone="coral" icon="power_settings_new" label="Power" onClick={act(openPowerMenu)} />
+        <Round icon="filter_b_and_w" label="Grayscale" on={grayOn} onClick={toggleGray} />
+        <Round icon="settings" label="Settings" onClick={act(() => run(["nwg-look"]))} />
+        <Round icon="lock" label="Lock" onClick={act(() => run(["loginctl", "lock-session"]))} />
+        <Round icon="power_settings_new" label="Power" onClick={act(openPowerMenu)} />
       </box>
     </box>
   )

@@ -4,7 +4,7 @@ import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import Icon from "../../common/Icon"
 import { bloomRow } from "../../common/bloom"
 import { closeCC, page, run } from "./cc"
-import { Panel, Row, Sep, List } from "./Panel"
+import { Panel, Row, Check, Sep, List } from "./Panel"
 
 type AP = AstalNetwork.AccessPoint
 // NM 802.11 AP security flags (NM_802_11_AP_SEC_KEY_MGMT_*)
@@ -63,11 +63,10 @@ function Network({ ap, wifi, asking, setAsking }: {
         sub={sub}
         selected={active}
         end={
-          ap.requiresPassword ? (
-            <Icon name="lock" class="pnl-row-end-icon" />
-          ) : (
-            <box />
-          )
+          <box spacing={8}>
+            {ap.requiresPassword && <Icon name="lock" class="pnl-row-end-icon" />}
+            <Check on={active} />
+          </box>
         }
         onClick={() => {
           if (active.get()) wifi.deactivate_connection().catch(() => {})

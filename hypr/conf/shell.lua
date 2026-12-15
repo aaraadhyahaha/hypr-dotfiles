@@ -11,6 +11,7 @@ hl.bind(mod .. " + SHIFT + V",   ags("toggle-clipboard"))
 hl.bind(mod .. " + W",           ags("toggle-wallpapers"))
 hl.bind(mod .. " + G",           ags("toggle-widgets")) -- desktop edit mode + gallery
 hl.bind(mod .. " + TAB",         ags("toggle-overview"))
+hl.bind(mod .. " + A",           ags("toggle-cc")) -- Control Center
 hl.bind("Print",                 ags("toggle-shotmenu"))
 hl.bind("SHIFT + Print",         ags("screenshot-full"))
 hl.bind(mod .. " + SHIFT + R",   hl.dsp.exec_cmd("sh -c 'ags quit; sleep 0.3; setsid ~/.config/hypr/scripts/ags-run.sh'"))
@@ -62,15 +63,16 @@ hl.layer_rule({
     ignore_alpha = 0.1,
 })
 
--- bar and desktop only ever sit over the wallpaper (bar has an exclusive zone, desktop is on the
--- bottom layer), so xray costs nothing visually: their blur comes from Hyprland's cached wallpaper
--- blur instead of being recomputed each time the clock, timer or a widget redraws.
+-- the bar's and desktop's popups are blurred too. The desktop only ever sits over the wallpaper
+-- (bottom layer), so xray costs nothing visually: its blur comes from Hyprland's cached wallpaper
+-- blur instead of being recomputed each time a widget redraws. The bar has no xray: its glass
+-- popups (the Control Center) open over windows and have to blur them.
 hl.layer_rule({
     name        = "bar-blur-popups",
     match       = { namespace = "^(bar|desktop)$" },
     blur_popups = true,
-    xray        = true,
 })
+hl.layer_rule({ name = "ags-desktop-xray", match = { namespace = "^desktop$" }, xray = true })
 
 -- the dock (ags/widget/dock) comes from its own edge
 for _, edge in ipairs({ "bottom", "left", "right" }) do

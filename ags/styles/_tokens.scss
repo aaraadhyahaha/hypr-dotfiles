@@ -135,4 +135,7 @@ $bloom-tones: (
   "green": $bloom-green,
   "orange": $bloom-orange,
 );
+
+// the glyph or knob on an on-state's white fill (Control Center)
+$glass-on-fg: color.scale($bloom-blue, $lightness: -45%, $saturation: 30%);
 $font-size-tank: 64px;

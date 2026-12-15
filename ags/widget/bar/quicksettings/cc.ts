@@ -1,15 +1,20 @@
 import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import { createState } from "ags"
+import AstalHyprland from "gi://AstalHyprland"
 import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
 import { MOTION } from "../../common/motion"
+import type { GlassMode } from "../glass/glass"
+import { glassModeFor } from "./ccModel"
 
 // Control Center state shared by its parts and the bar pill.
 
 // the module grid: CELL px squares, GAP apart, four across
 export const CELL = 72
 export const GAP = 10
+// corner radius of the media and slider cards: $cc-module-radius in _quicksettings.scss
+export const CARD_RADIUS = 24
 
 // popover visibility: parts poll and refresh only while it is open
 export const [open, setOpen] = createState(false)
@@ -18,6 +23,20 @@ let pop: Gtk.Popover | null = null
 export const setPopover = (p: Gtk.Popover) => (pop = p)
 export const closeCC = () => pop?.popdown()
 export const toggleCC = () => (pop?.visible ? pop.popdown() : pop?.popup())
+
+// which glass the popover wears, picked as it shows (ccModel.ts). Asked over Hyprland's socket:
+// synchronous and spawns nothing, so the first frame already has it.
+export const [glassMode, setGlassMode] = createState<GlassMode>("regular")
+export function pickGlassMode() {
+  try {
+    const hypr = AstalHyprland.get_default()
+    const ask = (what: string) => JSON.parse(hypr.message(what))
+    setGlassMode(glassModeFor(ask("j/clients"), ask("j/monitors")))
+  } catch (e) {
+    console.error(`cc: ${e}`)
+    setGlassMode("regular") // safe over anything
+  }
+}
 
 // refresh on open, but only once the open motion has played: spawning a process from this
 // 250MB process blocks for ~3ms each, and four of them before the first frame cost ~12ms.

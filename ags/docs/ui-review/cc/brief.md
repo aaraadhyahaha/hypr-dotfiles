@@ -32,8 +32,9 @@ on-state look, no header, no system stats, generous size and very little text.
 | media playing, cover + long title | `media` |
 | media, no cover art | `media-noart` |
 | on / off toggles | `rest` (mirrors the lab's and the system's state) |
-| hover (tile, split button, chevron) | `hover-tile`, `hover-half` |
+| hover (round button, capsule text, toggle that is on) | `hover-tile`, `hover-half`, `hover-on` |
 | pressed | not covered (a press on a toggle acts on the real system) |
+| off / on capsule (DND only: the lab owns that setting) | `dnd-off`, `dnd-on` |
 | keyboard focus | `focus` |
 | Wi-Fi panel (many, scanning) | `panel-wifi` |
 | Bluetooth panel | `panel-bt` |

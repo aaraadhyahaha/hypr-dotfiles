@@ -55,7 +55,7 @@ Interactive elements overlay `$on-surface` at fixed alphas:
 
 ## On-state rule
 
-Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segment, Caffeine, the pomodoro play button — uses `@include on-state`: solid `$primary` background with `$on-primary` content. List selection is the exception: it uses `$secondary-container`, so it doesn't compete with the toggles.
+Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segment, Caffeine, the pomodoro play button — uses `@include on-state`: solid `$primary` background with `$on-primary` content. List selection is the exception: it uses `$secondary-container`, so it doesn't compete with the toggles. The Control Center under live glass is the other: on is a white circle (round modules) or white well (capsules) drawn by the shader, with a blue glyph; its no-glass fallback keeps `on-state`.
 
 ## Spacing, radii, type
 
@@ -134,7 +134,7 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 `ENTER` presets (call `motion.animate(preset)` *before* showing; `onShow(popover, motion, preset)` wires a popover):
 
 - `bloom`: Bloom menus and popovers (`core.bloom`, set up by `bloomEnter`): scale .86 → 1 on `EASE.pop`, pivoting on the edge they open from (`Motion` origins `top`, `top-left`, `top-right`, `bottom`, `left`, `right`). The panel keeps 6px of transparent bleed so the overshoot isn't clipped by the popup surface. Small panels only.
-- `bloomLarge`: large Bloom panels (Control Center, date menu; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
+- `bloomLarge`: large Bloom panels (the date menu, and the Control Center only without glass; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`). With live glass the Control Center and its panels don't slide: the lens ramp is their entrance.
 - `zoom`: overview, 1.04 → 1 (zooming out from the desktop). It captures *before* mapping, so it never opens invisible.
 - `edge`: toasts and the screenshot preview slide in from past the screen edge. There's no fade, so the blur travels with the glass. `LEAVE.edge` slides them back out, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.
@@ -147,7 +147,9 @@ Window titles cross-fade with no travel, so text never shimmers. Never hard-code
 
 ## Bloom menus and popovers
 
-Every popover and context menu is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`); the bar keeps its Liquid Glass, popovers don't.
+Every popover and context menu is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`); the bar keeps its Liquid Glass, popovers don't. The one exception is the Control Center (PRINCIPLES.md › Precedents): no backing panel, each module its own glass shape (`GlassSurface` `shapes`), and each of its panels one glass shape with a rim.
+- **Control Center grid**: four 72px cells, 10px apart (`CELL`, `GAP`). Capsules and round buttons are fully round; media and slider cards have radius 24. Two areas, at most 8 shapes each, `merge` and `shadow` 0 (neighbours must not fuse; a shadow is cut off at the area's edge).
+- **Glass mode** is picked as the popover shows (`ccModel.ts`): `full` (refracts the wallpaper) only over bare desktop, else `regular`. Ink follows each shape's backdrop, not the theme.
 - **Colour comes from the thing clicked**: an app's icon, a power action, a power profile, a privacy kind. Seven fixed tones (`$bloom-*`, never wallpaper-derived); `tone-<name>` sets `--tone`, `--tone-tint`, `--tone-wash`, `--tone-ink`. Text on a filled tone is always `$bloom-ink`. App tones come from `toneFromPixels` (`bloomModel.ts`).
 - **Clickable looks clickable at rest**: every row, tile and pill has an icon or a control, and hover fills it with its tone. Headers and read-outs are centred or large and never react to hover. Disabled is dimmed with no hover.
 - Panel `$bloom-bg`, radius 20, padding 6, no box-shadow (Hyprland blurs a popup's shadow room into a halo). Rows are 36px pills; tiles 74px on a tint; toggles show a real switch.

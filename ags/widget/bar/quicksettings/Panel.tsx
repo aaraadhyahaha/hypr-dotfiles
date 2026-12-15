@@ -2,6 +2,7 @@ import { Gtk } from "ags/gtk4"
 import { Accessor } from "ags"
 import Pango from "gi://Pango"
 import Icon from "../../common/Icon"
+import { glassAvailable } from "../glass/lib"
 import Switch from "./Switch"
 import type { Tone } from "../../common/bloom"
 
@@ -52,7 +53,7 @@ export function Row({ icon, title, sub, end, selected, onClick }: {
   onClick?: () => void
 }) {
   return (
-    <button class={cls("bloom-row two-line", selected)} onClicked={() => onClick?.()}>
+    <button class={cls("bloom-row two-line glass-keep", selected)} onClicked={() => onClick?.()}>
       <box spacing={8}>
         <box class="bloom-row-main" spacing={11} hexpand>
           <Icon name={icon} fill />
@@ -72,6 +73,17 @@ export function Row({ icon, title, sub, end, selected, onClick }: {
     </button>
   )
 }
+
+// trailing check of a connected row, on glass only: the highlight alone is too faint there
+// (and the solid panel already fills the row)
+export const Check = ({ on }: { on: Accessor<boolean> }) =>
+  glassAvailable() ? (
+    <box visible={on}>
+      <Icon name="check" class="pnl-row-check" />
+    </box>
+  ) : (
+    <box visible={false} />
+  )
 
 export const Section = ({ label }: { label: string }) => (
   <label class="pnl-section bloom-sub bloom-bare" xalign={0} label={label} />

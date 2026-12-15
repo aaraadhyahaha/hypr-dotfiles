@@ -82,3 +82,137 @@
   @include text-size($font-size-base);
   font-weight: 600;
 }
+
+// ── on Liquid Glass (GlassSurface) ──────────────────────────────────────────
+// No fills but translucent ink: the shader draws the body and the hover / press / selected
+// highlights. $ink follows the backdrop; $other is the opposite ink.
+
+$pnl-muted: 0.72; // alpha of sub lines, section titles, trailing text
+$pnl-trough: 0.26; // slider trough and switch-off track
+
+@mixin pnl-glass($ink, $other) {
+  padding: $spacing-2; // rows stay clear of the surface's wider corners
+  caret-color: $ink;
+
+  .pnl-head {
+    background-color: transparent;
+  }
+
+  .bloom-sub,
+  .bloom-muted {
+    color: rgba($ink, $pnl-muted);
+  }
+
+  button.bloom-row {
+    &,
+    &:hover,
+    &:active,
+    &.selected,
+    &.selected:active {
+      background-color: transparent;
+    }
+
+    label,
+    .icon {
+      color: $ink;
+    }
+
+    .bloom-sub,
+    .pnl-row-end,
+    .pnl-row-end-icon {
+      color: rgba($ink, $pnl-muted);
+    }
+
+    // content on an accent highlight still reads against the highlight
+    @each $name, $c in (light: $glass-ink-light, dark: $glass-ink-dark) {
+      &.hl-ink-#{$name} {
+
+        label,
+        .icon,
+        .bloom-sub {
+          color: $c;
+        }
+      }
+    }
+  }
+
+  button.bloom-row:focus-visible,
+  entry.pnl-field:focus-within,
+  scale.bloom-slider:focus-visible {
+    outline: 2px solid $ink;
+    outline-offset: -2px;
+  }
+
+  scale.bloom-slider:focus-visible {
+    outline-offset: 2px;
+    border-radius: $radius-full;
+  }
+
+  .pnl-sep {
+    background-color: rgba($ink, $state-selected);
+  }
+
+  entry.pnl-field {
+    background-color: rgba($ink, $state-selected);
+    color: $ink;
+
+    placeholder,
+    text placeholder {
+      color: rgba($ink, $pnl-muted);
+    }
+  }
+
+  .pnl-app-tile {
+    background-color: rgba($ink, $state-selected);
+    color: $ink;
+  }
+
+  scale.bloom-slider {
+    trough {
+      background-color: rgba($ink, $pnl-trough);
+    }
+
+    highlight {
+      background-color: $ink;
+    }
+
+    // the grid's sliders have a white thumb on either ink
+    slider {
+      background-color: $glass-tint;
+      border-color: rgba($other, 0.4);
+      box-shadow: 0 1px 3px rgba($shadow, 0.4);
+    }
+  }
+
+  // off: ink track, white knob. On is per ink, below
+  button.switch {
+    background-color: rgba($ink, $pnl-trough);
+
+    .knob {
+      background-color: $glass-ink-light;
+      box-shadow: 0 1px 3px rgba($shadow, 0.4);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $ink;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.glass-surface.live > .glass-content.pnl.ink-light {
+  @include pnl-glass($glass-ink-light, $glass-ink-dark);
+}
+
+.glass-surface.live > .glass-content.pnl.ink-dark {
+  @include pnl-glass($glass-ink-dark, $glass-ink-light);
+}
+
+// on = the grid's on-look, on either ink: white track, blue knob
+.glass-surface.live > .glass-content.pnl button.switch.on {
+  background-color: $glass-tint;
+
+  .knob {
+    background-color: $glass-on-fg;
+  }
+}

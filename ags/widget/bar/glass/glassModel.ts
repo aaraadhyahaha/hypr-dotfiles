@@ -222,6 +222,13 @@ export function dropletShape(r: Rect, restW: number, min = 0.7): Rect {
 
 // ---- glass surfaces (GlassSurface: popovers, panels, cards) ----
 
+// The shader takes `max` shapes. Past that, the ones `keep` rejects go first; order stays.
+export function capShapes<T>(shapes: T[], max: number, keep: (s: T) => boolean): T[] {
+  if (shapes.length <= max) return shapes
+  const kept = new Set([...shapes.filter(keep), ...shapes.filter((s) => !keep(s))].slice(0, max))
+  return shapes.filter((s) => kept.has(s))
+}
+
 // A highlight on a surface is the item's own bounds (rows, tiles, buttons), kept `inset` px
 // inside the surface so it always nests. The bar's items use highlightRect instead (capsules
 // spanning the pill's height).

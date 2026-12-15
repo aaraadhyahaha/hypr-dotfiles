@@ -3,7 +3,7 @@ import { createBinding, createComputed, For, onCleanup } from "ags"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import { bloomRow } from "../../common/bloom"
 import { page } from "./cc"
-import { Panel, Row, Sep, List } from "./Panel"
+import { Panel, Row, Check, Sep, List } from "./Panel"
 
 type Device = AstalBluetooth.Device
 
@@ -44,7 +44,12 @@ function DeviceRow({ d }: { d: Device }) {
       title={d.alias || d.name}
       sub={sub}
       selected={connected}
-      end={<label class="pnl-row-end" label={batt} visible={batt.as(Boolean)} />}
+      end={
+        <box spacing={8}>
+          <label class="pnl-row-end" label={batt} visible={batt.as(Boolean)} />
+          <Check on={connected} />
+        </box>
+      }
       onClick={() => {
         const fail = (e: unknown) => console.error(`bluetooth: ${e}`)
         if (d.connected) return d.disconnect_device().catch(fail)
