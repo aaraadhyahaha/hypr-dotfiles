@@ -58,7 +58,6 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `overview.*` | Workspace overview with window previews | `widget/overview/Overview.tsx` |
 | `desktop.*` | Desktop widgets, grid, edit mode, gallery | `widget/desktop/*` |
 | `dock.lab` | Isolated nested-Hyprland test lab for the dock | `scripts/dock-lab/` |
-| `ui.review` | UI review tooling: lab screenshots per state/scale/wallpaper/mode, motion strips, lint | `scripts/ui-shots/`, `scripts/ui-lint.sh` |
 | `dock.models` | Pure dock logic: items, layout, motion, visibility, behaviour | `widget/dock/*Model.ts`, `types.ts` |
 | `dock.store` | Dock config store (`dock.json`) and `ags request dock` | `widget/dock/store.ts`, `debug.ts` |
 | `dock.service` | Dock windows, apps and actions → item list | `widget/dock/service.ts` |
@@ -472,13 +471,6 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Code:** `scripts/dock-lab/` (`README.md` has the commands and warnings). A nested Hyprland on a headless output with its own runtime, state, data dirs, D-Bus and a throwaway copy of dconf (`~/.config/dconf/dllab`); it runs the shell and `hypr/` files of the checkout the scripts are in.
 - **`start.sh [scale|--visible]`:** boots the lab (`lab.lua` is its Hyprland config), prints `lab up: HEADLESS-1 1920x1080 scale 1`. **`shell.sh`:** (re)starts the shell inside it (`shell.sh stop` stops it). **`env.sh`:** sourced in `( … )`, points `hyprctl`, `grim`, `ags`, `wtype` at the lab and sets `$DOCKLAB_DIR`. **`stop.sh`:** tears the lab down. **`vpointer.py`:** one virtual pointer device per call (`move x y [steps]; down; up; click; sleep ms`).
 
-### `ui.review` — UI review tooling (`PRINCIPLES.md`, skill `ui-review`)
-- **`.claude/`:** `skills/ui-review`, `skills/codebase-overview`, and the agents `ui-critic` and `runner` are tracked (`~/.config/.gitignore` ignores the rest of `.claude/`).
-- **`scripts/ui-shots/run.sh RECIPE [-s scales] [-w walls] [-m modes] [-r REV] [-l label]`:** boots `dock.lab` once per scale, renders a private copy of the shell (working tree, or REV's files laid over it) with `colors.scss` regenerated per wallpaper and mode by matugen, sets the wallpaper with awww inside the lab, runs the recipe, writes `~/.cache/ui-shots/<recipe>/<label>/<scale>-<wall>-<mode>/*.png` and `compare/*.png` (built in parallel; skipped for a single case). Motion (`rec`) is recorded only with the first wallpaper of each scale and mode (`UI_REC`); `-a` records every case. The live shell and `colors.scss` are never touched.
-- **`lib.sh`:** recipe helpers (`req`, `shot`, `region`, `region_of`, `ptr`, `hover`, `keys`, `settle`, `esc`, `expect_layer`, `contrast`, `rec`). `expect_layer NAME up|gone NS` appends pass/FAIL lines to `<case>/behaviour.txt` (keyboard and interrupt checks). `rec` records a region losslessly and cuts it at the action: `<name>.strip.png` plus 60fps frames, from one ffmpeg decode; with `UI_REC=0` it only runs the command and waits. `settle [MS]` waits after typing (default 800) for async rows and the selection droplet. `hover X Y [check]` approaches from `HOVER_DY` (40) px away, then lands (the launcher arms hover only after real motion); `check` retries from below and returns 1, logging to `<case>/warnings.txt`, when nothing near the target changed. `contrast NAME X Y W H [BGX BGY]` measures the WCAG ratio of a rect of `NAME.png` (logical px; darkest text pixel, or lightest on dark, against a background point or the rect's median) and appends `NAME rect ratio` to `<case>/contrast.txt`.
-- **`recipes/<feature-id>.sh`:** one per reviewed surface (`launcher.sh` is the model; `cc.sh` = full state matrix, `cc-look.sh` = three quick look shots). `fake-mpris.py` is a stand-in player for media states.
-- **`scripts/ui-lint.sh [--all] [BASE]`:** P8 checks on added lines: hex, `rgba(<number>`, hardcoded SCSS durations (errors); bare font-size, odd px, infinite animations (warnings).
-
 ### `dock.models` — pure dock logic (`widget/dock/`, no `gi://`, each with a `*.test.ts`)
 - `types.ts`: shared types (`Item`, `AppGroup`, `Win`, `Rect`, `Position`); import with `import type`.
 - `configModel.ts`: config defaults, clamping, `normalize`/`parseConfig`/`serializeConfig`, `TIMING` (dwell delays: `reveal` 250ms edge rest, `scrollIdle`). Test: `configModel.test.ts`.
@@ -594,9 +586,6 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ## 13. Reference docs (not code)
 
 - `DESIGN.md` — design system & rules.
-- `docs/design_handoff_frosted_shell/` — frosted-glass design handoff (HTML mock + README).
-- `docs/design/*.png` — reference screenshots.
-- `docs/superpowers/plans/`, `docs/superpowers/specs/` — past implementation plans (overview previews, shell gaps, desktop widgets).
-- `docs/plans/file-search-drag.md` — plan for `core.filedrag`.
-- `NATIVE_FEEL_PLAN.md` — smoothness investigation and plan.
+- `PRINCIPLES.md` — the why behind the design, and the user's rulings.
+- `docs/superpowers/plans/2026-12-12-dock/` — dock plan (local only, gitignored; T13 onwards is open).
 - `native/glass/HANDOFF.md` — glass build, verification and rollout.

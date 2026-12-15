@@ -9,11 +9,10 @@ a fixed order for settling conflicts, and a record of rulings. Each principle be
 - a **rule**,
 - **why** we hold it,
 - **here**, how it already shows in this shell,
-- a **test** a reviewer can check on a screenshot, a capture or a keyboard walkthrough,
+- a **test** you can check on a screenshot, a capture or a keyboard walkthrough,
 - what we **never** do.
 
-Every review finding must cite a principle (`P3`) and point to evidence (a screenshot, a frame strip or a timing).
-A finding that cites no principle is a matter of taste: it goes to the user, not into the code.
+A change no principle supports is a matter of taste: it goes to the user, not into the code.
 
 ---
 
@@ -206,7 +205,7 @@ Premium interfaces are full of invisible corrections.
 **Here.** Corrupt desktop layouts fall back to the default layout. The media pill exists only while a player does.
 Desktop layouts adapt across grids.
 
-**Test.** The review's state matrix has a screenshot in every cell, and none of them is "TBD".
+**Test.** Each state the change touches has been looked at, not assumed.
 
 **Never.** Clipped text with no ellipsis, an empty panel with no message, a raw error string, or contrast that only works on one wallpaper.
 

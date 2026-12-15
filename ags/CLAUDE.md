@@ -10,13 +10,13 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 - Run: `ags run` (never two at once: they share `/run/user/$UID/ags.js`)
 - Test all: `npm test` (Node's test runner over `widget/**/*.test.ts`, `service/**/*.test.ts`)
 - Test one: `node --test service/motionModel.test.ts`
-- UI shots (nested lab, never the live shell): `scripts/ui-shots/run.sh <recipe>`; lint: `scripts/ui-lint.sh`
+- Nested test lab (never the live shell): `scripts/dock-lab/`, commands in its `README.md`
 
 ## Finding code — don't explore, look it up
 - `FEATURE_MAP.md` maps feature IDs (e.g. `cc.wifi`, `bar.pomodoro`) to exact files and symbol names.
   It's large: read only its index (`## 0. Index`) or grep for the one section you need, then open just those files.
-- `PRINCIPLES.md` is the why (P1–P11, conflict order, precedents). Read it whole before any UI design or review;
-  every review finding cites a principle ID.
+- `PRINCIPLES.md` is the why (P1–P11, conflict order, the user's past rulings). Grep `## Precedents` before
+  changing how a surface looks; open the rest only when a design choice is unclear.
 - `DESIGN.md` holds visual rules (tokens, motion, on-state, gotchas). Grep the relevant heading; don't read it whole.
 - `@girs/` and `node_modules/` are generated type stubs: never read or search them.
 
