@@ -21,6 +21,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `core.glass-surface` | Liquid Glass wrapper for any panel or card (regular/full) | `widget/common/GlassSurface.tsx` |
 | `core.bloom` | Bloom kit: solid toned popovers/menus (rows, tiles, pills, header, badge, app tones) | `widget/common/bloom.ts`, `bloomModel.ts`, `styles/_bloom.scss` |
 | `core.modules` | Glass module kit: capsules, rounds, gauges, segments, and the popover that holds them | `widget/common/modules.tsx`, `styles/_quicksettings.scss` |
+| `core.glass-menu` | Glass context menus: one card of the bar's glass around Bloom rows | `widget/common/glassMenu.ts`, `styles/_glassmenu.scss` |
 | `core.icons` | Inlay Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
 | `core.appicon` | App identity → themed app icon | `widget/common/appIcon.ts`, `appIconModel.ts` |
 | `core.filedrag` | Drag a file row into any window | `widget/common/fileDrag.ts` |
@@ -44,7 +45,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `bar.screenshot` | Screenshot button + session toolbar | `bar/modules/ScreenshotBtn.tsx`, `screenshot/Toolbar.tsx` |
 | `bar.battery` | Battery item + battery popover | `bar/modules/Battery.tsx`, `BatteryPanel.tsx` |
 | `bar.pomodoro` | Pomodoro pill + popover + heatmap | `widget/pomodoropill/*` |
-| `bar.tray` | System tray | `bar/modules/Tray.tsx` |
+| `bar.tray` | System tray and its apps' menus | `bar/modules/Tray.tsx`, `trayMenu.ts`, `trayMenuModel.ts` |
 | `bar.caffeine` | Keep-awake (hypridle) toggle | `bar/modules/Caffeine.tsx` |
 | `bar.power` | Power menu | `bar/modules/Power.tsx` |
 | `cc.*` | Control Center (quick settings) | `widget/bar/quicksettings/*` |
@@ -100,9 +101,14 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Touches:** every popover and layer window.
 
 ### `core.modules` — the glass module kit
-- **Code:** `widget/common/modules.tsx` — `ModulePopover` (a popover of modules under a bar item: `width` in cells, glass mode from the column it covers, `enterWhenInked`, `warmGlass`; solid Bloom panel without glass), `ModuleGlass` (one `GlassSurface` whose shapes are `cc-card` / `cc-capsule` / `cc-round`, at most 8), `moduleClass`, `cells(n)` (px across n cells), `Capsule`, `Round` (optional `value` under the glyph), `Segments`, `Gauge` (ring capsule, `hot` = alert), `Ring` (optional `mark` dot), `onClass` (toggles a class without rebinding `class`, which would wipe the glass's ink classes). Entrance, floors and warm-up: `glassPopover.ts`; `CELL`/`GAP`/`CARD_RADIUS`/`glassModeUnder`: `cc.ts`.
+- **Code:** `widget/common/modules.tsx` — `ModulePopover` (a popover of modules under a bar item: `width` in cells, glass mode from the column it covers, `enterWhenInked`, `warmGlass`; solid Bloom panel without glass), `ModuleGlass` (one `GlassSurface` whose shapes are `cc-card` / `cc-capsule` / `cc-round`, at most 8), `moduleClass`, `cells(n)` (px across n cells), `Capsule`, `Action` (a capsule that is one button, optional key hint), `Round` (optional `value` under the glyph), `Segments`, `Gauge` (ring capsule, `hot` = alert), `Ring` (optional `mark` dot), `onClass` (toggles a class without rebinding `class`, which would wipe the glass's ink classes). Entrance, floors and warm-up: `glassPopover.ts`; `CELL`/`GAP`/`CARD_RADIUS`/`glassModeUnder`: `cc.ts`.
 - **Style:** `styles/_quicksettings.scss` (`.cc-mod`, `.cc-card`, `.cc-capsule`, `.cc-round`, `.cc-fill`, `.cc-disc`, `.cc-big`, `.cc-play`, `.cc-seg`, `.cc-gauge`, `.cc-alert`, `.cc-scale`, the `cc-ink` mixin).
-- **Used by:** `cc.modules`, `bar.datemenu`, `bar.media`, `bar.sysmini`, `bar.battery`, `bar.pomodoro`, `bar.screenshot`.
+- **Used by:** `cc.modules`, `bar.datemenu`, `bar.media`, `bar.sysmini`, `bar.battery`, `bar.pomodoro`, `bar.screenshot`, `bar.power`, `bar.privacy`.
+
+### `core.glass-menu` — context menus on glass
+- **Code:** `widget/common/glassMenu.ts` — `glassMenu({ width, from, position, under, wrap })` → `{ pop, panel, fill }`: one `GlassSurface` shape (`menu-card`, `CARD_RADIUS`) holding Bloom rows; `under` picks the glass mode as it shows (absent: always regular), `wrap` puts something around the card. One per place, refilled with `fill` on every open: each owns a GL context. `menuSep`. Without glass: a solid Bloom panel.
+- **Style:** `styles/_glassmenu.scss` (`.bloom.menu-card`, the `menu-ink` mixin on top of `pnl-glass` from `_panels.scss`).
+- **Used by:** `bar.tray`, `dock.menu` (and `dock.settings`), the desktop and widget menus and the "Edit Widget…" form (`widget/desktop/menu.ts`).
 
 ### `core.icons`
 - **Fonts:** Inlay Symbols / Symbols Fill / Glyphs, built by `~/Projects/inlay-icons/symbols.py` (Material Symbols names; installed by its `build.py`); tokens `$font-symbols`, `$font-symbols-fill`, `$font-icon`. **Add a new icon name there first.**
@@ -120,10 +126,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Multi-shape surfaces:** `shapes` (class → radius; each match is its own `.glass-shape` pill with its own ink and per-shape hover/open/selected highlights; max 8), `rim` (keep the preset's specular), `params` (shader overrides, e.g. `merge: 0`); `findShapes` in `GlassSurface.tsx`, `BarGlass.track(name, widget, radius)`, pure `capShapes` in `glassModel.ts`. `.glass-keep`: a selected row keeps its own highlight. **In a popover:** `BarGlass.origin`/`placed`/`watch`, `surfaceOrigin` in `glass.ts`; an Accessor `mode` preloads the wallpaper; `BarGlass.unscaled` draws nothing until a full-mode popup has the parent's fractional scale. `tintSpec` (`TintSpec`): per-surface overrides of `GLASS.tint`. Wallpaper prep: `backdrop.ts` `prepare` is queued and cached, so many areas share one file.
 
 ### `core.bloom`: Bloom menus and popovers
-- **Code:** `widget/common/bloom.ts` — `bloomEnter` (TSX popover: class `bloom-pop`, 6px `BLEED`, `ENTER.bloom` or `ENTER.bloomLarge` for a `large` panel), `bloomFrame` (the same frame with no entrance, for glass popovers), `bloomPopover` (imperative), factories `bloomRow`, `bloomSwitchRow`, `bloomTile`, `bloomPills`, `bloomHead`, `bloomBadge`, `bloomThumb`, `icon`; `setTone`; app tones `toneOfIcon`/`toneOfFile` (cached, sampled at 24px). Accessor props are followed while mapped (`follow`).
-- **Used by:** `bar.power`, `bar.battery`, `bar.sysmini`, `bar.privacy`, `bar.media`, `bar.datemenu`, `bar.pomodoro` (frame only), `cc.*`, `dock.menu`, `dock.previews`, `dock.settings`, `desktop.*` menus and widget editor. `bar.tray` menus get the same look from `_traymenu.scss` alone.
+- **Code:** `widget/common/bloom.ts` — `bloomEnter` (TSX popover: class `bloom-pop`, 6px `BLEED`, `ENTER.bloom` or `ENTER.bloomLarge` for a `large` panel), `bloomFrame` (the same frame with no entrance, for glass popovers), `bloomPopover` (imperative), factories `bloomRow`, `bloomSwitchRow`, `bloomPills`, `bloomHead`, `bloomBadge`, `bloomThumb`, `icon`; `setTone`; app tones `toneOfIcon`/`toneOfFile` (cached, sampled at 24px). Accessor props are followed while mapped (`follow`).
+- **Used by:** `core.glass-menu` and everything on it (rows, pills, switches, header), `core.modules` (frame, fallback), `cc.*`, `dock.previews`.
 - **Pure:** `bloomModel.ts` — `TONES`, `toneFromPixels` (saturated pixels vote for the nearest tone hue; little colour → slate), `nearestTone`, `hsv`. Test: `bloomModel.test.ts`.
-- **Style:** `styles/_bloom.scss` (`.bloom`, `.tone-*` → `--tone`/`--tone-press`/`--tone-tint`/`--tone-wash`/`--tone-ink`, `button.bloom-row|bloom-tile|bloom-pill|bloom-round|bloom-cta`, `.bloom-switch`, `.bloom-head`, `.bloom-card`, `.bloom-bare` (corner inset for text/icons with no fill; a label placed straight in the panel gets it unasked), `.bloom-thumb`, `scale.bloom-slider`); tones `$bloom-*` in `_tokens.scss`. Motion: `CURVES.pop`/`EASE.pop`, `ENTER.bloom`/`bloomLarge`, origins `top-right`/`left`/`right`. Rules: `DESIGN.md › Bloom menus and popovers`.
+- **Style:** `styles/_bloom.scss` (`.bloom`, `.tone-*` → `--tone`/`--tone-press`/`--tone-tint`/`--tone-wash`/`--tone-ink`, `button.bloom-row|bloom-pill|bloom-round|bloom-cta`, `.bloom-switch`, `.bloom-head`, `.bloom-card`, `.bloom-bare` (corner inset for text/icons with no fill; a label placed straight in the panel gets it unasked), `.bloom-thumb`, `scale.bloom-slider`); tones `$bloom-*` in `_tokens.scss`. Motion: `CURVES.pop`/`EASE.pop`, `ENTER.bloom`/`bloomLarge`, origins `top-right`/`left`/`right`. Rules: `DESIGN.md › Bloom menus and popovers`.
 
 ### `core.surface`
 - **Code:** `widget/common/surface.ts` — `surfaceTop()`: top margin (16% of monitor height) for launcher, files, clipboard.
@@ -228,8 +234,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Related:** CC mini player is separate → `cc.media`.
 
 ### `bar.privacy` — mic / camera / screen in use
-- **Code:** `bar/modules/Privacy.tsx` — menubutton visible while `svc.privacy` `level !== "none"`; class `privacy <level> [muted]`; pulsing dot + one icon per active kind. Bloom popover: one `.privacy-row` card per app, toned by its first kind (`TONE`: mic orange, camera green, screen violet), kinds in `.privacy-kinds`, + Mute/Unmute microphone `bloomRow`.
-- **Style:** `_bar.scss` — `menubutton.privacy` (pill shape shared with `button.recording`); popover rows `.privacy-row` in `_privacy.scss`; `.mic.muted` greys and stops the pulse.
+- **Code:** `bar/modules/Privacy.tsx` — menubutton visible while `svc.privacy` `level !== "none"`; class `privacy <level> [muted]`; pulsing dot + one icon per active kind. `ModulePopover`: a card with one line per app, and an `Action` capsule that mutes the mic.
+- **Style:** `_bar.scss` — `menubutton.privacy` (pill shape shared with `button.recording`); popover `core.modules`, glyph size in `_privacy.scss`; `.mic.muted` greys and stops the pulse.
 - **Touches:** `bar.recording` (wf-recorder is ignored here so they don't double up).
 
 ### `bar.recording`
@@ -263,13 +269,14 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `.bloom.large.cc.pomo-panel` reuses the `.cc` module rules; `styles/_pomodoro.scss` adds the rest. Everything, rings included, is in the glass's ink; glyphs on white buttons are the Control Center's blue (`$glass-on-fg`); phases have no colour. Pill `_bar.scss` (`menubutton.pomo`).
 
 ### `bar.tray`
-- **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Inlay tile or a resampled pixmap (`renderPixmap`). **Style:** `_bar.scss` (`.tray`), menus `_traymenu.scss` (`popover.menu`).
+- **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Inlay tile or a resampled pixmap (`renderPixmap`). `trayMenu.ts` — `trayMenu(item, under)`: the app's dbusmenu read from `menuModel` / `actionGroup` into a `core.glass-menu`, redrawn when the app changes it; a submenu replaces the page, with a row back. **Pure:** `trayMenuModel.ts` (`plainLabel`, `bareAction`, `tidy`), test `trayMenuModel.test.ts`.
+- **Style:** `_bar.scss` (`.tray`); menus `core.glass-menu`. `_traymenu.scss` (`popover.menu`) is only GTK's own text-field menus.
 
 ### `bar.caffeine`
 - **Code:** `bar/modules/Caffeine.tsx` — module-level `awake` state, shared with the launcher through the exported `caffeineOn()` (`pgrep hypridle`, updates the state) and `setCaffeine(awake)` (sets the state at once, kills/starts hypridle). The button re-checks every 30s (`watch`) to catch hypridle changed elsewhere; no per-second poll. **Style:** `_bar.scss` (`button.icon-btn.on`).
 
 ### `bar.power` — power menu
-- **Code:** `bar/modules/Power.tsx` — `POWER` (Lock/Suspend/Log out/Restart/Shut down: icon, text, menu key, cmd, danger, Bloom `tone`) and `runPower(op)`, shared with the launcher; `openPowerMenu` export (used by the CC's Power button); live key shortcuts in the menu. Bloom tiles (`bloomTile`) in a two-column `Gtk.Grid`, Shut down spanning both. **Style:** `core.bloom` (`.power-menu`).
+- **Code:** `bar/modules/Power.tsx` — `POWER` (Lock/Suspend/Log out/Restart/Shut down: icon, text, menu key, cmd, danger) and `runPower(op)`, shared with the launcher; `openPowerMenu` export (used by the CC's Power button); live key shortcuts in the menu. A `ModulePopover` of `Action` capsules, Shut down spanning the width. **Style:** `core.modules`.
 
 ---
 
@@ -438,15 +445,15 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Code:** `store.ts` — `~/.local/state/ags/desktop.json` (widgets + the grid they were arranged on); `load` (corrupt → `.bak` + default); `saved`/`extent` vs shown `items`; `setGrid` adapts without saving; debounced atomic `save`; API `setGrid`, `slotFor`, `add`, `move`, `resize`, `remove`, `setConfig`.
 
 ### `desktop.window` — the desktop layer
-- **Code:** `Desktop.tsx` — `toggleEditWidgets`; `DesktopFixed` (measures surface → `setGrid`); ghost slot `createGhost`; right-click `desktopMenu` (Bloom: the current wallpaper as a `bloomThumb` button, from `awww query`, and Edit Widgets); frame sync with store (`sync`); click on empty desktop (`onEmpty`); gallery drag-out proxy & drop (`Proxy`, `drop`); window in `Desktop()` (BOTTOM ↔ TOP in edit mode, keymode switch in `apply`).
-- **Style:** `_desktop.scss` (`window.Desktop`, `.dw-ghost`, `.dw-proxy`); menus are `core.bloom`, `_deskmenu.scss` (`.bloom-wall`, editor fields).
+- **Code:** `Desktop.tsx` — `toggleEditWidgets`; `DesktopFixed` (measures surface → `setGrid`); ghost slot `createGhost`; right-click `desktopRows` in the shared `createDeskMenu` (`menu.ts`, also every widget's menu; the current wallpaper as a `bloomThumb` button, from `awww query`, and Edit Widgets); frame sync with store (`sync`); click on empty desktop (`onEmpty`); gallery drag-out proxy & drop (`Proxy`, `drop`); window in `Desktop()` (BOTTOM ↔ TOP in edit mode, keymode switch in `apply`).
+- **Style:** `_desktop.scss` (`window.Desktop`, `.dw-ghost`, `.dw-proxy`); menus are `core.glass-menu`, `_deskmenu.scss` (`.bloom-wall`, editor fields).
 
 ### `desktop.frame` — one widget card
 - **Code:** `Frame.tsx` — types `Ghost`/`Host`/`Frame`, `THRESHOLD`, `BLEED`; `blocksDrag`; `createFrame` (content `build` per size, `place`). Inside `createFrame`, under section comments:
   - `desktop.frame.drag` — `── drag to move ──`
   - `desktop.frame.resize` — `── corner handle to resize ──`
   - `desktop.frame.remove` — `── edit-mode remove badge ──` (`removeAnimated`)
-  - `desktop.frame.menu` — `── right-click menu ──` (Bloom: name header, size `bloomPills`, edit, remove in coral); the "Edit Widget…" popover is `editorPopover` in `widgets/editor.ts`
+  - `desktop.frame.menu` — `── right-click menu ──` (`menuRows`, opened through `host.menu`: name header, size `bloomPills`, edit, remove); the "Edit Widget…" popover is `editorPopover` in `widgets/editor.ts`, shown by `openEditor` (`desktop/menu.ts`)
   - `desktop.frame.lifecycle` — `── lifecycle ──` (resize morph, reflow glide, dispose)
   - `previewCard` (gallery miniature)
 - **Style:** `_desktop.scss` (`.dw-card`, `.dw-frame`, `.dw-resize`, `.dw-remove`).
@@ -520,8 +527,8 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Binds:** `SUPER+H` minimize, `SUPER+SHIFT+H` hide the app (`hypr/conf/shell.lua`).
 
 ### `dock.menu` — context menu and scroll cycling
-- **Code:** `widget/dock/Menu.tsx`: `DockMenu` (one `Gtk.Popover` parented to a 1px anchor box in the dock's overlay; `open(key, rect, alt)` shows at once, then `refresh()` and `retitle`; `build` rebuilds a Bloom panel every open (badge + header toned by `toneOfIcon`, window rows, app actions, Keep in Dock switch, Show All Windows (`dock.previews`), Minimize (focused window), Hide, Gather, Quit); `place` uses `menuPoint` (`menuModel.ts`, **Test:** `menuModel.test.ts`) with `controller.menuExtent()` so the menu sits beyond the largest icon; rows from `service.ts` `actionsOf`/`launchAction`/`gatherApp`/`closeApp`/`killApp`/`focusWindow`; `Keep in Dock` edits `pinned` via `update`; Alt flips `Quit` to `Force Quit` through the key controller's `modifiers`). `Dock.tsx`: creates it in the overlay's `$`, `onOpen`/`onClose` → `vis.hold("menu")` (`visibility.ts` `Visibility.hold`), `controller.freeze`, keymode ON_DEMAND/NONE; `dockMenu` (IPC). `controller.ts`: `onMenu`, `freeze` (pointer ignored and hover label hidden while open), `openMenu`, `scrolled` (EventControllerScroll → `scrollBurst` in `scrollModel.ts` (→ `scrollSteps`; the remainder resets on leave, on another icon and after `TIMING.scrollIdle`) → `cycle` → `focusWindow`; a notch burst continues from `cycling` for `TIMING.scrollIdle`). A separator or empty-dock right-click opens `Settings.tsx` `buildSettings()` (`dock.settings`). `service.ts`: `refresh`, `actionsOf`, `launchAction`, `gatherApp`. `debug.ts`: `debug menu <key>`.
-- **Style:** Bloom popover (`core.bloom`); `styles/_dockmenu.scss` (`popover.dock-menu-pop`, `.dock-menu`, `.dock-menu-thumb`).
+- **Code:** `widget/dock/Menu.tsx`: `DockMenu` (one `core.glass-menu` parented to a 1px anchor box in the dock's overlay; `open(key, rect, alt)` shows at once, then `refresh()` and `retitle`; `build` refills it every open (`bloomBadge` + header, window rows, app actions, Keep in Dock switch, Show All Windows (`dock.previews`), Minimize (focused window), Hide, Gather, Quit); `place` uses `menuPoint` (`menuModel.ts`, **Test:** `menuModel.test.ts`) with `controller.menuExtent()` so the menu sits beyond the largest icon; rows from `service.ts` `actionsOf`/`launchAction`/`gatherApp`/`closeApp`/`killApp`/`focusWindow`; `Keep in Dock` edits `pinned` via `update`; Alt flips `Quit` to `Force Quit` through the key controller's `modifiers`). `Dock.tsx`: creates it in the overlay's `$`, `onOpen`/`onClose` → `vis.hold("menu")` (`visibility.ts` `Visibility.hold`), `controller.freeze`, keymode ON_DEMAND/NONE; `dockMenu` (IPC). `controller.ts`: `onMenu`, `freeze` (pointer ignored and hover label hidden while open), `openMenu`, `scrolled` (EventControllerScroll → `scrollBurst` in `scrollModel.ts` (→ `scrollSteps`; the remainder resets on leave, on another icon and after `TIMING.scrollIdle`) → `cycle` → `focusWindow`; a notch burst continues from `cycling` for `TIMING.scrollIdle`). A separator or empty-dock right-click opens `Settings.tsx` `buildSettings()` (`dock.settings`). `service.ts`: `refresh`, `actionsOf`, `launchAction`, `gatherApp`. `debug.ts`: `debug menu <key>`.
+- **Style:** `core.glass-menu`; `styles/_dockmenu.scss` (`popover.dock-menu-pop`, `.dock-menu`, `.dock-menu-thumb`).
 
 ### `dock.previews` — window previews and media controls
 - **Code:** `widget/dock/Previews.tsx`: `DockPreviews` (cards with title, workspace, picture and close; `hover`, `show` (menu's Show All Windows and `debug previews <key>`), `dismiss`; two popovers in `shells`, `hover` without a grab and `sticky` with one, because GTK stops sending a popover the pointer once its autohide changes; `close` replaces the popover, because one that closed under the pointer gets no `enter` again; `follow`/`place` keep it on its icon through `set_pointing_to` while the magnification moves, `glideFrom` carries it to the next app; `take` captures (during the dwell, `TIMING.previewShoot`), `taken` keeps each window's last picture, shown at once and renewed after `TIMING.previewRenew`; `sync` removes the cards of closed windows), `hasPreviews` (running apps and minimized windows, config `previews`), `mediaRow` (MPRIS player matched through `service.ts` `appKeyOf`). `capture.ts`: `shoot` (`grim -T`, started by one kept `sh` helper because spawning from the shell blocks a frame), `decode` (async, deletes the file), shared with `minimize.ts`; files live a moment in `$XDG_RUNTIME_DIR/ags-dock-previews/`. `controller.ts`: `onHover`, `onHoverEnd`, `onFollow`, `preview` (no name label meanwhile, and the dock keeps its shape while the pointer is in the previews; `catchUp` glides when it comes back elsewhere), `rectOf`. `Dock.tsx`: creates it, `vis.hold("previews")`, `dockPreviews` (IPC). `service.ts`: `closeWindow`.

@@ -227,50 +227,6 @@ button.bloom-row:hover .bloom-switch {
   }
 }
 
-// ── tile ────────────────────────────────────────────────────────────────────
-
-button.bloom-tile {
-  @include flat-button;
-  min-height: 74px;
-  padding: 0 $spacing-3;
-  border-radius: $bloom-tile-radius;
-  background-color: var(--tone-tint);
-  font-weight: 600;
-  transition: $transition;
-
-  label {
-    color: var(--tone-ink);
-  }
-
-  .icon {
-    font-size: 22px;
-    transition: transform $dur $ease-pop;
-  }
-
-  .bloom-hint {
-    margin-top: $spacing-2;
-    font-family: $font-mono;
-    font-size: $font-size-sm;
-    opacity: 0.7;
-  }
-
-  &:hover {
-    background-color: var(--tone);
-
-    label {
-      color: $bloom-ink;
-    }
-
-    .icon {
-      transform: scale(1.18) rotate(-8deg);
-    }
-  }
-
-  &:active {
-    background-color: var(--tone-press);
-  }
-}
-
 // ── segmented pills ─────────────────────────────────────────────────────────
 
 button.bloom-pill {

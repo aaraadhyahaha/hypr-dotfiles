@@ -98,6 +98,28 @@ export function Round({ icon, label, value, on, sensitive = true, onClick }: {
   )
 }
 
+// a capsule that is one button: a glyph in its disc, a title, and a faint hint at its end (a key)
+export function Action({ icon, title, hint, width = 2, visible = true, onClick }: {
+  icon: Val<string>
+  title: Val<string>
+  hint?: string
+  width?: number // cells
+  visible?: Val<boolean>
+  onClick: () => void
+}) {
+  return (
+    <button class="cc-mod cc-capsule cc-action" visible={visible} widthRequest={cells(width)} heightRequest={CELL} onClicked={onClick}>
+      <box spacing={10}>
+        <box class="cc-disc cc-fill" valign={Gtk.Align.CENTER}>
+          <Icon name={icon} fill class="cc-action-glyph" />
+        </box>
+        <label class="cc-title" xalign={0} hexpand label={title} />
+        {hint ? <label class="cc-sub cc-hint" label={hint} /> : <box visible={false} />}
+      </box>
+    </button>
+  )
+}
+
 // a capsule of equal segments, glyph over name; the picked one is the white highlight
 export function Segments<T extends string>({ items, value, width, onPick }: {
   items: { id: T; icon: string; label: string }[]
@@ -209,11 +231,12 @@ export const moduleClass = (cls: string) => `bloom large cc ${glassAvailable() ?
 // A popover of modules under a bar item, `width` cells wide: glass mode, entrance and shader
 // warm-up, or one solid Bloom panel without glass. `height` is roughly how far down it reaches,
 // to ask what is under it.
-export function ModulePopover({ class: cls, width = 4, height, onVisible, children }: {
+export function ModulePopover({ class: cls, width = 4, height, onVisible, setup, children }: {
   class: string
   width?: number // cells
   height: number
   onVisible?: (visible: boolean) => void
+  setup?: (pop: Gtk.Popover) => void
   children: JSX.Element | JSX.Element[]
 }) {
   const [mode, setMode] = createState<GlassMode>("regular")
@@ -235,6 +258,7 @@ export function ModulePopover({ class: cls, width = 4, height, onVisible, childr
       class="bloom-pop"
       hasArrow={false}
       $={(self: Gtk.Popover) => {
+        setup?.(self)
         if (onVisible) self.connect("notify::visible", () => onVisible(self.visible))
         if (glassAvailable()) {
           bloomFrame(self, motion)

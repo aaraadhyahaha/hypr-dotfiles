@@ -101,3 +101,12 @@ test("a column further in ignores what is right of it", () => {
   assert.equal(glassModeFor([], [monitor], [widget], layers), "regular")
   assert.equal(glassModeFor([], [monitor], [widget], layers, { right: 150, w: 330, h: 450 }), "full")
 })
+
+test("a menu at the pointer: only what is under it counts, and only the bar may reserve space", () => {
+  const menu = { right: 1000, w: 400, h: 300, top: 400 } // x 200..600, y 450..750
+  const at = (c: HyprClient[], m: Partial<HyprMonitor> = {}) => glassModeFor(c, [{ ...monitor, ...m }], [], {}, menu)
+  assert.equal(at([]), "full")
+  assert.equal(at([client({ at: [100, 60], size: [600, 300] })]), "full") // ends above it
+  assert.equal(at([client()]), "regular")
+  assert.equal(at([], { reserved: [0, 50, 0, 70] }), "regular")
+})

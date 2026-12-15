@@ -4,6 +4,8 @@ import AstalTray from "gi://AstalTray?version=0.1"
 import GdkPixbuf from "gi://GdkPixbuf"
 import GLib from "gi://GLib"
 import Sep from "../common/Sep"
+import { glassModeUnder } from "../quicksettings/cc"
+import { trayMenu } from "./trayMenu"
 import { inlayAppIcon } from "../../common/appIcon"
 
 const HIDDEN = /nm-applet|network|blueman/i
@@ -89,14 +91,18 @@ export default function Tray() {
         <For each={items}>
           {(item) => (
             <menubutton
-              $={(self) => {
-                self.insert_action_group("dbusmenu", item.actionGroup)
-
-                // the menu model builds a fresh PopoverMenu each time it changes; drop its
-                // arrow like the bar's other popovers
-                const unarrow = () => self.get_popover()?.set_has_arrow(false)
-                self.connect("notify::popover", unarrow)
-                unarrow()
+              $={(self: Gtk.MenuButton) => {
+                const menu = trayMenu(item, () => {
+                  const root = self.get_root() as Gtk.Widget | null
+                  const [ok, at] = root ? self.compute_bounds(root) : [false, null]
+                  if (!ok || !at || !root) return "regular"
+                  // centred on its icon; a menu's size varies, so ask about a roomy column
+                  const [w, h] = [340, 500]
+                  return glassModeUnder({ right: Math.max(0, root.get_width() - at.get_x() - at.get_width() / 2 - w / 2), w, h })
+                })
+                self.set_popover(menu.pop)
+                // on the button inside, which the popover isn't part of
+                const button = self.get_first_child()!
 
                 // left click = activate the app, right click = its menu
                 const left = new Gtk.GestureClick({ button: 1 })
@@ -105,14 +111,13 @@ export default function Tray() {
                   left.set_state(Gtk.EventSequenceState.CLAIMED)
                   item.activate(0, 0)
                 })
-                self.add_controller(left)
+                button.add_controller(left)
 
                 const right = new Gtk.GestureClick({ button: 3 })
-                right.connect("pressed", () => self.popup())
-                self.add_controller(right)
+                right.connect("pressed", () => menu.open())
+                button.add_controller(right)
               }}
               tooltipMarkup={createBinding(item, "tooltipMarkup")}
-              menuModel={createBinding(item, "menuModel")}
             >
               <TrayIcon item={item} />
             </menubutton>

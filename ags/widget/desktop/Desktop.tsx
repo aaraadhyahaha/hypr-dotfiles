@@ -7,7 +7,8 @@ import AstalHyprland from "gi://AstalHyprland"
 import Graphene from "gi://Graphene"
 import { execAsync } from "ags/process"
 import { Motion, LIFT, MOTION, EASE } from "../common/motion"
-import { bloomPopover, bloomRow, bloomThumb } from "../common/bloom"
+import { bloomRow, bloomThumb } from "../common/bloom"
+import { createDeskMenu, createEditor } from "./menu"
 import { parseAwwwQuery } from "../bar/glass/glassModel"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { cellToPx, gridFor, pxToCell, sizePx, type Cell, type Size } from "./layout"
@@ -88,22 +89,17 @@ function createGhost(fixed: Gtk.Fixed): Ghost {
   }
 }
 
-function desktopMenu(parent: Gtk.Widget) {
-  const pop = new Gtk.Popover({ hasArrow: false })
-  pop.add_css_class("bloom-pop")
-  pop.set_parent(parent)
-  const panel = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, widthRequest: 230 })
-  panel.add_css_class("bloom")
-  panel.add_css_class("dw-menu")
+// the empty desktop's menu: the wallpaper's own picture is its button (a plain row when there is no
+// image), then the way into edit mode
+function desktopRows(fixed: Gtk.Fixed, close: () => void) {
   const run = (fn: () => void) => () => {
-    pop.popdown()
+    close()
     fn()
   }
-  // the wallpaper's own picture is its button; a plain row when there is no image
   // holds the thumbnail's height while `awww` answers, so the rows below don't jump
   const wall = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, heightRequest: 118 })
   let shown: string | null | undefined
-  const fill = (path: string | null) => {
+  const show = (path: string | null) => {
     if (path === shown) return
     shown = path
     const old = wall.get_first_child()
@@ -117,25 +113,23 @@ function desktopMenu(parent: Gtk.Widget) {
     overlay.add_overlay(chip)
     const b = new Gtk.Button({ child: overlay, heightRequest: 118, overflow: Gtk.Overflow.HIDDEN })
     b.add_css_class("bloom-wall")
+    b.add_css_class("glass-solid")
     b.connect("clicked", change)
     wall.append(b)
   }
-  pop.connect("notify::visible", () => {
-    if (!pop.visible) return
+  const rows = [wall, bloomRow({ text: "Edit Widgets", icon: "widgets", onClick: run(() => setEditing(true)) })]
+  return () => {
     // the wallpaper of the monitor the menu is on
-    const surface = parent.get_native()?.get_surface()
+    const surface = fixed.get_native()?.get_surface()
     const connector = surface ? Gdk.Display.get_default()?.get_monitor_at_surface(surface)?.get_connector() : null
     execAsync(["awww", "query"])
       .then((out) => {
         const outputs = parseAwwwQuery(out)
-        fill((outputs.find((o) => o.name === connector) ?? outputs[0])?.image ?? null)
+        show((outputs.find((o) => o.name === connector) ?? outputs[0])?.image ?? null)
       })
-      .catch(() => fill(null))
-  })
-  panel.append(wall)
-  panel.append(bloomRow({ text: "Edit Widgets", icon: "widgets", onClick: run(() => setEditing(true)) }))
-  bloomPopover(pop, panel, "top-left")
-  return pop
+      .catch(() => show(null))
+    return rows
+  }
 }
 
 export default function Desktop() {
@@ -143,9 +137,12 @@ export default function Desktop() {
   const fixed = new DesktopFixed()
   fixed.add_css_class("dw-desktop")
   const ghost = createGhost(fixed)
+  const menu = createDeskMenu(fixed)
+  createEditor(fixed)
   const host: Host = {
     fixed,
     ghost,
+    menu,
     // drawing order is child order: move to the end to draw above the rest
     raise: (w) => w.insert_before(fixed, null),
   }
@@ -183,14 +180,12 @@ export default function Desktop() {
     const w = fixed.pick(x, y, Gtk.PickFlags.DEFAULT)
     return w === fixed || w === null
   }
-  let menu: Gtk.Popover | null = null
+  const rows = desktopRows(fixed, menu.close)
   const right = new Gtk.GestureClick({ button: Gdk.BUTTON_SECONDARY })
   right.connect("pressed", (g, _n, x, y) => {
     if (!onEmpty(x, y)) return
     g.set_state(Gtk.EventSequenceState.CLAIMED)
-    menu ??= desktopMenu(fixed)
-    menu.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }))
-    menu.popup()
+    menu.open(x, y, rows())
   })
   fixed.add_controller(right)
   const left = new Gtk.GestureClick({ button: Gdk.BUTTON_PRIMARY })

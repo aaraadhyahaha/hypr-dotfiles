@@ -1,7 +1,8 @@
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
-import { bloomBadge, bloomHead, bloomPopover, bloomRow, bloomSwitchRow, setTone, toneOfIcon } from "../common/bloom"
+import { bloomBadge, bloomHead, bloomRow, bloomSwitchRow, setTone, toneOfIcon } from "../common/bloom"
+import { glassMenu, menuSep } from "../common/glassMenu"
 import { config, update } from "./store.ts"
 import { actionsOf, activeAddress, closeApp, focusWindow, gatherApp, hideApp, items, killApp, launchAction, minimize, refresh } from "./service.ts"
 import { buildSettings } from "./Settings.tsx"
@@ -9,7 +10,7 @@ import { iconFor } from "./textures.ts"
 import { menuPoint } from "./menuModel.ts"
 import type { Position, Rect } from "./types.ts"
 
-// The dock's context menu (and, with no app key, the settings page): one popover, its content rebuilt on every open. It hangs from a 1px
+// The dock's context menu (and, with no app key, the settings page): one glass menu (core.glass-menu), refilled on every open. It hangs from a 1px
 // anchor box placed in the dock's overlay at the icon's edge (a popover can't parent to the strip).
 
 type Opts = {
@@ -38,7 +39,9 @@ export class DockMenu {
   private o: Opts
   private anchor: Gtk.Box
   private pop: Gtk.Popover
-  private holder = new Gtk.Box()
+  private panel: Gtk.Box
+  private fill: (children: Gtk.Widget[]) => void
+  private over = new Gtk.Overlay() // carries the app's badge over the card's edge
   private alt = false
   private force = createState(false)
   private titles = new Map<string, (title: string) => void>()
@@ -52,10 +55,20 @@ export class DockMenu {
     this.anchor.set_size_request(1, 1)
     o.overlay.add_overlay(this.anchor)
 
-    this.pop = new Gtk.Popover({ hasArrow: false, position: SIDE[o.position] })
-    this.pop.add_css_class("bloom-pop")
+    const menu = glassMenu({
+      width: 264,
+      from: o.position,
+      position: SIDE[o.position],
+      wrap: (card) => {
+        this.over.set_child(card)
+        return this.over
+      },
+    })
+    this.pop = menu.pop
+    this.panel = menu.panel
+    this.fill = menu.fill
+    this.panel.add_css_class("dock-menu")
     this.pop.add_css_class("dock-menu-pop")
-    bloomPopover(this.pop, this.holder, o.position)
     this.pop.set_parent(this.anchor)
     this.pop.connect("closed", () => {
       if (!this.isOpen) return
@@ -153,30 +166,22 @@ export class DockMenu {
   }
 
   private build(key: string | null) {
-    let c = this.holder.get_first_child()
-    while (c) {
-      this.holder.remove(c)
-      c = this.holder.get_first_child()
-    }
     this.titles.clear()
-
-    const panel = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, widthRequest: 264 })
-    panel.add_css_class("bloom")
-    panel.add_css_class("dock-menu")
+    const rows: Gtk.Widget[] = []
     const app = key ? this.app(key) : null
     if (!app) {
       // a separator or the empty dock: the dock's settings
-      panel.append(buildSettings())
-      this.holder.append(panel)
-      return
+      bloomBadge(this.over, this.panel, null)
+      return this.fill([buildSettings()])
     }
 
     const gicon = iconFor(app)
-    setTone(panel, toneOfIcon(gicon))
+    setTone(this.panel, toneOfIcon(gicon))
     const n = app.windows.length
-    panel.append(bloomHead({ title: app.name, sub: n ? `${n} window${n === 1 ? "" : "s"} open` : "Not running" }))
+    rows.push(bloomHead({ title: app.name, sub: n ? `${n} window${n === 1 ? "" : "s"} open` : "Not running" }))
 
     const focused = activeAddress.get()
+    if (n) rows.push(menuSep())
     for (const w of app.windows) {
       const [title, setTitle] = createState(w.title || app.name)
       this.titles.set(w.address, setTitle)
@@ -185,7 +190,7 @@ export class DockMenu {
         lead = new Gtk.Box({ halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER, widthRequest: 18, heightRequest: 14 })
         lead.add_css_class("dock-menu-thumb")
       }
-      panel.append(
+      rows.push(
         this.row({
           text: title,
           icon: lead ? undefined : "check",
@@ -196,8 +201,9 @@ export class DockMenu {
       )
     }
 
+    rows.push(menuSep())
     for (const [id, name] of actionsOf(app.key))
-      panel.append(this.row({ text: name, icon: "add", onClick: () => launchAction(app.key, id) }))
+      rows.push(this.row({ text: name, icon: "add", onClick: () => launchAction(app.key, id) }))
 
     const [pinned, setPinned] = createState(config.get().pinned.includes(app.key))
     const keep = bloomSwitchRow({
@@ -211,26 +217,27 @@ export class DockMenu {
       },
     })
     keep.set_sensitive(!app.key.startsWith("class:"))
-    panel.append(keep)
+    rows.push(keep)
 
     if (n) {
-      panel.append(this.row({ text: "Show All Windows", icon: "grid_view", onClick: () => this.o.onShowAll(app.key) }))
+      rows.push(menuSep())
+      rows.push(this.row({ text: "Show All Windows", icon: "grid_view", onClick: () => this.o.onShowAll(app.key) }))
       if (focused && app.windows.some((w) => w.address === focused))
-        panel.append(this.row({ text: "Minimize", icon: "remove", onClick: () => minimize(focused).catch(console.error) }))
+        rows.push(this.row({ text: "Minimize", icon: "remove", onClick: () => minimize(focused).catch(console.error) }))
       if (app.windows.some((w) => !w.minimized))
-        panel.append(this.row({ text: "Hide", icon: "visibility", onClick: () => hideApp(app.key).catch(console.error) }))
-      panel.append(this.row({ text: "Gather Windows Here", icon: "select_window", onClick: () => gatherApp(app.key) }))
+        rows.push(this.row({ text: "Hide", icon: "visibility", onClick: () => hideApp(app.key).catch(console.error) }))
+      rows.push(this.row({ text: "Gather Windows Here", icon: "select_window", onClick: () => gatherApp(app.key) }))
       const [force] = this.force
-      panel.append(
+      rows.push(
         this.row({
           text: force((f) => (f ? "Force Quit" : "Quit")),
           icon: force((f) => (f ? "stop_circle" : "close")),
-          tone: "coral",
           onClick: () => (this.alt ? killApp(app.key) : closeApp(app.key)),
         }),
       )
     }
 
-    this.holder.append(bloomBadge(panel, new Gtk.Image({ gicon, pixelSize: 68 })))
+    this.fill(rows)
+    bloomBadge(this.over, this.panel, new Gtk.Image({ gicon, pixelSize: 68 }))
   }
 }

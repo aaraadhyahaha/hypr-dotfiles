@@ -12,7 +12,7 @@ import System from "./widgets/System"
 // kind → how to draw it (and edit it). What each kind *is* (name, sizes…) lives in catalog.ts.
 
 type Render = (p: WidgetProps) => unknown
-type Editor = (anchor: Gtk.Widget, config: Config, set: (c: Config) => void) => Gtk.Popover
+type Editor = (anchor: Gtk.Widget, config: Config, set: (c: Config) => void) => void
 
 const RENDER: Record<string, Render> = {
   motion: Motion,

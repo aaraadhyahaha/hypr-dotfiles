@@ -35,8 +35,9 @@ export type HyprLayers = Record<
 export type Rect = { x: number; y: number; w: number; h: number }
 
 // a popover's column: `right` px in from the monitor's right edge, down from just under the bar
-// (logical px). Default: the Control Center's.
-export type Column = { right: number; w: number; h: number }
+// (logical px). Default: the Control Center's. `top`: it starts that far under the bar instead (a menu
+// at the pointer, on the desktop's own layer).
+export type Column = { right: number; w: number; h: number; top?: number }
 const CC_COLUMN: Column = { right: 0, w: 360, h: 600 }
 
 export function glassModeFor(
@@ -49,9 +50,14 @@ export function glassModeFor(
   const m = monitors.find((m) => m.focused)
   if (!m || m.specialWorkspace.name !== "") return "regular"
 
+  // the glass finds the desktop layer's place from the bar alone: next to another reserved edge (an
+  // always-visible dock) it would refract the wrong part of the wallpaper
+  const [rl, , rr, rb] = m.reserved
+  if (column.top !== undefined && (rl || rr || rb)) return "regular"
+
   const right = m.x + (m.transform % 2 ? m.height : m.width) / m.scale - column.right
   const left = right - column.w
-  const top = m.y + m.reserved[1]
+  const top = m.y + m.reserved[1] + (column.top ?? 0)
   const bottom = top + column.h
   const under = (x: number, y: number, w: number, h: number) =>
     x < right && x + w > left && y < bottom && y + h > top

@@ -1,17 +1,4 @@
-@use "../colors" as *;
-@use "tokens" as *;
-@use "mixins" as *;
-
-// privacy popover rows (bar/modules/Privacy.tsx); the bar indicator itself stays in _bar.scss
-.privacy-row {
-  padding: $spacing-2 $spacing-3;
-
-  .icon {
-    font-size: $font-size-4xl;
-    color: var(--tone-ink);
-  }
-
-  .privacy-kinds {
-    @include text-size($font-size-sm);
-  }
+// privacy popover (bar/modules/Privacy.tsx); the bar indicator itself stays in _bar.scss
+.privacy-menu .icon.privacy-glyph {
+  font-size: 20px; // as large as the app icons it stands in for
 }

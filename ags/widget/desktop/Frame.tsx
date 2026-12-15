@@ -1,7 +1,10 @@
 import { Gdk, Gtk } from "ags/gtk4"
+import Graphene from "gi://Graphene"
 import { createRoot, createState, type Accessor } from "ags"
 import { Motion, ENTER, LEAVE, LIFT, MOTION, EASE, settle } from "../common/motion"
-import { bloomHead, bloomPills, bloomPopover, bloomRow, type Tone } from "../common/bloom"
+import { bloomHead, bloomPills, bloomRow } from "../common/bloom"
+import { menuSep } from "../common/glassMenu"
+import type { DeskMenu } from "./menu"
 import { cellToPx, nearestSize, NOMINAL, pxToCell, sizePx, type Cell, type Grid, type Item, type Size } from "./layout"
 import { entry, SIZE_NAMES } from "./catalog"
 import { editorFor, render } from "./registry"
@@ -16,7 +19,7 @@ import type { Config } from "./widgets/types"
 // and is moved in the Gtk.Fixed once, on drop, with the leftover offset animated back to zero.
 
 export type Ghost = { show(cell: Cell, size: Size, blocked?: boolean): void; hide(): void }
-export type Host = { fixed: Gtk.Fixed; ghost: Ghost; raise(w: Gtk.Widget): void }
+export type Host = { fixed: Gtk.Fixed; ghost: Ghost; menu: DeskMenu; raise(w: Gtk.Widget): void }
 
 export type Frame = {
   widget: Gtk.Widget
@@ -211,55 +214,44 @@ export function createFrame(host: Host, initial: Item, opts: { animateIn?: boole
   badge.connect("clicked", () => editing.get() && removeAnimated())
 
   // ── right-click menu ──────────────────────────────────────────────────────
-  let pop: Gtk.Popover | null = null
-  const menu = () => {
-    if (pop) return pop
-    pop = new Gtk.Popover({ hasArrow: false })
-    pop.add_css_class("bloom-pop")
-    pop.set_parent(overlay)
-    const panel = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, widthRequest: 220 })
-    panel.add_css_class("bloom")
-    panel.add_css_class("dw-menu")
-    panel.append(bloomHead({ title: e?.name ?? item.kind }))
-
-    const row = (text: string, icon: string, fn: () => void, tone?: Tone) => {
+  const menuRows = () => {
+    const rows: Gtk.Widget[] = [bloomHead({ title: e?.name ?? item.kind })]
+    const row = (text: string, icon: string, fn: () => void) => {
       const onClick = () => {
-        pop!.popdown()
+        host.menu.close()
         fn()
       }
-      panel.append(bloomRow({ text, icon, tone, onClick }))
+      rows.push(bloomRow({ text, icon, onClick }))
     }
 
     if (sizes.length > 1) {
-      const [size, setSize] = createState<string>(item.size)
+      const [size] = createState<string>(item.size)
       const pills = bloomPills({
         items: sizes.map((s) => ({ value: s, text: s.toUpperCase() })),
         value: size,
         onPick: (s) => {
-          pop!.popdown()
+          host.menu.close()
           store.resize(item.id, s as Size)
         },
       })
       let i = 0
       for (let b = pills.get_first_child(); b; b = b.get_next_sibling()) b.tooltipText = SIZE_NAMES[sizes[i++]]
-      panel.append(pills)
-      pop.connect("notify::visible", () => setSize(item.size))
+      rows.push(pills)
     }
     const edit = editorFor(item.kind)
     if (e?.editable && edit)
       row("Edit Widget…", "edit", () => edit(overlay, config.get(), (change) => store.setConfig(item.id, change)))
     row("Edit Widgets", "widgets", () => setEditing(true))
-    row("Remove Widget", "delete", removeAnimated, "coral")
-    bloomPopover(pop, panel, "top-left")
-    return pop
+    rows.push(menuSep())
+    row("Remove Widget", "delete", removeAnimated)
+    return rows
   }
   const right = new Gtk.GestureClick({ button: Gdk.BUTTON_SECONDARY })
   right.connect("pressed", (g, _n, x, y) => {
     if (blocksDrag(overlay.pick(x, y, Gtk.PickFlags.DEFAULT), overlay)) return
     g.set_state(Gtk.EventSequenceState.CLAIMED)
-    const p = menu()
-    p.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }))
-    p.popup()
+    const [ok, p] = overlay.compute_point(host.fixed, new Graphene.Point({ x, y }))
+    if (ok) host.menu.open(p.x, p.y, menuRows())
   })
   overlay.add_controller(right)
 
@@ -314,10 +306,6 @@ export function createFrame(host: Host, initial: Item, opts: { animateIn?: boole
       unsubEditing()
       unsubGrid()
       disposeContent()
-      if (pop) {
-        pop.unparent()
-        pop = null
-      }
       host.fixed.remove(motion)
     },
   }

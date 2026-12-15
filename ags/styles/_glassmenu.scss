@@ -1,0 +1,163 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+@use "panels" as *; // the pnl-glass mixin; already loaded by style.scss
+
+// Context menus on glass (core.glass-menu, widget/common/glassMenu.ts): one card of the bar's glass
+// around Bloom rows. Rows follow the Control Center panels' ink (pnl-glass); what is below is only
+// in menus and their forms. No tones: everything is ink, and an on-state is white with a blue glyph.
+
+$menu-radius: $radius-xl + $spacing-1; // CARD_RADIUS
+$menu-pad: $spacing-1 + 2px; // a row's own half height is concentric with the card
+
+.bloom.menu-card {
+  border-radius: $menu-radius;
+  padding: $menu-pad;
+
+  .pnl-sep {
+    margin: $spacing-1 $spacing-3;
+  }
+
+  .bloom-pills {
+    margin-bottom: $spacing-1;
+  }
+
+  .menu-back .bloom-row-text {
+    font-weight: 600;
+  }
+
+  &.dw-editor {
+    padding: $spacing-3;
+  }
+}
+
+@mixin menu-ink($ink, $other) {
+  @include pnl-glass($ink, $other);
+  padding: $menu-pad;
+
+  &.dw-editor {
+    padding: $spacing-3;
+  }
+
+  .bloom-head {
+    background-color: transparent;
+    margin-bottom: 0;
+  }
+
+  .bloom-card {
+    background-color: rgba($ink, $state-hover);
+  }
+
+  button.bloom-pill {
+    background-color: rgba($ink, $state-selected);
+
+    label {
+      color: $ink;
+    }
+
+    // the white highlight under it is the fill
+    &.on {
+      background-color: transparent;
+
+      label {
+        color: $glass-on-fg;
+      }
+    }
+  }
+
+  .bloom-switch,
+  button.bloom-row:hover .bloom-switch {
+    background-color: rgba($ink, $pnl-trough);
+
+    .knob {
+      background-color: $glass-ink-light;
+    }
+
+    &.on {
+      background-color: $glass-tint;
+
+      .knob {
+        background-color: $glass-on-fg;
+      }
+    }
+  }
+
+  .dock-menu-thumb,
+  button:hover .dock-menu-thumb {
+    border-color: $ink;
+    background-color: transparent;
+  }
+
+  label.bloom-wall-chip {
+    color: $glass-ink-light;
+  }
+
+  // ── the "Edit Widget…" form ──
+  .dw-field-name {
+    color: rgba($ink, $pnl-muted);
+  }
+
+  entry.dw-field {
+    min-height: 36px - 2 * $spacing-2;
+    border-radius: $radius-full;
+    background-color: rgba($ink, $state-selected);
+    color: $ink;
+
+    placeholder,
+    text placeholder {
+      color: rgba($ink, $pnl-muted);
+    }
+
+    selection {
+      background-color: rgba($ink, 0.3);
+      color: $ink;
+    }
+
+    &:focus-within {
+      outline: 2px solid $ink;
+      outline-offset: -2px;
+    }
+  }
+
+  button.bloom-cta {
+    background-color: $glass-tint;
+
+    label {
+      color: $glass-on-fg;
+    }
+  }
+
+  calendar {
+    border: none;
+    background-color: transparent;
+    color: $ink;
+
+    > header {
+      border: none;
+      background-color: transparent;
+    }
+
+    label.other-month {
+      color: rgba($ink, 0.5);
+    }
+
+    label.today {
+      box-shadow: none;
+      font-weight: 700;
+    }
+
+    label.day-number:selected {
+      border-radius: $radius-full;
+      background-color: $glass-tint;
+      color: $glass-on-fg;
+    }
+  }
+}
+
+.glass-surface.live .glass-shape.menu-card.ink-light {
+  @include menu-ink($glass-ink-light, $glass-ink-dark);
+}
+
+.glass-surface.live .glass-shape.menu-card.ink-dark {
+  @include menu-ink($glass-ink-dark, $glass-ink-light);
+}

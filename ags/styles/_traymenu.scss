@@ -2,14 +2,15 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// tray / dbus menus (GtkPopoverMenu, which tags its popover `.menu`): Bloom panel and rows,
-// built from the model's nodes
+// GTK's own menus (GtkPopoverMenu, which tags its popover `.menu`): the right-click menu of text
+// fields. They can't wear the glass, so they take its shape and its ink highlight on a solid panel.
+// Tray menus are core.glass-menu (bar/modules/trayMenu.ts).
 popover.menu>contents {
-  --tone: #{$bloom-blue};
-  --tone-ink: #{$bloom-ink};
+  --tone: #{rgba($on-surface, $state-pressed)};
+  --tone-ink: #{$text};
   background: $bloom-bg;
   border: none;
-  border-radius: 20px;
+  border-radius: 24px;
   padding: 6px;
   min-width: 200px - 2 * $spacing-2;
   @include text-size($font-size-lg);

@@ -275,6 +275,10 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   the Control Center and Pomodoro (2026-12-15), so the date menu, media, system and battery popovers and the screenshot
   toolbar share its grid, ink and white on-states, and their fixed tones are gone. One colour stays: a reading past its
   limit (low battery, heat, a full disk) takes the alert coral (P5). That last part is a default, not yet ruled on.
+- **Context menus, power and privacy are glass too.** The user asked for the desktop's menus, the power menu and the tray
+  menus to match the bar (2026-12-15). Menus are one glass card, not separate modules: their rows are a list. The dock's
+  menu and settings follow so no right-click looks different. The power tiles' and
+  Quit/Remove's colours are gone, and the dock's hover previews stay solid. Approved by the user, 2026-12-15.
 - **Control Center ink: per module, with a contrast floor.** Ink follows each module's backdrop and the glass dims behind
   white text until it reads. P10 (every wallpaper) over P5/P8 (identical buttons may differ in ink), against the conflict
   order. All-white ink was rejected. Ruled 2026-12-15, `cc` review.

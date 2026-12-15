@@ -157,44 +157,6 @@ export function bloomSwitchRow({
   return b
 }
 
-// a 74px tile: tone icon over its label on a tint, key hint top right
-export function bloomTile({
-  icon: name,
-  text,
-  hint,
-  tone,
-  onClick,
-}: {
-  icon: string
-  text: string
-  hint?: string
-  tone: Tone
-  onClick: () => void
-}): Gtk.Button {
-  const col = new Gtk.Box({
-    orientation: Gtk.Orientation.VERTICAL,
-    spacing: 6,
-    halign: Gtk.Align.START,
-    valign: Gtk.Align.CENTER,
-  })
-  const glyph = icon(name)
-  glyph.set_halign(Gtk.Align.START)
-  col.append(glyph)
-  col.append(label(text, "bloom-tile-text"))
-  const over = new Gtk.Overlay({ child: col })
-  if (hint) {
-    const h = label(hint, "bloom-hint", 1)
-    h.set_halign(Gtk.Align.END)
-    h.set_valign(Gtk.Align.START)
-    over.add_overlay(h)
-  }
-  const b = new Gtk.Button({ child: over, hexpand: true })
-  b.add_css_class("bloom-tile")
-  setTone(b, tone)
-  b.connect("clicked", onClick)
-  return b
-}
-
 // segmented pills: the picked one is filled with its tone
 export function bloomPills({
   items,
@@ -231,12 +193,18 @@ export function bloomHead({ title, sub }: { title: Val<string>; sub?: Val<string
   return box
 }
 
-// a 68px image tilted over the panel's top edge (half above it). The room above the panel is
-// transparent, so the popover's surface carries it. The image swings in each time it maps.
+// a 68px image tilted over the top edge of `card`, the overlay's child (half above it); null takes it
+// away. The room above the card is transparent, so the popover's surface carries it. The image swings
+// in each time it maps. `panel` holds the header, which makes room for it.
 export const BADGE = 68
-export function bloomBadge(panel: Gtk.Widget, image: Gtk.Widget): Gtk.Widget {
-  panel.add_css_class("badged")
-  panel.set_margin_top(BADGE / 2)
+const badges = new WeakMap<Gtk.Overlay, Gtk.Widget>()
+export function bloomBadge(over: Gtk.Overlay, panel: Gtk.Widget, image: Gtk.Widget | null) {
+  const old = badges.get(over)
+  if (old) over.remove_overlay(old)
+  badges.delete(over)
+  toggle(panel, "badged", !!image)
+  over.get_child()!.set_margin_top(image ? BADGE / 2 : 0)
+  if (!image) return
   const m = new Motion({ origin: "center", halign: Gtk.Align.CENTER, valign: Gtk.Align.START })
   m.add_css_class("bloom-badge")
   m.set_size_request(BADGE, BADGE)
@@ -247,9 +215,8 @@ export function bloomBadge(panel: Gtk.Widget, image: Gtk.Widget): Gtk.Widget {
   m.connect("map", () =>
     m.animate({ from: { y: 38, rot: 10 }, to: REST, duration: MOTION.enter * 1.3, ease: EASE.pop }),
   )
-  const over = new Gtk.Overlay({ child: panel })
   over.add_overlay(m)
-  return over
+  badges.set(over, m)
 }
 
 // ── tones from images ───────────────────────────────────────────────────────

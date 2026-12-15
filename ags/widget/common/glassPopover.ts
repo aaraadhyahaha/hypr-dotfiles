@@ -1,6 +1,7 @@
 import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
-import { Motion, ENTER, MOTION } from "./motion"
+import { Motion, ENTER, MOTION, type Anim } from "./motion"
+import type { From } from "./bloom"
 
 // What the glass popovers (Control Center, Pomodoro) share on top of GlassSurface: tints, entrance
 // and shader warm-up. They float as separate modules with no panel behind them.
@@ -17,7 +18,11 @@ export const LARGE_FLOOR = { ...FLOOR, lightWorst: 6 }
 
 // The modules' glyphs stay hidden (`glass-pending`) for the few frames it takes to judge their ink.
 // Hold glass and glyphs back together until then, so the glass never shows empty, and enter as one.
-export function enterWhenInked(pop: Gtk.Popover, motion: Motion) {
+// `from`: the side it arrives from.
+export function enterWhenInked(pop: Gtk.Popover, motion: Motion, from: From = "top") {
+  const d = -ENTER.glass.from.y
+  const offset = from === "bottom" ? { y: d } : from === "left" ? { x: -d } : from === "right" ? { x: d } : { y: -d }
+  const enter = { ...ENTER.glass, from: { ...offset, opacity: 0 } } satisfies Anim
   let fallback = 0
   const stopWaiting = () => {
     if (fallback) GLib.source_remove(fallback)
@@ -28,7 +33,7 @@ export function enterWhenInked(pop: Gtk.Popover, motion: Motion) {
       w.connect("notify::css-classes", () => {
         if (!fallback || w.has_css_class("glass-pending")) return
         stopWaiting()
-        motion.animate(ENTER.glass)
+        motion.animate(enter)
       })
     for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c)
   }
@@ -37,11 +42,11 @@ export function enterWhenInked(pop: Gtk.Popover, motion: Motion) {
     stopWaiting()
     if (!pop.visible) return
     motion.stop()
-    motion.set(ENTER.glass.from)
+    motion.set(enter.from)
     // never stay invisible if no shape reports
     fallback = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MOTION.enter, () => {
       fallback = 0
-      motion.animate(ENTER.glass)
+      motion.animate(enter)
       return GLib.SOURCE_REMOVE
     })
   })

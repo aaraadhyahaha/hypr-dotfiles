@@ -156,6 +156,21 @@ $cc-well: 40px;
     }
   }
 
+  // a capsule that is one button (Action)
+  button.cc-action {
+    padding: 0 $spacing-5 0 $spacing-4;
+    border-radius: $radius-full;
+
+    .cc-action-glyph {
+      min-width: $cc-well;
+      font-size: $font-size-4xl;
+    }
+
+    .cc-hint {
+      font-family: $font-mono;
+    }
+  }
+
   .cc-gauge {
     padding: 0 $spacing-2 0 10px; // the longest name ("Temperature") just fits two cells
 
@@ -333,6 +348,7 @@ $cc-well: 40px;
     background-color: $surface-container-high;
   }
 
+  button.cc-action:hover,
   button.cc-round:hover {
     background-color: color.mix($on-surface, $surface-container-high, $state-pressed * 100%);
   }

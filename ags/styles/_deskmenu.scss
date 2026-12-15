@@ -8,17 +8,23 @@
   min-height: 0;
   padding: 0;
   border: none;
-  border-radius: 14px;
+  border-radius: 18px; // concentric with the menu card
   background: none;
 
   &:hover picture {
     filter: brightness(1.08);
   }
 
-  label.bloom-wall-chip {
-    border-radius: 14px;
+  .bloom-thumb {
+    border-radius: 18px;
+  }
+
+  // on the picture, not the glass: its own dark chip, whatever the menu's ink
+  overlay > label.bloom-wall-chip {
+    border-radius: $radius-full;
     padding: 6px 12px;
-    background-color: $bloom-bg;
+    background-color: rgba($scrim, 0.55);
+    color: $glass-ink-light;
     font-weight: 600;
   }
 }
