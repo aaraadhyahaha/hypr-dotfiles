@@ -1,0 +1,77 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+@use "bloom" as *; // $bloom-tile-radius; already loaded by style.scss
+
+// window previews (Previews.tsx): a Bloom panel of cards. Previews.tsx CARD and PANEL hold the room
+// a card and the panel take around the pictures: keep them in step.
+.dock-previews {
+  .dock-preview-title {
+    font-weight: 600;
+  }
+
+  button.dock-preview {
+    @include flat-button;
+    padding: $spacing-2;
+    border-radius: $bloom-tile-radius;
+    transition: $transition;
+
+    label {
+      color: $on-surface;
+    }
+
+    .bloom-sub {
+      font-weight: normal;
+      color: $text-muted;
+    }
+
+    &:hover {
+      background-color: var(--tone-wash);
+    }
+
+    &:active {
+      background-color: var(--tone-tint);
+    }
+  }
+
+  .dock-preview-head {
+    padding: 0 $spacing-1;
+    min-height: 36px;
+  }
+
+  .dock-preview-face {
+    border-radius: $radius-md;
+    background-color: var(--tone-tint);
+    outline: 1px solid $outline-variant;
+    outline-offset: -1px;
+  }
+
+  button.dock-preview-close {
+    @include flat-button;
+    min-width: 28px;
+    min-height: 28px;
+    margin: $spacing-3 $spacing-2;
+    padding: 0;
+    border-radius: $radius-full;
+    transition: $transition;
+
+    label {
+      font-size: $icon-size;
+      color: $text-muted;
+    }
+
+    &:hover {
+      background-color: $bloom-coral;
+
+      label {
+        color: $bloom-ink;
+      }
+    }
+  }
+
+  .dock-preview-media {
+    padding: $spacing-1 $spacing-2 $spacing-1 $spacing-3;
+    border-radius: $bloom-tile-radius;
+    background-color: var(--tone-tint);
+  }
+}

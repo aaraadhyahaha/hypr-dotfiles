@@ -1,10 +1,10 @@
 import { config, update } from "./store.ts"
 import { activeAddress, hideApp, items, minimize, restoreNewest } from "./service.ts"
-import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer } from "./Dock"
+import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer, dockPreviews } from "./Dock"
 import { visibilityRequest } from "./visibility.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key>"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -70,6 +70,10 @@ export function dockRequest(args: string[]): string {
   if (cmd === "debug" && sub === "menu") {
     if (!key) return `error: ${USAGE}`
     return dockMenu(key) ? "ok" : "error: no such icon on screen"
+  }
+  if (cmd === "debug" && sub === "previews") {
+    if (!key) return `error: ${USAGE}`
+    return dockPreviews(key) ? "ok" : "error: no such running app on screen"
   }
   if (cmd === "config" && sub === "get") return JSON.stringify(c)
   if (cmd === "config" && sub === "set") {

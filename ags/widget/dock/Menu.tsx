@@ -19,6 +19,7 @@ type Opts = {
   extent: () => number
   onOpen: () => void
   onClose: () => void
+  onShowAll: (key: string, at: Rect) => void
 }
 
 const SIDE = { bottom: Gtk.PositionType.TOP, left: Gtk.PositionType.RIGHT, right: Gtk.PositionType.LEFT }
@@ -42,6 +43,7 @@ export class DockMenu {
   private force = createState(false)
   private titles = new Map<string, (title: string) => void>()
   private opening = 0
+  private at: Rect = { x: 0, y: 0, w: 0, h: 0 }
   isOpen = false
 
   constructor(o: Opts) {
@@ -76,6 +78,7 @@ export class DockMenu {
   open(key: string | null, at: Rect, alt = false) {
     const ticket = ++this.opening
     this.setAlt(alt)
+    this.at = at
     this.build(key)
     this.place(at)
     const cold = !this.anchor.get_mapped()
@@ -211,6 +214,7 @@ export class DockMenu {
     panel.append(keep)
 
     if (n) {
+      panel.append(this.row({ text: "Show All Windows", icon: "grid_view", onClick: () => this.o.onShowAll(app.key, this.at) }))
       if (focused && app.windows.some((w) => w.address === focused))
         panel.append(this.row({ text: "Minimize", icon: "remove", onClick: () => minimize(focused).catch(console.error) }))
       if (app.windows.some((w) => !w.minimized))

@@ -135,6 +135,14 @@ export class DockController {
   private cleanup: (() => void)[] = []
   /** the dock opens its menu here: `key` null is the placeholder (separator, empty dock) */
   onMenu: ((key: string | null, rect: Rect, alt: boolean) => void) | null = null
+  /** the icon under the pointer changed; `outward`: the pointer is heading away from the dock */
+  onHover: ((item: Item | null, rect: Rect | null, outward: boolean) => void) | null = null
+  /** an icon was pressed, or the dock went away: no previews until the pointer is on another one */
+  onHoverEnd: ((key: string | null) => void) | null = null
+  /** this icon's previews are open: they stand in for its name */
+  previewing: string | null = null
+  private hovered: string | null = null // last reported to onHover
+  private outward = false
   private frozen = false // a menu is open: the magnification stays where it was
   private scroll = FRESH_SCROLL // touchpad remainder, see scrollModel.ts
   private cycling: { key: string; address: string; timer: number } | null = null
@@ -189,6 +197,7 @@ export class DockController {
         return
       }
       this.pressed = { key: hit.item.key, x, y }
+      this.onHoverEnd?.(hit.item.key)
       if (g.get_current_button() === 1) {
         this.holdTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.hold, () => {
           this.holdTimer = 0
@@ -381,12 +390,20 @@ export class DockController {
       this.pointer = at // the drag follows the gesture's own coordinates; hover resumes when it ends
       return
     }
+    const from = this.pointer
     const same = at && this.pointer && at.x === this.pointer.x && at.y === this.pointer.y
     this.pointer = at
     if (!same) this.moved = true
     const W = this.strip.get_width()
     const H = this.strip.get_height()
-    if (at && W && H) this.lastMain = toAxes(this.position, W, H, at.x, at.y).main
+    if (at && W && H) {
+      const to = toAxes(this.position, W, H, at.x, at.y)
+      if (from && !same) {
+        const was = toAxes(this.position, W, H, from.x, from.y)
+        this.outward = to.cross - was.cross > Math.abs(to.main - was.main)
+      }
+      this.lastMain = to.main
+    }
     const inside = at && this.within(at, this.hovering)
     if (!!inside !== this.hovering) {
       this.hovering = !!inside
@@ -427,6 +444,11 @@ export class DockController {
     if (!e || !this.onMenu) return false
     this.activate(key, { button: "right", shift: false, ctrl: false })
     return true
+  }
+
+  /** where `key`'s icon is (surface px), or null when it is not on screen */
+  rectOf(key: string): Rect | null {
+    return this.entries.find((x) => x.item.key === key)?.rect ?? null
   }
 
   // ── dragging (state and geometry live in drag.ts) ─────────────────────────
@@ -578,6 +600,7 @@ export class DockController {
       this.dropIn = { at: { x, y }, read: false, reading: false, payload: null, plan: "none", key: null }
       this.stopHold()
       this.pressed = null
+      this.onHoverEnd?.(null)
       this.onDrop?.(true)
     }
     const d = this.dropIn
@@ -775,6 +798,8 @@ export class DockController {
     this.hovering = false
     this.strength = still(0)
     this.hops.clear()
+    this.hovered = null
+    this.onHoverEnd?.(null)
     this.region = ""
     this.schedule()
   }
@@ -1049,7 +1074,11 @@ export class DockController {
     this.entries = entries
 
     const over = this.pointer && !this.frozen && !drag.active ? this.hitAt(this.pointer.x, this.pointer.y) : null
-    const text = drag.removes ? "Remove" : over ? nameOf(over.item) : null
+    if ((over?.item.key ?? null) !== this.hovered) {
+      this.hovered = over?.item.key ?? null
+      this.onHover?.(over?.item ?? null, over?.rect ?? null, this.outward)
+    }
+    const text = drag.removes ? "Remove" : over && over.item.key !== this.previewing ? nameOf(over.item) : null
     const anchor = drag.removes ? ghost?.rect : over?.rect
     const label = text && anchor ? { text, anchor } : null
     this.setCursor(drag.resizing || over?.item.kind === "separator" ? RESIZE_CURSOR[position] : null)

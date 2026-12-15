@@ -13,12 +13,13 @@ import { DockController } from "./controller.ts"
 import { onTexture, useRenderer, watchTheme } from "./textures.ts"
 import { Visibility, addVisibility } from "./visibility.ts"
 import { DockMenu } from "./Menu.tsx"
+import { DockPreviews, hasPreviews } from "./Previews.tsx"
 
 // The dock's layer window on each monitor it is shown on (the primary one, or all). Input and frames live in controller.ts.
 
 const SIDE_LABEL = 220
 
-type Live = { win: Gtk.Window; controller: DockController; menu: () => DockMenu | null; origin: () => { x: number; y: number } }
+type Live = { win: Gtk.Window; controller: DockController; previews: () => DockPreviews | null; origin: () => { x: number; y: number } }
 // every dock window that exists; the first is the primary monitor's, which the debug commands drive
 const lives: Live[] = []
 const primary = () => lives[0] ?? null
@@ -45,6 +46,16 @@ export function dockPointer(at: { x: number; y: number } | null): boolean {
 /** `ags request dock debug menu <key>` */
 export function dockMenu(key: string): boolean {
   return !!primary() && primary()!.controller.openMenu(key)
+}
+
+/** `ags request dock debug previews <key>` */
+export function dockPreviews(key: string): boolean {
+  const live = primary()
+  const rect = live?.controller.rectOf(key)
+  const item = items.get().find((i) => i.key === key)
+  if (!live || !rect || !item || !hasPreviews(item)) return false
+  live.previews()?.show(key, rect)
+  return true
 }
 
 export const dockStats = () => primary()?.controller.stats() ?? null
@@ -95,6 +106,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
 
   const controller = new DockController(strip, monitor)
   let menu: DockMenu | null = null
+  let previews: DockPreviews | null = null
   let vis!: Visibility // this dock's own: a menu or drag here holds this dock only
   controller.setItems(items.get())
   const zone = () => metricsFor(controller.restSize()).edge + thickness(controller.restSize())
@@ -151,8 +163,35 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
                 controller.freeze(false)
                 vis.hold("menu", false)
               },
+              onShowAll: (key, at) => previews?.show(key, at),
             })
-            controller.onMenu = (key, rect, alt) => menu?.open(key, rect, alt)
+            controller.onMenu = (key, rect, alt) => (previews?.dismiss(), menu?.open(key, rect, alt))
+            const grab = (on: boolean) => {
+              controller.freeze(on)
+              ;(overlay.get_root() as Astal.Window).keymode = on ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE
+            }
+            let grabbed = false
+            previews = new DockPreviews({
+              overlay,
+              position,
+              extent: () => controller.menuExtent(),
+              room: () => ({ w: monitor.get_geometry().width, h: monitor.get_geometry().height }),
+              scale: () => overlay.get_native()?.get_surface()?.get_scale() ?? monitor.get_scale(),
+              onOpen: (key, sticky) => {
+                vis.hold("previews", true)
+                controller.previewing = key
+                controller.schedule() // the name label goes
+                if (sticky) grab((grabbed = true))
+              },
+              onClose: () => {
+                controller.previewing = null
+                controller.schedule()
+                if (grabbed) grab((grabbed = false))
+                vis?.hold("previews", false)
+              },
+            })
+            controller.onHover = (item, rect, outward) => previews?.hover(item, rect, outward)
+            controller.onHoverEnd = (key) => previews?.dismiss(key)
           }}
         >
           {strip}
@@ -212,11 +251,12 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
     w.add_controller(keys)
 
     const unsub = [items.subscribe(() => (controller.setItems(items.get()), vis.refresh())), config.subscribe(() => (fit(), controller.schedule())), onTexture(() => controller.invalidate())]
-    const entry: Live = { win: w, controller, menu: () => menu, origin }
+    const entry: Live = { win: w, controller, previews: () => previews, origin }
     lives.push(entry)
     return () => {
       unsub.forEach((u) => u())
       menu?.dispose()
+      previews?.dispose()
       vis.dispose()
       removeVis()
       edge?.destroy()

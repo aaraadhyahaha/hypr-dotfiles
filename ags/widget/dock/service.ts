@@ -6,6 +6,7 @@ import { Gdk } from "ags/gtk4"
 import { createState } from "ags"
 import { config } from "./store.ts"
 import { appId, groupWindows, MIN_WORKSPACE, type AppInfo, type RawClient } from "./groupModel.ts"
+import { matchApp } from "../common/appIconModel.ts"
 import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
 import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import { activeFromEvent, focusedAddress } from "./activeModel.ts"
@@ -378,6 +379,12 @@ export function launch(key: string, opts: { newWindow?: boolean; files?: Gio.Fil
 /** is there a desktop entry for `key`? */
 export const isInstalled = (key: string) => !key.startsWith("class:") && GioUnix.DesktopAppInfo.new(`${key}.desktop`) !== null
 
+/** the dock key of the app these names point to (a media player's desktop entry and name) */
+export function appKeyOf(hints: (string | null)[]): string | null {
+  const app = matchApp(hints, installed())
+  return app && appId(app.id)
+}
+
 /** can the app be launched with files? (its Exec line takes %f/%F or %u/%U) */
 export function acceptsFiles(key: string): boolean {
   const info = key.startsWith("class:") ? null : GioUnix.DesktopAppInfo.new(`${key}.desktop`)
@@ -529,12 +536,12 @@ export function focusWindow(address: string, still = false) {
   hyprDispatch(`hl.dsp.focus({ window = "address:${a}" })`, ["focuswindow", `address:${a}`])
 }
 
-export function closeApp(key: string) {
-  for (const w of group(key)?.windows ?? []) {
-    const a = addr(w.address)
-    hyprDispatch(`hl.dsp.window.close({ window = "address:${a}" })`, ["closewindow", `address:${a}`])
-  }
+export function closeWindow(address: string) {
+  const a = addr(address)
+  hyprDispatch(`hl.dsp.window.close({ window = "address:${a}" })`, ["closewindow", `address:${a}`])
 }
+
+export const closeApp = (key: string) => (group(key)?.windows ?? []).forEach((w) => closeWindow(w.address))
 
 export function killApp(key: string) {
   for (const w of group(key)?.windows ?? []) {

@@ -6,7 +6,7 @@ import type { DockConfig } from "./configModel.ts"
 
 export type Choice = { value: string; text: string }
 export type SegmentKey = "mode" | "position" | "minimizeInto" | "minimizeEffect" | "clickFocused"
-export type SwitchKey = "magnify" | "showRecent" | "indicators" | "bounce"
+export type SwitchKey = "magnify" | "showRecent" | "previews" | "indicators" | "bounce"
 export type SliderKey = "iconSize" | "magnification"
 
 export type Row =
@@ -28,6 +28,7 @@ export const ROWS: Row[] = [
   { kind: "switch", key: "magnify", label: "Magnification" },
   { kind: "slider", key: "magnification", label: "Amount", min: 1, max: MAG_MAX, step: 0.05, needs: "magnify" },
   { kind: "switch", key: "showRecent", label: "Show recent" },
+  { kind: "switch", key: "previews", label: "Window previews" },
   { kind: "switch", key: "indicators", label: "Indicators" },
   { kind: "switch", key: "bounce", label: "Launch animation" },
   seg("minimizeInto", "Minimize into", [["dock", "Dock"], ["app", "App"]]),

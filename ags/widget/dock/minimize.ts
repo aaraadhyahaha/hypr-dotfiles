@@ -1,14 +1,13 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
-import GdkPixbuf from "gi://GdkPixbuf"
 import { execAsync } from "ags/process"
 import { forget, parseMin, reconcile, record, type MinState } from "./minimizeModel.ts"
+import { decode, rm, RUN, shoot } from "./capture.ts"
 import { dropThumb, setThumb } from "./textures.ts"
 
 // Minimized windows: the saved bookkeeping, their thumbnails, and the quiet move to and from the
 // hidden workspace. What to minimize or restore, and when, is service.ts.
 
-const RUN = GLib.getenv("XDG_RUNTIME_DIR") ?? GLib.get_tmp_dir()
 const STATE = `${RUN}/ags-dock-minimized.json`
 const THUMBS = `${RUN}/ags-dock-thumbs`
 const THUMB_PX = 480 // the dock shows a part of it (thumbCrop), up to twice the icon size
@@ -16,13 +15,6 @@ const CAPTURE_LIMIT = 150 // a slow capture must not hold the window back
 const SETTLE = 150 // long enough for Hyprland to have placed the window without animating it
 
 const thumbPath = (address: string) => `${THUMBS}/${address}.png`
-const rm = (path: string) => {
-  try {
-    Gio.File.new_for_path(path).delete(null)
-  } catch {
-    // already gone
-  }
-}
 
 // ---------- bookkeeping ----------
 
@@ -90,42 +82,27 @@ const after = (ms: number) =>
     }),
   )
 
-/** scale the full capture down off the main thread and keep it as a small PNG */
-function shrink(address: string, full: string) {
-  Gio.File.new_for_path(full).read_async(GLib.PRIORITY_DEFAULT, null, (f, r) => {
-    try {
-      const stream = f!.read_finish(r)
-      GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream, THUMB_PX, THUMB_PX, true, null, (_s, r2) => {
-        try {
-          const pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(r2)
-          if (pixbuf && state[address]) {
-            pixbuf.savev(thumbPath(address), "png", ["compression"], ["1"])
-            setThumb(address, thumbPath(address))
-          }
-        } catch (e) {
-          console.error("dock: thumbnail failed", e)
-        }
-        stream.close(null)
-        rm(full)
-      })
-    } catch (e) {
-      console.error("dock: thumbnail failed", e)
-    }
-  })
+/** keep the full capture as a small PNG */
+async function shrink(address: string, full: string) {
+  const pixbuf = await decode(full, THUMB_PX, THUMB_PX)
+  if (!pixbuf || !state[address]) return
+  try {
+    pixbuf.savev(thumbPath(address), "png", ["compression"], ["1"])
+    setThumb(address, thumbPath(address))
+  } catch (e) {
+    console.error("dock: thumbnail failed", e)
+  }
 }
 
 /**
  * Capture a window. Resolves with the step that turns the capture into its thumbnail, to run once the
- * window has its record. Full size, uncompressed: ~25ms, against ~115ms when grim scales it.
+ * window has its record.
  * Without a capture the dock shows the app's icon.
  */
 export async function capture(address: string, stableId: string): Promise<() => void> {
   const full = `${THUMBS}/${address}.ppm`
   GLib.mkdir_with_parents(THUMBS, 0o700)
-  const shot = execAsync(["grim", "-T", stableId, "-t", "ppm", full]).then(
-    () => true,
-    (e) => (console.error("dock: capture failed", e), false),
-  )
+  const shot = shoot(stableId, full)
   await Promise.race([shot, after(CAPTURE_LIMIT)])
   return () => void shot.then((ok) => (ok ? shrink(address, full) : rm(full)))
 }
