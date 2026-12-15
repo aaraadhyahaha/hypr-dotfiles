@@ -12,10 +12,9 @@ import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import { activeFromEvent, focusedAddress } from "./activeModel.ts"
 import type { Action } from "./clickModel.ts"
 import { ordered, restoreSet } from "./minimizeModel.ts"
-import { capture, dropRecord, minState, moveQuietly, putRecord, syncRecords } from "./minimize.ts"
+import { batchStill, capture, dropRecord, minState, moveQuietly, putRecord, syncRecords } from "./minimize.ts"
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
-import { execAsync } from "ags/process"
 import { hyprDispatch } from "../../service/hypr"
 
 // Windows, installed apps and actions → the dock's item list. No UI.
@@ -442,8 +441,8 @@ export const minimize = (address: string) => park([addr(address)], false)
 
 export const hideApp = (key: string) => park((group(key)?.windows ?? []).map((w) => w.address), true)
 
-/** bring windows back; the first one takes focus */
-export async function restore(addresses: string[], opts: { to?: "current" | "origin"; focus?: boolean } = {}) {
+/** bring windows back; the first one takes focus (`still`: without the cursor warping to it) */
+export async function restore(addresses: string[], opts: { to?: "current" | "origin"; focus?: boolean; still?: boolean } = {}) {
   const list = addresses.map(addr).filter((a) => !busy.has(a) && raw.some((w) => w.address === a && w.minimized))
   if (!list.length) return
   const here = hypr.focusedWorkspace
@@ -461,7 +460,7 @@ export async function restore(addresses: string[], opts: { to?: "current" | "ori
     const first = opts.focus === false ? undefined : list[0]
     const moves = [...targets].sort(([, a]) => (first && a.includes(first) ? 1 : -1))
     for (const [ws, group] of moves)
-      await moveQuietly(group.map((address) => ({ address })), ws, first && group.includes(first) ? first : undefined)
+      await moveQuietly(group.map((address) => ({ address })), ws, first && group.includes(first) ? first : undefined, opts.still)
     await refresh()
     for (const a of list) if (!raw.some((w) => w.address === a && w.minimized)) dropRecord(a)
   } finally {
@@ -511,29 +510,13 @@ export function gatherApp(key: string) {
 }
 
 /**
- * Hyprland warps the cursor to a window it focuses. `still` keeps it where it is (scroll cycling
- * must stay over the dock between two steps): warping is switched off for that one dispatch only,
- * unless the user's config already has it off. Warping it back afterwards does not work: the
- * compositor keeps sending scroll to the window under the new position until the next motion.
+ * Focus a window the user picked in the dock. Hyprland would warp the cursor to it; here it stays where
+ * it is: the user's hand is on the dock, and scroll cycling must stay over it between two steps.
  */
-export function focusWindow(address: string, still = false) {
+export function focusWindow(address: string) {
   const a = addr(address)
-  if (raw.some((w) => w.address === a && w.minimized)) {
-    restore([a]).catch(console.error)
-    return
-  }
-  if (still) {
-    const focus = `hl.dsp.focus({ window = "address:${a}" })`
-    const set = (on: boolean) => `eval hl.config({ cursor = { no_warps = ${on} } })`
-    execAsync(["hyprctl", "getoption", "cursor:no_warps", "-j"])
-      .then((out) => {
-        if (JSON.parse(out).bool) return execAsync(["hyprctl", "dispatch", focus])
-        return execAsync(["hyprctl", "--batch", `${set(true)} ; dispatch ${focus} ; ${set(false)}`])
-      })
-      .catch(console.error)
-    return
-  }
-  hyprDispatch(`hl.dsp.focus({ window = "address:${a}" })`, ["focuswindow", `address:${a}`])
+  if (raw.some((w) => w.address === a && w.minimized)) restore([a], { still: true }).catch(console.error)
+  else batchStill([`dispatch hl.dsp.focus({ window = "address:${a}" })`]).catch(console.error)
 }
 
 export function closeWindow(address: string) {
@@ -555,5 +538,5 @@ export function run(action: Action, app: AppGroup) {
   else if (action.type === "focus") focusWindow(action.address)
   else if (action.type === "minimize") minimize(action.address).catch(console.error)
   else if (action.type === "restore")
-    restore(restoreSet(minState(), app.windows.map((w) => w.address), action.address)).catch(console.error)
+    restore(restoreSet(minState(), app.windows.map((w) => w.address), action.address), { still: true }).catch(console.error)
 }

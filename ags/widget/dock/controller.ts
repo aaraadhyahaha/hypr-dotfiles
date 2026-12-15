@@ -679,7 +679,7 @@ export class DockController {
       if (this.spring) this.spring.timer = 0 // done: resting on the same icon doesn't focus again
       const item = this.list.find((i) => i.key === key)
       const win = item?.kind === "app" ? item.app.windows.find((w) => !w.minimized) : undefined
-      if (win) focusWindow(win.address, true)
+      if (win) focusWindow(win.address)
       return GLib.SOURCE_REMOVE
     })
     this.spring = { key, timer }
@@ -759,7 +759,7 @@ export class DockController {
       return GLib.SOURCE_REMOVE
     })
     this.cycling = { key, address: at, timer }
-    focusWindow(at, true)
+    focusWindow(at)
   }
 
   /** the resting body in screen (global) logical px; known before the surface is mapped */
@@ -930,7 +930,7 @@ export class DockController {
       if (a.type === "menu") rect && this.onMenu?.(key, rect, alt)
       else run(a, item.app)
     } else if (item.kind === "minimized") {
-      if (click.button === "left" && !click.ctrl) restore([item.win.address]).catch(console.error)
+      if (click.button === "left" && !click.ctrl) restore([item.win.address], { still: true }).catch(console.error)
       else if (click.button !== "middle" && rect) this.onMenu?.(item.win.appKey, rect, alt)
     } else if (item.kind === "stack") {
       if (click.button === "left") openPath(item.path)

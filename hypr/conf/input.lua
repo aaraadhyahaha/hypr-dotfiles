@@ -9,6 +9,9 @@ hl.config({
         kb_rules   = "",
 
         follow_mouse = 1,
+        -- Focus follows the mouse only across a window edge: a window picked from a dock preview (which leaves
+        -- the cursor where it is) would otherwise lose focus at the first nudge.
+        mouse_refocus = false,
         sensitivity  = 0.35, -- -1.0 to 1.0, 0 = unmodified
 
         touchpad = {

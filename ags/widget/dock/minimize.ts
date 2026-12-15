@@ -110,11 +110,24 @@ export async function capture(address: string, stableId: string): Promise<() => 
 // ---------- the move ----------
 
 /**
+ * `cmds` as one hyprctl batch that leaves the cursor where it is: Hyprland warps it to a window it
+ * focuses, so warping is off for this batch only, unless the user's config already has it off. Warping
+ * it back afterwards does not work: the compositor keeps sending scroll to the window under the new
+ * position until the next motion.
+ */
+export async function batchStill(cmds: string[]) {
+  const set = (on: boolean) => `eval hl.config({ cursor = { no_warps = ${on} } })`
+  const off = JSON.parse(await execAsync(["hyprctl", "getoption", "cursor:no_warps", "-j"])).bool
+  await execAsync(["hyprctl", "--batch", (off ? cmds : [set(true), ...cmds, set(false)]).join(" ; ")])
+}
+
+/**
  * Move windows to a workspace without focus following and without an animation. Hyprland answers "ok"
  * even for a window that is gone, so the caller has to look at the windows again. `focus` takes focus in
  * the same batch: between two calls Hyprland would focus another hidden window and flash its workspace.
+ * `still`: that focus leaves the cursor alone.
  */
-export async function moveQuietly(list: { address: string; fullscreen?: boolean }[], workspace: string, focus?: string) {
+export async function moveQuietly(list: { address: string; fullscreen?: boolean }[], workspace: string, focus?: string, still = false) {
   const each = (f: (w: string, i: number) => string) => list.map((w, i) => f(`window = "address:${w.address}"`, i))
   const anim = (value: string) => each((w) => `dispatch hl.dsp.window.set_prop({ ${w}, prop = "no_anim", value = "${value}" })`)
   const cmds = [
@@ -124,7 +137,7 @@ export async function moveQuietly(list: { address: string; fullscreen?: boolean 
     ...(focus ? [`dispatch hl.dsp.focus({ window = "address:${focus}" })`] : []),
   ]
   try {
-    await execAsync(["hyprctl", "--batch", cmds.join(" ; ")])
+    await (still ? batchStill(cmds) : execAsync(["hyprctl", "--batch", cmds.join(" ; ")]))
   } finally {
     // Hyprland reads no_anim on every frame: cleared at once, the window would still animate
     after(SETTLE).then(() => execAsync(["hyprctl", "--batch", anim("unset").join(" ; ")]).catch(console.error))
