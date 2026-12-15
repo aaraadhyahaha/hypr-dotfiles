@@ -1,73 +1,89 @@
-# HANDOFF: launcher review finished and pushed; next surface is the user's pick
+# HANDOFF: Control Center revamp, layout built, Liquid Glass not yet
 
-There is no phase plan (`composed-pondering-aurora.md` doesn't exist for this work). The "plan" is the
-`ui-review` skill (`ags/.claude/skills/ui-review/SKILL.md`, local only). Repo root is `~/.config`; the shell is `ags/`.
+Branch `cc-revamp` (not pushed; `main` = origin/main = `dcd5698`). Repo root is `~/.config`; the shell is `ags/`.
+No phase plan file; the process is the `ui-review` skill (`ags/.claude/skills/ui-review/SKILL.md`). Surface id `cc`.
 
 ## Goal
-Premium UI/UX through a closed loop. The surface is shot in the nested lab and judged by a fresh `ui-critic`
-against `ags/PRINCIPLES.md`. One fix at a time, with before/after proof. The user rules on taste and conflicts.
+"Completely revamp the entire control center to be modern", after macOS Tahoe: `ags/docs/ui-review/cc/refs/`,
+brief in `ags/docs/ui-review/cc/brief.md`.
 
-## Done (committed and pushed to origin/main)
-- `890b205`: launcher brief + 3 reference images (`ags/docs/ui-review/launcher/`). The recipe
-  `scripts/ui-shots/recipes/launcher.sh` shoots 15 states + open/close strips. Fix: `run.sh -r REV` crashed on `:!@girs`.
-- `da25e59` launcher fixes. Critic verdict was **pass** after 3 rounds:
-  - `$sheet-fill` (87%; was 92% in `da25e59`, tuned by the user in `c70e5cf`) for launcher/files/clipboard. New precedent "Search sheets are near-solid" (P1 over P8, user ruling).
-  - `placeExtras` (model.ts): launcher rows lead only at 4+ chars. "fi" → Firefox.
-  - Message rows (`.lnch-row.info`) are centred and never selected.
-  - Files pane text ≥4.5:1 in both modes.
-  - Action footer: `footerActions`/`showFooter`, `.lnch-foot`/`.lnch-key`. It replaces the per-row hints and is in the kit in DESIGN.md.
-  - Calc mode keeps the last answer while typing (no empty card per keystroke).
-- Tests: 402 pass (`npm test`). `scripts/ui-lint.sh` ok.
+**User's standing instruction:** use subagents wherever there is a gain.
 
-## Open bugs
-- **Calc error shows "0"** (P6). `12*)(` gives a selected "0" row that Enter copies. The user didn't pick it this round: ask before fixing.
-- Critic minors, not acted on:
-  - The overlay scrollbar crosses the selected row's fill.
-  - With an empty field, the caret touches the "S" of the placeholder.
-  - Emoji are small in emoji-mode rows.
-  - Shell mode shows "Run in terminal" twice, as row 2 and in the footer. Row 2 is kept for pointer users (P7).
-  - The footer's ⇧/↵ keys are faint at scale 1.
-  - Emoji search "smile" returns only the cat.
+## Decided by the user (2026-12-15)
+- Glass modules with no backing panel, **using the project's real Liquid Glass (`Glass.Area`, as on the bar)**,
+  not the CSS + Hyprland blur mock-up. On = white circle. (Recorded in `PRINCIPLES.md › Precedents`.)
+- Drop header, CPU/RAM/Temp graphs and battery/profile line.
+- Bind **Super+A** to `ags request toggle-cc` (`hypr/conf/shell.lua`; not done yet).
+
+## Done
+- 4-column grid (`Modules.tsx`, `Sliders.tsx`, `MediaMini.tsx`, `QuickSettings.tsx`; `CELL` 72, `GAP` 10 in `cc.ts`).
+  Looks right at 1.5 scale, dark and light. No clicks on the new controls have been tested.
+- "Before" matrix of the old panel: `~/.cache/ui-shots/cc/before/` (8 cases; all behaviour checks passed).
+- Direction sheets the user chose from: `~/.cache/ui-shots/cc/directions/`.
+- The `ui-critic` was deliberately not run on the old panel (it is all replaced). Run it on the new one.
+
+## Glass design (worked out, no code written)
+Read first: `widget/common/GlassSurface.tsx`, `widget/bar/glass/glass.ts` (`BarGlass`), `config.ts`, FEATURE_MAP `core.glass-surface`.
+- **Limits:** 8 shapes per `Glass.Area` (`MAX_SHAPES`), 24 highlights. The `cc` page has 16 modules, so use **two areas**
+  (top grid + sliders = exactly 8; the two round rows = 8). No native change or rebuild.
+- **Engine changes:** `GlassSurface` gets `shapes` (CSS class → radius; track each match, stop descending), `rim`
+  (keep preset `specular`; surfaces force 0) and param overrides. `BarGlass` gets per-pill radius (`track(name, w, radius)`,
+  used in `push` and `nestedRadius`). Shader `merge` must be 0 here (14 > `GAP`, neighbours would fuse).
+- **Popover origin:** `layerOrigin` doesn't know popovers, so full mode would sample the wrong wallpaper. Use
+  bar window origin + `Gdk.Popup.get_position_x/y()` + `get_surface_transform()` + `area.compute_point(popover)`;
+  re-push on the popup surface's `layout` signal. `judgeRegular` needs the same origin.
+- **Shapes must be stable widgets:** MediaMini needs a persistent `.cc-mod` box around its `<With>`.
+- **Entrance:** no `bloomEnter` slide when glass is available (the lens ramp is the entrance); keep it as the fallback.
+  Still add class `bloom-pop` and `set_has_arrow(false)`.
+- **Mode, chosen on the popover's `show`:** `full` over bare desktop, `regular` when a tiled, fullscreen or
+  overlapping floating window (or a visible special workspace) is under it. Full mode paints wallpaper, so over a
+  window it lies. Logic like `widget/desktop/state.ts` `uncovered`.
+- **Hyprland:** regular mode needs the bar's popups to blur windows: `bar-blur-popups` in `hypr/conf/shell.lua` sets
+  `xray = true` for `bar|desktop`. Drop it for `bar`, keep it for `desktop`.
+- **On state:** shader highlight, not CSS fill. Put `.on` on the capsule's well button too; set the CC's
+  `.glass-accent` probe colour to `$glass-tint` (white); force the glyph blue over the `hl-ink-*` rules.
+- **Ink:** content flips `ink-light`/`ink-dark` per shape by backdrop, not by theme. Add a `.glass-shape` ink rule;
+  CC CSS fills go transparent under `.glass-surface.live`. Selectors must outrank `.bloom.large.cc button…` (0,3,1) / `.cc-mod` (0,4,0).
+- **Panels (Wi-Fi, BT, Audio):** each one `GlassSurface` (radius 32, rim). In `_panels.scss`, rows keep ink colour on
+  hover/`.selected` (the highlight draws the state), no head wash, `Switch.tsx` gets class `glass-solid`.
+
+## Ask the user (with shots)
+- **Their "Destination" goal widget is top-right, under the panel** (`~/.local/state/ags/desktop.json`, size l, col 13 of 17).
+  Full mode paints wallpaper over it inside each module; counting widgets as "something under" means they would
+  almost never see refraction. Shoot both with that layout copied into the lab and let them choose.
 
 ## Remaining
-1. The user checks on the real screen (unverified):
-   - how the near-solid panel feels;
-   - whether the footer keys are legible at scale 1;
-   - whether the selection droplet re-animates per keystroke in calc mode;
-   - open/close smoothness and crispness.
-2. The recipe's calc shots now pause 800ms (was 400, which raced the selection). Not re-run since.
-3. The user picks the next surface to review with the `ui-review` skill. They attach refs after /clear.
-4. Pre-existing lint (`scripts/ui-lint.sh --all`):
-   - `pulse 1.4s` is hardcoded in `_base.scss`/`_bar.scss`;
-   - 10 odd-px spacings.
-
-   Ask before touching them.
-
-## Parked (from Bloom, unchanged)
-- Dock T13 (Minimize and Hide) is deferred, to be done with the other dock features.
-- Fused glass pills over a half-light wallpaper read at ~1.5:1 on the clock. Ask first.
-- Idle pomodoro "25:00" is nearly invisible on light glass.
-- Popover bounce drops 1–3 frames.
-- Never seen on screen: low-battery/recording red, battery ≥92% text, media/privacy popovers, tray submenus,
-  second-monitor thumbnail.
+1. Engine changes, then CC and panel wiring + styles (the two touch different files; can run as parallel subagents
+   once the `GlassSurface` props above are fixed).
+2. Remove the `CC_STYLE` trial (`QuickSettings.tsx`, `_quicksettings.scss` blocks `style-glass|solid|tone`); the solid
+   `$primary` look stays only as the no-glass fallback. Delete the six unused files and their styles/FEATURE_MAP
+   entries (`Sliders.tsx` still exports `readBrightness`/`setBrightness` to the launcher).
+3. Super+A bind. Restyle check: no visible focus ring was seen after Tab (P7) in the old panel; verify the new one.
+4. `recipes/cc.sh` click coordinates (`CC_*`) and `contrast` rects are for the **old** layout: update them.
+5. After matrix, `ui-critic`, fix material findings, DESIGN.md (On-state rule, Bloom popovers, Motion table) and
+   FEATURE_MAP `cc.*` in the same commits.
+6. User checks on the real screen: glass crispness on eDP-1, open/close smoothness, P6 latency.
 
 ## How to verify
-- `cd ~/.config/ags && npm test` · `scripts/ui-lint.sh` (`--all` for the whole tree)
-- Shots: `scripts/ui-shots/run.sh launcher [-s "1 1.5"] -w "indigo_garden.png pastel_layers.png" -m "dark light" [-r REV] -l LABEL`
-  → `~/.cache/ui-shots/launcher/LABEL/` (a full matrix takes ~6 min). The before/after of this review are in `before/` and `after/` there.
-
-## Cleanup / state
-None. The lab is stopped, there are no uncommitted changes, and main = origin/main.
+- `cd ~/.config/ags && npm test` (404 pass) · `scripts/ui-lint.sh` (ok; one odd-px warn, the slider knob's `-7px`)
+- `PIPEWIRE_REMOTE=$XDG_RUNTIME_DIR/pipewire-0 scripts/ui-shots/run.sh cc-look -s 1.5 -w sequoia.jpg -l LABEL` (~1 min)
+- Full: same with `run.sh cc -w "sequoia.jpg pastel_layers.png" -m "dark light"` (~6 min, run in background)
+- Old look: add `-r dcd5698` (not `-r HEAD`, which now has the new layout)
 
 ## Gotchas
-- Regular glass takes its body opacity from the `.glass-fill` probe's CSS `color` (glass.ts › readColors),
-  not from the panel's background. Override it per window (see `_launcher.scss`, `_overview.scss`).
-- Under live glass, text colour is the surface ink; muted/faint are **opacity** steps (0.7 / 0.5), and nested
-  classes stack. The `.empty` step hit the preview placeholder twice.
-- Hover selects a row in the launcher, so a "hover" shot is a selection shot. The lab's pointer warp sometimes
-  sends no motion: the 1-indigo_garden-dark hover cell keeps Chrome selected.
-- Async rows (calc) need ≥400ms after the last key before a shot, or the droplet is caught mid-ramp.
-- `run.sh` reads the recipe from the working tree even with `-r REV`: only the shell code comes from REV.
-- Only one lab at a time (`scripts/dock-lab/stop.sh` if `/run/user/1000/dl` exists).
-- Never click Control Center toggles, the power menu or caffeine in the lab.
-- Keep the main session under ~220K context: delegate lab runs where possible.
+- **One lab at a time:** subagents must not run `ui-shots` concurrently.
+- Without `PIPEWIRE_REMOTE` the lab has no audio (volume 0, mic "muted").
+- Never click toggles, sliders, lock or power in the lab: they act on the real system.
+- The working tree is what the live shell loads. An AGS restart on this branch shows the unfinished glass mock-up;
+  `git switch main` brings the old panel back.
+- The lab loads `hypr/conf/shell.lua` from this checkout, so layer-rule changes are testable there.
+- `run.sh` links `native/` to the working tree. If `glass-area.c` is ever changed, don't `meson install` over
+  `~/.local` while the live shell has the library loaded.
+- `tsc --noEmit` already errors on `QuickSettings.tsx` (popover `self` type) and `Stats.tsx`; not from this work.
+
+## Carried over (launcher review, done and pushed)
+- Open: calc error `12*)(` shows a selected "0" that Enter copies (P6); ask before fixing. Minor critic items and the
+  parked Bloom list are in `git show dcd5698:HANDOFF.md`.
+
+## Cleanup / state
+Lab stopped, no temporary system state.

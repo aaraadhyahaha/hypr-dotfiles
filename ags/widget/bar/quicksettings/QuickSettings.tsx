@@ -3,17 +3,13 @@ import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import AstalWp from "gi://AstalWp?version=0.1"
 import { Motion, ENTER } from "../../common/motion"
-import { open, setOpen, setPopover, nightOn, page, setPage } from "./cc"
+import { open, setOpen, setPopover, nightOn, page, setPage, GAP } from "./cc"
 import Icon from "../../common/Icon"
 import { wifiIcon, btIcon, volumeIcon } from "../../common/icons"
-import Header from "./Header"
-import Pair from "./Pair"
-import Tiles from "./Tiles"
 import Sliders from "./Sliders"
 import MediaMini from "./MediaMini"
-import Stats from "./Stats"
-import ThemeMode from "./ThemeMode"
-import Footer from "./Footer"
+import { Wifi, Bluetooth, Dnd, NightLight, DarkMode, Actions } from "./Modules"
+import GLib from "gi://GLib"
 import WifiPanel from "./WifiPanel"
 import BluetoothPanel from "./BluetoothPanel"
 import AudioPanel from "./AudioPanel"
@@ -71,19 +67,24 @@ export default function QuickSettings() {
             <box
               $type="named"
               name="cc"
-              class="bloom large cc"
+              class={`bloom large cc style-${GLib.getenv("CC_STYLE") ?? "glass"}`}
               orientation={Gtk.Orientation.VERTICAL}
-              widthRequest={380}
-              spacing={6}
+              spacing={GAP}
             >
-              <Header />
-              <Pair />
-              <Tiles />
+              <box spacing={GAP}>
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
+                  <Wifi />
+                  <Bluetooth />
+                </box>
+                <MediaMini />
+              </box>
+              <box spacing={GAP}>
+                <Dnd />
+                <NightLight />
+                <DarkMode />
+              </box>
               <Sliders />
-              <MediaMini />
-              <Stats />
-              <ThemeMode />
-              <Footer />
+              <Actions />
             </box>
             <box $type="named" name="wifi">
               <WifiPanel />

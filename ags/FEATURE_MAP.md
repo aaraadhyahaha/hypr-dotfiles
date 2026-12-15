@@ -268,6 +268,14 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ## 4. Control Center (`widget/bar/quicksettings/`)
 
+> **Revamp in progress** (branch `cc-revamp`, see `~/.config/HANDOFF.md`): the `cc` page is now a 4-column module
+> grid (`Modules.tsx`, `Sliders.tsx`, `MediaMini.tsx`; `CELL`/`GAP` in `cc.ts`) with a temporary `CC_STYLE` switch.
+> `Header.tsx`, `Pair.tsx`, `Tiles.tsx`, `Stats.tsx`, `ThemeMode.tsx` and `Footer.tsx` are no longer imported; their
+> entries below describe the old panel and go when the files do.
+
+### `cc.modules` — module grid
+- **Code:** `Modules.tsx` — `Capsule`, `Round`; `Wifi`, `Bluetooth`, `Dnd` (capsules), `NightLight`, `DarkMode`, `Actions` (two rows of round buttons: airplane, mic, screenshot, record, grayscale, settings, lock, power). **Style:** `_quicksettings.scss` (`.cc-mod`, `.cc-capsule`, `.cc-well`, `.cc-round`, `.cc-slider`, `.cc-media`).
+
 ### `cc.shell` — pill, popover, page stack
 - **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; scroll = volume, middle-click = mute); Bloom popover (`core.bloom`) with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio` and the CC section order; the `cc` page is `.bloom.large.cc`.
 - **Shared state:** `cc.ts` — `open`, `setPopover`, `closeCC`, `toggleCC`, `page`/`setPage`, `afterOpen(fn)` (refresh once the open motion has played: spawns block ~3ms each), `readSys`/`listDir` sysfs helpers, `run()` (safe shell), night light (`hyprsunset`, `NIGHT_K`=4000, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (sysfs `rfkill/*/soft`, `planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
@@ -487,7 +495,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **`.claude/`:** `skills/ui-review`, `skills/codebase-overview`, and the agents `ui-critic` and `runner` are tracked (`~/.config/.gitignore` ignores the rest of `.claude/`).
 - **`scripts/ui-shots/run.sh RECIPE [-s scales] [-w walls] [-m modes] [-r REV] [-l label]`:** boots `dock.lab` once per scale, renders a private copy of the shell (working tree, or REV's files laid over it) with `colors.scss` regenerated per wallpaper and mode by matugen, sets the wallpaper with awww inside the lab, runs the recipe, writes `~/.cache/ui-shots/<recipe>/<label>/<scale>-<wall>-<mode>/*.png` and `compare/*.png` (built in parallel; skipped for a single case). Motion (`rec`) is recorded only with the first wallpaper of each scale and mode (`UI_REC`); `-a` records every case. The live shell and `colors.scss` are never touched.
 - **`lib.sh`:** recipe helpers (`req`, `shot`, `region`, `region_of`, `ptr`, `hover`, `keys`, `settle`, `esc`, `expect_layer`, `contrast`, `rec`). `expect_layer NAME up|gone NS` appends pass/FAIL lines to `<case>/behaviour.txt` (keyboard and interrupt checks). `rec` records a region losslessly and cuts it at the action: `<name>.strip.png` plus 60fps frames, from one ffmpeg decode; with `UI_REC=0` it only runs the command and waits. `settle [MS]` waits after typing (default 800) for async rows and the selection droplet. `hover X Y [check]` approaches from `HOVER_DY` (40) px away, then lands (the launcher arms hover only after real motion); `check` retries from below and returns 1, logging to `<case>/warnings.txt`, when nothing near the target changed. `contrast NAME X Y W H [BGX BGY]` measures the WCAG ratio of a rect of `NAME.png` (logical px; darkest text pixel, or lightest on dark, against a background point or the rect's median) and appends `NAME rect ratio` to `<case>/contrast.txt`.
-- **`recipes/<feature-id>.sh`:** one per reviewed surface (`launcher.sh` is the model).
+- **`recipes/<feature-id>.sh`:** one per reviewed surface (`launcher.sh` is the model; `cc.sh` = full state matrix, `cc-look.sh` = three quick look shots). `fake-mpris.py` is a stand-in player for media states.
 - **`scripts/ui-lint.sh [--all] [BASE]`:** P8 checks on added lines: hex, `rgba(<number>`, hardcoded SCSS durations (errors); bare font-size, odd px, infinite animations (warnings).
 
 ### `dock.models` — pure dock logic (`widget/dock/`, no `gi://`, each with a `*.test.ts`)

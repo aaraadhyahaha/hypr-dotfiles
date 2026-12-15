@@ -266,6 +266,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **Search sheets are near-solid.** Launcher, files and clipboard sit over windows; their see-through glass let a card or
   window behind them draw hard-edged blocks inside the panel. P1 beat P8 (the kit's translucent sheet): `$sheet-fill`
   (87%). Ruled by the user, 2026-12-13 launcher review.
+- **The Control Center is Liquid Glass.** The user's ruling over "Popovers are solid, not glass" (P1, P11), for this
+  popover only: the project's own shader (`Glass.Area`), not CSS or compositor blur alone. Ruled 2026-12-15, `cc` revamp.
+  Same review: header, CPU/RAM/Temp graphs and the battery line leave the panel (they stay in the bar's popovers).
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

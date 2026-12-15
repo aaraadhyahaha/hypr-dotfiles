@@ -7,6 +7,10 @@ import { MOTION } from "../../common/motion"
 
 // Control Center state shared by its parts and the bar pill.
 
+// the module grid: CELL px squares, GAP apart, four across
+export const CELL = 72
+export const GAP = 10
+
 // popover visibility: parts poll and refresh only while it is open
 export const [open, setOpen] = createState(false)
 

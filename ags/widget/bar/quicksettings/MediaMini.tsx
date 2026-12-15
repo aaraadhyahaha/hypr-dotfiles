@@ -1,80 +1,74 @@
 import { Gtk } from "ags/gtk4"
-import { createBinding, createComputed, onCleanup, With } from "ags"
+import { Accessor, createBinding, createComputed, With } from "ags"
 import Pango from "gi://Pango"
 import AstalMpris from "gi://AstalMpris"
 import { pickPlayer } from "../../media/model"
 import { coverCss } from "../../media/coverCss"
 import Icon from "../../common/Icon"
 import { appIcon } from "../../common/appIcon"
-import { setTone, toneOfFile } from "../../common/bloom"
+import { CELL, GAP } from "./cc"
 
-function Mini({ player }: { player: AstalMpris.Player }) {
-  const cover = createBinding(player, "coverArt")
-  const icon = appIcon(player.entry, player.identity)
-  const playing = createBinding(player, "playbackStatus").as(
-    (s) => s === AstalMpris.PlaybackStatus.PLAYING,
+const SIZE = CELL * 2 + GAP
+
+function Text({ label, cls }: { label: string | Accessor<string>; cls: string }) {
+  return (
+    <label class={cls} xalign={0} maxWidthChars={14} ellipsize={Pango.EllipsizeMode.END} label={label} />
   )
-  const artist = createBinding(player, "artist").as((a) =>
-    a ? `${a} · ${player.identity}` : player.identity,
-  )
+}
+
+function Player({ player }: { player: AstalMpris.Player | null }) {
+  const cover = player && createBinding(player, "coverArt")
+  const icon = player && appIcon(player.entry, player.identity)
 
   return (
-    <box
-      class="cc-media"
-      spacing={10}
-      $={(self) => {
-        const tone = () => setTone(self, toneOfFile(cover.get()))
-        tone()
-        onCleanup(cover.subscribe(tone))
-      }}
-    >
-      <box class="cc-cover" valign={Gtk.Align.CENTER} overflow={Gtk.Overflow.HIDDEN}>
-        <box widthRequest={44} visible={cover.as(Boolean)} css={cover.as(coverCss)} />
-        <box hexpand halign={Gtk.Align.CENTER} visible={cover.as((c) => !c)}>
-          {icon ? (
-            <image gicon={icon} pixelSize={32} />
-          ) : (
-            <Icon name="music_note" fill class="cc-cover-fallback" />
-          )}
+    <box class="cc-mod cc-media" orientation={Gtk.Orientation.VERTICAL} widthRequest={SIZE} heightRequest={SIZE}>
+      <box class="cc-cover" halign={Gtk.Align.START} overflow={Gtk.Overflow.HIDDEN}>
+        {cover && <box widthRequest={44} visible={cover.as(Boolean)} css={cover.as(coverCss)} />}
+        <box hexpand halign={Gtk.Align.CENTER} visible={cover ? cover.as((c) => !c) : true}>
+          {icon ? <image gicon={icon} pixelSize={32} /> : <Icon name="music_note" fill class="cc-cover-fallback" />}
         </box>
       </box>
-      <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand spacing={3}>
-        <label
-          class="cc-name"
-          xalign={0}
-          maxWidthChars={18}
-          ellipsize={Pango.EllipsizeMode.END}
-          label={createBinding(player, "title").as((t) => t || player.identity)}
+      <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.END} vexpand>
+        <Text
+          cls="cc-title"
+          label={player ? createBinding(player, "title").as((t) => t || player.identity) : "Not Playing"}
         />
-        <label
-          class="cc-media-artist"
-          xalign={0}
-          maxWidthChars={22}
-          ellipsize={Pango.EllipsizeMode.END}
-          label={artist}
-        />
+        {player && (
+          <Text cls="cc-sub" label={createBinding(player, "artist").as((a) => a || player.identity)} />
+        )}
       </box>
-      <button class="bloom-round" valign={Gtk.Align.CENTER} onClicked={() => player.previous()}>
-        <Icon name="skip_previous" fill />
-      </button>
-      <button class="cc-media-play" valign={Gtk.Align.CENTER} onClicked={() => player.play_pause()}>
-        <Icon name={playing.as((p) => (p ? "pause" : "play_arrow"))} fill />
-      </button>
-      <button class="bloom-round" valign={Gtk.Align.CENTER} onClicked={() => player.next()}>
-        <Icon name="skip_next" fill />
-      </button>
+      <box class="cc-transport" homogeneous sensitive={player !== null}>
+        <button tooltipText="Previous" onClicked={() => player?.previous()}>
+          <Icon name="skip_previous" fill />
+        </button>
+        <button tooltipText="Play or Pause" onClicked={() => player?.play_pause()}>
+          <Icon
+            name={
+              player
+                ? createBinding(player, "playbackStatus").as((s) =>
+                    s === AstalMpris.PlaybackStatus.PLAYING ? "pause" : "play_arrow",
+                  )
+                : "play_arrow"
+            }
+            fill
+          />
+        </button>
+        <button tooltipText="Next" onClicked={() => player?.next()}>
+          <Icon name="skip_next" fill />
+        </button>
+      </box>
     </box>
   )
 }
 
-// the playing player, else the first; hidden with no player
+// the playing player, else the first. The module keeps its place with no player, so nothing moves.
 export default function MediaMini() {
   const players = createBinding(AstalMpris.get_default(), "players")
   const current = createComputed(() => pickPlayer(players()))
 
   return (
-    <box visible={current.as(Boolean)} orientation={Gtk.Orientation.VERTICAL}>
-      <With value={current}>{(p) => p && <Mini player={p} />}</With>
+    <box>
+      <With value={current}>{(p) => <Player player={p} />}</With>
     </box>
   )
 }

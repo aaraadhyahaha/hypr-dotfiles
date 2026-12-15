@@ -4,95 +4,70 @@
 @use "mixins" as *;
 @use "bloom" as *;
 
-// Control Center (widget/bar/quicksettings). Bloom: 380px panel, 6px between sections.
+// Control Center (widget/bar/quicksettings): a four-column grid of modules (sizes in Modules.tsx).
 
 // bar pill: night light shows only while on
 .cc-pill-night {
   color: $tertiary;
 }
 
-.cc {
+// DIRECTION TRIAL: three materials behind CC_STYLE (glass | solid | tone); two go once one is picked.
+$cc-pad: $spacing-3;
+$cc-module-radius: $radius-xl + $spacing-1; // cards: media, sliders
+$cc-well: 40px;
+
+.bloom.large.cc {
   font-weight: normal;
+  padding: $cc-pad;
+  border-radius: $radius-xl + $cc-pad;
 
   // Adwaita bolds button labels; the CC sets its own weights
   button {
-    font-weight: normal;
-  }
-}
-
-// header: avatar · name / uptime · settings, lock, power
-.cc-header {
-  padding: 10px;
-  border-radius: $bloom-tile-radius;
-  background-color: var(--tone-wash);
-
-  .cc-name {
-    @include text-size($font-size-4xl);
-    font-weight: 700;
-  }
-
-  .cc-sub {
-    @include text-size($font-size-base);
-    opacity: 0.85;
-  }
-}
-
-.cc-avatar {
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: $radius-lg;
-  background-color: $bloom-blue;
-  color: $bloom-ink;
-  font-size: $font-size-4xl;
-  font-weight: 700;
-  transform: rotate(-5deg);
-}
-
-// wi-fi / bluetooth split pills
-.cc-half {
-  min-height: 56px;
-  border-radius: $radius-full;
-  background-color: var(--tone-tint);
-  transition: $transition;
-
-  button {
     @include flat-button;
-    border-radius: $radius-full;
+    font-weight: normal;
+    padding: 0;
     transition: $transition;
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: -2px;
+    }
   }
 
   label {
     color: $on-surface;
   }
 
-  button.cc-half-main {
-    padding: 0 $spacing-1 0 $spacing-4;
-  }
-
-  .cc-icon {
-    font-size: $font-size-4xl;
-    color: var(--tone-ink);
-    transition: transform $dur-fast $ease-pop;
-  }
-
-  button.cc-half-main:hover .cc-icon {
-    transform: scale(1.18) rotate(-8deg);
-  }
-
-  .cc-name {
+  .cc-title {
+    @include text-size($font-size-base);
     font-weight: 600;
+    line-height: 1.2em;
   }
 
   .cc-sub {
     @include text-size($font-size-sm);
-    opacity: 0.78;
+    color: $on-surface-variant;
   }
+}
 
-  button.cc-half-chev {
-    min-width: 36px;
-    min-height: 36px;
-    padding: 0;
-    margin-right: 8px;
+// (0,4,0): must outrank the button reset above, or the round modules lose their fill
+.bloom.large.cc .cc-mod {
+  background-color: $surface-container-high;
+}
+
+.bloom.large.cc button.cc-round:hover {
+  background-color: color.mix($on-surface, $surface-container-high, $state-pressed * 100%);
+}
+
+.cc .cc-capsule {
+  padding: 0 $spacing-2;
+  border-radius: $radius-full;
+
+  button.cc-well {
+    min-width: $cc-well;
+    min-height: $cc-well;
+    margin-left: 6px;
+    border-radius: $radius-full;
     background-color: rgba($on-surface, $state-selected);
 
     .icon {
@@ -100,256 +75,166 @@
     }
 
     &:hover {
-      background-color: var(--tone-wash);
+      background-color: rgba($on-surface, $state-selected + $state-pressed);
+    }
+  }
+
+  button.cc-capsule-text {
+    padding: 0 $spacing-1 0 10px;
+    margin: $spacing-2 0;
+    border-radius: $radius-lg;
+
+    &:hover {
+      background-color: rgba($on-surface, $state-hover);
+    }
+  }
+}
+
+.cc button.cc-round {
+  border-radius: $radius-full;
+
+  .icon {
+    font-size: 24px;
+  }
+
+}
+
+.cc .cc-media {
+  padding: $spacing-3;
+  border-radius: $cc-module-radius;
+
+  .cc-cover {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: $radius-md;
+    background-color: rgba($on-surface, $state-selected);
+  }
+
+  .cc-cover-fallback {
+    font-size: $font-size-5xl;
+    color: $on-surface-variant;
+  }
+
+  .cc-transport {
+    margin-top: $spacing-1;
+
+    button {
+      min-height: 28px;
+      border-radius: $radius-full;
 
       .icon {
-        color: $on-surface;
+        font-size: 24px;
       }
-    }
-  }
-
-  &.on {
-    background-color: var(--tone);
-
-    label,
-    .icon {
-      color: $bloom-ink;
-    }
-
-    button.cc-half-chev {
-      background-color: rgba($bloom-ink, $state-selected);
 
       &:hover {
-        background-color: $bloom-ink;
+        background-color: rgba($on-surface, $state-pressed);
+      }
 
-        .icon {
-          color: var(--tone);
-        }
+      &:disabled {
+        opacity: 0.45;
       }
     }
   }
 }
 
-// 3×2 toggle tiles, 74px tall
-button.cc-tile {
-  @include flat-button;
-  min-height: 52px;
-  padding: 6px 10px;
-  border-radius: $bloom-tile-radius;
-  background-color: var(--tone-tint);
-  transition: $transition;
+.cc .cc-slider {
+  padding: 10px $spacing-4 $spacing-3;
+  border-radius: $cc-module-radius;
 
-  label {
-    color: $on-surface;
-    line-height: 1.15;
+  > label {
+    margin-bottom: $spacing-2;
   }
 
-  .cc-icon {
-    font-size: 22px;
-    line-height: 1;
-    color: var(--tone-ink);
-    transition: transform $dur-fast $ease-pop;
+  .cc-slider-low {
+    font-size: 14px;
   }
 
-  .cc-tile-label {
-    @include text-size($font-size-base);
-    font-weight: 600;
-  }
-
-  .cc-sub {
-    @include text-size($font-size-sm);
-    opacity: 0.78;
-  }
-
-  &:hover {
-    background-color: var(--tone-wash);
-
-    .cc-icon {
-      transform: scale(1.18) rotate(-8deg);
-    }
-  }
-
-  &.on {
-    background-color: var(--tone);
-
-    label,
-    .icon {
-      color: $bloom-ink;
-    }
-
-    &:active {
-      background-color: var(--tone-press);
-    }
-  }
-}
-
-// volume / brightness
-.cc-sliders {
-  padding: 4px 8px 4px 12px;
-  border-radius: $bloom-tile-radius;
-  background-color: $surface-container;
-}
-
-.cc-slider {
-  min-height: 36px;
-
-  .cc-slider-icon {
+  .cc-slider-high {
     font-size: $font-size-4xl;
-    color: var(--tone-ink);
   }
 
-  .cc-slider-val {
-    min-width: 24px;
-    @include text-size($font-size-base);
+  button.cc-slider-more {
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: $radius-full;
+    background-color: rgba($on-surface, $state-selected);
+
+    &:hover {
+      background-color: rgba($on-surface, $state-selected + $state-pressed);
+    }
   }
 
-  .cc-slider-chev {
-    min-width: 36px;
-    min-height: 36px;
-  }
-
-  button.cc-slider-chev {
+  scale.cc-scale {
     padding: 0;
+    min-height: 28px;
+
+    trough {
+      min-height: 6px;
+      border-radius: $radius-full;
+      background-color: rgba($on-surface, $state-selected);
+    }
+
+    highlight {
+      min-height: 6px;
+      border-radius: $radius-full;
+      background-color: $on-surface;
+    }
+
+    slider {
+      min-width: 20px;
+      min-height: 20px;
+      margin: -7px;
+      border: none;
+      border-radius: $radius-full;
+      background-color: $glass-tint;
+      box-shadow: 0 1px 3px rgba($shadow, 0.4);
+    }
   }
 }
 
-.cc .cc-slider scale.bloom-slider {
-  trough,
-  highlight {
-    min-height: 10px;
+// A · glass: no panel, each module floats on Hyprland's blur; on = white well, blue glyph
+.bloom.large.cc.style-glass {
+  background-color: transparent;
+
+  .cc-mod {
+    background-color: rgba($surface-container, 0.55);
+    box-shadow: inset 0 0 0 1px $glass-hairline;
   }
 
-  slider {
-    min-width: 18px;
-    min-height: 18px;
-    margin: -4px;
-  }
-}
-
-// media mini: cover · title / artist · prev, play, next; tone follows the cover art
-.cc-media {
-  padding: 8px;
-  border-radius: $bloom-tile-radius;
-  background-color: var(--tone-wash);
-
-  .cc-name {
-    font-weight: 600;
+  button.cc-round:hover {
+    background-color: rgba($surface-container-highest, 0.75);
   }
 
-  .cc-media-artist {
-    @include text-size($font-size-sm);
-    opacity: 0.78;
-  }
+  .cc-capsule.on button.cc-well,
+  button.cc-round.on {
+    background-color: $glass-tint;
 
-  button.bloom-round .icon {
-    font-size: 22px;
+    .icon {
+      color: color.scale($bloom-blue, $lightness: -45%, $saturation: 30%);
+    }
   }
 }
 
-.cc-cover {
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: $radius-md;
-  background-color: var(--tone-tint);
-}
+// B · solid: one Bloom panel; on = the shell's on-state ($primary)
+.bloom.large.cc.style-solid {
+  .cc-capsule.on button.cc-well,
+  button.cc-round.on {
+    background-color: $on-bg;
 
-.cc-cover-fallback {
-  font-size: $font-size-5xl;
-  color: var(--tone-ink);
-}
-
-button.cc-media-play {
-  @include flat-button;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0;
-  border-radius: $radius-full;
-  background-color: var(--tone);
-  transition: $transition;
-
-  .icon {
-    font-size: 22px;
-    color: $bloom-ink;
-    transition: transform $dur-fast $ease-pop;
-  }
-
-  &:hover .icon {
-    transform: scale(1.18);
-  }
-
-  &:active {
-    background-color: var(--tone-press);
+    .icon {
+      color: $on-fg;
+    }
   }
 }
 
-// cpu / ram / temp read-outs with a 12-bar sparkline; never hover
-.cc-stat {
-  padding: 7px 12px;
-  border-radius: $bloom-tile-radius;
-  background-color: var(--tone-tint);
-}
-
-.cc-stat-name {
-  @include text-size($font-size-sm);
-  font-weight: 600;
-  color: var(--tone-ink);
-}
-
-.cc-stat-val {
-  @include text-size($font-size-4xl);
-  font-weight: 700;
-}
-
-.cc-spark-bar {
-  min-height: 2px;
-  border-radius: 2px;
-  background-color: var(--tone);
-}
-
-// dark / light pills and the grayscale circle
-button.cc-seg {
-  @include flat-button;
-  min-height: 36px;
-  padding: 0;
-  border-radius: $radius-full;
-  background-color: color.mix($bloom-slate, $bloom-bg, 14%);
-  transition: $transition;
-
-  label {
-    @include text-size($font-size-base);
-    color: $on-surface;
-    font-weight: 600;
-  }
-
-  .icon {
-    font-size: $font-size-4xl;
-    color: var(--tone-ink);
-  }
-
-  &:hover {
-    background-color: var(--tone-wash);
-  }
-
-  &.on {
+// C · tone: one Bloom panel; each control's on colour is its Bloom tone
+.bloom.large.cc.style-tone {
+  .cc-capsule.on button.cc-well,
+  button.cc-round.on {
     background-color: var(--tone);
 
-    label,
     .icon {
       color: $bloom-ink;
     }
-
-    &:active {
-      background-color: var(--tone-press);
-    }
   }
-
-  &.cc-seg-icon {
-    min-width: 36px;
-  }
-}
-
-// battery · time left · power profile
-.cc-footer label {
-  @include text-size($font-size-base);
-  color: $text-muted;
 }
