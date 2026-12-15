@@ -1,8 +1,9 @@
+import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import AstalWp from "gi://AstalWp?version=0.1"
-import { Motion, ENTER } from "../../common/motion"
+import { Motion, ENTER, MOTION } from "../../common/motion"
 import {
   open, setOpen, setPopover, nightOn, page, setPage, glassMode, pickGlassMode, GAP, CARD_RADIUS,
 } from "./cc"
@@ -37,6 +38,38 @@ const FLOOR = { worst: 4.5, lightWorst: 3, maxDim: 0.85 }
 // text, so white keeps 4.5:1 on the brightest tenth too: 6, since a sub line is drawn at 82%
 const LARGE_FLOOR = { ...FLOOR, lightWorst: 6 }
 const SHAPE_FLOOR = { "cc-media": LARGE_FLOOR }
+
+// The modules' glyphs stay hidden (`glass-pending`) for the few frames it takes to judge their ink.
+// Hold glass and glyphs back together until then, so the glass never shows empty, and enter as one.
+function enterWhenInked(pop: Gtk.Popover, motion: Motion) {
+  let fallback = 0
+  const stopWaiting = () => {
+    if (fallback) GLib.source_remove(fallback)
+    fallback = 0
+  }
+  const walk = (w: Gtk.Widget) => {
+    if (w.has_css_class("glass-shape"))
+      w.connect("notify::css-classes", () => {
+        if (!fallback || w.has_css_class("glass-pending")) return
+        stopWaiting()
+        motion.animate(ENTER.glass)
+      })
+    for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c)
+  }
+  walk(motion)
+  pop.connect("notify::visible", () => {
+    stopWaiting()
+    if (!pop.visible) return
+    motion.stop()
+    motion.set(ENTER.glass.from)
+    // never stay invisible if no shape reports
+    fallback = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MOTION.enter, () => {
+      fallback = 0
+      motion.animate(ENTER.glass)
+      return GLib.SOURCE_REMOVE
+    })
+  })
+}
 
 // bar pill (night light · wifi · bluetooth · volume; scroll = volume, middle-click = mute)
 // and the Control Center popover, which also hosts the Wi-Fi / Bluetooth / Audio panels
@@ -76,15 +109,14 @@ export default function QuickSettings() {
             if (!self.visible) setPage("cc")
           })
           if (glass) {
-            // the glass's lens ramp is the entrance: nothing slides
             bloomFrame(self, motion)
             // runs before the first frame is drawn
             self.connect("show", pickGlassMode)
-          } else {
-            bloomEnter(self, motion, "top-right")
-            // a panel replaces the Control Center in place and grows in like a fresh popover
-            page.subscribe(() => self.visible && page.get() !== "cc" && motion.animate(ENTER.bloomLarge))
-          }
+            enterWhenInked(self, motion)
+          } else bloomEnter(self, motion, "top-right")
+          // a panel replaces the Control Center in place and arrives like a fresh popover
+          const enter = glass ? ENTER.glass : ENTER.bloomLarge
+          page.subscribe(() => self.visible && page.get() !== "cc" && motion.animate(enter))
         }}
       >
         <Motion origin="top" $={(self) => (motion = self)}>
@@ -111,6 +143,7 @@ export default function QuickSettings() {
                 rim
                 params={MODULE_PARAMS}
                 tintSpec={FLOOR}
+                snapIn
                 class="cc-glass"
               >
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
@@ -136,23 +169,24 @@ export default function QuickSettings() {
                 rim
                 params={MODULE_PARAMS}
                 tintSpec={FLOOR}
+                snapIn
                 class="cc-glass"
               >
                 <Actions />
               </GlassSurface>
             </box>
             <box $type="named" name="wifi">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
                 <WifiPanel />
               </GlassSurface>
             </box>
             <box $type="named" name="bt">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
                 <BluetoothPanel />
               </GlassSurface>
             </box>
             <box $type="named" name="audio">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
                 <AudioPanel />
               </GlassSurface>
             </box>

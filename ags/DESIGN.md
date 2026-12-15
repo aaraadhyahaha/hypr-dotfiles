@@ -103,7 +103,7 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 | workspaces | side by side, full-width, no fade | Hyprland (`slide`) |
 | launcher, files, clipboard, wallpapers | top | Hyprland (layer rule `ags-sheets`) |
 | OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
-| popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge`) |
+| popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge` / `glass`) |
 | the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu uses the Bloom entrance (`ENTER.bloom`, AGS) |
 | toasts, screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
 | overview | none: zooms out from the desktop | AGS (`ENTER.zoom`) |
@@ -134,7 +134,8 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 `ENTER` presets (call `motion.animate(preset)` *before* showing; `onShow(popover, motion, preset)` wires a popover):
 
 - `bloom`: Bloom menus and popovers (`core.bloom`, set up by `bloomEnter`): scale .86 → 1 on `EASE.pop`, pivoting on the edge they open from (`Motion` origins `top`, `top-left`, `top-right`, `bottom`, `left`, `right`). The panel keeps 6px of transparent bleed so the overshoot isn't clipped by the popup surface. Small panels only.
-- `bloomLarge`: large Bloom panels (the date menu, and the Control Center only without glass; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`). With live glass the Control Center and its panels don't slide: the lens ramp is their entrance.
+- `bloomLarge`: large Bloom panels (the date menu, and the Control Center only without glass; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
+- `glass`: the live-glass Control Center and its panels: a 12px slide with its own fade. The glass is at full strength from the start (`snapIn`, no lens ramp) and is held invisible until its glyphs' ink is judged (`enterWhenInked`), so glass and content always arrive as one piece.
 - `zoom`: overview, 1.04 → 1 (zooming out from the desktop). It captures *before* mapping, so it never opens invisible.
 - `edge`: toasts and the screenshot preview slide in from past the screen edge. There's no fade, so the blur travels with the glass. `LEAVE.edge` slides them back out, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.
