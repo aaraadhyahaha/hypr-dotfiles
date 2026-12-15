@@ -1,3 +1,5 @@
+import Gio from "gi://Gio"
+import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import { createBinding, createComputed, For, onCleanup } from "ags"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
@@ -67,6 +69,31 @@ function DeviceRow({ d }: { d: Device }) {
   )
 }
 
+// Start or stop BlueZ discovery without blocking: AstalBluetooth's start_discovery() waits for the
+// reply, which froze the shell for ~110ms as the panel opened.
+function bluez(path: string, iface: string, method: string) {
+  return new Promise<GLib.Variant>((resolve, reject) =>
+    Gio.DBus.system.call(
+      "org.bluez", path, iface, method, null, null, Gio.DBusCallFlags.NONE, -1, null,
+      (_, res) => {
+        try {
+          resolve(Gio.DBus.system.call_finish(res))
+        } catch (e) {
+          reject(e)
+        }
+      },
+    ),
+  )
+}
+
+async function discovery(address: string, on: boolean) {
+  const reply = await bluez("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
+  const [objects] = reply.recursiveUnpack() as [Record<string, Record<string, { Address?: string }>>]
+  const path = Object.keys(objects).find((p) => objects[p]["org.bluez.Adapter1"]?.Address === address)
+  if (!path) throw new Error(`no adapter ${address}`)
+  await bluez(path, "org.bluez.Adapter1", on ? "StartDiscovery" : "StopDiscovery")
+}
+
 export default function BluetoothPanel() {
   const bt = AstalBluetooth.get_default()
   const powered = createBinding(bt, "isPowered")
@@ -91,15 +118,26 @@ export default function BluetoothPanel() {
     return d ? `Connected to ${d.alias || d.name}` : "Not connected"
   })
 
-  // discover only while the panel is on screen
-  const scan = (on: boolean) => {
-    const a = bt.adapter
-    if (!a || !a.powered || a.discovering === on) return
+  // discover only while the panel is on screen. One call at a time; the loop catches up when the
+  // panel closed (or reopened) while a call was still running, so discovery is never left on.
+  let want = false
+  let scanning = false // our own discovery session
+  let busy = false
+  const scan = async (on: boolean) => {
+    want = on
+    if (!bt.adapter?.powered) scanning = false // BlueZ ends the session with the power
+    if (busy) return
+    busy = true
     try {
-      on ? a.start_discovery() : a.stop_discovery()
+      while (want !== scanning && bt.adapter?.powered) {
+        const next = want
+        await discovery(bt.adapter.address, next)
+        scanning = next
+      }
     } catch (e) {
       console.error(`bluetooth: ${e}`)
     }
+    busy = false
   }
   onCleanup(page.subscribe(() => scan(page.get() === "bt")))
   onCleanup(powered.subscribe(() => scan(page.get() === "bt" && powered.get())))
@@ -121,7 +159,7 @@ export default function BluetoothPanel() {
           text: discovering.as((s) => (s ? "Scanning…" : "Scan for devices")),
           icon: "bluetooth_searching",
           tone: "slate",
-          onClick: () => scan(!bt.adapter?.discovering),
+          onClick: () => void scan(!bt.adapter?.discovering),
         })}
       </box>
     </Panel>

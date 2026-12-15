@@ -71,6 +71,43 @@ function enterWhenInked(pop: Gtk.Popover, motion: Motion) {
   })
 }
 
+// Realizing a glass area creates its GL context and compiles its shader: 80-190ms of blocked main
+// loop, which used to land on the first click that opened the Control Center or a panel. Do it
+// ahead of time, once the bar is up: one area per step, so no single stall adds up.
+const WARM_STEP = 1000 // ms between areas (not a motion duration)
+function warmGlass(pop: Gtk.Popover) {
+  let timer = 0
+  const stop = () => {
+    if (timer) GLib.source_remove(timer)
+    timer = 0
+  }
+  pop.connect("destroy", stop)
+  const start = () => {
+    if (timer) return
+    const areas: Gtk.Widget[] = []
+    const walk = (w: Gtk.Widget) => {
+      // GlassSurface: the area is the overlay's first child
+      if (w.has_css_class("glass-surface")) areas.push(w.get_first_child()!)
+      else for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c)
+    }
+    walk(pop)
+    timer = GLib.timeout_add(GLib.PRIORITY_LOW, WARM_STEP, () => {
+      const area = areas.shift()
+      if (area && pop.get_parent()?.get_realized()) {
+        area.realize()
+        return GLib.SOURCE_CONTINUE
+      }
+      timer = 0
+      return GLib.SOURCE_REMOVE
+    })
+  }
+  // JSX builds the popover before its button: warm up once that button is on screen
+  const id = pop.connect("notify::parent", () => {
+    pop.disconnect(id)
+    pop.get_parent()?.connect("map", start)
+  })
+}
+
 // bar pill (night light · wifi · bluetooth · volume; scroll = volume, middle-click = mute)
 // and the Control Center popover, which also hosts the Wi-Fi / Bluetooth / Audio panels
 export default function QuickSettings() {
@@ -113,6 +150,7 @@ export default function QuickSettings() {
             // runs before the first frame is drawn
             self.connect("show", pickGlassMode)
             enterWhenInked(self, motion)
+            warmGlass(self)
           } else bloomEnter(self, motion, "top-right")
           // a panel replaces the Control Center in place and arrives like a fresh popover
           const enter = glass ? ENTER.glass : ENTER.bloomLarge
