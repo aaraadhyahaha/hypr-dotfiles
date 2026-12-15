@@ -1,4 +1,3 @@
-import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
@@ -28,15 +27,16 @@ const TOP_SHAPES = {
 }
 const ACTION_SHAPES = { "cc-round": 999 }
 const PANEL_RADIUS = 32
-// the modules sit at their area's edges, so a drop shadow would be cut off flat: no shadow, and
-// no merging across the grid's gaps
+// modules and panels sit at their area's edges, so a drop shadow would be cut off flat: no
+// shadow, and no merging across the grid's gaps
 const MODULE_PARAMS = { merge: 0, shadow: 0 }
-// DIRECTION TRIAL: CC_INK=module (or unset) | floor | white, for the user to choose between.
-// floor: ink per module, white at 4.5:1 on the mean backdrop and 3:1 on its brightest tenth
-// (dark ink at 4.5:1); white: the same floors, and white ink everywhere (flip out of reach).
-const FLOOR = { worst: 4.5, lightWorst: 3, maxDim: 0.85 } // DIRECTION TRIAL
-const INK_TRIALS = { floor: FLOOR, white: { ...FLOOR, flip: 2 } } // DIRECTION TRIAL
-const INK = INK_TRIALS[GLib.getenv("CC_INK") as keyof typeof INK_TRIALS] // DIRECTION TRIAL
+// ink per module, white at 4.5:1 on the mean backdrop and 3:1 on its brightest tenth (dark ink
+// at 4.5:1): the CC floats with no panel, so it dims more than other glass (PRINCIPLES Precedents)
+const FLOOR = { worst: 4.5, lightWorst: 3, maxDim: 0.85 }
+// large glass (the media card, the panels): its mean says little about what is under one line of
+// text, so white keeps 4.5:1 on the brightest tenth too: 6, since a sub line is drawn at 82%
+const LARGE_FLOOR = { ...FLOOR, lightWorst: 6 }
+const SHAPE_FLOOR = { "cc-media": LARGE_FLOOR }
 
 // bar pill (night light · wifi · bluetooth · volume; scroll = volume, middle-click = mute)
 // and the Control Center popover, which also hosts the Wi-Fi / Bluetooth / Audio panels
@@ -106,10 +106,11 @@ export default function QuickSettings() {
               <GlassSurface
                 mode={glassMode}
                 shapes={TOP_SHAPES}
+                shapeTint={SHAPE_FLOOR}
                 radius={CARD_RADIUS}
                 rim
                 params={MODULE_PARAMS}
-                tintSpec={INK} // DIRECTION TRIAL
+                tintSpec={FLOOR}
                 class="cc-glass"
               >
                 <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
@@ -134,24 +135,24 @@ export default function QuickSettings() {
                 radius={999}
                 rim
                 params={MODULE_PARAMS}
-                tintSpec={INK} // DIRECTION TRIAL
+                tintSpec={FLOOR}
                 class="cc-glass"
               >
                 <Actions />
               </GlassSurface>
             </box>
             <box $type="named" name="wifi">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim tintSpec={INK /* DIRECTION TRIAL */}>
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
                 <WifiPanel />
               </GlassSurface>
             </box>
             <box $type="named" name="bt">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim tintSpec={INK /* DIRECTION TRIAL */}>
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
                 <BluetoothPanel />
               </GlassSurface>
             </box>
             <box $type="named" name="audio">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim tintSpec={INK /* DIRECTION TRIAL */}>
+              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
                 <AudioPanel />
               </GlassSurface>
             </box>

@@ -1,5 +1,6 @@
 // Pure logic of the Control Center: which glass it may use, from Hyprland's IPC replies.
-// "full" refracts the wallpaper, so it is only right over bare desktop.
+// "full" refracts the wallpaper, so it is only right over bare desktop: no window and no desktop
+// widget under the column (it would paint wallpaper over them).
 
 // the parts of `j/clients` and `j/monitors` the decision reads
 export type HyprClient = {
@@ -13,6 +14,7 @@ export type HyprClient = {
   workspace: { id: number }
 }
 export type HyprMonitor = {
+  name: string
   focused: boolean
   x: number
   y: number
@@ -25,6 +27,13 @@ export type HyprMonitor = {
   specialWorkspace: { name: string } // "" when none shows
 }
 
+// `j/layers`: each monitor's layer surfaces by level, logical and global
+export type HyprLayers = Record<
+  string,
+  { levels: Record<string, { namespace: string; x: number; y: number; w: number; h: number }[]> }
+>
+export type Rect = { x: number; y: number; w: number; h: number }
+
 // the popover's column: top-right, from just under the bar (logical px)
 const COLUMN_W = 360
 const COLUMN_H = 600
@@ -32,6 +41,8 @@ const COLUMN_H = 600
 export function glassModeFor(
   clients: HyprClient[],
   monitors: HyprMonitor[],
+  widgets: Rect[] = [], // the desktop widgets, relative to the desktop layer
+  layers: HyprLayers = {},
 ): "regular" | "full" {
   const m = monitors.find((m) => m.focused)
   if (!m || m.specialWorkspace.name !== "") return "regular"
@@ -40,6 +51,14 @@ export function glassModeFor(
   const left = right - COLUMN_W
   const top = m.y + m.reserved[1]
   const bottom = top + COLUMN_H
+  const under = (x: number, y: number, w: number, h: number) =>
+    x < right && x + w > left && y < bottom && y + h > top
+
+  const desktop = Object.values(layers[m.name]?.levels ?? {})
+    .flat()
+    .find((l) => l.namespace === "desktop")
+  if (desktop && widgets.some((w) => under(desktop.x + w.x, desktop.y + w.y, w.w, w.h)))
+    return "regular"
 
   const covered = clients.some((c) => {
     if (c.mapped === false || c.hidden) return false
@@ -47,7 +66,7 @@ export function glassModeFor(
     if (c.workspace.id !== m.activeWorkspace.id && !c.pinned) return false
     const [x, y] = c.at
     const [w, h] = c.size
-    const overlaps = x < right && x + w > left && y < bottom && y + h > top
+    const overlaps = under(x, y, w, h)
     if (c.pinned) return overlaps
     return !c.floating || c.fullscreen > 0 || overlaps
   })

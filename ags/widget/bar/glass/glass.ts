@@ -121,7 +121,8 @@ export type GlassOptions = {
   switches?: boolean
   rim?: boolean // surface: keep the preset's rim light (default: GLASS.surface.specular)
   params?: Params // shader params for this area, over the preset's and the surface's
-  tintSpec?: TintSpec // surface: over GLASS.tint and the preset's (flip > 1: always light ink)
+  tintSpec?: TintSpec // surface: over GLASS.tint and the preset's
+  shapeTints?: Record<string, TintSpec> // shaped: by shape class, over tintSpec
 }
 
 // Wallpaper luminance under a screen rect (logical px), from the bar's backdrop (the bar sits
@@ -228,6 +229,7 @@ export class BarGlass {
   private readonly rim: boolean
   private readonly params: Params
   private readonly tintSpec: TintSpec
+  private readonly shapeTints: Record<string, TintSpec>
   host: Gtk.Widget | null = null // surface: the widget that takes the press (popovers get their own events)
 
   constructor(private connector: string, opts: GlassOptions = {}) {
@@ -243,6 +245,7 @@ export class BarGlass {
     this.rim = opts.rim ?? false
     this.params = opts.params ?? {}
     this.tintSpec = opts.tintSpec ?? {}
+    this.shapeTints = opts.shapeTints ?? {}
     this.probe.append(this.fillProbe)
     if (!lib) return
     const area = new lib.Area({ debug: GLASS.debug, hexpand: true, vexpand: true, canTarget: false })
@@ -429,7 +432,7 @@ export class BarGlass {
       this.pushOrigin()
       this.judgedAt = this.originKey()
     }
-    Object.assign(p, this.judge(p.target))
+    Object.assign(p, this.judge(p.target, p.name))
     this.wear(p, p.ink)
   }
 
@@ -462,11 +465,11 @@ export class BarGlass {
     return hit?.look // stale beats the widest member's while the new one is measured
   }
 
-  private judge(r: Rect): Look {
+  private judge(r: Rect, name = ""): Look { // a shape's name is "class:index"
     if (this.mode === "regular") return this.judgeRegular(r)
     const a = this.area!
     const tint = this.variant === "clear" ? GLASS.tint.clear : (PRESETS[this.preset].tint ?? GLASS.tint.regular)
-    const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, flip: GLASS.tint.flip, lightWorst: GLASS.tint.lightWorst, ...tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY, ...this.tintSpec }
+    const spec = { contrast: GLASS.tint.contrast, worst: GLASS.tint.worst, flip: GLASS.tint.flip, lightWorst: GLASS.tint.lightWorst, ...tint, inkLight: GLASS.ink.light, inkDark: GLASS.ink.dark, tint: this.tintY, ...this.tintSpec, ...this.shapeTints[name.split(":")[0]] }
     const back = a.measure_luminance(r.x, r.y, r.w, r.h)
     // a busy backdrop (stripes, surf) is judged by its darkest and brightest tenth, not the mean
     // frost evens a busy backdrop out, pulling its worst parts toward the mean
@@ -493,8 +496,7 @@ export class BarGlass {
     const o = this.win ? this.origin(false) : null
     const hint = wallHint(o ? { x: o.x + r.x, y: o.y + r.y, w: r.w, h: r.h } : null)
     const t = regularGlass(hint < 0 ? GLASS.surface.hint : hint, this.fill, GLASS.ink)
-    const ink = (this.tintSpec.flip ?? 0) > 1 ? "light" : t.ink // (no glass reaches such a flip)
-    return { ink, tint: this.overrides.tint ?? t.tint, dim: this.overrides.tint !== undefined ? 0 : t.dim, frost: 0 }
+    return { ink: t.ink, tint: this.overrides.tint ?? t.tint, dim: this.overrides.tint !== undefined ? 0 : t.dim, frost: 0 }
   }
 
   // ---- layout: runs after GTK allocated, only on frames where GTK relayouts anyway ----

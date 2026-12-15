@@ -47,17 +47,20 @@ function Capsule({ icon, title, sub, on, onToggle, onOpen }: {
         <Icon name={icon} fill />
       </button>
       <button class="cc-capsule-text" hexpand onClicked={() => (onOpen ?? onToggle)()}>
-        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER}>
-          <label class="cc-title" xalign={0} wrap={!sub} lines={2} maxWidthChars={9} label={title} />
-          {sub && (
-            <label
-              class="cc-sub"
-              xalign={0}
-              maxWidthChars={10}
-              ellipsize={Pango.EllipsizeMode.END}
-              label={sub}
-            />
-          )}
+        <box>
+          <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
+            <label class="cc-title" xalign={0} wrap={!sub} lines={2} maxWidthChars={9} label={title} />
+            {sub && (
+              <label
+                class="cc-sub"
+                xalign={0}
+                maxWidthChars={10}
+                ellipsize={Pango.EllipsizeMode.END}
+                label={sub}
+              />
+            )}
+          </box>
+          {onOpen && <Icon name="chevron_right" class="cc-chevron" />}
         </box>
       </button>
     </box>
@@ -162,7 +165,7 @@ export function DarkMode() {
   const dark = themeMode.as((m) => m !== "light")
   return (
     <Round
-      icon="dark_mode"
+      icon="contrast"
       label="Dark Mode"
       on={dark}
       onClick={() => setTheme(themeMode.get() === "light" ? "dark" : "light")}

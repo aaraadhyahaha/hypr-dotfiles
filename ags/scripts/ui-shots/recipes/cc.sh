@@ -34,11 +34,14 @@ panel_region
 rec open 900 req toggle-cc
 pause 800
 shot rest
+# the Bluetooth sub line; the capture glyph
+contrast rest 141 184 17 12; contrast rest 267 503 21 21
 # Wi-Fi title and sub, a two-line title, the player's text, the slider titles
 contrast rest 141 87 34 13; contrast rest 141 102 40 12; contrast rest 141 251 34 13
 contrast rest 253 160 70 14; contrast rest 94 322 45 13; contrast rest 94 405 37 13
 # glyphs (3:1): airplane and grayscale (the brightest backdrop), the blue glyph on an on-state
-contrast rest 104 503 21 21; contrast rest 104 584 21 21; contrast rest 349 255 22 21
+contrast rest 104 503 21 21; contrast rest 99 579 31 31; contrast rest 349 255 22 21
+contrast rest 207 93 12 16; contrast rest 207 175 12 16 # the capsules' chevrons (3:1)
 
 # an off capsule: DND is the one toggle the lab owns (its dconf is a throwaway copy)
 dnd=$(gsettings get io.astal.notifd dont-disturb)
@@ -71,8 +74,11 @@ esc; pause 400; expect_popup esc-from-focus gone
 
 req toggle-cc; pause 900
 ptr "move $(at $CC_WIFI) 6; sleep 150; click; sleep 2500"; shot panel-wifi
+contrast panel-wifi 116 151 90 13
 reopen; ptr "move $(at $CC_BT) 6; sleep 150; click; sleep 1500"; shot panel-bt
+contrast panel-bt 116 151 35 13
 reopen; ptr "move $(at $CC_AUDIO) 6; sleep 150; click; sleep 900"; shot panel-audio
+contrast panel-audio 88 112 42 14; contrast panel-audio 88 462 72 14
 esc; pause 500
 
 # interrupted motion (P4): open, close and open again before each finishes
@@ -91,6 +97,7 @@ done
 sleep 120
 TERM
 hyprctl eval "hl.exec_cmd('kitty --config NONE sh $UI_OUT/.term.sh')" >/dev/null
+ptr "move 4 $((H - 4)) 6"
 pause 2000
 req toggle-cc; pause 900; shot over-window
 contrast over-window 141 87 34 13; contrast over-window 141 102 40 12; contrast over-window 104 503 21 21

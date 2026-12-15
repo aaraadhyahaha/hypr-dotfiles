@@ -87,7 +87,7 @@
 // No fills but translucent ink: the shader draws the body and the hover / press / selected
 // highlights. $ink follows the backdrop; $other is the opposite ink.
 
-$pnl-muted: 0.72; // alpha of sub lines, section titles, trailing text
+$pnl-muted: 0.82; // alpha of sub lines, section titles, trailing text
 $pnl-trough: 0.26; // slider trough and switch-off track
 
 @mixin pnl-glass($ink, $other) {
@@ -121,6 +121,11 @@ $pnl-trough: 0.26; // slider trough and switch-off track
     .pnl-row-end,
     .pnl-row-end-icon {
       color: rgba($ink, $pnl-muted);
+    }
+
+    // the selected row is already lifted off the glass: its sub line goes to full ink
+    &.selected .bloom-sub {
+      color: $ink;
     }
 
     // content on an accent highlight still reads against the highlight

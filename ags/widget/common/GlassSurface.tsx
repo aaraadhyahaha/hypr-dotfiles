@@ -43,6 +43,7 @@ export type GlassSurfaceProps = {
   params?: Partial<Record<keyof typeof GLASS.shader, number>>
   // this surface's own adaptive tint: contrast floors, ink flip, how much it may tint or dim
   tintSpec?: TintSpec
+  shapeTint?: Record<string, TintSpec> // the same per shape class (`shapes`), over tintSpec
   // Press rule: a surface never squishes or lights up as a whole; only its pressed controls
   // (buttons, tiles, toggles, rows) squish, through their highlights. A press on an empty
   // area does nothing. `pressable` opts in only a surface that is itself one control.
@@ -73,7 +74,7 @@ function findShapes(root: Gtk.Widget, shapes: Record<string, number>) {
 }
 let warned = false
 
-export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, shapes, rim = false, params, tintSpec, pressable = false, snapIn = false, class: cls = "", children }: GlassSurfaceProps) {
+export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, shapes, rim = false, params, tintSpec, shapeTint, pressable = false, snapIn = false, class: cls = "", children }: GlassSurfaceProps) {
   const content = children as unknown as Gtk.Widget
   if (!glassAvailable()) return content
 
@@ -81,7 +82,7 @@ export default function GlassSurface({ mode = "regular", radius = GLASS.surface.
   const connector = app.get_monitors()[0]?.get_connector() ?? ""
   const glass = new BarGlass(connector, {
     mode: initial, kind: "surface", radius, itemRadius, platters, pressable, snapIn,
-    shaped: !!shapes, switches: typeof mode !== "string", rim, params, tintSpec,
+    shaped: !!shapes, switches: typeof mode !== "string", rim, params, tintSpec, shapeTints: shapeTint,
   })
   if (!glass.area) return content
 

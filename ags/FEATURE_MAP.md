@@ -273,10 +273,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `_quicksettings.scss` (`.cc-mod`, `.cc-capsule`, `.cc-well`, `.cc-round`, `.cc-slider`, `.cc-media`; solid fallback under `.cc:not(.cc-live)`).
 
 ### `cc.shell` — pill, popover, page stack, glass
-- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; scroll = volume, middle-click = mute); popover with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio`; the `cc` page is `.bloom.large.cc` (`.cc-live` under glass) holding two `GlassSurface`s (`TOP_SHAPES`, `ACTION_SHAPES`, `MODULE_PARAMS`, class `cc-glass`); each panel page is one `GlassSurface` (`PANEL_RADIUS`). With glass `bloomFrame` and no slide, else `bloomEnter`. SUPER+A runs `toggle-cc` (`ext.hypr.shell`).
+- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; scroll = volume, middle-click = mute); popover with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio`; the `cc` page is `.bloom.large.cc` (`.cc-live` under glass) holding two `GlassSurface`s (`TOP_SHAPES`, `ACTION_SHAPES`, `MODULE_PARAMS`, class `cc-glass`); each panel page is one `GlassSurface` (`PANEL_RADIUS`); `FLOOR`/`LARGE_FLOOR`/`SHAPE_FLOOR` are the tints (`GlassSurface` `tintSpec`, `shapeTint`). With glass `bloomFrame` and no slide, else `bloomEnter`. SUPER+A runs `toggle-cc` (`ext.hypr.shell`).
 - **Shared state:** `cc.ts` — `open`, `setPopover`, `closeCC`, `toggleCC`, `page`/`setPage`, `glassMode`/`pickGlassMode` (Hyprland IPC on `show`), `CELL`/`GAP`/`CARD_RADIUS`, `afterOpen(fn)` (refresh once the open motion has played: spawns block ~3ms each), `readSys`/`listDir` sysfs helpers, `run()` (safe shell), night light (`hyprsunset`, `NIGHT_K`=4000, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (sysfs `rfkill/*/soft`, `planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
-- **Model:** `ccModel.ts` (`glassModeFor`: full only over bare desktop). **Test:** `ccModel.test.ts`.
-- **Temporary:** `CC_INK` env (`inkTrial` in `QuickSettings.tsx`, `DIRECTION TRIAL`); lab recipes `cc`, `cc-look`, `cc-widget`.
+- **Model:** `ccModel.ts` (`glassModeFor`: full only over bare desktop, tinted when a window or a desktop widget from `desktop.store` is under the column). **Test:** `ccModel.test.ts`.
+- **Lab recipes:** `cc`, `cc-look`, `cc-widget`.
 - **Style:** `styles/_quicksettings.scss` (`.cc`, `.cc-live`, `.cc-glass`); pill `_bar.scss` (`menubutton.cc-btn`), `.cc-pill-night`.
 
 ### `cc.sliders` — volume / brightness

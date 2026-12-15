@@ -6,7 +6,8 @@ ptr "move 4 $((H - 4)) 6"; pause 300
 req toggle-cc; pause 1200; shot rest
 # Wi-Fi title and sub, the slider titles, two round glyphs (3:1)
 contrast rest 141 87 34 13; contrast rest 141 102 40 12; contrast rest 94 322 45 13
-contrast rest 94 405 37 13; contrast rest 104 503 21 21; contrast rest 104 584 21 21
+contrast rest 94 405 37 13; contrast rest 104 503 21 21; contrast rest 99 579 31 31
+contrast rest 207 93 12 16 # the Wi-Fi chevron (3:1)
 # each shape's rect and ink, and the shell's log, for diagnosis
 ags request glass-surface stats >"$UI_OUT/stats.json"
 cover="$UI_OUT/.cover.png"

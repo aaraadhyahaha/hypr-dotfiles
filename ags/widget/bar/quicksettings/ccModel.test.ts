@@ -4,6 +4,7 @@ import { glassModeFor, type HyprClient, type HyprMonitor } from "./ccModel.ts"
 
 // 1920×1080 at 1.2: 1600×900 logical, a 50px bar; the column is x 1240..1600, y 50..650
 const monitor: HyprMonitor = {
+  name: "eDP-1",
   focused: true,
   x: 0,
   y: 0,
@@ -77,3 +78,18 @@ test("only the focused monitor is read, at its offset and rotation", () => {
 
 test("no focused monitor is regular", () =>
   assert.equal(glassModeFor([], []), "regular"))
+
+test("a desktop widget under the column counts like a window", () => {
+  // the desktop layer starts under the bar: these rects are relative to it
+  const layers = {
+    "eDP-1": { levels: { "1": [{ namespace: "desktop", x: 0, y: 50, w: 1600, h: 850 }] } },
+  }
+  const over = { x: 1200, y: 24, w: 336, h: 348 }
+  const clear = { x: 900, y: 24, w: 162, h: 168 } // ends left of the column
+  const below = { x: 1200, y: 640, w: 336, h: 168 } // starts under it
+  const at = (w: typeof over[]) => glassModeFor([], [monitor], w, layers)
+  assert.equal(at([over]), "regular")
+  assert.equal(at([clear, below]), "full")
+  // no desktop layer on the focused monitor: its widgets are on another screen
+  assert.equal(glassModeFor([], [monitor], [over], {}), "full")
+})

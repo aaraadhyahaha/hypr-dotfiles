@@ -36,9 +36,10 @@ on-state look, no header, no system stats, generous size and very little text.
 | pressed | not covered (a press on a toggle acts on the real system) |
 | off / on capsule (DND only: the lab owns that setting) | `dnd-off`, `dnd-on` |
 | keyboard focus | `focus` |
-| Wi-Fi panel (many, scanning) | `panel-wifi` |
+| Wi-Fi panel (many; rescans silently on show, "Searching…" only when the list is empty) | `panel-wifi` |
 | Bluetooth panel | `panel-bt` |
 | Audio panel (outputs, inputs, apps) | `panel-audio` |
+| over the user's desktop widgets (tinted), full glass for comparison | recipe `cc-widget`: `tinted`, `full` |
 | over a window | `over-window` |
 | empty panel (no networks/devices) | not covered (mirrors real hardware) |
 | error (wrong Wi-Fi password) | not covered (needs a real connection attempt) |

@@ -69,6 +69,11 @@ $cc-well: 40px;
     @include text-size($font-size-sm);
     color: $on-surface-variant;
   }
+
+  // a capsule that opens a panel says so
+  .cc-chevron {
+    color: $on-surface-variant;
+  }
 }
 
 .cc .cc-capsule {
@@ -93,7 +98,7 @@ $cc-well: 40px;
 
   // its highlight and focus ring: a capsule inside the capsule, clear of the well
   button.cc-capsule-text {
-    padding: 0 $spacing-1 0 6px;
+    padding: 0 $spacing-1 0 $spacing-2;
     margin: $spacing-2 0 $spacing-2 $spacing-1;
     border-radius: $radius-full;
 
@@ -244,7 +249,11 @@ $cc-well: 40px;
 
   .cc-sub,
   .cc-cover-fallback {
-    color: rgba($ink, 0.72);
+    color: rgba($ink, 0.82); // the faintest that keeps 4.5:1 text on the floor tint
+  }
+
+  .cc-chevron {
+    color: rgba($ink, 0.68); // fainter: a glyph, 3:1
   }
 
   .cc-cover,

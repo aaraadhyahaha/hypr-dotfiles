@@ -7,6 +7,8 @@ import { timeout } from "ags/time"
 import { MOTION } from "../../common/motion"
 import type { GlassMode } from "../glass/glass"
 import { glassModeFor } from "./ccModel"
+import { cellToPx, sizePx } from "../../desktop/layout"
+import * as desktop from "../../desktop/store"
 
 // Control Center state shared by its parts and the bar pill.
 
@@ -31,7 +33,11 @@ export function pickGlassMode() {
   try {
     const hypr = AstalHyprland.get_default()
     const ask = (what: string) => JSON.parse(hypr.message(what))
-    setGlassMode(glassModeFor(ask("j/clients"), ask("j/monitors")))
+    const grid = desktop.getGrid()
+    const widgets = desktop.items
+      .get()
+      .map((it) => ({ ...cellToPx(grid, it.col, it.row), ...sizePx(it.size, grid) }))
+    setGlassMode(glassModeFor(ask("j/clients"), ask("j/monitors"), widgets, ask("j/layers")))
   } catch (e) {
     console.error(`cc: ${e}`)
     setGlassMode("regular") // safe over anything
