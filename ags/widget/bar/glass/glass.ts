@@ -1,5 +1,6 @@
 import GLib from "gi://GLib"
 import Graphene from "gi://Graphene"
+import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { EASE, MOTION } from "../../common/motion"
 import { GLASS, PRESETS, SPLITS_FROM, type PresetName } from "./config"
@@ -142,6 +143,13 @@ export const onBackdrop = (f: () => void) => (backdropListeners.add(f), () => ba
 const topZone = (win: Gtk.Window) =>
   Gtk.Window.list_toplevels().find((t) => t !== win && (t as Gtk.Window & { namespace?: string }).namespace === "bar")?.get_height() ?? 0
 
+// The monitor a window is on. Many layer windows never name one (the desktop, the launcher): the
+// compositor picks it, so ask their surface.
+function monitorOf(win: Gtk.Window): Gdk.Monitor | null {
+  const surface = win.get_surface()
+  return (win as Gtk.Window & Partial<Astal.Window>).gdkmonitor ?? (surface && win.get_display().get_monitor_at_surface(surface)) ?? app.get_monitors()[0] ?? null
+}
+
 // Where a layer window sits on its monitor (logical px), from its anchors and margins.
 // Assumes the only exclusive zone is the bar's, at the top (eDP-1).
 function layerOrigin(win: Gtk.Window): { x: number; y: number } {
@@ -149,7 +157,7 @@ function layerOrigin(win: Gtk.Window): { x: number; y: number } {
   const ml = w.marginLeft ?? 0, mt = w.marginTop ?? 0
   if (w.anchor === undefined) return { x: ml, y: mt }
   const A = Astal.WindowAnchor
-  const geo = w.gdkmonitor?.get_geometry()
+  const geo = monitorOf(win)?.get_geometry()
   const mw = geo?.width ?? 0, mh = geo?.height ?? 0
   const has = (f: number) => (w.anchor! & f) !== 0
   const x = has(A.LEFT) ? ml : has(A.RIGHT) ? mw - win.get_width() - (w.marginRight ?? 0) : (mw - win.get_width()) / 2
@@ -312,7 +320,7 @@ export class BarGlass {
   // the wallpaper of the monitor the area is on, reloaded when it changes (once per area)
   private watch() {
     if (this.reload) return
-    const own = this.popover ? (this.win as Gtk.Window & Partial<Astal.Window>).gdkmonitor?.get_connector() : null
+    const own = this.popover ? monitorOf(this.win)?.get_connector() : null
     const w = watchBackdrop(own ?? this.connector, (p) => this.loadBackdrop(p?.path ?? null))
     this.monitor = w.monitor // keep the file monitor alive
     this.reload = w.reload
