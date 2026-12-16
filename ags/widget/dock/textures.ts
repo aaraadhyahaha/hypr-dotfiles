@@ -10,6 +10,7 @@ import { thumbCrop } from "./minimizeModel.ts"
 // so nothing is decoded on the startup path; `onTexture` fires when one arrives.
 
 const FALLBACK = "application-x-executable"
+const CACHE_MAX = 512 // magnified icons are kept at every size the pointer stopped at
 const cache = new Map<string, Gdk.Texture | null>()
 const queue: { id: string; icon: Gio.Icon; px: number }[] = []
 const queued = new Set<string>()
@@ -59,6 +60,7 @@ function pump() {
       queued.delete(job.id)
       let t = load(job.icon, job.px)
       if (!t && job.icon.to_string() !== FALLBACK) t = load(new Gio.ThemedIcon({ name: FALLBACK }), job.px)
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!) // the oldest
       cache.set(job.id, t)
       if (t) listeners.forEach((f) => f())
     }

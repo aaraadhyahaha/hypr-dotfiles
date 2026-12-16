@@ -21,7 +21,7 @@ import { DRAG_SLOP, isRemovable, pinnedAfterDrop, placeAt } from "./reorderModel
 import { addStacks, APP_MIME, fromEntries, fromText, installedOnly, planDrop, takeAppDrop } from "./dropModel.ts"
 import type { Over, Payload, Plan } from "./dropModel.ts"
 import { EASE, MOTION } from "../common/motion"
-import { fitIconSize, hitTest, layout, metricsFor, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
+import { fitIconSize, hitTest, layout, metricsFor, pixelRect, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
 import type { Layout, Slot } from "./layoutModel.ts"
 import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
@@ -1016,6 +1016,9 @@ export class DockController {
     }
     const l = at === null && !busy && !drag.arranging && size === f.size ? f.rest : layout(slots, size, f.length, at, strength, mag)
     const settled = strength === 0 && !busy && !drag.busy(now)
+    // nothing moves (at rest, or magnified under a pointer that stopped): icons go on whole pixels.
+    // Not while they move, where rounding would make them jitter.
+    const still = settled ? !this.hops.size : !busy && !drag.busy(now) && done(this.strength, now) && now - this.lastMoveAt >= ms(MOTION.base) && !this.animating(now)
     const m = metricsFor(size)
     const th = thickness(size)
     const workspace = this.hypr.focusedWorkspace?.id ?? -1
@@ -1046,9 +1049,11 @@ export class DockController {
       const lift = hop ? bounceHeight(hop, now) * size * HOP_HEIGHT : 0
       const rect = toRect(position, W, H, main, m.edge + m.pad + lift, resting ? size : p.size, resting ? size : p.size)
       entries.push({ item, rect })
+      const crisp = still && !tex.thumb ? pixelRect(position, rect, scale) : null // thumbRects places thumbnails
       icons.push({
         key: item.key,
-        rect,
+        rect: crisp?.rect ?? rect,
+        exact: crisp && iconTexture(tex.icon, crisp.px),
         rest: tex.rest,
         hi: tex.hi,
         thumb: tex.thumb,
@@ -1072,6 +1077,7 @@ export class DockController {
       icons.push({
         key: drag.item.key,
         rect: ghost.rect,
+        exact: null,
         rest: tex.rest,
         hi: tex.hi,
         thumb: null,

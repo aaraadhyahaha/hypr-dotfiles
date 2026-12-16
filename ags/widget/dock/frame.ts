@@ -6,7 +6,8 @@ import type { Position, Rect } from "./types.ts"
 export type DrawIcon = {
   key: string
   rect: Rect
-  rest: Gdk.Texture | null // exact size, drawn at scale 1
+  exact: Gdk.Texture | null // `rect` is on whole physical px and this has exactly its size: drawn unfiltered
+  rest: Gdk.Texture | null // resting size, stands in at scale 1
   hi: Gdk.Texture | null // magnified size, drawn (filtered) while scaled
   thumb: Gdk.Texture | null // a minimized window: its picture, with the textures above in its corner
   thumbRest: Gdk.Texture | null // the picture at its exact resting size

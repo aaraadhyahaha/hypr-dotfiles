@@ -111,8 +111,13 @@ export const DockStrip = GObject.registerClass(
         s.pop()
       }
 
+      // LINEAR: the textures are at most twice the drawn size, and mipmaps (TRILINEAR) would mix in a
+      // half-size copy, which blurs. Only an icon shrunk further (appearing, leaving) needs them.
+      const filtered = (t: Gdk.Texture, r: Rect) =>
+        s.append_scaled_texture(t, r.w * dpr * 2 < t.get_width() ? Gsk.ScalingFilter.TRILINEAR : Gsk.ScalingFilter.LINEAR, rect(r))
+
       for (const i of f.icons) {
-        const tex = i.scale === 1 ? i.rest : (i.hi ?? i.rest)
+        const tex = i.exact ?? (i.scale === 1 ? i.rest : (i.hi ?? i.rest))
         if (!tex && !i.thumb) continue
         if (i.opacity < 1) s.push_opacity(i.opacity)
         if (i.thumb) {
@@ -125,9 +130,9 @@ export const DockStrip = GObject.registerClass(
           const edge = c("thumb-edge")
           s.append_border(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale), [1, 1, 1, 1], [edge, edge, edge, edge])
           if (tex && i.scale === 1) s.append_texture(tex, rect(t.corner))
-          else if (tex) s.append_scaled_texture(tex, Gsk.ScalingFilter.TRILINEAR, rect(t.corner))
-        } else if (i.scale === 1) s.append_texture(tex!, rect(i.rect))
-        else s.append_scaled_texture(tex!, Gsk.ScalingFilter.TRILINEAR, rect(i.rect))
+          else if (tex) filtered(tex, t.corner)
+        } else if (i.exact) s.append_texture(i.exact, rect(i.rect))
+        else filtered(tex!, i.rect)
         if (i.opacity < 1) s.pop()
       }
 

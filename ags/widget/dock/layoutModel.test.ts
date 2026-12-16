@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { envelope, fitIconSize, hitTest, layout, metricsFor, toAxes, toRect, type Slot } from "./layoutModel.ts"
+import { envelope, fitIconSize, hitTest, layout, metricsFor, pixelRect, toAxes, toRect, type Slot } from "./layoutModel.ts"
 
 const S = 48
 const LEN = 1920
@@ -85,5 +85,21 @@ test("axis mapping round-trips for every edge", () => {
     const a = toAxes(pos, 200, 400, r.x + r.w / 2, r.y + r.h / 2)
     near(a.main, 54)
     near(a.cross, 34)
+  }
+})
+
+test("pixelRect lands on whole physical pixels and keeps one baseline", () => {
+  const whole = (v: number) => assert.ok(Math.abs(v - Math.round(v)) < 1e-6, `${v} is not whole`)
+  for (const scale of [1, 1.2, 1.25, 1.5]) {
+    for (const position of ["bottom", "left", "right"] as const) {
+      const edges = [48, 53.3, 61.7, 72].map((s) => {
+        const { rect, px } = pixelRect(position, toRect(position, 1600, 900, 101.3, 12, s, s), scale)
+        for (const v of [rect.x, rect.y, rect.w]) whole(v * scale)
+        assert.equal(Math.round(rect.w * scale), px)
+        assert.ok(Math.abs(px - s * scale) <= 0.5)
+        return Math.round((position === "bottom" ? rect.y + rect.h : position === "right" ? rect.x + rect.w : rect.x) * scale)
+      })
+      assert.equal(new Set(edges).size, 1)
+    }
   }
 })

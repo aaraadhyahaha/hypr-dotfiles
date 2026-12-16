@@ -139,3 +139,22 @@ export function toAxes(position: Position, surfaceW: number, surfaceH: number, x
 
 /** snap a rest coordinate to physical pixels (crisp icons at fractional scale) */
 export const snap = (v: number, scale: number) => Math.round(v * scale) / scale
+
+/**
+ * A square icon on whole physical pixels, `px` of them a side, so a px×px texture is drawn unfiltered.
+ * The edge facing the screen edge is the one that is rounded: icons of different sizes keep one baseline.
+ */
+export function pixelRect(position: Position, r: Rect, scale: number): { rect: Rect; px: number } {
+  const px = Math.round(r.w * scale)
+  const far = (at: number, side: number) => (Math.round((at + side) * scale) - px) / scale
+  const side = px / scale
+  return {
+    px,
+    rect: {
+      x: position === "right" ? far(r.x, r.w) : snap(r.x, scale),
+      y: position === "bottom" ? far(r.y, r.h) : snap(r.y, scale),
+      w: side,
+      h: side,
+    },
+  }
+}
