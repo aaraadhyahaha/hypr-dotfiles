@@ -6,12 +6,12 @@ import GLib from "gi://GLib"
 import Sep from "../common/Sep"
 import { glassModeUnder } from "../quicksettings/cc"
 import { trayMenu } from "./trayMenu"
-import { inlayAppIcon } from "../../common/appIcon"
+import { paneAppIcon } from "../../common/appIcon"
 
 const HIDDEN = /nm-applet|network|blueman/i
 const SIZE = 20 // matches `.tray image` in _bar.scss
 
-// An app Inlay draws shows its tile, as it does everywhere else. For the rest:
+// An app Pane draws shows its tile, as it does everywhere else. For the rest:
 // pixmap-only items (Electron apps like Claude) send one large edge-to-edge bitmap, which
 // GTK downscales in one linear pass (jagged) and draws louder than the bar's font glyphs.
 // Resample it once at device size, inset it to the glyphs' optical size, and tint
@@ -61,7 +61,7 @@ function TrayIcon({ item }: { item: AstalTray.TrayItem }) {
       $={(self: Gtk.Image) => {
         const sync = () => {
           // Electron apps have a generic id, but name themselves in the title or tooltip
-          const own = inlayAppIcon(item.id, item.title, item.tooltipMarkup)
+          const own = paneAppIcon(item.id, item.title, item.tooltipMarkup)
           if (own) return self.set_from_gicon(own)
           const icon = item.gicon
           if (!(icon instanceof GdkPixbuf.Pixbuf)) return self.set_from_gicon(icon)

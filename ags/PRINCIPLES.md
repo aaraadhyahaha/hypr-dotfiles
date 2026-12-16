@@ -158,7 +158,7 @@ and the new pattern then joins the kit and `DESIGN.md` in the same change.
 **Why.** Consistency is what lets the user learn the shell once. Every one-off makes the rest of the shell look accidental.
 
 **Here.** Bloom rows, tiles and pills; the `interactive`, `tile`, `on-state` and `panel` mixins; colour, spacing and radius tokens;
-`<Icon>` with Inlay Symbols only.
+`<Icon>` with Pane Symbols only.
 
 **Test.**
 - `grep` for raw values (hex, `rgba(<number>`, durations, off-scale px): zero.

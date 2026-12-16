@@ -187,7 +187,7 @@ Some things shown or referenced here are not part of this repository:
 
 | Piece | Without it |
 |---|---|
-| **Inlay** icon theme and symbol fonts (in the screenshots) | symbols fall back to Material Symbols Rounded; set your app icon theme in `hypr/scripts/theme-apply.sh` |
+| **Pane** icon theme and symbol fonts (the screenshots show its predecessor, Inlay) | symbols fall back to Material Symbols Rounded; set your app icon theme in `hypr/scripts/theme-apply.sh` |
 | **SF Pro** fonts (Apple) | falls back to your sans-serif |
 | **MacTahoe** cursors | change it in `hypr/conf/env.lua` and `autostart.lua` |
 | `slate`, a separate todo overlay on `Super + T` | remove that bind from `hypr/conf/binds.lua` |

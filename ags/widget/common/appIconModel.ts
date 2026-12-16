@@ -1,5 +1,5 @@
 // Which installed app a window class, audio stream, notification or player belongs to, so
-// its themed icon (Inlay) can stand in for it. Pure, so it can be unit tested.
+// its themed icon (Pane) can stand in for it. Pure, so it can be unit tested.
 
 export type AppEntry = {
   id: string // desktop file id, with or without ".desktop"

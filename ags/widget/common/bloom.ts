@@ -46,7 +46,7 @@ const label = (text: Val<string>, cls: string, xalign = 0) => {
   return l
 }
 
-// an Inlay symbol (same glyphs as common/Icon.tsx)
+// a Pane symbol (same glyphs as common/Icon.tsx)
 export function icon(name: Val<string>, fill = false): Gtk.Label {
   const l = new Gtk.Label()
   l.add_css_class("icon")

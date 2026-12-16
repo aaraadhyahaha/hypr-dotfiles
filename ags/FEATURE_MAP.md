@@ -22,7 +22,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `core.bloom` | Bloom kit: solid toned popovers/menus (rows, tiles, pills, header, badge, app tones) | `widget/common/bloom.ts`, `bloomModel.ts`, `styles/_bloom.scss` |
 | `core.modules` | Glass module kit: capsules, rounds, gauges, segments, and the popover that holds them | `widget/common/modules.tsx`, `styles/_quicksettings.scss` |
 | `core.glass-menu` | Glass context menus: one card of the bar's glass around Bloom rows | `widget/common/glassMenu.ts`, `styles/_glassmenu.scss` |
-| `core.icons` | Inlay Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
+| `core.icons` | Pane Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
 | `core.appicon` | App identity → themed app icon | `widget/common/appIcon.ts`, `appIconModel.ts` |
 | `core.filedrag` | Drag a file row into any window | `widget/common/fileDrag.ts` |
 | `core.styles` | Tokens, mixins, globals, matugen colors | `styles/_tokens.scss`, `_mixins.scss`, `_tracking.scss` |
@@ -111,13 +111,13 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Used by:** `bar.tray`, `dock.menu` (and `dock.settings`), the desktop and widget menus and the "Edit Widget…" form (`widget/desktop/menu.ts`).
 
 ### `core.icons`
-- **Fonts:** Inlay Symbols / Symbols Fill / Glyphs, built by `~/Projects/inlay-icons/symbols.py` (Material Symbols names; installed by its `build.py`); tokens `$font-symbols`, `$font-symbols-fill`, `$font-icon`. **Add a new icon name there first.**
+- **Fonts:** Pane Symbols (solid, also used for `.fill`) / Glyphs, built by `~/Projects/pane-icons/symbols.py` (Material Symbols names; installed by its `build.py`); tokens `$font-symbols`, `$font-symbols-fill`, `$font-icon`. **Add a new icon name there first.**
 - **Code:** `widget/common/Icon.tsx` (ligature label, `fill` variant) · `widget/common/icons.ts` (`wifiIcon`, `btIcon`, `volumeIcon`, `batteryIcon`).
 - **Used by:** bar pill (`cc.pill`), battery, OSD, CC panels.
 
-### `core.appicon` — whose app is this (themed Inlay icon)
+### `core.appicon` — whose app is this (themed Pane icon)
 - **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
-- **Used by:** `notif.row`/`toasts`, `overview.ui`, `cc.audio` mixer, `bar.privacy` rows, `bar.media` + `cc.media` cover fallback. Launcher quick actions name app icons directly. Theme: `~/Projects/inlay-icons` (set by `theme-apply.sh`); `bar.tray` uses `inlayAppIcon` (Inlay tiles only). File-type icons come from the theme itself.
+- **Used by:** `notif.row`/`toasts`, `overview.ui`, `cc.audio` mixer, `bar.privacy` rows, `bar.media` + `cc.media` cover fallback. Launcher quick actions name app icons directly. Theme: `~/Projects/pane-icons` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` with `{ kind: "surface" }` (`wantedSurface`, `judgeRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
@@ -269,7 +269,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `.bloom.large.cc.pomo-panel` reuses the `.cc` module rules; `styles/_pomodoro.scss` adds the rest. Everything, rings included, is in the glass's ink; glyphs on white buttons are the Control Center's blue (`$glass-on-fg`); phases have no colour. Pill `_bar.scss` (`menubutton.pomo`).
 
 ### `bar.tray`
-- **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Inlay tile or a resampled pixmap (`renderPixmap`). `trayMenu.ts` — `trayMenu(item, under)`: the app's dbusmenu read from `menuModel` / `actionGroup` into a `core.glass-menu`, redrawn when the app changes it; a submenu replaces the page, with a row back. **Pure:** `trayMenuModel.ts` (`plainLabel`, `bareAction`, `tidy`), test `trayMenuModel.test.ts`.
+- **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Pane tile or a resampled pixmap (`renderPixmap`). `trayMenu.ts` — `trayMenu(item, under)`: the app's dbusmenu read from `menuModel` / `actionGroup` into a `core.glass-menu`, redrawn when the app changes it; a submenu replaces the page, with a row back. **Pure:** `trayMenuModel.ts` (`plainLabel`, `bareAction`, `tidy`), test `trayMenuModel.test.ts`.
 - **Style:** `_bar.scss` (`.tray`); menus `core.glass-menu`. `_traymenu.scss` (`popover.menu`) is only GTK's own text-field menus.
 
 ### `bar.caffeine`

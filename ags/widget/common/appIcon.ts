@@ -26,14 +26,14 @@ function installed(): Entry[] {
   return apps
 }
 
-// The Inlay tile of the installed app these hints point to, else null: for places where the
+// The Pane tile of the installed app these hints point to, else null: for places where the
 // app's own image is better than another theme's icon (the tray).
-export function inlayAppIcon(...hints: (string | null | undefined)[]): Gio.Icon | null {
+export function paneAppIcon(...hints: (string | null | undefined)[]): Gio.Icon | null {
   const app = matchApp(hints, installed())
   if (!app) return null
   const theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()!)
   const file = theme.lookup_by_gicon(app.icon, 32, 1, Gtk.TextDirection.NONE, 0).get_file()
-  return file?.get_path()?.includes("/Inlay-") ? app.icon : null
+  return file?.get_path()?.includes("/Pane-") ? app.icon : null
 }
 
 // The installed app's own name ("firefox" → "Firefox"), else null.
