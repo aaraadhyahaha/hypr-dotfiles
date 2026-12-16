@@ -341,10 +341,14 @@ def run(args):
         for cfg, spec, env in cards:
             info = json.loads(Path(spec["ready"]).read_text())
             png = out / f"card-{cfg['id']}.png"
-            gx, gy = mon["x"] + spec["x"], mon["y"] + spec["y"]
-            subprocess.run(["grim", "-g", f"{gx},{gy} {spec['w']}x{spec['h']}", str(png)], check=True)
-            # device px = logical px * scale; the bench targets scale 1, where they are equal
+            # device px = logical px * scale. Grab the whole output and crop in device px: `grim -g`
+            # resamples a region that starts between pixels, which blurs cards at fractional scales.
             s = mon["scale"]
+            full = tmp / "full.png"
+            if not full.exists():
+                subprocess.run(["grim", "-o", mon["name"], str(full)], check=True)
+            crop = f"{round(spec['w'] * s)}x{round(spec['h'] * s)}+{round(spec['x'] * s)}+{round(spec['y'] * s)}"
+            subprocess.run(["magick", str(full), "-crop", crop, "+repage", str(png)], check=True)
             dev = lambda r: [round(v * s) for v in r]
             grey, ink = score(png, dev(info["samples"]))
             base_ink = base_ink or ink
