@@ -91,11 +91,8 @@ function createGhost(fixed: Gtk.Fixed): Ghost {
 
 // the empty desktop's menu: the wallpaper's own picture is its button (a plain row when there is no
 // image), then the way into edit mode
-function desktopRows(fixed: Gtk.Fixed, close: () => void) {
-  const run = (fn: () => void) => () => {
-    close()
-    fn()
-  }
+function desktopRows(fixed: Gtk.Fixed, choose: (act: () => void) => void) {
+  const run = (fn: () => void) => () => choose(fn)
   // holds the thumbnail's height while `awww` answers, so the rows below don't jump
   const wall = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, heightRequest: 118 })
   let shown: string | null | undefined
@@ -106,7 +103,11 @@ function desktopRows(fixed: Gtk.Fixed, close: () => void) {
     if (old) wall.remove(old)
     const change = run(() => toggleWallpapers())
     wall.heightRequest = path ? 118 : -1
-    if (!path) return wall.append(bloomRow({ text: "Change Wallpaper", icon: "wallpaper", onClick: change }))
+    if (!path) {
+      const row = bloomRow({ text: "Change Wallpaper", icon: "wallpaper", onClick: change })
+      row.add_css_class("glass-solid") // added after the menu was filled, which marks the others
+      return wall.append(row)
+    }
     const overlay = new Gtk.Overlay({ child: bloomThumb(path, 230, 118) })
     const chip = new Gtk.Label({ label: "Change Wallpaper", halign: Gtk.Align.START, valign: Gtk.Align.END, marginStart: 8, marginBottom: 8 })
     chip.add_css_class("bloom-wall-chip")
@@ -180,7 +181,7 @@ export default function Desktop() {
     const w = fixed.pick(x, y, Gtk.PickFlags.DEFAULT)
     return w === fixed || w === null
   }
-  const rows = desktopRows(fixed, menu.close)
+  const rows = desktopRows(fixed, menu.choose)
   const right = new Gtk.GestureClick({ button: Gdk.BUTTON_SECONDARY })
   right.connect("pressed", (g, _n, x, y) => {
     if (!onEmpty(x, y)) return

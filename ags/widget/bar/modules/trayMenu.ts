@@ -28,11 +28,12 @@ const MAX_HEIGHT = 560 // px; a longer menu scrolls
 const WAIT = 1000 // ms an app gets to send its first rows (not a motion duration)
 
 export function trayMenu(item: AstalTray.TrayItem, under: () => GlassMode) {
-  const { pop, fill } = glassMenu({ width: 200, under })
+  const { pop, fill, choose, follow } = glassMenu({ width: 200, under })
   let pages: Page[] = [] // submenus gone into, outermost first
   let links: { model: Gio.MenuModel; action: string }[] = []
   let watched: [{ disconnect(id: number): void }, number][] = []
   let drawn = ""
+  let depth = 0 // of the page last drawn
   let queued = 0
   let waiting = 0
 
@@ -101,11 +102,12 @@ export function trayMenu(item: AstalTray.TrayItem, under: () => GlassMode) {
       trail: r.submenu ? icon("chevron_right") : undefined,
       onClick: () => {
         if (r.submenu) return go([...pages, { model: link.model, title: r.label, action: link.action }])
-        pop.popdown()
-        const group = item.actionGroup
-        const takes = group?.get_action_parameter_type(r.action)
-        // the only actions with a parameter are radio items, whose target is "selected"
-        group?.activate_action(r.action, takes ? GLib.Variant.new_string("selected") : null)
+        choose(() => {
+          const group = item.actionGroup
+          const takes = group?.get_action_parameter_type(r.action)
+          // the only actions with a parameter are radio items, whose target is "selected"
+          group?.activate_action(r.action, takes ? GLib.Variant.new_string("selected") : null)
+        })
       },
     })
     b.set_sensitive(r.enabled)
@@ -128,8 +130,10 @@ export function trayMenu(item: AstalTray.TrayItem, under: () => GlassMode) {
     const sig = JSON.stringify([pages.length, page?.title, rows])
     if (sig === drawn) return rows.length > 0
     drawn = sig
+    const same = depth === pages.length
+    depth = pages.length
     const checks = rows.some((r) => r.kind === "item" && r.checked !== null)
-    const list = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 })
+    const list = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL })
     for (const r of rows) list.append(r.kind === "sep" ? menuSep() : rowOf(r, checks))
     const scroll = new Gtk.ScrolledWindow({
       child: list,
@@ -139,11 +143,12 @@ export function trayMenu(item: AstalTray.TrayItem, under: () => GlassMode) {
       maxContentHeight: MAX_HEIGHT,
       maxContentWidth: 340,
     })
-    if (!page) fill([scroll])
+    scroll.vadjustment.connect("value-changed", follow)
+    if (!page) fill([scroll], same)
     else {
       const back = bloomRow({ text: page.title, icon: "chevron_left", onClick: () => go(pages.slice(0, -1)) })
       back.add_css_class("menu-back")
-      fill([back, menuSep(), scroll])
+      fill([back, menuSep(), scroll], same)
     }
     return rows.length > 0
   }

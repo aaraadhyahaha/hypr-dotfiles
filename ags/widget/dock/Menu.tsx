@@ -41,6 +41,7 @@ export class DockMenu {
   private pop: Gtk.Popover
   private panel: Gtk.Box
   private fill: (children: Gtk.Widget[]) => void
+  private choose: (act: () => void) => void
   private over = new Gtk.Overlay() // carries the app's badge over the card's edge
   private alt = false
   private force = createState(false)
@@ -67,6 +68,7 @@ export class DockMenu {
     this.pop = menu.pop
     this.panel = menu.panel
     this.fill = menu.fill
+    this.choose = menu.choose
     this.panel.add_css_class("dock-menu")
     this.pop.add_css_class("dock-menu-pop")
     this.pop.set_parent(this.anchor)
@@ -156,10 +158,7 @@ export class DockMenu {
   private row(props: Parameters<typeof bloomRow>[0]): Gtk.Button {
     const b = bloomRow({
       ...props,
-      onClick: () => {
-        this.pop.popdown()
-        props.onClick()
-      },
+      onClick: () => this.choose(props.onClick),
     })
     clip(b)
     return b

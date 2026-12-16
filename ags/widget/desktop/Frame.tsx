@@ -217,11 +217,7 @@ export function createFrame(host: Host, initial: Item, opts: { animateIn?: boole
   const menuRows = () => {
     const rows: Gtk.Widget[] = [bloomHead({ title: e?.name ?? item.kind })]
     const row = (text: string, icon: string, fn: () => void) => {
-      const onClick = () => {
-        host.menu.close()
-        fn()
-      }
-      rows.push(bloomRow({ text, icon, onClick }))
+      rows.push(bloomRow({ text, icon, onClick: () => host.menu.choose(fn) }))
     }
 
     if (sizes.length > 1) {

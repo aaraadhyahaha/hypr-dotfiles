@@ -8,7 +8,7 @@
   min-height: 0;
   padding: 0;
   border: none;
-  border-radius: 18px; // concentric with the menu card
+  border-radius: $radius-sm; // a menu row's
   background: none;
 
   &:hover picture {
@@ -16,7 +16,7 @@
   }
 
   .bloom-thumb {
-    border-radius: 18px;
+    border-radius: $radius-sm;
   }
 
   // on the picture, not the glass: its own dark chip, whatever the menu's ink

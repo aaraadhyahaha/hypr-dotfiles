@@ -13,11 +13,13 @@ export type DeskMenu = {
   // at a point of the desktop, in its own coordinates
   open(x: number, y: number, children: Gtk.Widget[]): void
   close(): void
+  // a picked row blinks, the menu closes, then `act` runs
+  choose(act: () => void): void
 }
 
 export function createDeskMenu(fixed: Gtk.Fixed): DeskMenu {
   let at = { x: 0, y: 0 }
-  const { pop, fill } = glassMenu({
+  const { pop, fill, choose } = glassMenu({
     width: WIDTH,
     // near an edge the menu flips to the pointer's other side: ask about both
     under: () =>
@@ -38,6 +40,7 @@ export function createDeskMenu(fixed: Gtk.Fixed): DeskMenu {
       pop.popup()
     },
     close: () => pop.popdown(),
+    choose,
   }
 }
 

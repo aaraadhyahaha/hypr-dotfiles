@@ -106,8 +106,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Used by:** `cc.modules`, `bar.datemenu`, `bar.media`, `bar.sysmini`, `bar.battery`, `bar.pomodoro`, `bar.screenshot`, `bar.power`, `bar.privacy`.
 
 ### `core.glass-menu` — context menus on glass
-- **Code:** `widget/common/glassMenu.ts` — `glassMenu({ width, from, position, under, wrap })` → `{ pop, panel, fill }`: one `GlassSurface` shape (`menu-card`, `CARD_RADIUS`) holding Bloom rows; `under` picks the glass mode as it shows (absent: always regular), `wrap` puts something around the card. One per place, refilled with `fill` on every open: each owns a GL context. `menuSep`. Without glass: a solid Bloom panel.
-- **Style:** `styles/_glassmenu.scss` (`.bloom.menu-card`, the `menu-ink` mixin on top of `pnl-glass` from `_panels.scss`).
+- **Code:** `widget/common/glassMenu.ts` — `glassMenu({ width, from, position, under, wrap })` → `{ pop, panel, fill, choose, follow }`: one `GlassSurface` shape (`menu-card`, `MENU_RADIUS`) holding Bloom rows; `under` picks the glass mode as it shows (absent: always regular), `wrap` puts something around the card. One per place, refilled with `fill` on every open: each owns a GL context. `menuSep`. Without glass: a solid Bloom panel. **Selection:** `widget/common/menuSelection.ts` — `menuSelection(pop, panel)`: class `selected` on one `bloom-row`, moved by pointer and keys; `choose(act)` blinks the row, closes, acts (every row that closes its menu goes through it); `follow` after a scroll. Rows are `glass-solid` (`ownHighlight`), so the shader draws no droplet for them.
+- **Style:** `styles/_glassmenu.scss` (`.bloom.menu-card`, the `menu-rows` mixin (the selected row), the `menu-ink` mixin on top of `pnl-glass` from `_panels.scss`).
 - **Used by:** `bar.tray`, `dock.menu` (and `dock.settings`), the desktop and widget menus and the "Edit Widget…" form (`widget/desktop/menu.ts`).
 
 ### `core.icons`

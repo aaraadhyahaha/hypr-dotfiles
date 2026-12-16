@@ -148,7 +148,9 @@ Window titles cross-fade with no travel, so text never shimmers. Never hard-code
 
 ## Bloom menus and popovers
 
-**Context menus are one glass card** (`core.glass-menu`: desktop, widgets, tray, dock): radius 24, padding 6, so the 36px row pills are concentric; rows, icons and separators in the ink, hover is the shader's highlight, a picked pill or a switch that is on is white with blue. No tones, not even for Quit or Remove. At the pointer, a menu's corner sits at the pointer. Power and privacy are module popovers (`Action` capsules).
+**Context menus are one glass card** (`core.glass-menu`: desktop, widgets, tray, dock): 28px rows (40 with a sub line), radius 14, padding 6, and radius 8 on everything filled inside (concentric), the tight corners of a macOS menu rather than the Control Center's round ones; rows, icons and separators in the ink, the selected row is a neutral lift (below), a picked pill or a switch that is on is white with blue. No tones, not even for Quit or Remove. At the pointer, a menu's corner sits at the pointer. Power and privacy are module popovers (`Action` capsules).
+
+**A menu's selected row changes in one frame, as on macOS.** The ink at 24% (`$menu-select`), content in full ink, no transition on any of it, nothing in the row moves, and rows touch so the highlight never drops out between them. Never ease it: the missing tween is the feel. It is a CSS fill (`glass-solid`), the one exception to "highlights on glass are glass". Pointer and keys share one selection (`menuSelection.ts`); separators, headers and disabled rows have none. A picked row blinks once (`MOTION.fast`) before its menu closes.
 
 Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`); the bar keeps its Liquid Glass, popovers don't. The exceptions are the Control Center and the popovers that share its grid and rules: Pomodoro, date menu, media, system, battery, power, privacy, plus the screenshot toolbar (PRINCIPLES.md › Precedents). No backing panel, each module its own glass shape; build them from `core.modules` (`ModulePopover`, `Capsule`, `Round`, `Segments`, `Gauge`), never by hand. The Control Center's own panels are one glass shape each, with a rim.
 - **Module popovers**: four cells wide (the date menu eight, in two columns); lists scroll inside their card. One large reading per card (`.cc-big`). A picked segment, a toggle that is on and the one primary action are white with a blue glyph. Readings are ink; only `.cc-alert` has colour.
@@ -159,7 +161,7 @@ Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.t
 - **Clickable looks clickable at rest**: every row, tile and pill has an icon or a control, and hover fills it with its tone. Headers and read-outs are centred or large and never react to hover. Disabled is dimmed with no hover.
 - Panel `$bloom-bg`, radius 20, padding 6, no box-shadow (Hyprland blurs a popup's shadow room into a halo). Rows are 36px pills; toggles show a real switch.
 - **Corners: nothing touches or crosses a panel's curve.** A filled box at the panel's padding is concentric (radius 14 = 20 − 6, `$bloom-tile-radius`) or rounder (pill, circle). Bare content (text or icons with no fill of their own) goes 12px further in, 18px from the edge, on the same column as text inside cards and rows, and 8px further off the top and bottom edges: class `bloom-bare` (a label placed straight in the panel gets it unasked). Never a per-widget margin.
-- Hover motion is a CSS transform (a row's content steps 5px right), so nothing resizes.
+- Hover motion is a CSS transform (a row's content steps 5px right), so nothing resizes. Not in context menus, where nothing moves.
 - Gotcha: popover buttons under a bar pill are reset to `color: inherit` (so the pill's glass ink doesn't paint them), and that reset outranks a button colour set by the kit or a partial. Colours still go on `label` / `.icon`.
 
 ## Search sheets

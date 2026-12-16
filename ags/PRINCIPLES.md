@@ -279,6 +279,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   menus to match the bar (2026-12-15). Menus are one glass card, not separate modules: their rows are a list. The dock's
   menu and settings follow so no right-click looks different. The power tiles' and
   Quit/Remove's colours are gone, and the dock's hover previews stay solid. Approved by the user, 2026-12-15.
+- **A context menu's selection is neutral and instant.** The user asked for the feel of macOS's highlight between two
+  options; its solid blue was tried and was too blue, so it is a lift in the ink (2026-12-16). Over "highlights on glass are glass" and the travelling droplet: in a list swept at speed, any
+  tween trails the pointer. Menus only.
 - **Control Center ink: per module, with a contrast floor.** Ink follows each module's backdrop and the glass dims behind
   white text until it reads. P10 (every wallpaper) over P5/P8 (identical buttons may differ in ink), against the conflict
   order. All-white ink was rejected. Ruled 2026-12-15, `cc` review.

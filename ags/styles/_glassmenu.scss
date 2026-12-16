@@ -7,12 +7,116 @@
 // around Bloom rows. Rows follow the Control Center panels' ink (pnl-glass); what is below is only
 // in menus and their forms. No tones: everything is ink, and an on-state is white with a blue glyph.
 
-$menu-radius: $radius-xl + $spacing-1; // CARD_RADIUS
-$menu-pad: $spacing-1 + 2px; // a row's own half height is concentric with the card
+$menu-pad: $spacing-1 + 2px;
+$menu-row-h: 28px;
+$menu-select: 0.24; // ink alpha of the selected row: $state-selected was too faint without a tween to catch the eye
+$menu-row-radius: $radius-sm; // ROW_RADIUS in glassMenu.ts
+$menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the rows
+
+// The selected row (menuSelection.ts), as on macOS but neutral: a lift in the ink, and NO transition on
+// any of it. It changes in one frame and nothing in the row moves; easing it is what feels slow.
+// Rows touch (no spacing), so the highlight never drops out between two of them.
+@mixin menu-rows($ink) {
+  button.bloom-row {
+    &,
+    .icon,
+    .bloom-row-main,
+    .bloom-switch,
+    .knob {
+      transition: none;
+    }
+
+    &:hover,
+    &:active {
+      background-color: transparent;
+    }
+
+    &:hover .bloom-row-main {
+      transform: none;
+    }
+
+    // the fill says it: no ring on top
+    &:focus-visible {
+      outline: none;
+    }
+
+    &.selected {
+      &,
+      &:hover,
+      &:active {
+        background-color: rgba($ink, $menu-select);
+      }
+
+      label,
+      .icon,
+      .bloom-sub {
+        color: $ink;
+      }
+
+      .dock-menu-thumb {
+        border-color: $ink;
+      }
+    }
+  }
+}
 
 .bloom.menu-card {
+  @include menu-rows($on-surface);
+
+  // without live glass the kit inks a hovered row for its tone fill, which menus don't have
+  button.bloom-row:hover .bloom-switch {
+    background-color: rgba($on-surface, $state-selected);
+
+    .knob {
+      background-color: $on-surface-variant;
+    }
+
+    &.on {
+      background-color: var(--tone);
+
+      .knob {
+        background-color: $bloom-ink;
+      }
+    }
+  }
+
+  button.bloom-row:hover:not(.selected) {
+    label {
+      color: $on-surface;
+    }
+
+    .icon {
+      color: var(--tone-ink);
+    }
+  }
+
   border-radius: $menu-radius;
   padding: $menu-pad;
+
+  button.bloom-row,
+  button.bloom-pill {
+    min-height: $menu-row-h;
+  }
+
+  button.bloom-row.two-line {
+    min-height: $menu-row-h + $spacing-3;
+  }
+
+  // everything filled inside has the row's corners
+  button.bloom-row,
+  button.bloom-row.two-line,
+  button.bloom-pill,
+  button.bloom-cta,
+  .bloom-card,
+  .bloom-wall,
+  .bloom-wall .bloom-thumb,
+  entry.dw-field {
+    border-radius: $menu-row-radius;
+  }
+
+  .bloom-wall label.bloom-wall-chip {
+    border-radius: $radius-xs;
+  }
 
   .pnl-sep {
     margin: $spacing-1 $spacing-3;
@@ -92,6 +196,8 @@ $menu-pad: $spacing-1 + 2px; // a row's own half height is concentric with the c
     color: $glass-ink-light;
   }
 
+  @include menu-rows($ink);
+
   // ── the "Edit Widget…" form ──
   .dw-field-name {
     color: rgba($ink, $pnl-muted);
@@ -99,7 +205,7 @@ $menu-pad: $spacing-1 + 2px; // a row's own half height is concentric with the c
 
   entry.dw-field {
     min-height: 36px - 2 * $spacing-2;
-    border-radius: $radius-full;
+    border-radius: $menu-row-radius;
     background-color: rgba($ink, $state-selected);
     color: $ink;
 
