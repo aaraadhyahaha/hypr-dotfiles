@@ -11,11 +11,6 @@ menubutton.media-pill>button {
   &:checked {
     background-color: rgba($on-surface, $state-hover);
   }
-
-  .media-pill-artist {
-    font-weight: 500;
-    color: $text-muted;
-  }
 }
 
 // as the paused pomodoro

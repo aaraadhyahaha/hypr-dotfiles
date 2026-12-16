@@ -169,10 +169,6 @@ window.Bar.glass-nocontent .body {
     color: $ink;
   }
 
-  .media-pill-artist {
-    color: rgba($ink, 0.72);
-  }
-
   // the button rule above reaches into popovers too and would paint their unlabelled children
   // the pill's ink: hand those buttons their panel's colour back
   popover {

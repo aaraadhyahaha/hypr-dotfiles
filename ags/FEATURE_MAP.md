@@ -116,7 +116,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Used by:** bar pill (`cc.pill`), battery, OSD, CC panels.
 
 ### `core.appicon` — whose app is this (themed Inlay icon)
-- **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback). Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
+- **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
 - **Used by:** `notif.row`/`toasts`, `overview.ui`, `cc.audio` mixer, `bar.privacy` rows, `bar.media` + `cc.media` cover fallback. Launcher quick actions name app icons directly. Theme: `~/Projects/inlay-icons` (set by `theme-apply.sh`); `bar.tray` uses `inlayAppIcon` (Inlay tiles only). File-type icons come from the theme itself.
 
 ### `core.glass-surface`: Liquid Glass beyond the bar
@@ -216,7 +216,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `_bar.scss` (`button.ws-btn`, `.pip`).
 
 ### `bar.wintitle`
-- **Code:** `bar/modules/WindowTitle.tsx` — "class — title". Classic bar: `maxWidthChars={0}` + hexpand, so it fills the start half up to the centre pills and ellipsizes rather than pushing them off centre. Glass bar: capped at `maxWidthChars={48}` so a long title can't stretch the start pill toward the centre. **Style:** `_bar.scss` (`.wintitle`).
+- **Code:** `bar/modules/WindowTitle.tsx` — "app — title" (`appName`), only the app while a media player exists, so the start pill stays clear of the media pill. **Model:** `barModel.ts` (`windowLabel`: also drops the app's name from the end of the title). **Test:** `barModel.test.ts`. Classic bar: `maxWidthChars={0}` + hexpand, so it fills the start half up to the centre pills and ellipsizes rather than pushing them off centre. Glass bar: capped at `maxWidthChars={48}` so a long title can't stretch the start pill toward the centre. **Style:** `_bar.scss` (`.wintitle`).
 
 ### `bar.datemenu` — clock, bell, notification center, calendar
 - **Code:**
@@ -228,7 +228,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `styles/_datemenu.scss` — all under `.datemenu-panel` (also restyles `.notif` rows there: toasts share `notif.row`), `.notif-card`, `.group-head`, `.empty`, `.cal-disc`, `.cal-day`; clock and `.count` in `_bar.scss`.
 
 ### `bar.media` — media pill & popover
-- **Code:** `widget/media/Media.tsx` — `Media()` is the bar pill (`Progress`: a ring for the track's position, a note for live streams; dimmed while paused) + persistent `ModulePopover` (`.media-panel`) and re-picks the player on status change: `Now` card (cover, title, artist, album, seek), `Transport` (shuffle round · previous/play/next capsule · repeat round), player segments when there are several. `controlsOf` follows the current player for the controls, whose glass shapes outlive it. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).
+- **Code:** `widget/media/Media.tsx` — `Media()` is the bar pill (`Progress`: a ring for the track's position, a note for live streams; no text, the track is its tooltip; dimmed while paused) + persistent `ModulePopover` (`.media-panel`) and re-picks the player on status change: `Now` card (cover, title, artist, album, seek), `Transport` (shuffle round · previous/play/next capsule · repeat round), player segments when there are several. `controlsOf` follows the current player for the controls, whose glass shapes outlive it. `coverCss.ts` — cover-art background (crops 16:9 art to the square tile; shared with `cc.media`).
 - **Model:** `widget/media/model.ts` (`fmtTime`, `pickPlayer`). **Test:** `model.test.ts`.
 - **Style:** `styles/_media.scss` — pill `menubutton.media-pill(.paused)`, popover `.media-panel`; the rest is `core.modules`.
 - **Related:** CC mini player is separate → `cc.media`.

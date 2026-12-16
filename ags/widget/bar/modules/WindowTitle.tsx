@@ -1,11 +1,15 @@
 import { createBinding, createComputed, With } from "ags"
 import Pango from "gi://Pango?version=1.0"
 import AstalHyprland from "gi://AstalHyprland"
+import AstalMpris from "gi://AstalMpris"
+import { appName } from "../../common/appIcon"
+import { windowLabel } from "../barModel"
 import { GLASS } from "../glass/config"
 
 export default function WindowTitle() {
   const hypr = AstalHyprland.get_default()
   const focused = createBinding(hypr, "focusedClient")
+  const players = createBinding(AstalMpris.get_default(), "players")
 
   return (
     <box>
@@ -26,9 +30,10 @@ export default function WindowTitle() {
                 xalign={0}
                 maxWidthChars={GLASS.enabled ? 48 : 0}
                 ellipsize={Pango.EllipsizeMode.END}
-                // "kitty — ~/.config/ags"; title goes null while a closing client is torn down
+                // "kitty — ~/.config/ags", only the app while a media pill shares the bar;
+                // title goes null while a closing client is torn down
                 label={createComputed(() =>
-                  [cls(), title()].filter(Boolean).join(" — "),
+                  windowLabel(appName(cls()) ?? cls(), title(), players().length > 0),
                 )}
               />
             </box>

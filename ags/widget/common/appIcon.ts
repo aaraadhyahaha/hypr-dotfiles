@@ -36,6 +36,10 @@ export function inlayAppIcon(...hints: (string | null | undefined)[]): Gio.Icon 
   return file?.get_path()?.includes("/Inlay-") ? app.icon : null
 }
 
+// The installed app's own name ("firefox" → "Firefox"), else null.
+export const appName = (...hints: (string | null | undefined)[]): string | null =>
+  matchApp(hints, installed())?.name ?? null
+
 // The icon of the app these hints point to: its desktop entry's, else a theme icon named
 // like a hint, else null so the caller shows its own fallback.
 export function appIcon(...hints: (string | null | undefined)[]): Gio.Icon | null {

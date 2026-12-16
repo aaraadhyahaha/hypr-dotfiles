@@ -242,7 +242,7 @@ export default function Media() {
   return (
     <box visible={current.as(Boolean)}>
       <menubutton class={controls.as((c) => (c.playing ? "media-pill" : "media-pill paused"))}>
-        <box spacing={8}>
+        <box>
           <Gtk.EventControllerScroll
             flags={Gtk.EventControllerScrollFlags.VERTICAL}
             onScroll={(_, _dx, dy) => {
@@ -255,25 +255,21 @@ export default function Media() {
           />
           <Gtk.GestureClick button={2} onPressed={() => current.get()?.play_pause()} />
           <With value={current}>
-            {(player) =>
-              player && (
-                <box spacing={8}>
+            {(player) => {
+              if (!player) return
+              const title = createBinding(player, "title")
+              const artist = createBinding(player, "artist")
+              // the track's name is in the popover and the Control Center; here only on hover
+              return (
+                <box
+                  tooltipText={createComputed(() =>
+                    [title() || player.identity, artist()].filter(Boolean).join(" — "),
+                  )}
+                >
                   <Progress player={player} />
-                  <label
-                    maxWidthChars={28}
-                    ellipsize={Pango.EllipsizeMode.END}
-                    label={createBinding(player, "title").as((t) => t || player.identity)}
-                  />
-                  <label
-                    class="media-pill-artist"
-                    maxWidthChars={20}
-                    ellipsize={Pango.EllipsizeMode.END}
-                    visible={createBinding(player, "artist").as(Boolean)}
-                    label={createBinding(player, "artist").as((a) => a || "")}
-                  />
                 </box>
               )
-            }
+            }}
           </With>
         </box>
         <ModulePopover class="media-panel" height={330}>

@@ -18,3 +18,13 @@ export function barSlots(width: number, centreNatural: number, margin: number): 
     end: { x: x + w, w: Math.max(0, width - margin - (x + w)) },
   }
 }
+
+// The focused window's label: "app — title", or only the app when `short`. Apps that end their
+// title with their own name ("Page — Mozilla Firefox") would say it twice: that part goes.
+export function windowLabel(app: string | null, title: string | null, short: boolean): string {
+  const name = app ?? ""
+  if (short && name) return name
+  const parts = (title ?? "").split(/( [—–-] )/)
+  if (name && parts[parts.length - 1].toLowerCase().includes(name.toLowerCase())) parts.splice(-2)
+  return [name, parts.join("")].filter(Boolean).join(" — ")
+}
