@@ -1,5 +1,6 @@
 require("git"):setup { order = 1500 }
 require("smart-enter"):setup { open_multi = true }
+require("context-menu"):setup() -- right-click menu, double click to open
 
 -- One ink: icons take their row's colour instead of a colour per file type.
 function Entity:icon()

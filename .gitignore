@@ -54,5 +54,6 @@ __pycache__/
 fish/functions/lbuild.fish
 fish/functions/lplan.fish
 
-# yazi plugins: pinned in package.toml, fetched with `ya pkg install`
-/yazi/plugins/
+# yazi plugins: pinned in package.toml, fetched with `ya pkg install`; context-menu is our own
+/yazi/plugins/*
+!/yazi/plugins/context-menu.yazi/

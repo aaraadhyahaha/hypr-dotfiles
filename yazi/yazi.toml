@@ -4,6 +4,8 @@
 [mgr]
 sort_by  = "natural"
 linemode = "size"
+# "move" lets the right-click menu follow the pointer
+mouse_events = [ "click", "scroll", "drag", "move" ]
 
 [preview]
 max_width  = 1200

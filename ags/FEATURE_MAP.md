@@ -366,7 +366,7 @@ All three share the card/field/row look in `styles/_launcher.scss` and use `surf
 ### `files` — fuzzy file search
 - **Code:** `widget/files/Files.tsx` — exported helpers shared with launcher files mode: `openPath` (Yazi for dirs, `xdg-open` for files), `showInFolder`, `openTrash` (all through `yazi()`: kitty with class `yazi-files`, env read by `~/.config/yazi/init.lua`), `searchIndex(q, max)` (`fzf --filter` over the index), `isIndexing`, `indexFiles()` (one `fd` run over `$HOME` → `~/.cache/ags-files.txt`, shared by concurrent callers). Widget `Files()`: rows with drag (`core.filedrag`) in `render`, `search`, `reindex`, `open`, window (`namespace="files"`). Keys: ↵/click open, Esc close; drag a row → drop into any window.
 - **Show in folder from other apps:** `widget/files/fileManager.ts` `ownFileManager()` (called from `app.ts` `main()`) owns `org.freedesktop.FileManager1` on the session bus (`ShowFolders`, `ShowItems`, `ShowItemProperties`); with the shell down, D-Bus starts Nautilus instead.
-- **Files app:** `~/.config/yazi/` (config, theme, `applications/yazi-files.desktop` linked into `~/.local/share/applications`); Super+E in `ext.hypr.binds`, `kitty-glass` and `scroll-kitty` rules cover its class.
+- **Files app:** `~/.config/yazi/` (config, theme, `applications/yazi-files.desktop` linked into `~/.local/share/applications`). Right-click menu, double click to open: `plugins/context-menu.yazi/main.lua` (`main_menu` and `sub` build the items, `run` holds the actions, `setup` wraps the mouse functions). Super+E in `ext.hypr.binds`, `kitty-glass` and `scroll-kitty` rules cover its class.
 - **Style:** `_launcher.scss` (`window.Files`, `.ffsearch*`), `_files.scss`.
 
 ### `clipboard` — clipboard history
