@@ -1,4 +1,5 @@
 import app from "ags/gtk4/app"
+import GLib from "gi://GLib"
 import style from "./style.scss"
 import Bar from "./widget/bar/Bar"
 import Toasts from "./widget/toasts/Toasts"
@@ -56,6 +57,8 @@ app.start({
     response("unknown request")
   },
   main() {
+    // apps inherit the shell's folder (`ags run` starts in ~/.config/ags): Files and terminals open in home
+    GLib.chdir(GLib.get_home_dir())
     restoreTimers()
     ownFileManager()
     Desktop()
