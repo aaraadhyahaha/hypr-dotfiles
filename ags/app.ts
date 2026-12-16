@@ -6,6 +6,7 @@ import Launcher, { toggleLauncher } from "./widget/launcher/Launcher"
 import Osd, { showBrightness } from "./widget/osd/Osd"
 import Wallpapers, { toggleWallpapers } from "./widget/wallpapers/Wallpapers"
 import Files, { toggleFiles } from "./widget/files/Files"
+import { ownFileManager } from "./widget/files/fileManager"
 import Screenshot, { ShotPreview, screenshotRegion, screenshotFull } from "./widget/screenshot/Screenshot"
 import ShotMenu, { toggleShotMenu } from "./widget/screenshot/ShotMenu"
 import Clipboard, { toggleClipboard } from "./widget/clipboard/Clipboard"
@@ -56,6 +57,7 @@ app.start({
   },
   main() {
     restoreTimers()
+    ownFileManager()
     Desktop()
     app.get_monitors().map(Bar)
     Toasts()

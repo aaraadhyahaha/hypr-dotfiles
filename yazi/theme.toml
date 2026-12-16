@@ -1,0 +1,111 @@
+# One neutral ink, red only for warnings.
+# Colours are kitty's palette (matugen/templates/kitty-colors.conf), so open windows follow the
+# wallpaper and light/dark: white = text, gray = secondary, darkgray = muted, black = raised surface.
+
+[mgr]
+cwd             = { fg = "white", bold = true }
+find_keyword    = { fg = "white", bold = true, underline = true }
+find_position   = { fg = "darkgray", bg = "reset" }
+symlink_target  = { fg = "darkgray", italic = true }
+marker_copied   = { fg = "gray", bg = "gray" }
+marker_cut      = { fg = "red", bg = "red" }
+marker_marked   = { fg = "darkgray", bg = "darkgray" }
+marker_selected = { fg = "white", bg = "white" }
+count_copied    = { fg = "black", bg = "gray" }
+count_cut       = { fg = "white", bg = "red" }
+count_selected  = { fg = "black", bg = "white" }
+border_style    = { fg = "black" }
+
+[tabs]
+active   = { fg = "white", bg = "black", bold = true }
+inactive = { fg = "darkgray", bg = "reset" }
+
+[mode]
+normal_main = { fg = "white", bg = "black", bold = true }
+normal_alt  = { fg = "gray", bg = "black" }
+select_main = { fg = "black", bg = "white", bold = true }
+select_alt  = { fg = "gray", bg = "black" }
+unset_main  = { fg = "black", bg = "gray", bold = true }
+unset_alt   = { fg = "gray", bg = "black" }
+
+[indicator]
+parent  = { bg = "black" }
+current = { fg = "white", bg = "black", bold = true }
+preview = { bg = "black" }
+
+[status]
+perm_sep        = { fg = "darkgray" }
+perm_type       = { fg = "darkgray" }
+perm_read       = { fg = "darkgray" }
+perm_write      = { fg = "darkgray" }
+perm_exec       = { fg = "darkgray" }
+progress_normal = { fg = "gray", bg = "black" }
+progress_error  = { fg = "red", bg = "black" }
+
+[which]
+border          = { fg = "darkgray" }
+cand            = { fg = "white", bold = true }
+rest            = { fg = "darkgray" }
+desc            = { fg = "gray" }
+separator_style = { fg = "darkgray" }
+
+[confirm]
+border = { fg = "darkgray" }
+title  = { fg = "white", bold = true }
+
+[spot]
+border   = { fg = "darkgray" }
+title    = { fg = "white", bold = true }
+tbl_col  = { fg = "darkgray" }
+tbl_cell = { fg = "white", bg = "black" }
+
+[notify]
+title_info  = { fg = "white" }
+title_warn  = { fg = "yellow" }
+title_error = { fg = "red" }
+
+[pick]
+border = { fg = "darkgray" }
+active = { fg = "white", bg = "black", bold = true }
+
+[input]
+border = { fg = "darkgray" }
+
+[cmp]
+border = { fg = "darkgray" }
+active = { fg = "white", bg = "black" }
+
+[tasks]
+border  = { fg = "darkgray" }
+hovered = { fg = "white", bold = true }
+
+[help]
+border  = { fg = "darkgray" }
+chord   = { fg = "white", bold = true }
+action  = { fg = "gray" }
+hovered = { bg = "black", bold = true }
+
+[filetype]
+rules = [
+	{ url = "*",  is = "orphan", fg = "red" },
+	{ url = "*",  is = "dummy",  fg = "red" },
+	{ url = "*/", is = "dummy",  fg = "red" },
+	{ url = "*/", fg = "white" },
+	{ url = "*",  fg = "gray" },
+]
+
+[git]
+ignored        = { fg = "darkgray" }
+untracked      = { fg = "gray" }
+unstaged       = { fg = "gray" }
+staged         = { fg = "gray" }
+added          = { fg = "gray" }
+deleted        = { fg = "red" }
+updated        = { fg = "red" }
+ignored_sign   = ""
+untracked_sign = "?"
+unstaged_sign  = "M"
+staged_sign    = "S"
+added_sign     = "A"
+deleted_sign   = "D"
+updated_sign   = "U"

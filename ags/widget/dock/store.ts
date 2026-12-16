@@ -14,9 +14,9 @@ const FRECENCY_FILE = `${GLib.get_home_dir()}/.cache/ags-launcher.json`
 
 const installed = (id: string) => GioUnix.DesktopAppInfo.new(`${id}.desktop`) !== null
 
-// Nautilus plus the launcher's most used installed apps; the launcher keys look like app:<id>.desktop
+// Files (Yazi) plus the launcher's most used installed apps; the launcher keys look like app:<id>.desktop
 function firstRunPins(): string[] {
-  const files = "org.gnome.Nautilus"
+  const files = "yazi-files"
   let top: string[] = []
   try {
     const [ok, bytes] = GLib.file_get_contents(FRECENCY_FILE)

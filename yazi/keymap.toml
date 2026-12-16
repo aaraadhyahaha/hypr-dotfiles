@@ -1,0 +1,15 @@
+# Added to the defaults; ~ inside yazi lists every key.
+
+[mgr]
+prepend_keymap = [
+	# folders open in place, files open in their app
+	{ on = "l",       run = "plugin smart-enter", desc = "Enter the folder, or open the file" },
+	{ on = "<Right>", run = "plugin smart-enter", desc = "Enter the folder, or open the file" },
+	{ on = "<Enter>", run = "plugin smart-enter", desc = "Enter the folder, or open the file" },
+
+	{ on = "T", run = "plugin toggle-pane max-preview", desc = "Full-size preview on/off" },
+
+	{ on = [ "g", "p" ], run = "cd ~/Projects",  desc = "Go to ~/Projects" },
+	{ on = [ "g", "o" ], run = "cd ~/Documents", desc = "Go to ~/Documents" },
+	{ on = [ "g", "i" ], run = "cd ~/Pictures",  desc = "Go to ~/Pictures" },
+]

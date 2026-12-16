@@ -14,6 +14,7 @@
 !/qt6ct/
 !/environment.d/
 !/fontconfig/
+!/yazi/
 node_modules/
 .claude/
 # except the shell's skills and the runner agent
@@ -52,3 +53,6 @@ gtk-4.0/gtk-dark.css
 __pycache__/
 fish/functions/lbuild.fish
 fish/functions/lplan.fish
+
+# yazi plugins: pinned in package.toml, fetched with `ya pkg install`
+/yazi/plugins/

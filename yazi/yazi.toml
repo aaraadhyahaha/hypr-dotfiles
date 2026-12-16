@@ -1,0 +1,26 @@
+# Yazi: the file manager. Only what differs from the defaults.
+# Fresh clone: `ya pkg install` fetches the plugins pinned in package.toml.
+
+[mgr]
+sort_by  = "natural"
+linemode = "size"
+
+[preview]
+max_width  = 1200
+max_height = 1200
+
+[opener]
+edit = [
+	{ run = "${EDITOR:-vim} %s", desc = "Edit in terminal", for = "unix", block = true },
+	{ run = "code %s",           desc = "VS Code",          for = "linux", orphan = true },
+]
+
+[[plugin.prepend_fetchers]]
+url   = "*"
+run   = "git"
+group = "git"
+
+[[plugin.prepend_fetchers]]
+url   = "*/"
+run   = "git"
+group = "git"

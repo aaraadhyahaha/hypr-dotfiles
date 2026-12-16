@@ -16,14 +16,22 @@ const MAX = 8
 let toggleFn = () => { }
 export const toggleFiles = () => toggleFn()
 
+// Yazi in its own kitty window; the class matches yazi-files.desktop (~/.config/yazi/applications).
+// The variables are read by ~/.config/yazi/init.lua.
+const yazi = (args: string[], ...env: string[]) =>
+    execAsync(["setsid", "-f", "env", ...env, "kitty", "--class", "yazi-files", "yazi", ...args]).catch(console.error)
+
 // shared with the launcher's `/` mode
 export const openPath = (path: string) => {
     const isDir = GLib.file_test(path, GLib.FileTest.IS_DIR)
-    execAsync(isDir ? ["nautilus", "--new-window", path] : ["xdg-open", path]).catch(console.error)
+    if (isDir) yazi([path])
+    else execAsync(["xdg-open", path]).catch(console.error)
 }
 
 export const showInFolder = (path: string) =>
-    execAsync(["nautilus", "--select", path]).catch(console.error)
+    yazi([GLib.path_get_dirname(path)], `YAZI_REVEAL=${path}`)
+
+export const openTrash = () => yazi([], "YAZI_TRASH=1")
 
 // fzf over the fd index, best first; "" or a missing index gives []
 export const searchIndex = (q: string, max: number): Promise<string[]> =>

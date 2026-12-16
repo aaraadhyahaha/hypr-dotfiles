@@ -39,7 +39,7 @@ hl.window_rule({
 -- active/inactive opacity: it would also fade the text and stack on kitty's own alpha.
 hl.window_rule({
     name    = "kitty-glass",
-    match   = { class = "^(kitty)$" },
+    match   = { class = "^(kitty|yazi-files)$" },
     opacity = "1.0 override 0.92 override",
 })
 
@@ -49,7 +49,7 @@ hl.window_rule({
 local scroll_touchpad = {
     { name = "scroll-zen",      class = "^(zen)$",                                     factor = 0.75 },
     { name = "scroll-electron", class = "^(com\\.microsoft\\.VSCode|md\\.obsidian\\.Obsidian)$", factor = 1.25 },
-    { name = "scroll-kitty",    class = "^(kitty)$",                                   factor = 0.6 },
+    { name = "scroll-kitty",    class = "^(kitty|yazi-files)$",                        factor = 0.6 },
 }
 
 for _, r in ipairs(scroll_touchpad) do

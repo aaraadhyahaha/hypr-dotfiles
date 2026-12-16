@@ -104,6 +104,7 @@ derives each palette.
 | Keys | Action |
 |---|---|
 | `Super + Q` / `C` | open kitty / close window |
+| `Super + E` | files (Yazi) |
 | `Super + V` / `P` / `J` | float / pseudo-tile / toggle split |
 | `Super + arrows` | move focus |
 | `Super + Ctrl + arrows` | resize window |
@@ -132,7 +133,7 @@ sudo pacman -S hyprland hypridle hyprlock hyprsunset awww matugen kitty \
 # services and tools the shell calls
 sudo pacman -S networkmanager network-manager-applet bluez upower power-profiles-daemon \
   wireplumber polkit-kde-agent cliphist wl-clipboard grim wf-recorder imagemagick fd fzf \
-  libqalculate brightnessctl playerctl libpulse libsecret libnotify nautilus
+  libqalculate brightnessctl playerctl libpulse libsecret libnotify nautilus yazi ripgrep resvg
 
 # shell
 sudo pacman -S fish starship zoxide eza bat
@@ -152,7 +153,13 @@ git clone https://github.com/aaraadhyahaha/hypr-dotfiles
 cd hypr-dotfiles
 
 # back up anything you already have in these folders first: same-named files are overwritten
-cp -r ags hypr kitty fish matugen qt5ct qt6ct environment.d fontconfig ~/.config/
+cp -r ags hypr kitty fish matugen qt5ct qt6ct environment.d fontconfig yazi ~/.config/
+
+# Files (Yazi in its own window): plugins, launcher entry, default for folders
+ya pkg install
+mkdir -p ~/.local/share/applications
+ln -s ~/.config/yazi/applications/yazi-files.desktop ~/.local/share/applications/
+xdg-mime default yazi-files.desktop inode/directory
 ```
 
 ### 3. Launcher wrapper and Liquid Glass

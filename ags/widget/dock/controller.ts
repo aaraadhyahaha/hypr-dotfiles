@@ -3,7 +3,6 @@ import GLib from "gi://GLib"
 import GObject from "gi://GObject"
 import cairo from "cairo"
 import { Gdk, Gtk } from "ags/gtk4"
-import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { config, update } from "./store.ts"
 import { acceptsFiles, activeAddress, focusWindow, isInstalled, launch, onLaunch, restore, run } from "./service.ts"
@@ -28,7 +27,7 @@ import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
 import { iconFor, iconTexture, themed, thumbAt, thumbOf } from "./textures.ts"
-import { openPath } from "../files/Files.tsx"
+import { openPath, openTrash } from "../files/Files.tsx"
 import { readDropText } from "./dragRead.ts"
 
 // Input, state and frame building for one dock surface. Events record what is wanted and call
@@ -935,7 +934,7 @@ export class DockController {
     } else if (item.kind === "stack") {
       if (click.button === "left") openPath(item.path)
     } else if (item.kind === "trash") {
-      if (click.button === "left") execAsync(["nautilus", "--new-window", "trash:///"]).catch(console.error)
+      if (click.button === "left") openTrash()
     }
   }
 
