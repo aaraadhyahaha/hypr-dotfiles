@@ -89,12 +89,15 @@ function createGhost(fixed: Gtk.Fixed): Ghost {
   }
 }
 
+const WALL_H = 118
+const WALL_GAP = 6 // under the picture: the card's own padding ($menu-pad), so it has the same rim all round
+
 // the empty desktop's menu: the wallpaper's own picture is its button (a plain row when there is no
 // image), then the way into edit mode
 function desktopRows(fixed: Gtk.Fixed, choose: (act: () => void) => void) {
   const run = (fn: () => void) => () => choose(fn)
   // holds the thumbnail's height while `awww` answers, so the rows below don't jump
-  const wall = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, heightRequest: 118 })
+  const wall = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, heightRequest: WALL_H + WALL_GAP })
   let shown: string | null | undefined
   const show = (path: string | null) => {
     if (path === shown) return
@@ -102,17 +105,17 @@ function desktopRows(fixed: Gtk.Fixed, choose: (act: () => void) => void) {
     const old = wall.get_first_child()
     if (old) wall.remove(old)
     const change = run(() => toggleWallpapers())
-    wall.heightRequest = path ? 118 : -1
+    wall.heightRequest = path ? WALL_H + WALL_GAP : -1
     if (!path) {
       const row = bloomRow({ text: "Change Wallpaper", icon: "wallpaper", onClick: change })
       row.add_css_class("glass-solid") // added after the menu was filled, which marks the others
       return wall.append(row)
     }
-    const overlay = new Gtk.Overlay({ child: bloomThumb(path, 230, 118) })
+    const overlay = new Gtk.Overlay({ child: bloomThumb(path, 230, WALL_H) })
     const chip = new Gtk.Label({ label: "Change Wallpaper", halign: Gtk.Align.START, valign: Gtk.Align.END, marginStart: 8, marginBottom: 8 })
     chip.add_css_class("bloom-wall-chip")
     overlay.add_overlay(chip)
-    const b = new Gtk.Button({ child: overlay, heightRequest: 118, overflow: Gtk.Overflow.HIDDEN })
+    const b = new Gtk.Button({ child: overlay, heightRequest: WALL_H, marginBottom: WALL_GAP, overflow: Gtk.Overflow.HIDDEN })
     b.add_css_class("bloom-wall")
     b.add_css_class("glass-solid")
     b.connect("clicked", change)
