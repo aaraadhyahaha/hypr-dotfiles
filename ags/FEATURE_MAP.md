@@ -257,7 +257,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `bar.battery` — battery item & popover
 - **Code:**
   - `bar/modules/Battery.tsx` — icon + %, low = pulse; its popover is `BatteryPanel`.
-  - `bar/modules/BatteryPanel.tsx` — power profiles via `powerprofilesctl` (`PROFILES`, `setPowerProfile`); UPower D-Bus battery device (`findBattery`, `sync`; health, cycles, `toggleLimit`, watts); `refresh()` on open; layout `BatteryPanel()`: a `ModulePopover` (`core.modules`): charge card (ring with a dot at the charge limit, `.cc-alert` at 20% or less), profile `Segments`, Charge Limit `Capsule`, health `Gauge`.
+  - `bar/modules/BatteryPanel.tsx` — power profiles via `powerprofilesctl` (`PROFILES`, `setPowerProfile`); UPower D-Bus battery device (`findBattery`, `sync`; health, cycles, `toggleLimit`, watts); `refresh()` at startup and on open; layout `BatteryPanel()`: a `ModulePopover` (`core.modules`): charge card (ring with a dot at the charge limit, `.cc-alert` at 20% or less), profile `Segments`, Charge Limit `Capsule`, health `Gauge`.
 - **Model:** `bar/modules/batteryModel.ts` (`dur`, `batteryStatus`, `health`, `watts`). **Test:** `batteryModel.test.ts`.
 - **Style:** `core.modules`; `_battery.scss` (`.batt-glyph`); bar item `_bar.scss` (`.battery`, `menubutton.battery.low`).
 

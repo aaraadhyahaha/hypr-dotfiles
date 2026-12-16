@@ -17,7 +17,7 @@ const PROFILES = [
 
 const LOW = 0.2
 
-// powerprofilesctl has no events we listen to: read on open; hidden when it isn't installed
+// powerprofilesctl has no events we listen to: read at startup and on open; hidden when it isn't installed
 const hasPpd = GLib.find_program_in_path("powerprofilesctl") !== null
 const [profile, setProfile] = createState("")
 
@@ -76,13 +76,15 @@ const toggleLimit = () =>
     sync()
   })
 
-// called when the popover opens
+// called at startup and when the popover opens
 function refresh() {
   if (hasPpd)
     execAsync(["powerprofilesctl", "get"])
       .then((o) => setProfile(o.trim()))
       .catch(() => setProfile(""))
 }
+// the profile row is hidden until the first read: have it ready before the first open
+refresh()
 
 // battery popover (Battery.tsx): charge and time left, its ring marking the charge limit · power
 // profile · charge limit and health
