@@ -19,16 +19,16 @@ window.Desktop {
 // ── the card ────────────────────────────────────────────────────────────────
 
 .dw-card {
-  background: $panel-bg;
-  color: $text;
-  border-radius: $radius-xl;
-  padding: $spacing-3;
-  box-shadow: 0 2px 10px rgba($shadow, 0.16);
+  background: $widget-frost;
+  color: $widget-ink;
+  border-radius: $radius-widget;
+  padding: $spacing-4;
+  box-shadow: $widget-edge, 0 2px 10px rgba($shadow, 0.16);
   transition: box-shadow $dur-enter $ease-out;
 }
 
 .dw-frame.lifted .dw-card {
-  box-shadow: 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
+  box-shadow: $widget-edge, 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
 }
 
 // ── affordances: invisible at rest ──────────────────────────────────────────
@@ -40,7 +40,7 @@ window.Desktop {
   margin: 17px; // 10px frame bleed + 7px inside the card
   border-right: 2.5px solid rgba($on-surface, 0.55);
   border-bottom: 2.5px solid rgba($on-surface, 0.55);
-  border-bottom-right-radius: 11px;
+  border-bottom-right-radius: 14px;
   opacity: 0;
   transition: opacity $dur-fast $ease;
 }
@@ -85,7 +85,7 @@ window.Desktop {
 // the slot a dragged or resized widget will land in
 .dw-ghost {
   border: 1.5px dashed rgba($outline, 0.9);
-  border-radius: $radius-xl;
+  border-radius: $radius-widget;
   background-color: rgba($on-surface, 0.05);
 
   &.blocked {
@@ -101,42 +101,40 @@ window.Desktop {
 }
 
 // ── shared type ─────────────────────────────────────────────────────────────
+// One ink for everything; $widget-alert is the only colour (overdue, a reading past its limit).
 
-.dw-eyebrow {
-  color: $primary;
-  @include text-size($font-size-sm);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+.dw-head {
+  @include text-size($font-size-2xl);
+  font-weight: 600;
 }
 
 .dw-sub {
-  color: $text-muted;
+  color: $widget-ink-muted;
   @include text-size($font-size-lg);
+}
+
+// a widget's one large reading, set tight so it sits on the card's bottom line
+.dw-big {
+  @include text-size(52px);
+  font-weight: 600;
+  font-feature-settings: "tnum";
+  line-height: 1em;
+  margin-left: -2px; // optical: the digits' side bearing
+}
+
+.dw-big.xl {
+  @include text-size(64px);
 }
 
 // ── clock ───────────────────────────────────────────────────────────────────
 
-.dw-card.dw-clock.size-s {
-  padding: $spacing-2;
-}
-
-.dw-clock-face {
-  color: $text-muted;
-}
-
+.dw-clock-face,
 .dw-clock-hands {
-  color: $text;
+  color: $widget-ink;
 }
 
 .dw-clock-second {
-  color: $primary;
-}
-
-.dw-clock-time {
-  @include text-size(56px);
-  font-weight: 300;
-  font-feature-settings: "tnum";
-  letter-spacing: -0.02em;
+  color: $widget-ink-muted;
 }
 
 // ── shared pieces ───────────────────────────────────────────────────────────
@@ -144,96 +142,29 @@ window.Desktop {
 .dw-ring,
 .dw-meter,
 .dw-bars {
-  color: $primary;
-}
-
-.dw-ring-caption {
-  color: $text-muted;
-  @include text-size($font-size-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  color: $widget-ink;
 }
 
 .dw-empty-glyph {
-  color: $text-faint;
+  color: $widget-ink-faint;
   font-size: 22px;
   margin-bottom: $spacing-1;
 }
 
 .dw-empty-title {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .dw-empty-sub {
-  color: $text-muted;
-  @include text-size($font-size-sm);
-}
-
-// severity: 5 matters most
-.dw-sev {
-  min-width: 8px;
-  min-height: 8px;
-  border-radius: $radius-full;
-  background-color: $outline;
-
-  &.sev-5 {
-    background-color: $error;
-  }
-
-  &.sev-4 {
-    background-color: $tertiary;
-  }
-
-  &.sev-3 {
-    background-color: $primary;
-  }
-}
-
-.dw-task-row {
-  min-height: 22px;
-}
-
-.dw-task-title {
-  @include text-size($font-size-lg);
-}
-
-.dw-task-effort {
-  color: $text-muted;
-  @include text-size($font-size-sm);
-  font-feature-settings: "tnum";
-}
-
-.dw-task-row.done {
-  .dw-task-title {
-    color: $text-faint;
-    text-decoration-line: line-through;
-  }
-
-  .dw-sev {
-    opacity: 0.35;
-  }
-}
-
-.dw-count {
-  @include text-size($font-size-sm);
-}
-
-.dw-more {
-  @include text-size($font-size-sm);
+  color: $widget-ink-muted;
+  @include text-size($font-size-base);
 }
 
 // ── calendar ────────────────────────────────────────────────────────────────
 
-.dw-cal-day {
-  @include text-size(60px);
-  font-weight: 300;
-  font-feature-settings: "tnum";
-  margin: -6px 0 -4px;
-}
-
 .dw-cal-month {
-  @include text-size($font-size-2xl);
-  font-weight: 700;
+  @include text-size(17px);
+  font-weight: 600;
 }
 
 .dw-cal-year {
@@ -241,106 +172,158 @@ window.Desktop {
 }
 
 .dw-cal-weekday {
-  color: $text-faint;
-  @include text-size($font-size-xs);
-  font-weight: 700;
+  color: $widget-ink-faint;
+  @include text-size($font-size-sm);
+  font-weight: 600;
 }
 
 .dw-cal-cell {
-  min-width: 30px;
-  min-height: 30px;
+  min-width: 32px;
+  min-height: 32px;
   border-radius: $radius-full;
-  @include text-size($font-size-base);
+  @include text-size($font-size-lg);
   font-feature-settings: "tnum";
 
   &.weekend {
-    color: $text-muted;
+    color: $widget-ink-muted;
   }
 
   &.out {
-    color: $text-faint;
-    opacity: 0.5;
+    color: $widget-ink-faint;
+    opacity: 0.6;
   }
 
   &.today {
-    background-color: $on-bg;
-    color: $on-fg;
+    background-color: $widget-ink;
+    color: $widget-on-ink;
     font-weight: 700;
   }
 }
 
 // ── motion ──────────────────────────────────────────────────────────────────
 
-// the filter row: flat chips, the picked one filled
-.dw-motion-chip {
-  @include interactive($radius-full);
-  min-height: 22px;
-  padding: 0 $spacing-2;
-  color: $text-muted;
-  @include text-size($font-size-sm);
+.dw-motion-count {
+  @include text-size(22px);
   font-weight: 600;
   font-feature-settings: "tnum";
+  line-height: 1em;
+
+  .dw-motion-l & {
+    @include text-size(34px);
+  }
+}
+
+// the filter: one capsule of three, the picked one white
+.dw-motion-filters {
+  padding: 2px;
+  border-radius: $radius-full;
+  background-color: $widget-fill;
+}
+
+.dw-motion-chip {
+  @include flat-button;
+  min-height: 26px;
+  padding: 0 $spacing-2;
+  border-radius: $radius-full;
+  color: $widget-ink-muted;
+  @include text-size($font-size-base);
+  font-weight: 600;
+  transition: $transition;
+
+  &:hover {
+    color: $widget-ink;
+  }
 
   // something waiting in Overdue shows without picking it
   &.late {
-    color: $error;
+    color: $widget-alert;
   }
 
-  // after .late, so a selected Overdue stays readable on the accent
   &.selected {
-    @include on-state;
+    background-color: $widget-pick;
+    color: $widget-pick-ink;
   }
+}
+
+// the medium card has no height to spare
+.dw-motion-m .dw-empty-glyph {
+  margin-bottom: 0;
 }
 
 .dw-motion-scroll {
   background: transparent;
 }
 
-.dw-motion .dw-task-row {
-  border-radius: $radius-sm;
-  transition: background-color $dur-fast $ease;
+.dw-task-row {
+  min-height: 35px;
+  border-bottom: 1px solid $widget-line;
 
-  &:hover {
-    background-color: rgba($on-surface, $state-hover);
+  &:last-child {
+    border-bottom-color: transparent;
+  }
+}
+
+.dw-task-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: $radius-full;
+  background-color: $widget-ink-faint;
+}
+
+.dw-task-title {
+  @include text-size($font-size-xl);
+}
+
+.dw-task-due {
+  color: $widget-ink-muted;
+  @include text-size($font-size-base);
+  font-feature-settings: "tnum";
+}
+
+.dw-task-row:hover .dw-task-dot {
+  background-color: $widget-ink;
+}
+
+.dw-task-row.late {
+  .dw-task-dot {
+    background-color: $widget-alert;
+  }
+
+  .dw-task-due {
+    color: $widget-alert;
   }
 }
 
 // ── system ──────────────────────────────────────────────────────────────────
 
-.dw-mini-val {
-  @include text-size($font-size-sm);
+.dw-card.dw-system.size-s {
+  padding: $spacing-3;
+}
+
+.dw-sys-val {
+  @include text-size($font-size-2xl);
   font-weight: 600;
   font-feature-settings: "tnum";
+
+  .size-s & {
+    @include text-size($font-size-lg);
+  }
 }
 
-.dw-mini-name {
-  color: $text-muted;
-  @include text-size(9px);
-  font-weight: 700;
-  letter-spacing: 0.08em;
+.dw-sys-name {
+  color: $widget-ink-muted;
+  @include text-size($font-size-base);
+
+  .size-s & {
+    @include text-size($font-size-xs);
+  }
 }
 
-.dw-mini .hot .dw-ring {
-  color: $error;
-}
-
-// Quick Settings' Stat, flattened into the card
-.dw-system .qs-stat {
-  margin: 0;
-  padding: 2px $spacing-1;
-  background: transparent;
-}
-
-.dw-system .qs-graph {
-  margin-top: 2px;
+.dw-ring.hot {
+  color: $widget-alert;
 }
 
 // ── note ────────────────────────────────────────────────────────────────────
-
-.dw-card.dw-note {
-  background-color: rgba($tertiary-container, 0.72);
-  color: $on-tertiary-container;
-}
 
 .dw-note-scroll,
 .dw-note-text,
@@ -349,14 +332,17 @@ window.Desktop {
   color: inherit;
 }
 
+.dw-note-text,
+.dw-note-hint {
+  @include text-size(17px);
+}
+
 .dw-note-text {
-  @include text-size($font-size-xl);
-  caret-color: $tertiary;
+  caret-color: $widget-ink;
 }
 
 .dw-note-hint {
-  color: rgba($on-tertiary-container, 0.5);
-  @include text-size($font-size-xl);
+  color: $widget-ink-faint;
 }
 
 // ── vision ──────────────────────────────────────────────────────────────────
@@ -365,64 +351,47 @@ window.Desktop {
   padding: 0;
 }
 
-.dw-goal-empty {
-  background-image: linear-gradient(135deg, rgba($tertiary-container, 0.9), rgba($primary-container, 0.9));
-  color: $on-tertiary-container;
-
-  .dw-empty-glyph,
-  .dw-empty-sub {
-    color: rgba($on-tertiary-container, 0.7);
-  }
+// the picture covers the card, so its edge is drawn again on top
+.dw-goal-edge {
+  border-radius: $radius-widget;
+  box-shadow: $widget-edge;
 }
 
-// a scrim in the surface colour, so the type reads on any photo in light or dark mode
+// a dark fade under white text, whatever the picture or mode
 .dw-goal-scrim {
-  padding: 36px $spacing-4 $spacing-3;
-  background-image: linear-gradient(to bottom, rgba($surface, 0), rgba($surface, 0.82));
+  padding: 56px 18px $spacing-4;
+  background-image: linear-gradient(to bottom, rgba($widget-photo-shade, 0), rgba($widget-photo-shade, 0.72));
+  color: $widget-photo-ink;
 }
 
 .dw-goal-title {
-  @include text-size($font-size-4xl);
+  @include text-size($font-size-5xl);
   font-weight: 700;
-}
 
-.dw-goal-caption {
-  color: $text-muted;
-  @include text-size($font-size-base);
-}
-
-.dw-count-ring {
-  color: $primary;
-}
-
-.dw-count-big {
-  @include text-size(28px);
-  font-weight: 600;
-  font-feature-settings: "tnum";
-
-  &.glyph {
-    color: $primary;
-    // .glyph's icon font (_base.scss) loses to text-size()'s family and tracking above: restate them
-    font-family: $font-icon;
-    font-size: 24px;
-    letter-spacing: 0;
+  .size-s & {
+    @include text-size($font-size-3xl);
   }
 }
 
-.dw-count-title {
-  @include text-size($font-size-2xl);
-  font-weight: 700;
+.dw-goal-caption {
+  color: rgba($widget-photo-ink, 0.85);
+  @include text-size($font-size-lg);
+
+  .size-s & {
+    @include text-size($font-size-base);
+  }
 }
+
+// ── countdown ───────────────────────────────────────────────────────────────
 
 .dw-count-title-s {
-  @include text-size($font-size-base);
+  @include text-size($font-size-lg);
   font-weight: 600;
 }
 
-.dw-count-left {
-  color: $primary;
-  @include text-size($font-size-base);
-  font-weight: 600;
+// "Today" in place of the number
+.dw-big.word {
+  @include text-size(34px);
 }
 
 // ── widget gallery ──────────────────────────────────────────────────────────
@@ -527,5 +496,5 @@ window.Desktop {
 
 // a widget being dragged out of the gallery
 .dw-proxy .dw-card {
-  box-shadow: 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
+  box-shadow: $widget-edge, 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
 }

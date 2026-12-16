@@ -28,7 +28,6 @@ function Analog({ live }: WidgetProps) {
 
   const face = canvas("dw-clock-face", (s, w, h, c, self) => {
     const { cx, cy, r } = geo(w, h)
-    fill(s, circle(cx, cy, r), ink(c, 0.07))
     const hours = Gsk.PathBuilder.new()
     const minutes = Gsk.PathBuilder.new()
     for (let i = 0; i < 60; i++) {
@@ -67,8 +66,8 @@ function Analog({ live }: WidgetProps) {
     const d = new Date()
     const m = d.getMinutes() + d.getSeconds() / 60
     const hr = (d.getHours() % 12) + m / 60
-    hand(s, cx, cy, (hr / 12) * TAU, r * 0.48, 0, 4, ink(c))
-    hand(s, cx, cy, (m / 60) * TAU, r * 0.74, 0, 3, ink(c))
+    hand(s, cx, cy, (hr / 12) * TAU, r * 0.48, 0, 4.5, ink(c))
+    hand(s, cx, cy, (m / 60) * TAU, r * 0.74, 0, 3.5, ink(c))
     fill(s, circle(cx, cy, 4), ink(c))
   })
 
@@ -104,9 +103,9 @@ function Analog({ live }: WidgetProps) {
 function Digital(_: WidgetProps) {
   const now = createPoll(GLib.DateTime.new_now_local(), 1000, () => GLib.DateTime.new_now_local())
   return (
-    <box class="dw-clock-digital" orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-      <label class="dw-eyebrow" xalign={0} label={now.as((d) => (d.format("%A") ?? "").toUpperCase())} />
-      <label class="dw-clock-time" xalign={0} label={now.as((d) => d.format("%H:%M") ?? "")} />
+    <box class="dw-clock-digital" orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand>
+      <label class="dw-head" xalign={0} label={now.as((d) => d.format("%A") ?? "")} />
+      <label class="dw-big xl" xalign={0} vexpand valign={Gtk.Align.END} label={now.as((d) => d.format("%H:%M") ?? "")} />
       <label class="dw-sub" xalign={0} label={now.as((d) => d.format("%-d %B %Y") ?? "")} />
     </box>
   )

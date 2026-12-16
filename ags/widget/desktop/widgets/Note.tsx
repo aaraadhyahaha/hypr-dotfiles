@@ -1,10 +1,10 @@
 import { Gtk, Gdk } from "ags/gtk4"
 import { onCleanup } from "ags"
 import GLib from "gi://GLib"
-import { label } from "./common"
+import { box, label } from "./common"
 import type { WidgetProps } from "./types"
 
-// A sticky note tinted with the accent's container colour. Typing saves (debounced) into the
+// A note you type into. Typing saves (debounced) into the
 // widget's config, so it survives restarts.
 
 const SAVE_MS = 500
@@ -110,5 +110,5 @@ export default function Note(p: WidgetProps) {
 
   const o = new Gtk.Overlay({ child: scroll, hexpand: true, vexpand: true })
   o.add_overlay(hint)
-  return o
+  return box("", true, 8, [label("Note", "dw-head"), o], { hexpand: true, vexpand: true })
 }

@@ -6,7 +6,7 @@ import { FILTERS, byFilter, dueLabel, type Filter, type MotionTask } from "../..
 import { MOTION } from "../../common/motion"
 import { isoDay } from "../dates"
 import { editing } from "../state"
-import { EmptyState, SeverityDot, box, label, onNewDay } from "./common"
+import { EmptyState, box, label, onNewDay } from "./common"
 import type { WidgetProps } from "./types"
 
 // Your open Motion tasks behind three filters: Overdue, Today, Upcoming. The list scrolls.
@@ -27,7 +27,8 @@ export default function Motion(p: WidgetProps) {
   let today = isoDay(new Date())
   const [filter, setFilter] = createState<Filter>("today")
 
-  const header = box("dw-tasks-header", false, 8, [label("MOTION", "dw-eyebrow", { hexpand: true })])
+  const count = label("", "dw-motion-count", { xalign: 1 })
+  const header = box("", false, 8, [label("Motion", "dw-head", { hexpand: true, valign: Gtk.Align.START }), count])
 
   // ── filters ───────────────────────────────────────────────────────────────
   const chips = FILTERS.map((f) => {
@@ -35,12 +36,12 @@ export default function Motion(p: WidgetProps) {
     const b = new Gtk.Button({ child: text, canFocus: false, focusOnClick: false })
     b.add_css_class("dw-motion-chip")
     b.connect("clicked", act(() => setFilter(f.id)))
-    return { ...f, b, text }
+    return { ...f, b }
   })
-  const filters = box("dw-nodrag", false, 4, chips.map((c) => c.b))
+  const filters = box("dw-motion-filters dw-nodrag", false, 0, chips.map((c) => c.b), { homogeneous: true })
 
   // ── list ──────────────────────────────────────────────────────────────────
-  const list = box("dw-task-list", true, p.size === "l" ? 4 : 2, [], { valign: Gtk.Align.START })
+  const list = box("dw-task-list", true, 0, [], { valign: Gtk.Align.START })
   const scroll = new Gtk.ScrolledWindow({
     child: list,
     hscrollbarPolicy: Gtk.PolicyType.NEVER,
@@ -61,12 +62,12 @@ export default function Motion(p: WidgetProps) {
   stack.add_named(EmptyState("", "Motion didn't answer", "Will try again shortly."), "error")
   stack.add_named(EmptyState("", "Loading…"), "loading")
 
-  // dot: red when overdue; the right column says when it's due
+  // the right column says when it's due; that and the dot warn when it's overdue
   const Row = (t: MotionTask) => {
-    const row = box("dw-task-row", false, 8, [
-      SeverityDot(t.dueDate < today ? 5 : 3),
+    const row = box(t.dueDate < today ? "dw-task-row late" : "dw-task-row", false, 10, [
+      box("dw-task-dot", false, 0, [], { valign: Gtk.Align.CENTER }),
       label(t.title, "dw-task-title", { ellipsize: Pango.EllipsizeMode.END, hexpand: true }),
-      label(dueLabel(t, today), "dw-task-effort", { xalign: 1 }),
+      label(dueLabel(t, today), "dw-task-due", { xalign: 1 }),
     ])
     row.tooltipText = t.title
     row.cursor = Gdk.Cursor.new_from_name("pointer", null)
@@ -82,13 +83,14 @@ export default function Motion(p: WidgetProps) {
     const split = byFilter(all ?? [], today)
     for (const c of chips) {
       const n = split[c.id].length
-      c.text.label = n ? `${c.name} ${n}` : c.name
       const flags = [["selected", c.id === picked], ["late", c.id === "overdue" && n > 0]] as const
       for (const [cls, on] of flags) {
         if (on) c.b.add_css_class(cls)
         else c.b.remove_css_class(cls)
       }
     }
+
+    count.label = all ? String(split[picked].length) : ""
 
     let ch
     while ((ch = list.get_first_child())) list.remove(ch)
@@ -118,5 +120,5 @@ export default function Motion(p: WidgetProps) {
   })
   render()
 
-  return box(`dw-tasks dw-motion dw-motion-${p.size}`, true, 8, [header, filters, stack], { hexpand: true, vexpand: true })
+  return box(`dw-tasks dw-motion dw-motion-${p.size}`, true, p.size === "l" ? 6 : 4, [header, filters, stack], { hexpand: true, vexpand: true })
 }

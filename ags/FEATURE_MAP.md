@@ -463,20 +463,20 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Style:** `_desktop.scss` (`.dw-gallery`, `.dw-gal-*`).
 
 ### Widgets (`widget/desktop/widgets/`)
-Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring`, `Meter`, `Bars`, `EmptyState`, `SeverityDot`, `onNewDay`), `draw.ts` (GSK paths: `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` (`.dw-eyebrow`, `.dw-sub`, `.dw-empty-*`, `.dw-sev`, `.dw-task-row`).
+Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring`, `Meter`, `Bars`, `EmptyState`, `onNewDay`), `draw.ts` (GSK paths: `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` (`.dw-head`, `.dw-sub`, `.dw-big`, `.dw-ring`, `.dw-empty-*`); colours are the `$widget-*` tokens in `_tokens.scss`.
 
 | ID | File | What | Style (`_desktop.scss`) |
 |---|---|---|---|
 | `desktop.w.clock` | `Clock.tsx` | S analog (sweeping second hand, `tickWhile`), M digital | `.dw-clock*` |
 | `desktop.w.calendar` | `Calendar.tsx` | S date tile, L month grid (uses `dates.ts`) | `.dw-cal-*` |
-| `desktop.w.system` | `System.tsx` (+ `bar/quicksettings/Stat.tsx`, `_stat.scss`) | S four rings, M sparklines; polls only while `live` | `.dw-system`, `.dw-mini*` |
-| `desktop.w.note` | `Note.tsx` | Sticky note, debounced save into config | `.dw-note*` |
+| `desktop.w.system` | `System.tsx` (`Gauge`) | S four rings, M a row of larger ones; polls only while `live` | `.dw-system`, `.dw-sys-*` |
+| `desktop.w.note` | `Note.tsx` | Note under a heading, debounced save into config | `.dw-note*` |
 | `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption; async cover decode; editor with file chooser | `.dw-goal*` |
-| `desktop.w.countdown` | `Countdown.tsx` | Days until a date, ring; editor | `.dw-count*` |
-| `desktop.w.motion` | `Motion.tsx` | Filter chips with counts (Overdue / Today / Upcoming = next 13 days), scrolling task rows (dot red = overdue); row opens Motion (`svc.motion`) | `.dw-motion*`, `.dw-task-row` |
+| `desktop.w.countdown` | `Countdown.tsx` | Days until a date as the large reading, small ring; editor | `.dw-big`, `.dw-count-title-s` |
+| `desktop.w.motion` | `Motion.tsx` | Filter capsule (Overdue / Today / Upcoming = next 13 days) with the picked one's count in the header, scrolling task rows (dot and date warn when overdue); row opens Motion (`svc.motion`) | `.dw-motion*`, `.dw-task-*` |
 | `desktop.editor` | `editor.ts` | "Edit Widget…" popover | `.dw-editor*`, `.dw-field*`, `.dw-button`, `.dw-done` (in `_deskmenu.scss`) |
 
-- **Dates model:** `widget/desktop/dates.ts` (`isoDay`, `daysUntil`, `countdownLabel`, `progressBetween`, `monthGrid`). **Test:** `dates.test.ts`. Also used by `bar.datemenu`.
+- **Dates model:** `widget/desktop/dates.ts` (`isoDay`, `daysUntil`, `countdownWords`, `progressBetween`, `monthGrid`). **Test:** `dates.test.ts`. Also used by `bar.datemenu`.
 
 ---
 

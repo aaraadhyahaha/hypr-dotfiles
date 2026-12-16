@@ -4,23 +4,23 @@ import { isoDay, monthGrid } from "../dates"
 import { box, label, onNewDay } from "./common"
 import type { WidgetProps } from "./types"
 
-// S: today as a date tile. L: the month, Monday first, today in the accent.
+// S: today as a date tile. L: the month, Monday first, today in a disc of the ink.
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 
 function Tile() {
   const fmt = (f: string) => GLib.DateTime.new_now_local().format(f) ?? ""
-  const weekday = label("", "dw-eyebrow", { xalign: 0.5 })
-  const day = label("", "dw-cal-day", { xalign: 0.5 })
-  const month = label("", "dw-sub", { xalign: 0.5 })
+  const weekday = label("", "dw-head")
+  const day = label("", "dw-big xl", { vexpand: true, valign: Gtk.Align.END })
+  const month = label("", "dw-sub")
   const sync = () => {
-    weekday.label = fmt("%A").toUpperCase()
+    weekday.label = fmt("%A")
     day.label = fmt("%-d")
     month.label = fmt("%B")
   }
   sync()
   onNewDay(sync)
-  return box("dw-cal-tile", true, 0, [weekday, day, month], { valign: Gtk.Align.CENTER, halign: Gtk.Align.CENTER, hexpand: true })
+  return box("dw-cal-tile", true, 4, [weekday, day, month], { hexpand: true, vexpand: true })
 }
 
 function Month() {

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { countdownLabel, daysUntil, monthGrid, progressBetween } from "./dates.ts"
+import { countdownWords, daysUntil, monthGrid, progressBetween } from "./dates.ts"
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h)
 
@@ -21,13 +21,13 @@ test("daysUntil is null for a bad date", () => {
   assert.equal(daysUntil("2026-13-40", at(2026, 10, 21)), null)
 })
 
-test("countdownLabel reads naturally", () => {
-  assert.equal(countdownLabel(30), "30 days to go")
-  assert.equal(countdownLabel(1), "Tomorrow")
-  assert.equal(countdownLabel(0), "Today")
-  assert.equal(countdownLabel(-1), "Yesterday")
-  assert.equal(countdownLabel(-12), "12 days ago")
-  assert.equal(countdownLabel(null), "Pick a date")
+test("countdownWords splits the reading from its unit", () => {
+  assert.deepEqual(countdownWords(30), ["30", "days"])
+  assert.deepEqual(countdownWords(1), ["1", "day"])
+  assert.deepEqual(countdownWords(0), ["Today", ""])
+  assert.deepEqual(countdownWords(-1), ["1", "day ago"])
+  assert.deepEqual(countdownWords(-12), ["12", "days ago"])
+  assert.deepEqual(countdownWords(null), ["–", "Pick a date"])
 })
 
 test("progressBetween runs from the day it was set to the target", () => {

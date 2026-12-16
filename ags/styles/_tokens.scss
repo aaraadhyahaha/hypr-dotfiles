@@ -35,6 +35,7 @@ $radius-sm: 8px;
 $radius-md: 12px;
 $radius-lg: 16px;
 $radius-xl: 20px;
+$radius-widget: 24px; // a desktop widget's card, as the Control Center's
 $radius-full: 999px;
 
 // type scale
@@ -141,3 +142,31 @@ $glass-on-fg: color.scale($bloom-blue, $lightness: -45%, $saturation: 30%);
 // a warning on glass (low battery, recording, a reading past its limit), per ink
 $glass-alert-light: $bloom-coral;
 $glass-alert-dark: color.scale($bloom-coral, $lightness: -45%, $saturation: 10%);
+
+// desktop widgets: neutral frost over Hyprland's blur, content in one ink, colour only for a warning
+$widget-ink: $glass-ink-dark;
+$widget-ink-muted: rgba(#000, 0.64);
+$widget-ink-faint: rgba(#000, 0.42);
+$widget-on-ink: #fff; // on a fill of the ink (today in the calendar)
+$widget-line: rgba(#000, 0.1);
+$widget-fill: rgba(#000, 0.08);
+$widget-frost: rgba(#f6f6f8, 0.68);
+$widget-edge: inset 0 1px 0 rgba(#fff, 0.85), inset 0 0 0 1px rgba(#fff, 0.4);
+$widget-alert: $glass-alert-dark;
+@if $is-dark {
+  $widget-ink: $glass-ink-light;
+  $widget-ink-muted: rgba(#fff, 0.68);
+  $widget-ink-faint: rgba(#fff, 0.42);
+  $widget-on-ink: #1c1c1e;
+  $widget-line: rgba(#fff, 0.12);
+  $widget-fill: rgba(#fff, 0.12);
+  $widget-frost: rgba(#1c1c1e, 0.58);
+  $widget-edge: inset 0 1px 0 rgba(#fff, 0.3), inset 0 0 0 1px rgba(#fff, 0.12);
+  $widget-alert: $glass-alert-light;
+}
+// a picked segment is white with dark text in both modes
+$widget-pick: rgba(#fff, 0.92);
+$widget-pick-ink: #1c1c1e;
+// text on a picture, and the shade behind it
+$widget-photo-ink: #fff;
+$widget-photo-shade: #000;

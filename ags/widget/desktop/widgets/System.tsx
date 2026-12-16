@@ -1,11 +1,10 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor, onCleanup } from "ags"
 import { cpu, ram, disk, temp } from "../../../service/system"
-import Stat from "../../bar/quicksettings/Stat"
 import { Ring, box, label } from "./common"
 import type { WidgetProps } from "./types"
 
-// CPU, memory, disk and temperature. S: four small rings. M: the Quick Settings sparklines.
+// CPU, memory, disk and temperature. S: four small rings. M: a row of larger ones.
 // Readings run only while the desktop can be seen (`live`): the polls stop behind windows.
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -42,41 +41,42 @@ function whileLive(source: Accessor<number>, live: Accessor<boolean>) {
   )
 }
 
-function Mini(name: string, source: Accessor<number>, fmt: (v: number) => string, hot = 2) {
-  const val = label(source.as(fmt), "dw-mini-val", { xalign: 0.5 })
-  const ring = Ring({ size: 50, width: 5, frac: source, cls: "dw-sys-ring", center: [val] })
+// a ring around its reading; the name goes inside it (S) or under it (M). Past `hot` it warns.
+function Gauge(small: boolean, name: string, source: Accessor<number>, fmt: (v: number) => string, hot: number) {
+  const val = label(source.as(fmt), "dw-sys-val", { xalign: 0.5 })
+  const caption = label(name, "dw-sys-name", { xalign: 0.5 })
+  const ring = Ring({
+    size: small ? 62 : 66,
+    width: small ? 6 : 7,
+    frac: source,
+    center: small ? [val, caption] : [val],
+  })
+  const area = ring.get_child()!
   const sync = () => {
-    if (source.get() >= hot) ring.add_css_class("hot")
-    else ring.remove_css_class("hot")
+    if (source.get() >= hot) area.add_css_class("hot")
+    else area.remove_css_class("hot")
   }
   onCleanup(source.subscribe(sync))
   sync()
-  return box("dw-mini", true, 3, [ring, label(name, "dw-mini-name", { xalign: 0.5 })], { halign: Gtk.Align.CENTER })
+  return small ? ring : box("", true, 6, [ring, caption], { halign: Gtk.Align.CENTER })
 }
 
 export default function System(p: WidgetProps) {
-  const c = whileLive(cpu, p.live)
-  const r = whileLive(ram, p.live)
-  const d = whileLive(disk, p.live)
-  const t = whileLive(temp, p.live)
+  const small = p.size === "s"
+  const gauges = [
+    Gauge(small, "CPU", whileLive(cpu, p.live), pct, 0.85),
+    Gauge(small, small ? "RAM" : "Memory", whileLive(ram, p.live), pct, 0.9),
+    Gauge(small, "Disk", whileLive(disk, p.live), pct, 0.9),
+    Gauge(small, "Temp", whileLive(temp, p.live), deg, 0.85),
+  ]
 
-  if (p.size === "s") {
-    const g = new Gtk.Grid({ columnHomogeneous: true, rowHomogeneous: true, rowSpacing: 4, columnSpacing: 4, hexpand: true, vexpand: true })
-    g.attach(Mini("CPU", c, pct, 0.85), 0, 0, 1, 1)
-    g.attach(Mini("RAM", r, pct, 0.9), 1, 0, 1, 1)
-    g.attach(Mini("DISK", d, pct, 0.9), 0, 1, 1, 1)
-    g.attach(Mini("TEMP", t, deg, 0.85), 1, 1, 1, 1)
+  if (small) {
+    const g = new Gtk.Grid({ columnHomogeneous: true, rowHomogeneous: true, hexpand: true, vexpand: true })
+    gauges.forEach((w, i) => g.attach(w, i % 2, Math.floor(i / 2), 1, 1))
     return g
   }
-
-  return box("dw-sys-m", true, 0, [
-    box("", false, 0, [
-      Stat({ label: "CPU", source: cpu, format: pct, active: p.live }),
-      Stat({ label: "RAM", source: ram, format: pct, active: p.live }),
-    ], { homogeneous: true }),
-    box("", false, 0, [
-      Stat({ label: "Disk", source: disk, format: pct, active: p.live }),
-      Stat({ label: "Temp", source: temp, format: (v) => `${Math.round(v * 100)}°C`, active: p.live }),
-    ], { homogeneous: true }),
-  ], { hexpand: true, vexpand: true, homogeneous: true })
+  return box("", true, 0, [
+    label("System", "dw-head"),
+    box("", false, 0, gauges, { homogeneous: true, vexpand: true, valign: Gtk.Align.END }),
+  ], { hexpand: true, vexpand: true })
 }

@@ -24,12 +24,12 @@ export function daysUntil(target: string, now = new Date()): number | null {
   return t === null ? null : t - today(now)
 }
 
-export function countdownLabel(days: number | null) {
-  if (days === null) return "Pick a date"
-  if (days === 0) return "Today"
-  if (days === 1) return "Tomorrow"
-  if (days === -1) return "Yesterday"
-  return days > 0 ? `${days} days to go` : `${-days} days ago`
+// [the large reading, what follows it]
+export function countdownWords(days: number | null): [string, string] {
+  if (days === null) return ["–", "Pick a date"]
+  if (days === 0) return ["Today", ""]
+  const unit = Math.abs(days) === 1 ? "day" : "days"
+  return [String(Math.abs(days)), days > 0 ? unit : `${unit} ago`]
 }
 
 // how far through the wait we are, from the day the countdown was set

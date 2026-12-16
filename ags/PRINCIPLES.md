@@ -295,6 +295,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   wallpaper showing through): the large-glass floor keeps `lightWorst: 6`, so on busy wallpapers like sequoia the Wi-Fi,
   Bluetooth and audio panels are near-solid dark. Option 5 was rejected: sub lines fell to about 3.5 to 4.1:1 on stripes.
   Ruled 2026-12-15, `cc` review.
+- **Desktop widgets are frosted, not Liquid Glass, and in one ink.** The user wanted them close to macOS and iPadOS 26 but
+  "not completely glassy": neutral frost and a bright edge, no lens. One fixed colour per widget was mocked up and
+  rejected ("I've always restricted against many colors"), so colour is only for a warning. Ruled 2026-12-16.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

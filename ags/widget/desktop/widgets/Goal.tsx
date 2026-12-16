@@ -10,7 +10,7 @@ import { EmptyState, box, label } from "./common"
 import { editorPopover, field } from "./editor"
 import type { Config, WidgetProps } from "./types"
 
-// Vision: a picture of where you're headed, with a title and caption over a soft scrim.
+// Vision: a picture of where you're headed, with a title and caption over a dark fade.
 
 const str = (v: unknown) => (typeof v === "string" ? v : "")
 
@@ -48,7 +48,6 @@ function loadCover(path: string, w: number, h: number, done: (t: Gdk.Texture | n
 export default function Goal(p: WidgetProps) {
   const pic = new Gtk.Picture({ contentFit: Gtk.ContentFit.COVER, hexpand: true, vexpand: true })
   pic.add_css_class("dw-goal-pic")
-  // the gradient fills the whole card; the hint sits in its middle
   const hint = p.preview || p.size === "s" ? "" : "Right-click → Edit Widget…"
   const empty = box("dw-goal-empty", true, 0, [EmptyState("", "Add a picture", hint)], { hexpand: true, vexpand: true })
 
@@ -88,6 +87,9 @@ export default function Goal(p: WidgetProps) {
 
   const o = new Gtk.Overlay({ child: stack, hexpand: true, vexpand: true })
   o.add_overlay(scrim)
+  const edge = box("dw-goal-edge")
+  edge.set_can_target(false)
+  o.add_overlay(edge)
   return o
 }
 

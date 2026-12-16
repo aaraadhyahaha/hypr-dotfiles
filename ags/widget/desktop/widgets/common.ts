@@ -102,14 +102,6 @@ export function EmptyState(glyph: string, title: string, sub = "") {
   return box("dw-empty", true, 4, kids, { valign: Gtk.Align.CENTER, halign: Gtk.Align.CENTER, hexpand: true, vexpand: true })
 }
 
-// one dot per task, coloured by how much it matters (5 = error, 4 = tertiary, 3 = primary)
-export function SeverityDot(severity: number) {
-  const d = new Gtk.Box({ valign: Gtk.Align.CENTER })
-  d.add_css_class("dw-sev")
-  d.add_css_class(`sev-${Math.max(1, Math.min(5, severity))}`)
-  return d
-}
-
 // call `fn` when the date rolls over (checked each minute; cheap)
 export function onNewDay(fn: () => void) {
   let day = isoDay(new Date())

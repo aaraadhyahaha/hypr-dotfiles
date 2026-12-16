@@ -2,7 +2,7 @@ import { Gtk } from "ags/gtk4"
 import { createComputed, createState, onCleanup } from "ags"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
-import { countdownLabel, daysUntil, progressBetween } from "../dates"
+import { countdownWords, daysUntil, progressBetween } from "../dates"
 import { Ring, box, label, onNewDay } from "./common"
 import { editorPopover, field } from "./editor"
 import type { Config, WidgetProps } from "./types"
@@ -11,11 +11,11 @@ import type { Config, WidgetProps } from "./types"
 
 const str = (v: unknown) => (typeof v === "string" ? v : "")
 
-function prettyDate(iso: string) {
+function prettyDate(iso: string, format: string) {
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!m) return ""
   const d = GLib.DateTime.new_local(Number(m[1]), Number(m[2]), Number(m[3]), 0, 0, 0)
-  return d?.format("%a, %-d %b %Y") ?? ""
+  return d?.format(format) ?? ""
 }
 
 export default function Countdown(p: WidgetProps) {
@@ -31,40 +31,37 @@ export default function Countdown(p: WidgetProps) {
     return state(p.config())
   })
 
-  const big = label("", "dw-count-big", { xalign: 0.5 })
-  const unit = label("", "dw-ring-caption", { xalign: 0.5 })
-  const ring = Ring({ size: p.size === "s" ? 92 : 104, width: 9, frac: now.as((s) => s.frac), cls: "dw-count-ring", center: [big, unit] })
-
-  const title = label("", p.size === "s" ? "dw-count-title-s" : "dw-count-title", {
-    wrap: p.size !== "s",
-    lines: 2,
-    ellipsize: Pango.EllipsizeMode.END,
-    xalign: p.size === "s" ? 0.5 : 0,
-  })
+  const small = p.size === "s"
+  const big = label("", "dw-big")
   const when = label("", "dw-sub")
-  const left = label("", "dw-count-left")
+  const ring = Ring({ size: small ? 30 : 86, width: small ? 5 : 11, frac: now.as((s) => s.frac) })
+  const title = label("", small ? "dw-count-title-s" : "dw-head", {
+    hexpand: true,
+    wrap: small,
+    lines: small ? 2 : 1,
+    ellipsize: Pango.EllipsizeMode.END,
+    valign: Gtk.Align.START,
+  })
 
   const sync = () => {
-    const c = p.config.get()
     const s = now.get()
-    const d = s.days
-    big.label = d === null ? "–" : d === 0 ? "" : String(Math.abs(d))
-    if (d === 0) big.add_css_class("glyph")
-    else big.remove_css_class("glyph")
-    unit.label = d === null ? "" : d === 0 ? "today" : Math.abs(d) === 1 ? (d > 0 ? "day" : "day ago") : d > 0 ? "days" : "days ago"
-    title.label = str(c.title) || "Untitled"
-    when.label = prettyDate(s.target)
-    left.label = countdownLabel(d)
+    const [number, unit] = countdownWords(s.days)
+    big.label = number
+    if (s.days === 0) big.add_css_class("word")
+    else big.remove_css_class("word")
+    title.label = str(p.config.get().title) || "Untitled"
+    when.label = [unit, prettyDate(s.target, small ? "%-d %b" : "%a %-d %B")].filter(Boolean).join(" · ")
   }
   onCleanup(now.subscribe(sync))
   sync()
 
-  if (p.size === "s")
-    return box("dw-count-s", true, 6, [ring, title], { valign: Gtk.Align.CENTER, halign: Gtk.Align.CENTER, hexpand: true })
-  return box("dw-count-m", false, 16, [
-    ring,
-    box("", true, 4, [label("COUNTDOWN", "dw-eyebrow"), title, when, left], { valign: Gtk.Align.CENTER, hexpand: true }),
-  ])
+  const reading = box("", true, 4, [big, when], { hexpand: true, vexpand: true, valign: Gtk.Align.END })
+  if (small) {
+    ring.valign = Gtk.Align.START
+    return box("", true, 4, [box("", false, 6, [title, ring]), reading], { hexpand: true, vexpand: true })
+  }
+  ring.valign = Gtk.Align.END
+  return box("", true, 0, [title, box("", false, 12, [reading, ring], { vexpand: true })], { hexpand: true, vexpand: true })
 }
 
 export function editCountdown(anchor: Gtk.Widget, config: Config, set: (c: Config) => void) {
