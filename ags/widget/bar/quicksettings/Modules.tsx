@@ -14,6 +14,7 @@ import {
   GAP,
 } from "./cc"
 import { themeMode, setTheme } from "./theme"
+import { reduceMotion, toggleReduceMotion } from "../../../service/animations"
 import { recording, elapsed, toggleRecording, fmtElapsed } from "../../../service/recorder"
 import { screenshotRegion } from "../../screenshot/Screenshot"
 import { openPowerMenu } from "../modules/Power"
@@ -69,12 +70,11 @@ export function Dnd() {
   const notifd = AstalNotifd.get_default()
   const dnd = createBinding(notifd, "dontDisturb")
   return (
-    <Capsule
+    <Round
       icon="do_not_disturb_on"
-      title="Do Not Disturb"
-      sub={dnd.as((d) => (d ? "On" : "Off"))}
+      label="Do Not Disturb"
       on={dnd}
-      onToggle={() => (notifd.dontDisturb = !notifd.dontDisturb)}
+      onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)}
     />
   )
 }
@@ -103,6 +103,11 @@ export function DarkMode() {
       onClick={() => setTheme(themeMode.get() === "light" ? "dark" : "light")}
     />
   )
+}
+
+// on = no animations anywhere: shell, Hyprland and GTK apps
+export function ReduceMotion() {
+  return <Round icon="speed" label="Turn Off Animations" on={reduceMotion} onClick={toggleReduceMotion} />
 }
 
 // hide the Control Center, then act once its surface is gone (it would show in the capture)

@@ -1,6 +1,16 @@
 -- Curves & animations: https://wiki.hypr.land/Configuring/Advanced-and-Cool/Animations/
 
-hl.config({ animations = { enabled = true } })
+-- GNOME's enable-animations is the one switch (Control Center > Turn Off Animations): read here so a
+-- reload or reboot keeps it; ags/service/animations.ts applies changes live
+local function animations_on()
+    local p = io.popen("gsettings get org.gnome.desktop.interface enable-animations 2>/dev/null")
+    if not p then return true end
+    local v = p:read("*l")
+    p:close()
+    return v ~= "false"
+end
+
+hl.config({ animations = { enabled = animations_on() } })
 
 -- Timings and curves come from one source shared with AGS: ags/widget/common/motionTokens.ts,
 -- generated into conf/motion.lua by `npm run motion` in ~/.config/ags (see ags/DESIGN.md › Motion).

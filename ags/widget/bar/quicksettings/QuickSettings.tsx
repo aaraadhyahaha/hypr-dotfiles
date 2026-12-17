@@ -10,7 +10,7 @@ import Icon from "../../common/Icon"
 import { wifiIcon, btIcon, volumeIcon } from "../../common/icons"
 import Sliders from "./Sliders"
 import MediaMini from "./MediaMini"
-import { Wifi, Bluetooth, Dnd, NightLight, DarkMode, Actions } from "./Modules"
+import { Wifi, Bluetooth, Dnd, NightLight, DarkMode, ReduceMotion, Actions } from "./Modules"
 import WifiPanel from "./WifiPanel"
 import BluetoothPanel from "./BluetoothPanel"
 import AudioPanel from "./AudioPanel"
@@ -19,13 +19,13 @@ import GlassSurface from "../../common/GlassSurface"
 import { enterWhenInked, warmGlass, FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "../../common/glassPopover"
 import { glassAvailable } from "../glass/lib"
 
-// CSS class → corner radius of each glass module. A surface holds at most 8, so the grid is two.
+// CSS class → corner radius of each glass module. A surface holds at most 8, so the grid is three.
 const TOP_SHAPES = {
   "cc-capsule": 999,
   "cc-media": CARD_RADIUS,
   "cc-round": 999,
-  "cc-slider": CARD_RADIUS,
 }
+const SLIDER_SHAPES = { "cc-slider": CARD_RADIUS }
 const ACTION_SHAPES = { "cc-round": 999 }
 const PANEL_RADIUS = 32
 const SHAPE_FLOOR = { "cc-media": LARGE_FLOOR }
@@ -118,9 +118,21 @@ export default function QuickSettings() {
                     <Dnd />
                     <NightLight />
                     <DarkMode />
+                    <ReduceMotion />
                   </box>
-                  <Sliders />
                 </box>
+              </GlassSurface>
+              <GlassSurface
+                mode={glassMode}
+                shapes={SLIDER_SHAPES}
+                radius={CARD_RADIUS}
+                rim
+                params={MODULE_PARAMS}
+                tintSpec={FLOOR}
+                snapIn
+                class="cc-glass"
+              >
+                <Sliders />
               </GlassSurface>
               <GlassSurface
                 mode={glassMode}

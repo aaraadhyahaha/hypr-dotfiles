@@ -1,7 +1,7 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk } from "ags/gtk4"
 import { timeout } from "ags/time"
-import { MOTION, EASE } from "../common/motion"
+import { animationsOn, MOTION, EASE } from "../common/motion"
 import { execAsync } from "ags/process"
 import { readFile } from "ags/file"
 import GLib from "gi://GLib"
@@ -49,6 +49,10 @@ export default function Osd() {
   let cur = 0, from = 0, to = 0, t0 = 0, ticking = false
   const animateTo = (v: number) => {
     from = cur; to = v; t0 = GLib.get_monotonic_time()
+    if (!animationsOn() && !ticking) {
+      bar.fraction = cur = v
+      return
+    }
     if (ticking) return
     ticking = true
     // frame times share the monotonic clock, and land on actual frame boundaries

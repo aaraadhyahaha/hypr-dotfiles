@@ -2,7 +2,7 @@ import GLib from "gi://GLib"
 import Graphene from "gi://Graphene"
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { EASE, MOTION } from "../../common/motion"
+import { animationsOn, EASE, MOTION } from "../../common/motion"
 import { GLASS, PRESETS, SPLITS_FROM, type PresetName } from "./config"
 import { watchBackdrop } from "./backdrop"
 import { lib, type GlassArea } from "./lib"
@@ -938,7 +938,7 @@ export class BarGlass {
   private stepPress(h: { press: Spring; pressed: number }, now: number, dt: number): boolean {
     if (h.pressed < 0 && now + h.pressed >= MOTION.fast) h.pressed = 0
     const want = h.pressed !== 0 ? 1 : 0
-    if (atRest(h.press, want, 1e-3)) {
+    if (!animationsOn() || atRest(h.press, want, 1e-3)) {
       h.press = spring(want)
       return h.pressed < 0
     }
@@ -1037,12 +1037,13 @@ export class BarGlass {
   // advances every pill; returns whether anything is still moving
   private step(now: number, dt: number): boolean {
     const { morphResponse, pressResponse, damping, lensIn } = GLASS.motion
+    const still = !animationsOn() // land on every target at once
     let busy = false
     for (const p of this.pills) {
       if (p.rect && p.target) {
         for (const k of ["x", "y", "w", "h"] as const) {
           const s = p.rect[k]
-          if (atRest(s, p.target[k])) {
+          if (still || atRest(s, p.target[k])) {
             p.rect[k] = { x: p.target[k], v: 0 }
           } else {
             p.rect[k] = stepSpring(s, p.target[k], dt, morphResponse, damping)
@@ -1054,7 +1055,7 @@ export class BarGlass {
       // (pressed < 0: released at -pressed; held until MOTION.fast after the press began)
       if (p.pressed < 0 && now + p.pressed >= MOTION.fast) p.pressed = 0
       const want = p.pressed !== 0 ? 1 : 0
-      if (atRest(p.press, want, 1e-3)) p.press = spring(want)
+      if (still || atRest(p.press, want, 1e-3)) p.press = spring(want)
       else {
         p.press = stepSpring(p.press, want, dt, pressResponse, damping)
         busy = true
@@ -1064,7 +1065,7 @@ export class BarGlass {
       const l = p.lens
       if (l.value !== l.to) {
         if (l.t0 < 0) l.t0 = now
-        const k = Math.min(1, (now - l.t0) / lensIn)
+        const k = still ? 1 : Math.min(1, (now - l.t0) / lensIn)
         l.value = l.from + (l.to - l.from) * EASE.out(k)
         if (k >= 1) l.value = l.to
         busy = true
@@ -1073,14 +1074,14 @@ export class BarGlass {
     const stepRamp = (r: Ramp) => {
       if (r.value === r.to) return false
       if (r.t0 < 0) r.t0 = now
-      const k = Math.min(1, (now - r.t0) / lensIn)
+      const k = still ? 1 : Math.min(1, (now - r.t0) / lensIn)
       r.value = k >= 1 ? r.to : r.from + (r.to - r.from) * EASE.out(k)
       return true
     }
     for (const p of this.pills) busy = stepRamp(p.energy) || busy
     const { dropLead, dropTrail } = GLASS.motion
     for (const h of this.highlights) {
-      const d = stepDroplet(h.edges, h.target, dt, dropLead, dropTrail)
+      const d = still ? { edges: edgesOf(h.target), moving: false } : stepDroplet(h.edges, h.target, dt, dropLead, dropTrail)
       h.edges = d.edges
       h.moving = d.moving
       const l = stepRamp(h.lens)

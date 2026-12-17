@@ -82,9 +82,10 @@ end
 
 -- arriving and leaving are instant: no slide between workspaces
 local function go(workspace)
+    local was = hl.get_config("animations.enabled") -- may be off for good
     hl.config({ animations = { enabled = false } })
     hl.dispatch(hl.dsp.focus({ workspace = workspace }))
-    hl.config({ animations = { enabled = true } })
+    hl.config({ animations = { enabled = was } })
 end
 
 local function exists(path)

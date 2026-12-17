@@ -2,7 +2,7 @@ import { Gdk, Gtk } from "ags/gtk4"
 import GObject from "gi://GObject"
 import Graphene from "gi://Graphene"
 import Gsk from "gi://Gsk"
-import { EASE, MOTION } from "../../common/motion"
+import { animationsOn, EASE, MOTION } from "../../common/motion"
 
 // Drawing helpers shared by desktop widgets (and the pomodoro ring, heatmap and stat graph). They
 // build GSK paths into a Gtk.Snapshot, so the GPU renders them; no cairo surface is rasterised on
@@ -155,7 +155,6 @@ export function tween(widget: Gtk.Widget, initial = 0, duration = MOTION.enter *
   let to = initial
   let t0 = -1
   let id = 0
-  const animations = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
   return {
     get: () => value,
     set(v: number) {
@@ -163,7 +162,7 @@ export function tween(widget: Gtk.Widget, initial = 0, duration = MOTION.enter *
       from = value
       to = v
       t0 = -1
-      if (!animations() || !widget.get_mapped()) {
+      if (!animationsOn() || !widget.get_mapped()) {
         value = v
         widget.queue_draw()
         return

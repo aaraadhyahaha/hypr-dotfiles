@@ -22,7 +22,7 @@ import { addStacks, APP_MIME, fromEntries, fromText, installedOnly, planDrop, ta
 import type { Over, Payload, Plan } from "./dropModel.ts"
 import { DropFx } from "./dropFx.ts"
 import { dropText, labelAnchor, swollen, SWELL, type Target } from "./dropFxModel.ts"
-import { EASE, MOTION } from "../common/motion"
+import { animationsOn, EASE, MOTION } from "../common/motion"
 import { fitIconSize, hitTest, layout, metricsFor, pixelRect, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
 import type { Layout, Slot } from "./layoutModel.ts"
 import type { DockFrame, DrawIcon } from "./frame.ts"
@@ -70,7 +70,6 @@ type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi:
 type Fixed = { sig: string; slots: Slot[]; size: number; length: number; mag: number; rest: Layout }
 
 const SAMPLES = 600
-const animationsOn = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
 /** a duration in ms, or 0 when GTK animations are off */
 const ms = (d: number) => (animationsOn() ? d : 0)
 const nowMs = () => GLib.get_monotonic_time() / 1000

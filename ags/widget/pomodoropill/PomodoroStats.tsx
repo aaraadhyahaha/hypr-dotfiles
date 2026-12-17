@@ -1,3 +1,4 @@
+import { animationsOn } from "../common/motion"
 import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
 import { pomodoro, dayKey } from "../../service/pomodoro"
@@ -106,8 +107,8 @@ export function Heatmap() {
   // the grow-in runs on the frame clock from each map and lets go of it once settled
   self.connect("map", () => {
     t0 = 0
-    p = 0
-    if (tick) return
+    p = animationsOn() ? 0 : 1
+    if (tick || p === 1) return
     tick = self.add_tick_callback((_w, clock) => {
       const now = clock.get_frame_time()
       if (t0 === 0) t0 = now

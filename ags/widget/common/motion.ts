@@ -98,7 +98,8 @@ const lerp = (a: Full, b: Full, e: number): Full => ({
 const atRest = (p: Full) =>
   p.x === 0 && p.y === 0 && p.fx === 0 && p.scale === 1 && p.sx === 1 && p.sy === 1 && p.rot === 0 && p.opacity === 1
 
-const animationsOn = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
+// off: everything jumps to its end state (the switch is service/animations.ts)
+export const animationsOn = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
 
 // A transparent wrapper that paints its children at an animated pose; `origin` is the scale and rotation pivot
 // (center, top, bottom, top-left, top-right, left or right).

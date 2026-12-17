@@ -7,8 +7,10 @@ if ! awww query >/dev/null 2>&1; then
   until awww query >/dev/null 2>&1; do sleep 0.2; done
 fi
 echo "$1" > ~/.cache/last_wall
+type=grow
+[ "$(gsettings get org.gnome.desktop.interface enable-animations 2>/dev/null)" = false ] && type=none
 awww img "$1" \
-  --transition-type grow \
+  --transition-type "$type" \
   --transition-pos center \
   --transition-duration 1.6 \
   --transition-fps 60

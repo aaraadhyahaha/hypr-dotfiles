@@ -33,6 +33,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
 | `svc.desk` | `onDesk`: true on the Desk, the quiet PDF + browser workspace | `service/desk.ts` |
 | `desk.time` | Time left (Continuum or Pomodoro) in the Desk's corner | `widget/desktime/DeskTime.tsx` |
+| `svc.animations` | One switch for all animations (GNOME `enable-animations`) | `service/animations.ts` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
@@ -209,6 +210,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `service/stateFile.ts` — `readText` (null when unreadable), `saveText(path, text, owner)` (atomic, creates the folder, logs failures), `backUp` (→ `.bak`), `debounced(write)` (300ms).
 - **Used by:** `svc.system`, `svc.pomodoro`, `svc.timer`, `desktop.store`, `dock.store`, `widget/dock/service.ts` (session), `widget/dock/minimize.ts`, `readSys` in `cc.ts`.
 
+### `svc.animations` — all animations on or off
+- **Code:** `service/animations.ts` — `reduceMotion`, `toggleReduceMotion()`. The only saved state is the gsetting `org.gnome.desktop.interface enable-animations`; a change (from anywhere) is applied to `Gtk.Settings` and to Hyprland (`hyprctl eval`). `conf/animations.lua` reads the gsetting on load, `desk.lua` `go` restores whatever was set, `wallpaper-set.sh` skips its transition.
+- **Rule:** code that animates on its own tick callback checks `animationsOn()` (`core.motion`); `<Motion>` and CSS already do.
+- **Used by:** `cc.modules` (Turn Off Animations).
+
 ---
 
 ## 3. Bar (`widget/bar/`)
@@ -302,11 +308,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ## 4. Control Center (`widget/bar/quicksettings/`)
 
 ### `cc.modules` — module grid
-- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth`, `Dnd` (capsules), `NightLight`, `DarkMode` (`theme.ts`), `Actions` (two rows of round buttons: airplane, mic, screenshot, record, grayscale, settings, lock, power). `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
+- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth` (capsules), `Dnd`, `NightLight`, `DarkMode` (`theme.ts`), `ReduceMotion` (`svc.animations`) (a row of rounds), `Actions` (two rows of round buttons: airplane, mic, screenshot, record, grayscale, settings, lock, power). `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
 - **Style:** `_quicksettings.scss` (`.cc-mod`, `.cc-capsule`, `.cc-well`, `.cc-round`, `.cc-slider`, `.cc-media`; solid fallback under `.cc:not(.cc-live)`).
 
 ### `cc.shell` — pill, popover, page stack, glass
-- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; the moon is `pillNight`, held while the popover is open so it never shifts; scroll = volume, middle-click = mute); popover with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio`; the `cc` page is `.bloom.large.cc` (`.cc-live` under glass) holding two `GlassSurface`s (`TOP_SHAPES`, `ACTION_SHAPES`, `MODULE_PARAMS`, class `cc-glass`); each panel page is one `GlassSurface` (`PANEL_RADIUS`); `FLOOR`/`LARGE_FLOOR` (`glassPopover.ts`) and `SHAPE_FLOOR` are the tints (`GlassSurface` `tintSpec`, `shapeTint`). With glass `bloomFrame` + `enterWhenInked` (`ENTER.glass`, every surface `snapIn`), else `bloomEnter`. `warmGlass` realizes every page's glass in the background after startup, so no first open waits for a shader compile. SUPER+A runs `toggle-cc` (`ext.hypr.shell`).
+- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; the moon is `pillNight`, held while the popover is open so it never shifts; scroll = volume, middle-click = mute); popover with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio`; the `cc` page is `.bloom.large.cc` (`.cc-live` under glass) holding three `GlassSurface`s (`TOP_SHAPES`, `SLIDER_SHAPES`, `ACTION_SHAPES`; 8 shapes at most each; `MODULE_PARAMS`, class `cc-glass`); each panel page is one `GlassSurface` (`PANEL_RADIUS`); `FLOOR`/`LARGE_FLOOR` (`glassPopover.ts`) and `SHAPE_FLOOR` are the tints (`GlassSurface` `tintSpec`, `shapeTint`). With glass `bloomFrame` + `enterWhenInked` (`ENTER.glass`, every surface `snapIn`), else `bloomEnter`. `warmGlass` realizes every page's glass in the background after startup, so no first open waits for a shader compile. SUPER+A runs `toggle-cc` (`ext.hypr.shell`).
 - **Shared state:** `cc.ts` — `open`, `setPopover`, `closeCC`, `toggleCC`, `page`/`setPage`, `glassMode`/`pickGlassMode` (Hyprland IPC on `show`; `glassModeUnder(column)` for any popover), `CELL`/`GAP`/`CARD_RADIUS`, `afterOpen(fn)` (refresh once the open motion has played: spawns block ~3ms each), `readSys`/`listDir` sysfs helpers, `run()` (safe shell), night light (`hyprsunset`, `NIGHT_K`=4000, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (sysfs `rfkill/*/soft`, `planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
 - **Model:** `ccModel.ts` (`glassModeFor`: full only over bare desktop, tinted when a window or a desktop widget from `desktop.store` is under the column). **Test:** `ccModel.test.ts`.
 - **Lab recipes:** `cc`, `cc-look`, `cc-widget`.

@@ -4,7 +4,7 @@ import { createState } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { bloomPopover, icon, setTone, toneOfIcon } from "../common/bloom"
-import { EASE, ENTER, MOTION, Motion } from "../common/motion"
+import { animationsOn, EASE, ENTER, MOTION, Motion } from "../common/motion"
 import { pickPlayer } from "../media/model"
 import { config } from "./store.ts"
 import { TIMING } from "./configModel.ts"
@@ -236,8 +236,7 @@ export class DockPreviews {
   private glideFrom(was: { x: number; y: number }) {
     const { position, overlay, extent } = this.o
     const to = menuPoint(position, this.at, overlay.get_width(), overlay.get_height(), extent(), GAP)
-    const on = Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
-    this.glide = on ? { x: was.x - to.x, y: was.y - to.y, t0: nowMs() } : null
+    this.glide = animationsOn() ? { x: was.x - to.x, y: was.y - to.y, t0: nowMs() } : null
     this.place()
     if (!this.glide || this.gliding) return
     this.gliding = this.anchor.add_tick_callback(() => {
