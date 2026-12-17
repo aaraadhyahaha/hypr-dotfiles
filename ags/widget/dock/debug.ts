@@ -1,10 +1,10 @@
 import { config, update } from "./store.ts"
 import { activeAddress, hideApp, items, minimize, restoreNewest } from "./service.ts"
-import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer, dockPreviews } from "./Dock"
+import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer, dockPreviews, dockStack } from "./Dock"
 import { visibilityRequest } from "./visibility.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key>"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key> | debug stack <path>"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -74,6 +74,10 @@ export function dockRequest(args: string[]): string {
   if (cmd === "debug" && sub === "previews") {
     if (!key) return `error: ${USAGE}`
     return dockPreviews(key) ? "ok" : "error: no such running app on screen"
+  }
+  if (cmd === "debug" && sub === "stack") {
+    if (!key) return `error: ${USAGE}`
+    return dockStack([key, ...rest].join(" ")) ? "ok" : "error: no such stack on screen"
   }
   if (cmd === "config" && sub === "get") return JSON.stringify(c)
   if (cmd === "config" && sub === "set") {

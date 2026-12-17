@@ -1,16 +1,21 @@
+import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
-import { bloomBadge, bloomHead, bloomRow, bloomSwitchRow, setTone, toneOfIcon } from "../common/bloom"
-import { glassMenu, menuSep } from "../common/glassMenu"
+import { bloomBadge, bloomHead, bloomPills, bloomRow, bloomSwitchRow, setTone, toneOfIcon } from "../common/bloom"
+import { glassMenu, menuSep, type GlassMenu } from "../common/glassMenu"
+import { openPath } from "../files/Files.tsx"
 import { config, update } from "./store.ts"
 import { actionsOf, activeAddress, closeApp, focusWindow, gatherApp, hideApp, items, killApp, launchAction, minimize, refresh } from "./service.ts"
 import { buildSettings } from "./Settings.tsx"
 import { iconFor } from "./textures.ts"
 import { menuPoint } from "./menuModel.ts"
+import { StackPage } from "./Stack.tsx"
+import { patchStack, removeStack, stackAt } from "./stackModel.ts"
+import type { Stack } from "./configModel.ts"
 import type { Position, Rect } from "./types.ts"
 
-// The dock's context menu (and, with no app key, the settings page): one glass menu (core.glass-menu), refilled on every open. It hangs from a 1px
+// The dock's context menu (with no app key: the settings page; for a clicked stack: its files): one glass menu (core.glass-menu), refilled on every open. It hangs from a 1px
 // anchor box placed in the dock's overlay at the icon's edge (a popover can't parent to the strip).
 
 type Opts = {
@@ -21,10 +26,19 @@ type Opts = {
   onOpen: () => void
   onClose: () => void
   onShowAll: (key: string) => void
+  /** the monitor's height, logical px */
+  height: () => number
+  scale: () => number
+  /** a file is being dragged out of a stack: the dock stays, though the popover closed */
+  onDrag: (on: boolean) => void
 }
 
 const SIDE = { bottom: Gtk.PositionType.TOP, left: Gtk.PositionType.RIGHT, right: Gtk.PositionType.LEFT }
 const GAP = 8
+const STACK_WAIT = 150 // ms a folder may take before its stack opens without the files
+const STACK_FRAME = 200 // px around a stack's files: header, footer, the card's edges and the bar above
+const STACK = "stack:" // how a stack's item key starts (itemsModel.ts)
+const HOME = GLib.get_home_dir()
 
 /** long window titles must not widen the panel */
 function clip(w: Gtk.Widget) {
@@ -40,13 +54,15 @@ export class DockMenu {
   private anchor: Gtk.Box
   private pop: Gtk.Popover
   private panel: Gtk.Box
-  private fill: (children: Gtk.Widget[]) => void
+  private fill: GlassMenu["fill"]
   private choose: (act: () => void) => void
   private over = new Gtk.Overlay() // carries the app's badge over the card's edge
   private alt = false
   private force = createState(false)
   private titles = new Map<string, (title: string) => void>()
   private opening = 0
+  private stack: StackPage | null = null // the stack on show
+  private follow: () => void
   isOpen = false
 
   constructor(o: Opts) {
@@ -68,12 +84,14 @@ export class DockMenu {
     this.panel = menu.panel
     this.fill = menu.fill
     this.choose = menu.choose
+    this.follow = menu.follow
     this.panel.add_css_class("dock-menu")
     this.pop.add_css_class("dock-menu-pop")
     this.pop.set_parent(this.anchor)
     this.pop.connect("closed", () => {
       if (!this.isOpen) return
       this.isOpen = false
+      this.dropStack()
       this.o.onClose()
     })
     // Alt turns Quit into Force Quit while the menu is open
@@ -93,6 +111,50 @@ export class DockMenu {
     const ticket = ++this.opening
     this.setAlt(alt)
     this.build(key)
+    this.present(ticket, at)
+    // the menu shows what we have; a fresh query then corrects the window titles
+    if (key && !key.startsWith(STACK))
+      refresh().then(
+        () => ticket === this.opening && this.isOpen && this.retitle(key),
+        () => {},
+      )
+  }
+
+  /** a stack was clicked: its files, as soon as the folder is read */
+  async openStack(path: string, at: Rect) {
+    const ticket = ++this.opening
+    const stack = stackAt(config.get().stacks, path, HOME)
+    if (!stack) return
+    this.dropStack()
+    const page = (this.stack = new StackPage(path, stack, {
+      scale: this.o.scale,
+      room: () => Math.max(120, this.o.height() - STACK_FRAME - (this.o.position === "bottom" ? this.o.extent() + GAP : 0)),
+      fill: (children, keep) => this.fill(children, keep),
+      choose: (act) => this.choose(act),
+      close: () => this.close(),
+      follow: () => this.follow(),
+      onDrag: this.o.onDrag,
+    }))
+    bloomBadge(this.over, this.panel, null)
+    setTone(this.panel, "slate")
+    let late = 0
+    const slow = new Promise<void>((go) => {
+      late = GLib.timeout_add(GLib.PRIORITY_DEFAULT, STACK_WAIT, () => ((late = 0), go(), GLib.SOURCE_REMOVE))
+    })
+    await Promise.race([page.load(), slow])
+    if (late) GLib.source_remove(late)
+    if (ticket !== this.opening) return page.dispose()
+    page.wait()
+    this.present(ticket, at)
+  }
+
+  private dropStack() {
+    this.stack?.dispose()
+    this.stack = null
+  }
+
+  /** put the filled card on screen */
+  private present(ticket: number, at: Rect) {
     this.place(at)
     const cold = !this.anchor.get_mapped()
     this.isOpen = true
@@ -107,12 +169,6 @@ export class DockMenu {
         }
         return GLib.SOURCE_REMOVE
       })
-    // the menu shows what we have; a fresh query then corrects the window titles
-    if (key)
-      refresh().then(
-        () => ticket === this.opening && this.isOpen && this.retitle(key),
-        () => {},
-      )
   }
 
   close() {
@@ -122,6 +178,7 @@ export class DockMenu {
 
   dispose() {
     this.opening++
+    this.dropStack()
     this.pop.unparent()
     this.o.overlay.remove_overlay(this.anchor)
   }
@@ -164,6 +221,8 @@ export class DockMenu {
 
   private build(key: string | null) {
     this.titles.clear()
+    this.dropStack()
+    if (key?.startsWith(STACK)) return this.buildStack(key.slice(STACK.length))
     const rows: Gtk.Widget[] = []
     const app = key ? this.app(key) : null
     if (!app) {
@@ -235,6 +294,36 @@ export class DockMenu {
     }
 
     this.fill(rows)
+    bloomBadge(this.over, this.panel, new Gtk.Image({ gicon, pixelSize: 68 }))
+  }
+
+  /** a stack's own menu: how it shows its files, and taking it off the dock */
+  private buildStack(path: string) {
+    const gicon = new Gio.ThemedIcon({ name: "folder-download" })
+    setTone(this.panel, toneOfIcon(gicon))
+    const set = (patch: Partial<Stack>) => update({ stacks: patchStack(config.get().stacks, path, HOME, patch) })
+    const pills = (items: { value: string; text: string }[], now: (s: Stack | null) => string, onPick: (v: string) => void) =>
+      bloomPills({ items, value: config.as((c) => now(stackAt(c.stacks, path, HOME))), onPick })
+    this.fill([
+      bloomHead({ title: GLib.path_get_basename(path) }),
+      menuSep(),
+      pills(
+        [{ value: "grid", text: "Grid" }, { value: "list", text: "List" }],
+        (s) => (s?.view === "list" ? "list" : "grid"),
+        (v) => set({ view: v as Stack["view"] }),
+      ),
+      pills(
+        [{ value: "modified", text: "Newest first" }, { value: "name", text: "By name" }],
+        (s) => s?.sort ?? "modified",
+        (v) => set({ sort: v as Stack["sort"] }),
+      ),
+      menuSep(),
+      this.row({ text: "Open in Files", onClick: () => openPath(path) }),
+      this.row({
+        text: "Remove from Dock",
+        onClick: () => update({ stacks: removeStack(config.get().stacks, path, HOME) }),
+      }),
+    ])
     bloomBadge(this.over, this.panel, new Gtk.Image({ gicon, pixelSize: 68 }))
   }
 }

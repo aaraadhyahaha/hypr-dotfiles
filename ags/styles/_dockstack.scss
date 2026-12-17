@@ -1,0 +1,22 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// a folder stack's files (Stack.tsx), in the dock menu's card: list rows are the menu's own,
+// grid cells are its rows stood on end
+.bloom.menu-card button.bloom-row.dock-stack-cell {
+  min-width: 80px;
+  padding: $spacing-2 $spacing-1;
+
+  .bloom-row-text {
+    @include text-size($font-size-sm);
+  }
+}
+
+.dock-stack-picture {
+  border-radius: $radius-xs;
+}
+
+.dock-stack-note {
+  padding: $spacing-4 $spacing-3;
+}

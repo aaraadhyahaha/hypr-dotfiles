@@ -27,7 +27,7 @@ import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
 import { iconFor, iconTexture, themed, thumbAt, thumbOf } from "./textures.ts"
-import { openPath, openTrash } from "../files/Files.tsx"
+import { openTrash } from "../files/Files.tsx"
 import { readDropText } from "./dragRead.ts"
 
 // Input, state and frame building for one dock surface. Events record what is wanted and call
@@ -134,6 +134,8 @@ export class DockController {
   private cleanup: (() => void)[] = []
   /** the dock opens its menu here: `key` null is the placeholder (separator, empty dock) */
   onMenu: ((key: string | null, rect: Rect, alt: boolean) => void) | null = null
+  /** a folder stack was clicked */
+  onStack: ((path: string, rect: Rect) => void) | null = null
   /** the icon under the pointer changed; `outward`: the pointer is heading away from the dock */
   onHover: ((item: Item | null, outward: boolean) => void) | null = null
   /** an icon was pressed, or the dock went away: no previews until the pointer is on another one */
@@ -457,6 +459,14 @@ export class DockController {
     const e = this.entries.find((x) => x.item.key === key)
     if (!e || !this.onMenu) return false
     this.activate(key, { button: "right", shift: false, ctrl: false })
+    return true
+  }
+
+  /** `ags request dock debug stack <path>` */
+  openStack(path: string): boolean {
+    const e = this.entries.find((x) => x.item.kind === "stack" && x.item.path === path)
+    if (!e) return false
+    this.activate(e.item.key, { button: "left", shift: false, ctrl: false })
     return true
   }
 
@@ -932,7 +942,8 @@ export class DockController {
       if (click.button === "left" && !click.ctrl) restore([item.win.address], { still: true }).catch(console.error)
       else if (click.button !== "middle" && rect) this.onMenu?.(item.win.appKey, rect, alt)
     } else if (item.kind === "stack") {
-      if (click.button === "left") openPath(item.path)
+      if (click.button === "left" && !click.ctrl) rect && this.onStack?.(item.path, rect)
+      else if (click.button !== "middle" && rect) this.onMenu?.(item.key, rect, alt)
     } else if (item.kind === "trash") {
       if (click.button === "left") openTrash()
     }

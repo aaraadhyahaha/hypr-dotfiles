@@ -48,6 +48,11 @@ export function dockMenu(key: string): boolean {
   return !!primary() && primary()!.controller.openMenu(key)
 }
 
+/** `ags request dock debug stack <path>` */
+export function dockStack(path: string): boolean {
+  return !!primary() && primary()!.controller.openStack(path)
+}
+
 /** `ags request dock debug previews <key>` */
 export function dockPreviews(key: string): boolean {
   const live = primary()
@@ -163,7 +168,11 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
                 vis.hold("menu", false)
               },
               onShowAll: (key) => previews?.show(key),
+              height: () => monitor.get_geometry().height,
+              scale: () => overlay.get_native()?.get_surface()?.get_scale() ?? monitor.get_scale(),
+              onDrag: (on) => vis.hold("stack-drag", on),
             })
+            controller.onStack = (path, rect) => (previews?.dismiss(), menu?.openStack(path, rect).catch(console.error))
             controller.onMenu = (key, rect, alt) => (previews?.dismiss(), menu?.open(key, rect, alt))
             const grab = (on: boolean) => {
               controller.freeze(on)

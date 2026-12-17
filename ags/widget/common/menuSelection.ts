@@ -20,6 +20,7 @@ export type MenuSelection = {
 
 const isRow = (w: Gtk.Widget | null): w is Gtk.Button => w instanceof Gtk.Button && w.has_css_class("bloom-row")
 const MOVES = [Gdk.KEY_Up, Gdk.KEY_Down, Gdk.KEY_KP_Up, Gdk.KEY_KP_Down, Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab]
+const SIDEWAYS = [Gdk.KEY_Left, Gdk.KEY_Right, Gdk.KEY_KP_Left, Gdk.KEY_KP_Right] // in a grid of rows (dock stacks)
 const PICKS = [Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space]
 
 export function menuSelection(pop: Gtk.Popover, panel: Gtk.Widget): MenuSelection {
@@ -87,7 +88,8 @@ export function menuSelection(pop: Gtk.Popover, panel: Gtk.Widget): MenuSelectio
   const focus = () => pop.get_root()?.get_focus() ?? null
   const keys = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE })
   keys.connect("key-pressed", (_c, key: number) => {
-    const move = MOVES.includes(key)
+    const inGrid = (selected ?? focus())?.get_parent() instanceof Gtk.Grid
+    const move = MOVES.includes(key) || (inGrid && SIDEWAYS.includes(key))
     if (blinking) return true
     if (!move && !PICKS.includes(key)) return false
     const at = focus()

@@ -85,8 +85,8 @@ export function planDrop(p: Payload | null, over: Over): Plan {
   return "none"
 }
 
-const expand = (p: string, home: string) => (p === "~" || p.startsWith("~/") ? home + p.slice(1) : p)
-const trim = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p)
+export const expand = (p: string, home: string) => (p === "~" || p.startsWith("~/") ? home + p.slice(1) : p)
+export const trim = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p)
 
 /** `stacks` plus the folders not already in it (`~` and trailing slashes don't make a folder new) */
 export function addStacks(stacks: Stack[], paths: string[], home: string): Stack[] {
