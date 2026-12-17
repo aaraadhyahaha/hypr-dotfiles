@@ -2,6 +2,7 @@ import { config, update } from "./store.ts"
 import { activeAddress, hideApp, items, minimize, restoreNewest } from "./service.ts"
 import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer, dockPreviews, dockStack } from "./Dock"
 import { visibilityRequest } from "./visibility.ts"
+import { trashCount } from "./trash.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
 const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key> | debug stack <path>"
@@ -30,6 +31,7 @@ export function dockRequest(args: string[]): string {
       iconSize: c.iconSize,
       docks: dockCount(), // one dock window per monitor shown on
       visible: snap?.visible ?? false,
+      trash: trashCount.get(), // items in the Trash
       highlight: snap?.highlight ?? null, // the drop target square while something is dragged over the dock
       items: rows.map((i) => {
         const icon = snap?.icons.find((x) => x.key === i.key)

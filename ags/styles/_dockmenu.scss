@@ -18,3 +18,16 @@ popover.dock-menu-pop {
     border-color: $bloom-ink;
   }
 }
+
+// the row that deletes for good: the one alert colour, until the highlight is on it
+.bloom.menu-card button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
+  color: $error;
+}
+
+.glass-surface.live .glass-shape.menu-card.ink-light button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
+  color: $glass-alert-light;
+}
+
+.glass-surface.live .glass-shape.menu-card.ink-dark button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
+  color: $glass-alert-dark;
+}

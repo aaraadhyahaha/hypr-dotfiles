@@ -331,6 +331,8 @@ export class StackPage {
     const scroll = new Gtk.ScrolledWindow({
       child: list,
       hscrollbarPolicy: Gtk.PolicyType.NEVER,
+      // a scrollbar, even unseen, asks for more height than a row or two has
+      vscrollbarPolicy: files.length > COLUMNS ? Gtk.PolicyType.AUTOMATIC : Gtk.PolicyType.NEVER,
       propagateNaturalHeight: true,
       propagateNaturalWidth: true,
       maxContentHeight: Math.min(FILES_H, this.host.room()),

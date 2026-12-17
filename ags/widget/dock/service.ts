@@ -15,6 +15,7 @@ import { ordered, restoreSet } from "./minimizeModel.ts"
 import { batchStill, capture, dropRecord, minState, moveQuietly, putRecord, syncRecords } from "./minimize.ts"
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
+import { trashCount, watchTrash } from "./trash.ts"
 import { hyprDispatch } from "../../service/hypr"
 import { readText, saveText } from "../../service/stateFile"
 
@@ -104,6 +105,7 @@ const expand = (p: string) => (p === "~" || p.startsWith("~/") ? GLib.get_home_d
 
 function recompose() {
   const c = config.get()
+  if (c.enabled && c.trash) watchTrash()
   const list = installed()
 
   const clients: RawClient[] = raw.map((w) => ({
@@ -148,7 +150,7 @@ function recompose() {
     minimized,
     minimizeInto: c.minimizeInto,
     stacks: c.stacks.map((s) => expand(s.path)),
-    trash: { enabled: c.trash, full: false }, // T15 fills it
+    trash: { enabled: c.trash, full: trashCount.get() > 0 },
   })
 
   const sSig = JSON.stringify({ recent, order })
@@ -170,6 +172,8 @@ function recompose() {
   const active = focusedAddress(raw, lastActive || null)
   if (active !== activeAddress.get()) setActive(active)
 }
+
+trashCount.subscribe(recompose)
 
 let last = config.get()
 config.subscribe(() => {

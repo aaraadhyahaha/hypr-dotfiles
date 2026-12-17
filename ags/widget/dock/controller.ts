@@ -27,6 +27,7 @@ import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
 import { iconFor, iconTexture, themed, thumbAt, thumbOf } from "./textures.ts"
+import { trashFiles } from "./trash.ts"
 import { openTrash } from "../files/Files.tsx"
 import { readDropText } from "./dragRead.ts"
 
@@ -667,8 +668,8 @@ export class DockController {
       }
     } else this.endPlaceholder()
     this.schedule()
-    // the trash is only highlighted for now; an undecided drop is accepted until the data says otherwise
-    return !d.read || (d.plan !== "none" && d.plan !== "trash") ? Gdk.DragAction.COPY : 0
+    // an undecided drop is accepted until the data says otherwise
+    return !d.read || d.plan !== "none" ? Gdk.DragAction.COPY : 0
   }
 
   /** the placeholder fades out; an app that had stepped out of the row grows back */
@@ -738,7 +739,11 @@ export class DockController {
       if (next !== config.get().stacks) update({ stacks: next })
       return dirs.length > 0
     }
-    return false // the trash waits for T15
+    if (plan === "trash" && files.length) {
+      trashFiles(files).catch(console.error)
+      return true
+    }
+    return false
   }
 
   private setCursor(name: string | null) {
@@ -945,7 +950,8 @@ export class DockController {
       if (click.button === "left" && !click.ctrl) rect && this.onStack?.(item.path, rect)
       else if (click.button !== "middle" && rect) this.onMenu?.(item.key, rect, alt)
     } else if (item.kind === "trash") {
-      if (click.button === "left") openTrash()
+      if (click.button === "left" && !click.ctrl) openTrash()
+      else if (click.button !== "middle" && rect) this.onMenu?.(item.key, rect, alt)
     }
   }
 
@@ -968,10 +974,11 @@ export class DockController {
 
   // the icon and its textures are looked up once, not per frame (desktop entries and icon names are slow)
   private assetFor(item: Item, size: number, mag: number, scale: number): Asset {
-    const sig = `${size}|${mag}|${scale}`
+    const full = item.kind === "trash" && item.full
+    const sig = `${size}|${mag}|${scale}|${full}`
     let a = this.assets.get(item.key)
     if (a && a.sig === sig && a.fresh) return a
-    const icon = a ? a.icon : iconOf(item)
+    const icon = a && item.kind !== "trash" ? a.icon : iconOf(item) // the Trash has two
     // a leaving item's thumbnail is already dropped: it keeps the one it had
     const thumb = item.kind === "minimized" ? (thumbOf(item.win.address) ?? a?.thumb ?? null) : null
     let thumbRest = a?.thumbRest ?? null

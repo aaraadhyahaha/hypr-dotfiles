@@ -79,7 +79,7 @@ export function planDrop(p: Payload | null, over: Over): Plan {
   if (!p) return "none"
   if (p.apps.length) return "pin"
   if (p.files + p.folders === 0) return "none"
-  if (over.kind === "trash") return "trash" // highlighted only: the trash feature performs it
+  if (over.kind === "trash") return "trash"
   if (over.kind === "app") return over.canOpen ? "open" : "none"
   if (over.right && p.files === 0) return "stack"
   return "none"

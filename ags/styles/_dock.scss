@@ -17,6 +17,13 @@ window.dock-edge,
 
 .dock-strip {
   @include text-size($font-size-lg);
+
+  // GTK outlines a drop target; the dock highlights the icon instead
+  &:drop(active) {
+    box-shadow: none;
+    outline: none;
+    border: none;
+  }
 }
 
 .dock-probes {

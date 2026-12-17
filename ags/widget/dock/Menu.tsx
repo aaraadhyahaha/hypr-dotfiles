@@ -4,7 +4,7 @@ import { createState } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
 import { bloomBadge, bloomHead, bloomPills, bloomRow, bloomSwitchRow, setTone, toneOfIcon } from "../common/bloom"
 import { glassMenu, menuSep, type GlassMenu } from "../common/glassMenu"
-import { openPath } from "../files/Files.tsx"
+import { openPath, openTrash } from "../files/Files.tsx"
 import { config, update } from "./store.ts"
 import { actionsOf, activeAddress, closeApp, focusWindow, gatherApp, hideApp, items, killApp, launchAction, minimize, refresh } from "./service.ts"
 import { buildSettings } from "./Settings.tsx"
@@ -12,6 +12,8 @@ import { iconFor } from "./textures.ts"
 import { menuPoint } from "./menuModel.ts"
 import { StackPage } from "./Stack.tsx"
 import { patchStack, removeStack, stackAt } from "./stackModel.ts"
+import { countTrash, emptyTrash, trashCount } from "./trash.ts"
+import { emptyQuestion, itemsText } from "./trashModel.ts"
 import type { Stack } from "./configModel.ts"
 import type { Position, Rect } from "./types.ts"
 
@@ -223,6 +225,7 @@ export class DockMenu {
     this.titles.clear()
     this.dropStack()
     if (key?.startsWith(STACK)) return this.buildStack(key.slice(STACK.length))
+    if (key === "trash") return this.buildTrash()
     const rows: Gtk.Widget[] = []
     const app = key ? this.app(key) : null
     if (!app) {
@@ -295,6 +298,29 @@ export class DockMenu {
 
     this.fill(rows)
     bloomBadge(this.over, this.panel, new Gtk.Image({ gicon, pixelSize: 68 }))
+  }
+
+  private buildTrash() {
+    const n = trashCount.get()
+    const gicon = new Gio.ThemedIcon({ name: n ? "user-trash-full" : "user-trash" })
+    setTone(this.panel, toneOfIcon(gicon))
+    const empty = bloomRow({ text: "Empty Trash…", onClick: () => this.confirmEmpty().catch(console.error) })
+    empty.set_sensitive(n > 0)
+    this.fill([bloomHead({ title: "Trash", sub: itemsText(n) }), menuSep(), this.row({ text: "Open", onClick: openTrash }), empty])
+    bloomBadge(this.over, this.panel, new Gtk.Image({ gicon, pixelSize: 68 }))
+  }
+
+  /** the same card asks first. Cancel is the last row, where "Empty Trash…" was: a double click lands on it */
+  private async confirmEmpty() {
+    const ticket = this.opening
+    const n = await countTrash()
+    if (ticket !== this.opening || !this.isOpen) return
+    if (!n) return this.close()
+    const go = this.row({ text: "Empty Trash", onClick: () => emptyTrash() })
+    go.add_css_class("dock-menu-danger")
+    const cancel = bloomRow({ text: "Cancel", onClick: () => this.close() })
+    this.fill([bloomHead({ title: "Empty Trash?", sub: emptyQuestion(n) }), menuSep(), go, cancel], true)
+    cancel.grab_focus()
   }
 
   /** a stack's own menu: how it shows its files, and taking it off the dock */
