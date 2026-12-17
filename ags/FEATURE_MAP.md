@@ -219,7 +219,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Build files:** `glass-area.h`, `meson.build`, `rebuild.sh`; `wallprep/Cargo.toml` + `wallprep/src/main.rs`; typings for `gi://Glass` in `widget/bar/glass/gi-glass.d.ts`.
 
 ### `bar.workspaces`
-- **Code:** `bar/modules/Workspaces.tsx` — `refresh` on Hyprland signals, `urgent` set (cleared by `pruneUrgent`), scroll-to-switch, pip buttons, scratchpad (`special:magic`) button. Dispatches Lua `hl.dsp.*` via `hyprctl dispatch` (`dispatch`).
+- **Code:** `bar/modules/Workspaces.tsx` — `refresh` on Hyprland signals, `urgent` set (from the raw `urgent` event; `early` holds a new window's address until `client-added`; cleared by `pruneUrgent`), scroll-to-switch, pip buttons, scratchpad (`special:magic`) button. Dispatches Lua `hl.dsp.*` via `hyprctl dispatch` (`dispatch`).
 - **Model:** `bar/modules/wsSlots.ts` (`slots`, `pruneUrgent`). **Test:** `wsSlots.test.ts`.
 - **Style:** `_bar.scss` (`button.ws-btn`, `.pip`).
 

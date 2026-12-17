@@ -27,11 +27,25 @@ export default function Workspaces() {
 
   for (const sig of ["notify::workspaces", "notify::clients", "notify::focused-workspace", "client-moved"])
     hypr.connect(sig, refresh)
-  hypr.connect("urgent", (_, client: AstalHyprland.Client) => {
+  const markUrgent = (client: AstalHyprland.Client) => {
     const id = client.workspace?.id
     if (!id || id < 0 || id === hypr.focusedWorkspace?.id) return
     setUrgent(new Set([...urgent.get(), id]))
     refresh()
+  }
+  // a new window can be urgent before Astal knows it (its own "urgent" signal then carries null):
+  // keep the address until the window is added
+  const early = new Set<string>()
+  hypr.connect("event", (_, name: string, args: string) => {
+    const address = args.replace(/^0x/, "")
+    if (name === "closewindow") early.delete(address)
+    if (name !== "urgent") return
+    const client = hypr.get_client(address)
+    if (client) markUrgent(client)
+    else early.add(address)
+  })
+  hypr.connect("client-added", (_, client: AstalHyprland.Client) => {
+    if (early.delete(client.address.replace(/^0x/, ""))) markUrgent(client)
   })
   refresh()
 
