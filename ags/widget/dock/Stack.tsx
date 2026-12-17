@@ -3,7 +3,7 @@ import GLib from "gi://GLib"
 import GdkPixbuf from "gi://GdkPixbuf"
 import Pango from "gi://Pango"
 import { Gdk, Gtk } from "ags/gtk4"
-import { bloomHead, bloomRow } from "../common/bloom"
+import { bloomRow } from "../common/bloom"
 import { attachFileDrag } from "../common/fileDrag"
 import { menuSep } from "../common/glassMenu"
 import { openPath } from "../files/Files.tsx"
@@ -15,7 +15,8 @@ import { countText, pick, type StackFile } from "./stackModel.ts"
 // card (Menu.tsx owns the popover). The folder is read when it opens and watched only while it is open.
 
 const COLUMNS = 4
-const FACE = { grid: 64, list: 20 } // px of a file's picture
+const FACE = { grid: 48, list: 20 } // px of a file's picture
+const FILES_H = 292 // px: three rows of the grid and the top of a fourth, so it is plain that there is more
 const LIST_W = 320 // file names need more room than menu rows
 const SETTLE = 200 // ms: a burst of changes in the folder is one re-read
 const BATCH = 200
@@ -256,7 +257,18 @@ export class StackPage {
   }
 
   private head(sub?: string) {
-    return bloomHead({ title: GLib.path_get_basename(this.path), sub })
+    // one line, not the menus' tall header: the room goes to the files
+    const name = new Gtk.Label({ label: GLib.path_get_basename(this.path), xalign: 0, hexpand: true, widthChars: 1, maxWidthChars: 1, ellipsize: Pango.EllipsizeMode.MIDDLE })
+    name.add_css_class("dock-stack-title")
+    const box = new Gtk.Box({ spacing: 12 })
+    box.add_css_class("dock-stack-head")
+    box.append(name)
+    if (sub) {
+      const count = new Gtk.Label({ label: sub })
+      count.add_css_class("bloom-muted")
+      box.append(count)
+    }
+    return box
   }
 
   private async draw() {
@@ -312,6 +324,7 @@ export class StackPage {
       list = g
     } else {
       const b = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, widthRequest: LIST_W })
+      b.add_css_class("dock-stack-list")
       rows.forEach((r) => b.append(r))
       list = b
     }
@@ -320,7 +333,7 @@ export class StackPage {
       hscrollbarPolicy: Gtk.PolicyType.NEVER,
       propagateNaturalHeight: true,
       propagateNaturalWidth: true,
-      maxContentHeight: this.host.room(),
+      maxContentHeight: Math.min(FILES_H, this.host.room()),
     })
     scroll.vadjustment.connect("value-changed", () => this.host.follow())
 

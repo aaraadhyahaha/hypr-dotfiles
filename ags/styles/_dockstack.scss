@@ -5,12 +5,28 @@
 // a folder stack's files (Stack.tsx), in the dock menu's card: list rows are the menu's own,
 // grid cells are its rows stood on end
 .bloom.menu-card button.bloom-row.dock-stack-cell {
-  min-width: 80px;
+  min-width: 88px;
   padding: $spacing-2 $spacing-1;
 
   .bloom-row-text {
-    @include text-size($font-size-sm);
+    @include text-size($font-size-xl);
+    font-weight: 500;
   }
+}
+
+.dock-stack-head {
+  padding: $spacing-2 $spacing-3;
+}
+
+.dock-stack-title {
+  @include text-size($font-size-2xl);
+  font-weight: 700;
+}
+
+// list rows read as clearly as the grid
+.bloom.menu-card .dock-stack-list .bloom-row-text {
+  @include text-size($font-size-xl);
+  font-weight: 500;
 }
 
 .dock-stack-picture {
