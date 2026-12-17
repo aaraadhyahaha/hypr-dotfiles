@@ -103,3 +103,15 @@ test("pixelRect lands on whole physical pixels and keeps one baseline", () => {
     }
   }
 })
+
+test("a grown item keeps its centre, its neighbours make room, and it never adds to the magnification", () => {
+  const grown = slots.map((s, i) => (i === 2 ? { ...s, grow: 1.25 } : s))
+  const l = layout(grown, S, LEN)
+  near(l.items[2].size, S * 1.25)
+  near(l.items[2].start + l.items[2].size / 2, centre(2))
+  near(l.items[1].start, rest.items[1].start - S * 0.125)
+  near(l.items[3].start, rest.items[3].start + S * 0.125)
+  near(l.start, rest.start - S * 0.125)
+  near(l.end, rest.end + S * 0.125)
+  assert.deepEqual(layout(grown, S, LEN, centre(2), 1, M), layout(slots, S, LEN, centre(2), 1, M))
+})

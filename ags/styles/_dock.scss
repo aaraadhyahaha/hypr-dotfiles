@@ -18,7 +18,7 @@ window.dock-edge,
 .dock-strip {
   @include text-size($font-size-lg);
 
-  // GTK outlines a drop target; the dock highlights the icon instead
+  // GTK outlines a drop target; the icon swells instead
   &:drop(active) {
     box-shadow: none;
     outline: none;
@@ -41,5 +41,4 @@ window.dock-edge,
 .dock-c-sep { color: $outline-variant; }
 .dock-c-track { color: $track-bg; }
 .dock-c-progress { color: $primary; }
-.dock-c-drop { color: rgba($on-surface, $state-selected); }
 .dock-c-thumb-edge { color: $outline; }

@@ -10,7 +10,7 @@ export const END_MARGIN = 12
 /** room beyond the icons for the name label */
 export const LABEL_SPACE = 40
 
-export type Slot = { key: string; sep?: boolean; presence?: number } // presence 0..1: appearing/leaving
+export type Slot = { key: string; sep?: boolean; presence?: number; grow?: number } // presence 0..1: appearing/leaving; grow: scaled to at least this
 export type Placed = { key: string; sep: boolean; start: number; size: number; scale: number; presence: number }
 export type Layout = { start: number; end: number; gap: number; items: Placed[] } // start/end: the body
 
@@ -53,16 +53,20 @@ export function layout(
   const amp = pointer === null ? 0 : (max - 1) * strength
   const u = pointer === null ? 0 : pointer - origin
   let at = 0
-  const scale = slots.map((s, i) => {
+  const bare = slots.map((s, i) => {
     const centre = at + rest[i] / 2
     at += rest[i]
     return s.sep || amp === 0 ? 1 : 1 + amp * bell((u - centre) / (SPREAD * iconSize))
   })
+  const scale = slots.map((s, i) => (s.sep ? 1 : Math.max(bare[i], s.grow ?? 1)))
   const cell = slots.map((_, i) => (base[i] * scale[i] + m.gap) * p[i])
+  // what `grow` added goes half to each side, so a grown item keeps its centre
+  const extra = slots.reduce((a, _, i) => a + base[i] * (scale[i] - bare[i]) * p[i], 0)
   const len = cell.reduce((a, b) => a + b, 0)
 
   // where the pointer's rest point lands after magnification; the row shifts to cancel that
   let start = origin
+  if (extra > 0) start -= extra / 2
   if (amp !== 0 && u > 0) {
     let before = 0
     let beforeNew = 0

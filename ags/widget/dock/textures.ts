@@ -91,6 +91,9 @@ export function iconFor(app: { desktopId: string | null; key: string }): Gio.Ico
   )
 }
 
+/** does the icon theme draw the Trash in two pieces (can and lid)? Pane does */
+export const hasLid = () => theme().has_icon("user-trash-lid") && theme().has_icon("user-trash-can")
+
 export const themed = (name: string): Gio.Icon => new Gio.ThemedIcon({ name })
 
 // thumbnails of minimized windows, by window address (minimize.ts makes the files)

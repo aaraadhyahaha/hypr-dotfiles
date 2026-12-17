@@ -32,7 +32,8 @@ export function dockRequest(args: string[]): string {
       docks: dockCount(), // one dock window per monitor shown on
       visible: snap?.visible ?? false,
       trash: trashCount.get(), // items in the Trash
-      highlight: snap?.highlight ?? null, // the drop target square while something is dragged over the dock
+      label: snap?.label ?? null, // the name, or what a drop would do
+      lid: snap?.lid ?? 0, // the Trash's lid, 0 shut .. 1 open
       items: rows.map((i) => {
         const icon = snap?.icons.find((x) => x.key === i.key)
         const sep = i.kind === "separator" ? snap?.separators[seps++] : undefined

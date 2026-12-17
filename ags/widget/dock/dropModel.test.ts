@@ -51,7 +51,7 @@ test("a folder right of the separator becomes a stack; on an app it opens", () =
   assert.equal(planDrop({ apps: [], files: 1, folders: 1 }, { kind: null, canOpen: false, right: true }), "none")
 })
 
-test("the trash is highlighted for files and folders, never a stack", () => {
+test("the trash is the target for files and folders, never a stack", () => {
   assert.equal(planDrop(files, { kind: "trash", canOpen: false, right: true }), "trash")
   assert.equal(planDrop(folder, { kind: "trash", canOpen: false, right: true }), "trash")
 })

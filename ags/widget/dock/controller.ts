@@ -20,15 +20,18 @@ import { DockDrag } from "./drag.ts"
 import { DRAG_SLOP, isRemovable, pinnedAfterDrop, placeAt } from "./reorderModel.ts"
 import { addStacks, APP_MIME, fromEntries, fromText, installedOnly, planDrop, takeAppDrop } from "./dropModel.ts"
 import type { Over, Payload, Plan } from "./dropModel.ts"
+import { DropFx } from "./dropFx.ts"
+import { dropText, labelAnchor, swollen, SWELL, type Target } from "./dropFxModel.ts"
 import { EASE, MOTION } from "../common/motion"
 import { fitIconSize, hitTest, layout, metricsFor, pixelRect, SPREAD, snap, thickness, toAxes, toRect } from "./layoutModel.ts"
 import type { Layout, Slot } from "./layoutModel.ts"
 import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
-import { iconFor, iconTexture, themed, thumbAt, thumbOf } from "./textures.ts"
+import { hasLid, iconFor, iconTexture, themed, thumbAt, thumbOf } from "./textures.ts"
 import { trashFiles } from "./trash.ts"
 import { openTrash } from "../files/Files.tsx"
+import { fileIcon } from "../launcher/preview"
 import { readDropText } from "./dragRead.ts"
 
 // Input, state and frame building for one dock surface. Events record what is wanted and call
@@ -60,8 +63,7 @@ const draggable = (item: Item) => item.kind === "app" && !item.recent
 
 type Entry = { item: Item; rect: Rect }
 // what is being dragged over the dock from outside: read once the system has the data, planned on every move
-type DropIn = { at: { x: number; y: number }; read: boolean; reading: boolean; payload: Payload | null; plan: Plan; key: string | null }
-const HIGHLIGHT_GROW = 4 // the square behind a drop target reaches this far past the icon
+type DropIn = { at: { x: number; y: number }; read: boolean; reading: boolean; payload: Payload | null; plan: Plan; icon: Gio.Icon | null }
 // `fresh`: the textures are the right size; until they are, the previous ones (scaled) stand in
 type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi: Gdk.Texture | null; thumb: Gdk.Texture | null; thumbRest: Gdk.Texture | null; fresh: boolean }
 // what depends only on the item list, config and surface, not on the pointer
@@ -76,6 +78,9 @@ const nowMs = () => GLib.get_monotonic_time() / 1000
 const easeOf = (r: Ramp) => (r.to === 0 ? EASE.in : EASE.out)
 const HOP_PERIOD = MOTION.slide * 2
 const HOP_HEIGHT = 0.45 // of the icon size
+
+// an icon that is only passing through: no dots, badge or picture
+const PLAIN = { exact: null, hi: null, thumb: null, thumbRest: null, presence: 1, dots: { n: 0, here: false, urgent: false }, badge: null, progress: null, lid: null }
 
 class Ring {
   private v: number[] = []
@@ -158,6 +163,8 @@ export class DockController {
   /** something dragged from outside entered (`on`) or left the dock: it stays up */
   onDrop: ((on: boolean) => void) | null = null
   private dropIn: DropIn | null = null
+  private dropHeld = false // last told to onDrop
+  private fx = new DropFx<Gio.Icon>(ms) // how the icon under a dragged file answers
   private spring: { key: string; timer: number } | null = null // a drag resting on an app icon
   private opens = new Map<string, boolean>() // app key → can it be launched with files
 
@@ -622,11 +629,11 @@ export class DockController {
     const H = this.strip.get_height()
     if (!W || !H || this.drag.kind === "reorder" || this.drag.kind === "resize") return 0
     if (!this.dropIn) {
-      this.dropIn = { at: { x, y }, read: false, reading: false, payload: null, plan: "none", key: null }
+      this.dropIn = { at: { x, y }, read: false, reading: false, payload: null, plan: "none", icon: null }
       this.stopHold()
       this.pressed = null
       this.onHoverEnd?.(null)
-      this.onDrop?.(true)
+      this.syncHold()
     }
     const d = this.dropIn
     d.at = { x, y }
@@ -635,7 +642,10 @@ export class DockController {
       const value = source.get_value() as unknown
       if (value !== null && value !== undefined) {
         d.read = true
-        d.payload = installedOnly(this.readPayload(value).payload, isInstalled)
+        const { payload, files } = this.readPayload(value)
+        d.payload = installedOnly(payload, isInstalled)
+        // loaded now, so it is there to fall when it is let go
+        if (files.length && !payload?.apps.length) iconTexture((d.icon = fileIcon(files[0].get_path()!)), this.filePx(W, H))
       }
     } else if (!d.read && !d.reading && source instanceof Gdk.Drop) {
       d.reading = true
@@ -648,7 +658,7 @@ export class DockController {
     }
     const { over, hit } = this.overAt(x, y)
     d.plan = d.read ? planDrop(d.payload, over) : "none"
-    d.key = d.plan === "open" || d.plan === "trash" || (d.plan === "stack" && hit && hit.item.kind !== "app") ? (hit?.item.key ?? null) : null
+    this.fx.aim(this.targetOf(d.plan, hit?.item ?? null))
 
     // resting on an app icon with files: bring the app forward (spring-load), whether or not it takes them
     const files = d.payload && !d.payload.apps.length && d.payload.files + d.payload.folders > 0
@@ -670,6 +680,27 @@ export class DockController {
     this.schedule()
     // an undecided drop is accepted until the data says otherwise
     return !d.read || d.plan !== "none" ? Gdk.DragAction.COPY : 0
+  }
+
+  /** the icon that answers a drag which would do `plan` on `item` */
+  private targetOf(plan: Plan, item: Item | null): Target | null {
+    const text = item && dropText(plan, nameOf(item))
+    if (!text) return null
+    const takes = item.kind === "trash" || item.kind === "stack" || item.kind === "app"
+    return { key: item.key, text, swell: takes, lid: item.kind === "trash" && hasLid() }
+  }
+
+  /** the dragged file's icon, in device px */
+  private filePx(W: number, H: number) {
+    return Math.round(this.fixedFor(W, H).size * this.surfaceScale())
+  }
+
+  /** the dock stays up while something is dragged over it, and until a dropped file is in */
+  private syncHold() {
+    const on = !!this.dropIn || this.fx.finishing(nowMs())
+    if (on === this.dropHeld) return
+    this.dropHeld = on
+    this.onDrop?.(on)
   }
 
   /** the placeholder fades out; an app that had stepped out of the row grows back */
@@ -700,8 +731,9 @@ export class DockController {
     if (!this.dropIn) return
     this.dropIn = null
     this.springOn(null)
+    this.fx.aim(null)
     this.endPlaceholder()
-    this.onDrop?.(false)
+    this.syncHold()
     this.setPointer(null)
     this.schedule()
   }
@@ -713,6 +745,11 @@ export class DockController {
     const { over, hit } = this.overAt(x, y)
     const plan = planDrop(payload, over)
     const at = this.drag.kind === "drop" ? this.drag.dropAt : -1
+    const target = this.targetOf(plan, hit?.item ?? null)
+    if (d && target?.swell && files.length) {
+      const s = this.fixed?.size ?? 0
+      this.fx.drop(target, d.icon ?? fileIcon(files[0].get_path()!), { x: x - s / 2, y: y - s / 2, w: s, h: s }, nowMs())
+    }
     this.dropEnd()
     if (!d || !payload) return false
     if (plan === "pin") {
@@ -828,6 +865,8 @@ export class DockController {
     this.strength = still(0)
     this.catchUp = still(0)
     this.hops.clear()
+    this.fx.abort()
+    this.syncHold()
     this.hovered = null
     this.onHoverEnd?.(null)
     this.region = ""
@@ -873,6 +912,7 @@ export class DockController {
   }
 
   dispose() {
+    this.onDrop = null
     this.drag.abort()
     this.springOn(null)
     this.stopHold()
@@ -911,7 +951,7 @@ export class DockController {
 
   /** presence ramps or hops still running (build() has already dropped the finished ones) */
   private animating(now: number) {
-    if (this.hops.size || this.drag.busy(now) || !done(this.catchUp, now)) return true
+    if (this.hops.size || this.drag.busy(now) || this.fx.busy(now) || !done(this.catchUp, now)) return true
     for (const r of this.presence.values()) if (!done(r, now)) return true
     return false
   }
@@ -988,11 +1028,21 @@ export class DockController {
     }
     const px = thumb ? cornerSize(size) : size
     const rest = icon ? iconTexture(icon, Math.round(px * scale)) : null
+    if (item.kind === "trash") this.lidArt(item, size, scale) // loaded before a drag needs it
     const hi = icon && mag > 1 ? iconTexture(icon, Math.round(px * mag * scale)) : null
     // a new size's textures load lazily: the old ones (scaled) stand in, so the icons don't blink out
     a = { icon, sig, rest: rest ?? a?.rest ?? null, hi: hi ?? a?.hi ?? null, thumb, thumbRest, fresh: !icon || (!!rest && (mag <= 1 || !!hi)) }
     this.assets.set(item.key, a)
     return a
+  }
+
+  /** the Trash in two pieces, or null while they load or if the icon theme has none */
+  private lidArt(item: Item, size: number, scale: number) {
+    if (item.kind !== "trash" || !hasLid()) return null
+    const px = Math.round(size * SWELL * scale)
+    const can = iconTexture(themed(item.full ? "user-trash-full-can" : "user-trash-can"), px)
+    const lid = iconTexture(themed("user-trash-lid"), px)
+    return can && lid ? { can, lid } : null
   }
 
   private build(now: number) {
@@ -1005,6 +1055,8 @@ export class DockController {
     this.prune(now)
     const drag = this.drag
     drag.step(now)
+    const fx = this.fx
+    fx.step(now)
     const list = this.shown
     const scale = this.surfaceScale()
     const f = this.fixedFor(W, H)
@@ -1032,8 +1084,9 @@ export class DockController {
       slots = row.slots
       cells = row.cells
     }
-    const l = at === null && !busy && !drag.arranging && size === f.size ? f.rest : layout(slots, size, f.length, at, strength, mag)
-    const settled = strength === 0 && !busy && !drag.busy(now)
+    if (fx.swollen) slots = slots.map((s) => ({ ...s, grow: fx.grow(s.key, now) }))
+    const l = at === null && !busy && !drag.arranging && !fx.swollen && size === f.size ? f.rest : layout(slots, size, f.length, at, strength, mag)
+    const settled = strength === 0 && !busy && !drag.busy(now) && !fx.swollen
     // nothing moves (at rest, or magnified under a pointer that stopped): icons go on whole pixels.
     // Not while they move, where rounding would make them jitter.
     const still = settled ? !this.hops.size : !busy && !drag.busy(now) && done(this.strength, now) && now - this.lastMoveAt >= ms(MOTION.base) && !this.animating(now)
@@ -1067,6 +1120,13 @@ export class DockController {
       const lift = hop ? bounceHeight(hop, now) * size * HOP_HEIGHT : 0
       const rect = toRect(position, W, H, main, m.edge + m.pad + lift, resting ? size : p.size, resting ? size : p.size)
       entries.push({ item, rect })
+      const open = item.kind === "trash" ? fx.lidAt(now) : 0
+      const art = open > 0 ? this.lidArt(item, f.size, scale) : null
+      if (fx.falling?.key === item.key) {
+        // behind the icon it falls into, so the can hides it
+        const fall = fx.fallen(swollen(position, rect, size * SWELL), now)!
+        icons.push({ ...PLAIN, key: "dropped", rect: fall.rect, rest: iconTexture(fx.falling.icon, this.filePx(W, H)), scale: fall.rect.w / size, opacity: fall.opacity })
+      }
       const crisp = still && !tex.thumb ? pixelRect(position, rect, scale) : null // thumbRects places thumbnails
       icons.push({
         key: item.key,
@@ -1086,6 +1146,7 @@ export class DockController {
         },
         badge: null,
         progress: null,
+        lid: art && { ...art, open },
       })
     })
     // the lifted icon is drawn last; "Remove" says letting go would unpin it
@@ -1093,19 +1154,13 @@ export class DockController {
     if (ghost && drag.item) {
       const tex = this.assetFor(drag.item, f.size, mag, scale)
       icons.push({
+        ...PLAIN,
         key: drag.item.key,
         rect: ghost.rect,
-        exact: null,
         rest: tex.rest,
         hi: tex.hi,
-        thumb: null,
-        thumbRest: null,
         scale: ghost.scale,
-        presence: 1,
         opacity: ghost.opacity,
-        dots: { n: 0, here: false, urgent: false },
-        badge: null,
-        progress: null,
       })
     }
     this.lay = l
@@ -1120,16 +1175,27 @@ export class DockController {
     }
     const previewed = this.previewing && entries.find((e) => e.item.key === this.previewing)
     if (previewed) this.onFollow?.(previewed.rect)
-    const text = drag.removes ? "Remove" : over && over.item.key !== this.previewing ? nameOf(over.item) : null
+    const drop = fx.labelAt(now)
+    const dropAt = drop && entries.find((e) => e.item.key === drop.target.key)?.rect
+    const text = drag.removes ? "Remove" : over && !fx.falling && over.item.key !== this.previewing ? nameOf(over.item) : null
     const anchor = drag.removes ? ghost?.rect : over?.rect
-    const label = text && anchor ? { text, anchor } : null
+    const label =
+      drop && dropAt
+        ? {
+            text: drop.target.text,
+            anchor: labelAnchor(position, drop.target.swell ? swollen(position, dropAt, size * SWELL) : dropAt, drop.target.lid),
+            opacity: drop.opacity,
+          }
+        : text && anchor
+          ? { text, anchor, opacity: 1 }
+          : null
     this.setCursor(drag.resizing || over?.item.kind === "separator" ? RESIZE_CURSOR[position] : null)
 
-    const target = this.dropIn?.key ? entries.find((e) => e.item.key === this.dropIn!.key)?.rect : null
-    const highlight = target ? { x: target.x - HIGHLIGHT_GROW, y: target.y - HIGHLIGHT_GROW, w: target.w + 2 * HIGHLIGHT_GROW, h: target.h + 2 * HIGHLIGHT_GROW } : null
 
-    this.current = { position, body, radius: m.radius, pad: m.pad, icons, separators, highlight, label }
+    this.current = { position, body, radius: m.radius, pad: m.pad, icons, separators, label }
     this.strip.setFrame(this.current)
+    // not from inside the frame: letting go of the dock may hide it
+    if (this.dropHeld && !this.dropIn && !fx.finishing(now)) GLib.idle_add(GLib.PRIORITY_DEFAULT, () => (this.syncHold(), GLib.SOURCE_REMOVE))
     this.applyRegion()
   }
 
@@ -1145,7 +1211,8 @@ export class DockController {
     const grow = hover ? SPREAD * (f.mag - 1) * f.size : 0
     const a = Math.max(0, f.rest.start - grow)
     const b = Math.min(f.length, f.rest.end + grow)
-    const across = hover ? Math.max(m.edge + th, m.edge + m.pad + f.size * f.mag) : m.edge + th
+    const tall = Math.max(hover ? f.mag : 1, this.fx.swollen ? SWELL : 1)
+    const across = Math.max(m.edge + th, m.edge + m.pad + f.size * tall)
     return toRect(this.position, W, H, a, 0, b - a, across)
   }
 

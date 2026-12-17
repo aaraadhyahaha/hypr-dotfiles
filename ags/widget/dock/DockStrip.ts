@@ -9,12 +9,14 @@ import { thumbRects } from "./minimizeModel.ts"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
-export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress", "drop", "thumb-edge"] as const
+export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress", "thumb-edge"] as const
 type Probe = (typeof PROBES)[number]
 
 const DOT = 4
 const BAR = 4
 const THUMB_RADIUS = 8
+// the Trash's lid, in the icon's own 128 units: it hinges at its right end
+const LID = { x: 106 / 128, y: 33 / 128, lift: 5 / 128, angle: 26 }
 
 // reused: GTK copies them on every call
 const R = new Graphene.Rect()
@@ -105,11 +107,6 @@ export const DockStrip = GObject.registerClass(
       }
 
       const dpr = this.get_native()?.get_surface()?.get_scale() ?? 1
-      if (f.highlight) {
-        s.push_rounded_clip(RR.init_from_rect(rect(f.highlight), f.highlight.w * 0.22))
-        s.append_color(c("drop"), rect(f.highlight))
-        s.pop()
-      }
 
       // LINEAR: the textures are at most twice the drawn size, and mipmaps (TRILINEAR) would mix in a
       // half-size copy, which blurs. Only an icon shrunk further (appearing, leaving) needs them.
@@ -131,7 +128,8 @@ export const DockStrip = GObject.registerClass(
           s.append_border(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale), [1, 1, 1, 1], [edge, edge, edge, edge])
           if (tex && i.scale === 1) s.append_texture(tex, rect(t.corner))
           else if (tex) filtered(tex, t.corner)
-        } else if (i.exact) s.append_texture(i.exact, rect(i.rect))
+        } else if (i.lid) this.lidded(s, i.rect, i.lid)
+        else if (i.exact) s.append_texture(i.exact, rect(i.rect))
         else filtered(tex!, i.rect)
         if (i.opacity < 1) s.pop()
       }
@@ -174,6 +172,18 @@ export const DockStrip = GObject.registerClass(
       } }
     }
 
+    /** the can, then its lid tipped open around its hinge */
+    private lidded(s: Gtk.Snapshot, r: Rect, l: NonNullable<DockFrame["icons"][number]["lid"]>) {
+      s.append_scaled_texture(l.can, Gsk.ScalingFilter.LINEAR, rect(r))
+      const x = r.x + r.w * LID.x
+      const y = r.y + r.h * LID.y
+      s.save()
+      s.translate(P.init(x, y - r.h * LID.lift * l.open))
+      s.rotate(LID.angle * l.open)
+      s.append_scaled_texture(l.lid, Gsk.ScalingFilter.LINEAR, R.init(r.x - x, r.y - y, r.w, r.h))
+      s.restore()
+    }
+
     private badge(s: Gtk.Snapshot, icon: Rect, text: string, fill: Gdk.RGBA, ink: Gdk.RGBA) {
       const t = this.text(s, text, ink, 11)
       const h = Math.max(16, t.h)
@@ -196,10 +206,12 @@ export const DockStrip = GObject.registerClass(
       const px = Math.max(0, Math.min(this._w - w, x0))
       const y = Math.max(0, Math.min(this._h - h, y0))
       const pill: Rect = { x: px, y, w, h }
+      if (l.opacity < 1) s.push_opacity(l.opacity)
       s.push_rounded_clip(RR.init_from_rect(rect(pill), h / 2))
       s.append_color(fill, rect(pill))
       s.pop()
       t.draw(pill.x + 12, pill.y + 6)
+      if (l.opacity < 1) s.pop()
     }
   },
 )
