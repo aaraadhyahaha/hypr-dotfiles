@@ -33,6 +33,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
+| `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
 | `bar.shell` | Bar window & item order | `widget/bar/Bar.tsx` |
 | `bar.glass` | Liquid Glass pills (native shader, wallpaper backdrop) | `widget/bar/glass/glass.ts`, `native/glass/` |
 | `bar.workspaces` | Workspace pips, scratchpad, urgency | `bar/modules/Workspaces.tsx` |
@@ -161,7 +162,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `svc.pomodoro` — timer engine
 - **Code:** `service/pomodoro.ts` — singleton `pomodoro`.
-  - Types (`Phase`, `Settings`, `PomodoroState`) · persistence `load`/`save` (`~/.local/share/pomodoro/data.json`)
+  - Types (`Phase`, `Settings`, `PomodoroState`) · persistence `load`, `saveText` (`~/.local/share/pomodoro/data.json`)
   - `class Pomodoro`: getters `settings`/`days`/`today`/`streak`/`fraction`
   - controls `toggle`/`start`/`pause`/`reset`/`skip`/`setTask` · `startFocus(mins?, task?)` (one-off focus length, used by the launcher) · `setSettings`
   - `persist`/`restore` (survives restarts via wall-clock end)
@@ -176,7 +177,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Used by:** `desktop.w.motion`.
 
 ### `svc.timer` — countdown timers
-- **Code:** `service/timer.ts` — `timers` state; wall-clock ends persisted to `~/.local/share/ags/timers.json` (`save`/`load`), so they survive restarts and suspend; `ring` (notify-send + paplay `complete.oga`, "late" if it ended while ags was down); `addTimer(secs, label)`; `cancelTimer(id)`; `restoreTimers()` (called in `app.ts`).
+- **Code:** `service/timer.ts` — `timers` state; wall-clock ends persisted to `~/.local/share/ags/timers.json` (`load`, `saveText`), so they survive restarts and suspend; `ring` (notify-send + paplay `complete.oga`, "late" if it ended while ags was down); `addTimer(secs, label)`; `cancelTimer(id)`; `restoreTimers()` (called in `app.ts`).
 - **Model:** `service/timerModel.ts` — `Timer` type, `fmtSpan`, `fmtLeft`, `fmtClock`, `splitDue`, `sanitize`, `timerTitle`. **Test:** `timerModel.test.ts`.
 - **Used by:** `launcher` (`timer 10m tea` starts one; bare `timer` lists running ones, Enter cancels).
 
@@ -189,6 +190,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **AstalWp gotchas (0.1):** `Node.state` never leaves CREATING, so running/paused can't be told; `targetSerial` reads 0 when unset and ignores `target.object`; `defaultMicrophone` is a separate object from its `microphones` entry and can lag on `mute`.
 - **Model:** `service/privacyModel.ts` — `Source`/`Stream`/`Privacy` types, `IGNORE` (cava, pavucontrol, easyeffects, wf-recorder), `isCamera` (v4l2/libcamera/role Camera), `guessSource` (the camera, only if every video source is one), `classify` (skips own pid and monitor capture; non-camera video → screen), `summarize` (per-app dedupe, `level` screen > camera > mic, `micMuted` = every mic stream muted), `samePrivacy`. **Test:** `privacyModel.test.ts`.
 - **Used by:** `bar.privacy`.
+
+### `svc.state-file` — saved state and small reads
+- **Code:** `service/stateFile.ts` — `readText` (null when unreadable), `saveText(path, text, owner)` (atomic, creates the folder, logs failures), `backUp` (→ `.bak`), `debounced(write)` (300ms).
+- **Used by:** `svc.system`, `svc.pomodoro`, `svc.timer`, `desktop.store`, `dock.store`, `widget/dock/service.ts` (session), `widget/dock/minimize.ts`, `readSys` in `cc.ts`.
 
 ---
 
@@ -250,7 +255,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.screenshot` — screenshot button + session toolbar
 - **Code:** `bar/modules/ScreenshotBtn.tsx` — plain button → `openShot()` (stops a running recording instead). `widget/screenshot/Toolbar.tsx`: a row of glass modules (`core.modules`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
-- **Model:** `widget/screenshot/model.ts` (`TIMERS`, `nextTimer`, `timerLabel`, `FPS`, `nextFps`, `fpsLabel`, `windowGeometry`, plus the session geometry: `hitTest`, `dragRect`, `CURSOR`, `defaultRect`, `geometry`, `windowAt`, `physicalCrop`). **Test:** `model.test.ts`.
+- **Model:** `widget/screenshot/model.ts` (`TIMERS`, `nextTimer`, `timerLabel`, `FPS`, `nextFps`, `fpsLabel`, plus the session geometry: `hitTest`, `dragRect`, `CURSOR`, `defaultRect`, `geometry`, `windowAt`, `physicalCrop`). **Test:** `model.test.ts`.
 - **Calls into:** `shot.capture` (photo), `svc.recorder` (video).
 - **Style:** `core.modules`; `styles/_screenshot.scss` (`.shot-bar`, `.shot-go`).
 
@@ -465,7 +470,7 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Style:** `_desktop.scss` (`.dw-gallery`, `.dw-gal-*`).
 
 ### Widgets (`widget/desktop/widgets/`)
-Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring`, `Meter`, `Bars`, `EmptyState`, `onNewDay`), `draw.ts` (GSK paths: `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` (`.dw-head`, `.dw-sub`, `.dw-big`, `.dw-ring`, `.dw-empty-*`); colours are the `$widget-*` tokens in `_tokens.scss`.
+Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring`, `EmptyState`, `onNewDay`), `draw.ts` (GSK paths: `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` (`.dw-head`, `.dw-sub`, `.dw-big`, `.dw-ring`, `.dw-empty-*`); colours are the `$widget-*` tokens in `_tokens.scss`.
 
 | ID | File | What | Style (`_desktop.scss`) |
 |---|---|---|---|
@@ -542,7 +547,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Style:** `styles/_docksettings.scss` (`.dock-settings`, `.dock-set-row`, `.dock-set-label`, `.dock-set-val`); head, pills, switch rows and sliders are the Bloom kit's (`core.bloom`), tone slate.
 
 ### `dock.visibility` — hide modes, edge trigger, shell integration
-- **Code:** `widget/dock/visibility.ts`: `Visibility` (owns `HideState` and the one timer; `refresh` runs `step`/`fire` from `hideModel.ts` on every input change and sets the dock window's `visible`; `hold(reason, on)`; `show`/`hide`; inputs: `coverage`, `config`, `editing` from `desktop/state` (→ `blocked`), the dock window's and the 2px `dock-edge` trigger window's `EventControllerMotion` (plus `Gtk.DropControllerMotion` on the trigger; its `leave` is evaluated in an idle so the dock's `enter` wins)), `dockInset` (accessor read by `Osd.tsx` and `ShotMenu.tsx` as `marginBottom`), `visibilityRequest` (IPC `show`/`hide`/`toggle`/`hiding`, applied to every dock window); `addVisibility` registers one per dock window, `holdDock` holds all of them (Dock.tsx holds its own `Visibility` directly for its menu and drags); `dockInset` is the max over the windows. `overlapModel.ts`: `coverageOf`, `overlapped`, `intersects` (test: `overlapModel.test.ts`). `service.ts`: `coverage` accessor (per monitor name: window rects of the visible workspaces plus a shown special one, and whether one is fullscreen; second query `j/monitors` after `j/clients`, skipped in "always"). `controller.ts`: `restBody` (global rect), `restSize`, `reset`. `Dock.tsx` creates the trigger window `dock-edge` (not in "always") and the `Visibility`. `Workspaces.tsx`: the scratchpad ring looks only at `special:magic`.
+- **Code:** `widget/dock/visibility.ts`: `Visibility` (owns `HideState` and the one timer; `refresh` runs `step`/`fire` from `hideModel.ts` on every input change and sets the dock window's `visible`; `hold(reason, on)`; `show`/`hide`; inputs: `coverage`, `config`, `editing` from `desktop/state` (→ `blocked`), the dock window's and the 2px `dock-edge` trigger window's `EventControllerMotion` (plus `Gtk.DropControllerMotion` on the trigger; its `leave` is evaluated in an idle so the dock's `enter` wins)), `dockInset` (accessor read by `Osd.tsx` and `ShotMenu.tsx` as `marginBottom`), `visibilityRequest` (IPC `show`/`hide`/`toggle`/`hiding`, applied to every dock window); `addVisibility` registers one per dock window (Dock.tsx holds its own `Visibility` for its menu and drags); `dockInset` is the max over the windows. `overlapModel.ts`: `coverageOf`, `overlapped`, `intersects` (test: `overlapModel.test.ts`). `service.ts`: `coverage` accessor (per monitor name: window rects of the visible workspaces plus a shown special one, and whether one is fullscreen; second query `j/monitors` after `j/clients`, skipped in "always"). `controller.ts`: `restBody` (global rect), `restSize`, `reset`. `Dock.tsx` creates the trigger window `dock-edge` (not in "always") and the `Visibility`. `Workspaces.tsx`: the scratchpad ring looks only at `special:magic`.
 
 ### `dock.store` — config store and IPC
 - **Code:** `widget/dock/store.ts` (`config` accessor, `update(patch)` normalizes and saves debounced 300ms atomic; an unreadable `dock.json` is moved to `dock.json.bak`; first run pins `yazi-files` plus the top launcher-frecency apps, written at once). `widget/dock/debug.ts` (`dockRequest`: `show`/`hide`/`toggle`/`hiding` (→ `visibilityRequest`), `minimize`/`hide-app` (focused window, its app), `restore` (newest), `state` (items carry `presence`; items still leaving appear with kind `leaving`), `stats`, `debug pointer <x> <y>|off`, `config get`, `config set <key> <json>`), routed from `app.ts` (`ags request dock …`).

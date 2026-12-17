@@ -47,7 +47,6 @@ export class DockMenu {
   private force = createState(false)
   private titles = new Map<string, (title: string) => void>()
   private opening = 0
-  private at: Rect = { x: 0, y: 0, w: 0, h: 0 }
   isOpen = false
 
   constructor(o: Opts) {
@@ -93,7 +92,6 @@ export class DockMenu {
   open(key: string | null, at: Rect, alt = false) {
     const ticket = ++this.opening
     this.setAlt(alt)
-    this.at = at
     this.build(key)
     this.place(at)
     const cold = !this.anchor.get_mapped()

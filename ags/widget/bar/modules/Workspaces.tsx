@@ -1,5 +1,5 @@
 import { Gtk } from "ags/gtk4"
-import { createBinding, createState, For } from "ags"
+import { createState, For } from "ags"
 import { execAsync } from "ags/process"
 import { MOTION } from "../../common/motion"
 import AstalHyprland from "gi://AstalHyprland"

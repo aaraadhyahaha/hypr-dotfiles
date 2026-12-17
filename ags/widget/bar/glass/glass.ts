@@ -742,7 +742,6 @@ export class BarGlass {
   // row are one droplet each (per shape), travelling between items; toggles that are on, and
   // selected `.glass-keep` rows, are their own.
   private wantedSurface() {
-    const a = this.area!
     const H = { ...GLASS.highlight, selected: GLASS.surface.selected }
     type Want = { item: Gtk.Widget; pill: Pill; rect: Rect; radius: number; accent: boolean; alpha: number; energy: number; platter?: boolean }
     const want = new Map<string, Want>()

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  TIMERS, nextTimer, timerLabel, FPS, nextFps, fpsLabel, windowGeometry,
+  TIMERS, nextTimer, timerLabel, FPS, nextFps, fpsLabel,
   type Client, type Rect, defaultRect, dragRect, geometry, hitTest, windowAt,
   type Output, physicalCrop,
 } from "./model.ts"
@@ -26,12 +26,6 @@ test("nextFps cycles through the frame rates and wraps", () => {
 test("fpsLabel", () => {
   assert.equal(fpsLabel(30), "30 fps")
   assert.equal(fpsLabel(0), "Auto")
-})
-
-test("windowGeometry reads hyprctl activewindow -j as grim's x,y wxh", () => {
-  assert.equal(windowGeometry('{"at":[12,60],"size":[1512,792]}'), "12,60 1512x792")
-  assert.equal(windowGeometry("{}"), null)
-  assert.equal(windowGeometry("not json"), null)
 })
 
 const B: Rect = { x: 0, y: 0, w: 1000, h: 800 }

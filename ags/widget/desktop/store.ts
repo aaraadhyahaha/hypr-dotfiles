@@ -1,6 +1,6 @@
 import GLib from "gi://GLib"
-import Gio from "gi://Gio"
 import { createState } from "ags"
+import { backUp, debounced, readText, saveText } from "../../service/stateFile"
 import { DEFAULT_LAYOUT, entry, sizesOf } from "./catalog"
 import {
   adapt,
@@ -22,30 +22,18 @@ import {
 // The desktop layout: which widgets, where, at what size, with what settings.
 // Saved to ~/.local/state/ags/desktop.json, debounced and atomic.
 
-const DIR = `${GLib.get_user_state_dir()}/ags`
-const FILE = `${DIR}/desktop.json`
-const SAVE_MS = 300
+const FILE = `${GLib.get_user_state_dir()}/ags/desktop.json`
 
 // extent: the grid the layout was arranged on; null until known (first run, or an older file)
 function load(): { items: Item[]; extent: Extent | null } {
   const fresh = () => ({ items: [...DEFAULT_LAYOUT], extent: null })
-  let text: string
-  try {
-    const [ok, bytes] = GLib.file_get_contents(FILE)
-    if (!ok) return fresh()
-    text = new TextDecoder().decode(bytes)
-  } catch {
-    return fresh() // first run
-  }
+  const text = readText(FILE)
+  if (text === null) return fresh() // first run
   const items = parseLayout(text, sizesOf)
   if (items) return { items, extent: parseExtent(text) }
   // unreadable: keep it for inspection and start over rather than refuse to show a desktop
   console.error(`desktop: ${FILE} is corrupt; saved as desktop.json.bak, using the default layout`)
-  try {
-    Gio.File.new_for_path(FILE).move(Gio.File.new_for_path(`${FILE}.bak`), Gio.FileCopyFlags.OVERWRITE, null, null)
-  } catch (e) {
-    console.error("desktop: backup failed", e)
-  }
+  backUp(FILE, "desktop")
   return fresh()
 }
 
@@ -59,21 +47,8 @@ let measured = false
 let { items: saved, extent } = load()
 const [items, setItems] = createState<Item[]>(adapt(saved, extent ?? NOMINAL, NOMINAL))
 export { items }
-let pending = 0
 
-function save() {
-  if (pending) GLib.source_remove(pending)
-  pending = GLib.timeout_add(GLib.PRIORITY_LOW, SAVE_MS, () => {
-    pending = 0
-    try {
-      GLib.mkdir_with_parents(DIR, 0o755)
-      GLib.file_set_contents(FILE, new TextEncoder().encode(serialize(saved, extent ?? undefined)))
-    } catch (e) {
-      console.error("desktop: save failed", e)
-    }
-    return GLib.SOURCE_REMOVE
-  })
-}
+const save = debounced(() => saveText(FILE, serialize(saved, extent ?? undefined), "desktop"))
 
 function commit(next: Item[]) {
   saved = next

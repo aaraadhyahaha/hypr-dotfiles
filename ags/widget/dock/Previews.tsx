@@ -191,7 +191,7 @@ export class DockPreviews {
     this.at = this.o.rectOf(key) ?? this.at
     this.o.onOpen(key, sticky) // holds the dock on screen
     this.now = sticky ? this.shells.sticky : this.shells.hover
-    this.build(key, wins)
+    this.build(wins)
     if (was && this.now.pop.get_visible()) return this.glideFrom(was) // straight from one app to the next
     this.place()
     if (!cold) return this.now.pop.popup()
@@ -289,7 +289,7 @@ export class DockPreviews {
     return { known, ...arrange(shape, free, CARD, wide) }
   }
 
-  private build(key: string, wins: Win[]) {
+  private build(wins: Win[]) {
     this.clear()
     const { known, sizes, rows } = this.plan(wins)
     const appKey = wins[0].appKey

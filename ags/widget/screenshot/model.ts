@@ -13,17 +13,6 @@ export const nextFps = (f: number): number => FPS[(FPS.indexOf(f) + 1) % FPS.len
 
 export const fpsLabel = (f: number): string => (f ? `${f} fps` : "Auto")
 
-// `hyprctl activewindow -j` → "x,y wxh" for grim / wf-recorder; null without a window
-export function windowGeometry(json: string): string | null {
-  try {
-    const { at, size } = JSON.parse(json)
-    if (!Array.isArray(at) || !Array.isArray(size)) return null
-    return `${at[0]},${at[1]} ${size[0]}x${size[1]}`
-  } catch {
-    return null
-  }
-}
-
 // --- the screenshot session's selection (Screenshot.tsx), in overlay-local pixels
 
 export type Mode = "region" | "window" | "screen"

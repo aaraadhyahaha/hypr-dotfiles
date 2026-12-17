@@ -4,6 +4,7 @@ import { createState } from "ags"
 import AstalHyprland from "gi://AstalHyprland"
 import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
+import { readText } from "../../../service/stateFile"
 import { MOTION } from "../../common/motion"
 import type { GlassMode } from "../glass/glass"
 import { glassModeFor, type Column } from "./ccModel"
@@ -54,14 +55,7 @@ export const afterOpen = (fn: () => void) =>
   open.subscribe(() => open.get() && timeout(MOTION.enter, fn))
 
 // a sysfs/procfs file, trimmed; null when it can't be read
-export function readSys(path: string): string | null {
-  try {
-    const [ok, bytes] = GLib.file_get_contents(path)
-    return ok ? new TextDecoder().decode(bytes).trim() : null
-  } catch {
-    return null
-  }
-}
+export const readSys = (path: string): string | null => readText(path)?.trim() ?? null
 
 // entries of a directory, sorted; [] when it doesn't exist
 export function listDir(path: string): string[] {

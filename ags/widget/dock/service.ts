@@ -16,6 +16,7 @@ import { batchStill, capture, dropRecord, minState, moveQuietly, putRecord, sync
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
 import { hyprDispatch } from "../../service/hypr"
+import { readText, saveText } from "../../service/stateFile"
 
 // Windows, installed apps and actions → the dock's item list. No UI.
 
@@ -77,23 +78,17 @@ let order: string[] = []
 let prevRunning = new Set<string>()
 
 try {
-  const [ok, bytes] = GLib.file_get_contents(SESSION)
-  if (ok) {
-    const s = JSON.parse(new TextDecoder().decode(bytes))
+  const text = readText(SESSION) // null: first run
+  if (text !== null) {
+    const s = JSON.parse(text)
     if (Array.isArray(s.recent)) recent = s.recent.filter((k: unknown) => typeof k === "string")
     if (Array.isArray(s.order)) order = s.order.filter((k: unknown) => typeof k === "string")
   }
 } catch {
-  // first run
+  // corrupt: start empty
 }
 
-function saveSession() {
-  try {
-    GLib.file_set_contents(SESSION, new TextEncoder().encode(JSON.stringify({ recent, order })))
-  } catch (e) {
-    console.error("dock: session save failed", e)
-  }
-}
+const saveSession = () => saveText(SESSION, JSON.stringify({ recent, order }), "dock: session")
 
 // ---------- compose ----------
 

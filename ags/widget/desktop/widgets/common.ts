@@ -1,8 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import { onCleanup, type Accessor } from "ags"
-import Gsk from "gi://Gsk"
-import { arc, bars, canvas, fill, ring, shade, tween } from "./draw"
+import { canvas, ring, tween } from "./draw"
 import { isoDay } from "../dates"
 
 // Building blocks shared by desktop widgets. Imperative GTK, so each returns a plain widget.
@@ -46,53 +45,6 @@ export function Ring(opts: { size: number; width: number; frac: Accessor<number>
     o.add_overlay(mid)
   }
   return o
-}
-
-// a horizontal meter: faint track, eased fill
-export function Meter(frac: Accessor<number>, cls = "") {
-  let t: ReturnType<typeof tween>
-  const area = canvas(
-    `dw-meter ${cls}`,
-    (s, w, h, c) => {
-      const r = h / 2
-      const path = (x: number, wid: number) => {
-        const b = Gsk.PathBuilder.new()
-        arc(b, x + r, r, r, Math.PI / 2, (3 * Math.PI) / 2, true)
-        arc(b, x + wid - r, r, r, -Math.PI / 2, Math.PI / 2)
-        b.close()
-        return b.to_path()
-      }
-      fill(s, path(0, w), shade(c, 0.16))
-      const f = Math.max(0, Math.min(1, t.get()))
-      if (f <= 0) return
-      fill(s, path(0, Math.max(h, w * f)), shade(c, 1))
-    },
-    { heightRequest: 6, vexpand: false, valign: Gtk.Align.CENTER },
-  )
-  t = tween(area, 0)
-  const sync = () => t.set(frac.get())
-  const m = area.connect("map", sync)
-  onCleanup(frac.subscribe(sync))
-  onCleanup(() => area.disconnect(m))
-  return area
-}
-
-// bars that grow in on appear and re-ease when the values change
-export function Bars(values: Accessor<number[]>, top: (v: number[]) => number, height: number, cls = "") {
-  let t: ReturnType<typeof tween>
-  const area = canvas(
-    `dw-bars ${cls}`,
-    (s, w, h, c) => {
-      const v = values.get()
-      bars(s, w, h, v.map((x) => x * t.get()), top(v), c)
-    },
-    { heightRequest: height, vexpand: false },
-  )
-  t = tween(area, 0)
-  const m = area.connect("map", () => t.set(1))
-  onCleanup(values.subscribe(() => area.queue_draw()))
-  onCleanup(() => area.disconnect(m))
-  return area
 }
 
 export function EmptyState(glyph: string, title: string, sub = "") {

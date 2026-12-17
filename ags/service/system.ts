@@ -1,19 +1,13 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { createPoll } from "ags/time"
+import { readText } from "./stateFile"
 import { cpuSample, cpuUsage, memUsage, memUsedGb, tempFraction } from "./systemModel"
 
 // Shared 0..1 readings for Quick Settings and the desktop System widget. Polls only run while
 // something subscribes, and read /proc and /sys in-process instead of spawning a command.
 
-export const read = (path: string) => {
-  try {
-    const [ok, bytes] = GLib.file_get_contents(path)
-    return ok ? new TextDecoder().decode(bytes) : ""
-  } catch {
-    return ""
-  }
-}
+export const read = (path: string) => readText(path) ?? ""
 
 let last = { total: 0, idle: 0 }
 export const cpu = createPoll(0, 1000, () => {

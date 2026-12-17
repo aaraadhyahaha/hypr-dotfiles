@@ -188,7 +188,7 @@ Text entries use `@include field`: a translucent `rgba($surface, .5)` fill, so t
 | `Desktop.tsx` | The window, the `Gtk.Fixed`, the ghost slot, the desktop menu, edit mode, drag-out-of-gallery |
 | `Frame.tsx` | One widget: card, drag, resize handle, menu, remove badge |
 | `Gallery.tsx` | The bottom sheet: categories, search, live miniatures |
-| `widgets/*` | The widgets; `draw.ts` (cairo, `tween`, `tickWhile`) and `common.ts` (`Ring`, `Meter`, `Bars`) are shared |
+| `widgets/*` | The widgets; `draw.ts` (cairo, `tween`, `tickWhile`) and `common.ts` (`Ring`, `EmptyState`) are shared |
 
 - **Grid:** 72px cells, 12px gaps and a 24px margin. Sizes are S 2×2, M 4×2, L 4×4 and XL 8×4. A drop onto another widget moves the dragged one to the nearest free spot; ties go to the upper, then the left spot. The other widgets never move. The layout is saved with the grid it was arranged on; on another monitor scale (a different grid) `adapt` moves touching widgets as one group and shows each group flush against the edges it touched, else at the same distance from its nearer edge (or the same relative place in the middle third), without overwriting the saved layout until the next edit.
 - **Dragging never relayouts:** the card follows the pointer as a `<Motion>` paint offset, and is moved in the `Gtk.Fixed` once, on drop, settling from its offset. The resize handle snaps to the kind's sizes, with a ghost that names the size.

@@ -1,6 +1,7 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { execAsync } from "ags/process"
+import { readText, saveText } from "../../service/stateFile"
 import { forget, parseMin, reconcile, record, type MinState } from "./minimizeModel.ts"
 import { decode, rm, RUN, shoot } from "./capture.ts"
 import { dropThumb, setThumb } from "./textures.ts"
@@ -18,16 +19,7 @@ const thumbPath = (address: string) => `${THUMBS}/${address}.png`
 
 // ---------- bookkeeping ----------
 
-function load(): MinState {
-  try {
-    const [ok, bytes] = GLib.file_get_contents(STATE)
-    return parseMin(ok ? new TextDecoder().decode(bytes) : null)
-  } catch {
-    return {} // nothing was minimized yet
-  }
-}
-
-let state = load()
+let state = parseMin(readText(STATE))
 let saved = JSON.stringify(state)
 let primed = false
 
@@ -42,12 +34,7 @@ function set(next: MinState) {
   state = next
   const text = JSON.stringify(next)
   if (text === saved) return
-  try {
-    GLib.file_set_contents(STATE, new TextEncoder().encode(text)) // atomic
-    saved = text
-  } catch (e) {
-    console.error("dock: saving the minimized windows failed", e)
-  }
+  if (saveText(STATE, text, "dock: minimized windows")) saved = text
 }
 
 export const putRecord = (address: string, origin: number, hidden: boolean) =>

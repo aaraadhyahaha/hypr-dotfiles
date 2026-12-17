@@ -1,4 +1,5 @@
 import GLib from "gi://GLib"
+import { readText, saveText } from "./stateFile"
 
 export type Phase = "focus" | "short" | "long"
 
@@ -40,8 +41,7 @@ interface Data {
     timer?: Saved
 }
 
-const DIR = `${GLib.get_user_data_dir()}/pomodoro`
-const FILE = `${DIR}/data.json`
+const FILE = `${GLib.get_user_data_dir()}/pomodoro/data.json`
 const SOUND = "/usr/share/sounds/freedesktop/stereo/complete.oga"
 
 const DEFAULTS: Settings = { focus: 25, short: 5, long: 15, longEvery: 4, goal: 8 }
@@ -51,9 +51,9 @@ export const dayKey = (d: Date): string =>
 
 function load(): Data {
     try {
-        const [ok, bytes] = GLib.file_get_contents(FILE)
-        if (ok) {
-            const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Partial<Data>
+        const text = readText(FILE)
+        if (text !== null) {
+            const parsed = JSON.parse(text) as Partial<Data>
             return {
                 settings: { ...DEFAULTS, ...parsed.settings },
                 days: parsed.days ?? {},
@@ -61,18 +61,9 @@ function load(): Data {
             }
         }
     } catch {
-
+        // corrupt: start fresh
     }
     return { settings: { ...DEFAULTS }, days: {} }
-}
-
-function save(data: Data): void {
-    try {
-        GLib.mkdir_with_parents(DIR, 0o755)
-        GLib.file_set_contents(FILE, new TextEncoder().encode(JSON.stringify(data)))
-    } catch (e) {
-        console.error("pomodoro: save failed", e)
-    }
 }
 
 function run(argv: string[]): void {
@@ -217,7 +208,7 @@ class Pomodoro {
             task,
             cycle,
         }
-        save(this.data)
+        saveText(FILE, JSON.stringify(this.data), "pomodoro")
     }
 
     private restore(t: Saved): void {

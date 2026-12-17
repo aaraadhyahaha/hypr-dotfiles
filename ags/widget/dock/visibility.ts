@@ -193,9 +193,6 @@ export function addVisibility(v: Visibility): () => void {
   return () => all.delete(v)
 }
 
-/** keep every dock on screen for `reason` (a menu, a drag, keyboard mode) until released */
-export const holdDock = (reason: string, on: boolean) => all.forEach((v) => v.hold(reason, on))
-
 /** `ags request dock show|hide|toggle|hiding` */
 export function visibilityRequest(cmd: string): string {
   const c = config.get()
