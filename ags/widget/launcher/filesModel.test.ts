@@ -9,6 +9,7 @@ import {
   firstLines,
   formatSize,
   relTime,
+  isPdf,
   itemCount,
   tildePath,
   fitSize,
@@ -103,4 +104,11 @@ test("fitSize keeps aspect and never upscales", () => {
 test("uriList ends every URI with CRLF", () => {
   assert.equal(uriList(["file:///h/a.txt"]), "file:///h/a.txt\r\n")
   assert.equal(uriList(["file:///h/a.txt", "file:///h/b%20c.png"]), "file:///h/a.txt\r\nfile:///h/b%20c.png\r\n")
+})
+
+test("isPdf goes by the extension, in any case", () => {
+  assert.equal(isPdf("/h/Notes (XII).PDF"), true)
+  assert.equal(isPdf("/h/a.pdf"), true)
+  assert.equal(isPdf("/h/pdf"), false)
+  assert.equal(isPdf("/h/a.pdf.part"), false)
 })

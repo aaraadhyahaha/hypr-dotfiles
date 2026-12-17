@@ -7,10 +7,15 @@ import AstalNotifd from "gi://AstalNotifd"
 import NotifRow from "../notifications/NotifRow"
 import GlassSurface from "../common/GlassSurface"
 import { toastTimeout } from "../notifications/model"
+import { onDesk } from "../../service/desk"
+
+// after the Desk, only this many held toasts come up; the rest wait in the notification center
+const HELD_MAX = 3
 
 export default function Toasts() {
   const notifd = AstalNotifd.get_default()
   const live = new Map<number, { leave: (instant?: boolean) => void }>()
+  let held: number[] = []
   let win: Astal.Window
   let box: Gtk.Box
 
@@ -86,7 +91,21 @@ export default function Toasts() {
   notifd.connect("notified", (_, id) => {
     const n = notifd.get_notification(id)
     // DND silences toasts but keeps history; critical ones still get through
-    if (n && (!notifd.dontDisturb || n.urgency === AstalNotifd.Urgency.CRITICAL)) show(n)
+    if (!n || (notifd.dontDisturb && n.urgency !== AstalNotifd.Urgency.CRITICAL)) return
+    // the Desk holds them until you leave it
+    if (onDesk.get() && n.urgency !== AstalNotifd.Urgency.CRITICAL) {
+      held = [...held.filter((h) => h !== id), id]
+      return
+    }
+    show(n)
+  })
+
+  onDesk.subscribe(() => {
+    if (onDesk.get()) return
+    // one dismissed or withdrawn meanwhile is gone from notifd
+    const waiting = held.map((id) => notifd.get_notification(id)).filter((n) => n !== null)
+    held = []
+    waiting.slice(-HELD_MAX).forEach(show)
   })
 
   const { TOP, RIGHT } = Astal.WindowAnchor

@@ -29,7 +29,7 @@ test("takeMode turns a leading prefix into a mode and keeps the rest", () => {
 })
 
 test("takeMode with a prefix and nothing after it", () => {
-  for (const [p, mode] of [["=", "calc"], [":", "emoji"], [">", "shell"], ["?", "web"], ["/", "files"]] as const)
+  for (const [p, mode] of [["=", "calc"], [":", "emoji"], [">", "shell"], ["?", "web"], ["/", "files"], [",", "pdfs"]] as const)
     assert.deepEqual(takeMode(p), { mode, rest: "" })
 })
 

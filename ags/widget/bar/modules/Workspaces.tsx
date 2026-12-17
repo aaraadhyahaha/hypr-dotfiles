@@ -3,6 +3,7 @@ import { createState, For } from "ags"
 import { execAsync } from "ags/process"
 import { MOTION } from "../../common/motion"
 import AstalHyprland from "gi://AstalHyprland"
+import { onDesk } from "../../../service/desk"
 import { slots, pruneUrgent, type Slot } from "./wsSlots"
 
 const dispatch = (lua: string) => execAsync(["hyprctl", "dispatch", lua]).catch(console.error)
@@ -14,8 +15,11 @@ export default function Workspaces() {
   const [special, setSpecial] = createState(false)
 
   const refresh = () => {
-    const ws = hypr.workspaces.map((w) => ({ id: w.id, clients: w.clients.length, name: w.name }))
-    const focused = hypr.focusedWorkspace?.id ?? 1
+    // the Desk (hypr/conf/desk.lua) is workspace 10: counting it would grow the pips to ten
+    const ws = hypr.workspaces
+      .filter((w) => w.name !== "desk")
+      .map((w) => ({ id: w.id, clients: w.clients.length, name: w.name }))
+    const focused = onDesk.get() ? 0 : (hypr.focusedWorkspace?.id ?? 1)
     // visiting a workspace clears its urgency; so does it losing all its windows
     const kept = pruneUrgent(urgent.get(), ws)
     kept.delete(focused)

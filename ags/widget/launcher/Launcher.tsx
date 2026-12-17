@@ -17,7 +17,7 @@ import { readFile, writeFile } from "ags/file"
 import { takeMode, looksLikeMath, cleanCalc, qalcExpr, webUrl, parseEmojiData, searchEmoji, bump, rank, placeExtras, footerActions, type Emoji, type Frecency, type Item, type Mode } from "./model"
 import { parseAction, riskyPrefix } from "./actionsModel"
 import { actionItems, refreshActions } from "./actions"
-import { type Recent, matchRecent, mergePaths, tildePath } from "./filesModel"
+import { type Recent, isPdf, matchRecent, mergePaths, tildePath } from "./filesModel"
 import { listRecent, addRecent, fileIcon, loadPreview, emptyPreview, PREVIEW_W } from "./preview"
 import emojiTsv from "./emojiData"
 
@@ -117,10 +117,11 @@ const fileItem = (path: string): Item => ({
     alt: () => showInFolder(path),
 })
 
+const NO_RECENT_PDF: Item = { name: "No recent PDFs yet", description: "Type to search your home folder", symbol: "history" }
 const NO_RECENT: Item = { name: "No recent files yet", description: "Type to search your home folder", symbol: "history" }
 const SEARCHING: Item = { name: "Searching…", symbol: "search" }
 const INDEXING: Item = { name: "Indexing your files…", description: "Matches show up as soon as it's done", symbol: "hourglass_empty" }
-const noMatch = (q: string): Item => ({ name: `No files match “${q}”`, description: "Try fewer or different letters", symbol: "search_off" })
+const noMatch = (q: string, what = "files"): Item => ({ name: `No ${what} match “${q}”`, description: "Try fewer or different letters", symbol: "search_off" })
 
 const MAX = 40
 // glass: the preview pane's old card fill becomes static nested glass ($radius-sm)
@@ -129,6 +130,8 @@ const LAUNCHER_PLATTERS = { "lnch-preview": { tint: "ink" as const, radius: 8 } 
 const LIST_H = 380
 // the recent list is read once per open, newest first
 const RECENT_MAX = 200
+// PDF mode with nothing typed: a short list, so there is little to scan
+const RECENT_PDFS = 5
 // a row's identity across re-renders (two files can share a name)
 const idOf = (a?: Item) => a?.preview ?? a?.name
 // call `changed` (debounced) when a .desktop file is added, removed or edited in any XDG
@@ -421,7 +424,7 @@ export default function Launcher() {
         win.queue_resize()
     }
 
-    const MODE_LABEL: Record<Mode, string> = { apps: "", calc: "Calc", emoji: "Emoji", shell: "Run", web: "Web", files: "Files" }
+    const MODE_LABEL: Record<Mode, string> = { apps: "", calc: "Calc", emoji: "Emoji", shell: "Run", web: "Web", files: "Files", pdfs: "PDF" }
     const PLACEHOLDER: Record<Mode, string> = {
         apps: "Search apps…",
         calc: "Expression or conversion…",
@@ -429,6 +432,7 @@ export default function Launcher() {
         shell: "Command…",
         web: "Search the web…",
         files: "Search files…",
+        pdfs: "Search PDFs…",
     }
 
     // the tab widens in from the field's left edge; `animate` off snaps it (a fresh open)
@@ -484,7 +488,7 @@ export default function Launcher() {
         const q = entry.text.trim()
         debounce?.cancel()
         seq++
-        setPane(mode === "files")
+        setPane(mode === "files" || mode === "pdfs")
 
         if (mode === "calc") {
             // the last answer stays until the new one lands: clearing first flashed an empty card
@@ -510,7 +514,7 @@ export default function Launcher() {
             render()
             return
         }
-        if (mode === "files") {
+        if (mode === "files" || mode === "pdfs") {
             filesSearch(q, keep)
             return
         }
@@ -559,17 +563,20 @@ export default function Launcher() {
 
     // recent matches show at once; the fd index's answer follows and merges in below them
     const filesSearch = (q: string, keep?: string) => {
+        const pdfs = mode === "pdfs"
         if (!indexed) {
             // the index refreshes once per open; whatever's on screen re-runs when it lands
             indexed = true
             indexFiles().then(() => {
-                if (win.visible && mode === "files") search(idOf(results[sel]))
+                if (win.visible && (mode === "files" || mode === "pdfs")) search(idOf(results[sel]))
             })
         }
         recent ??= listRecent(RECENT_MAX)
-        const hits = matchRecent(recent, q, MAX).map((r) => r.path)
+        const pool = pdfs ? recent.filter((r) => isPdf(r.path)) : recent
+        // the recent list can hold one file under two spellings of its address: merging drops the repeat
+        const hits = mergePaths(matchRecent(pool, q, RECENT_MAX).map((r) => r.path), [], pdfs && !q ? RECENT_PDFS : MAX)
         if (!q) {
-            results = hits.length ? hits.map(fileItem) : [NO_RECENT]
+            results = hits.length ? hits.map(fileItem) : [pdfs ? NO_RECENT_PDF : NO_RECENT]
             render(keep)
             return
         }
@@ -580,11 +587,11 @@ export default function Launcher() {
         }
         const my = seq
         debounce = timeout(100, () => {
-            searchIndex(q, MAX).then((paths) => {
+            searchIndex(q, MAX, pdfs ? "\\.pdf$" : "").then((paths) => {
                 if (my !== seq) return
                 const cur = idOf(results[sel])
                 const all = mergePaths(hits, paths, MAX)
-                results = all.length ? all.map(fileItem) : [isIndexing() ? INDEXING : noMatch(q)]
+                results = all.length ? all.map(fileItem) : [isIndexing() ? INDEXING : noMatch(q, pdfs ? "PDFs" : "files")]
                 render(cur)
             })
         })

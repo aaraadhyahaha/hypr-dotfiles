@@ -33,12 +33,12 @@ export const showInFolder = (path: string) =>
 
 export const openTrash = () => yazi([], "YAZI_TRASH=1")
 
-// fzf over the fd index, best first; "" or a missing index gives []
-export const searchIndex = (q: string, max: number): Promise<string[]> =>
+// fzf over the fd index, best first; "" or a missing index gives []. `only` (a grep pattern) narrows the paths first
+export const searchIndex = (q: string, max: number, only = ""): Promise<string[]> =>
     execAsync([
         "sh", "-c",
-        'fzf -i --scheme=path --filter "$1" < "$2" | head -n "$3"',
-        "sh", q, INDEX, String(max),
+        'grep -i -e "$4" "$2" | fzf -i --scheme=path --filter "$1" | head -n "$3"',
+        "sh", q, INDEX, String(max), only,
     ])
         .then((out) => out.split("\n").filter(Boolean))
         .catch(() => [])

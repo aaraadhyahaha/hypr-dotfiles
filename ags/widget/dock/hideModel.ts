@@ -6,7 +6,7 @@ export type HideCtx = {
   mode: Mode
   overlapped: boolean // a window covers the resting body (dodge)
   fullscreen: boolean
-  blocked: boolean // desktop edit mode: the gallery needs the bottom edge
+  blocked: boolean // desktop edit mode (the gallery needs the bottom edge) or the Desk
   inEdge: boolean // pointer (or a drag) rests on the screen edge
   inDock: boolean
   held: boolean // menu or popover open, dragging, keyboard mode, explicit show

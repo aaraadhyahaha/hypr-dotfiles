@@ -119,6 +119,7 @@ end)
 
 -- Windows that open floating on their own (dialogs, window rules) are left alone.
 hl.on("window.open", function(win)
+    if win.workspace and win.workspace.name == "desk" then return end -- the Desk always tiles (desk.lua)
     local entry = memory[win.class]
     if not (entry and entry.floating) or win.floating or win.fullscreen ~= 0 then return end
     hl.dispatch(hl.dsp.window.float({ action = "set", window = "address:" .. win.address }))

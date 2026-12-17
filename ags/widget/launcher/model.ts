@@ -30,9 +30,9 @@ export type Item = {
   stay?: boolean
 }
 
-export type Mode = "apps" | "calc" | "emoji" | "shell" | "web" | "files"
+export type Mode = "apps" | "calc" | "emoji" | "shell" | "web" | "files" | "pdfs"
 
-const PREFIXES: Record<string, Exclude<Mode, "apps">> = { "=": "calc", ":": "emoji", ">": "shell", "?": "web", "/": "files" }
+const PREFIXES: Record<string, Exclude<Mode, "apps">> = { "=": "calc", ":": "emoji", ">": "shell", "?": "web", "/": "files", ",": "pdfs" }
 
 // A mode prefix at the start of apps-mode text (typed, pasted or prefilled): the launcher turns
 // it into the mode tab and keeps the rest as the query. Only the start is trimmed: the rest is

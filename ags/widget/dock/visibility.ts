@@ -7,6 +7,7 @@ import { fire, step, type HideState } from "./hideModel.ts"
 import { metricsFor, thickness } from "./layoutModel.ts"
 import { overlapped } from "./overlapModel.ts"
 import { editing } from "../desktop/state"
+import { onDesk } from "../../service/desk"
 import type { DockController } from "./controller.ts"
 import type { Mode } from "./types.ts"
 
@@ -70,7 +71,7 @@ export class Visibility {
       o.edge.add_controller(drop)
     }
 
-    this.unsub.push(coverage.subscribe(() => this.refresh()), config.subscribe(() => this.refresh()), editing.subscribe(() => this.refresh()))
+    this.unsub.push(coverage.subscribe(() => this.refresh()), config.subscribe(() => this.refresh()), editing.subscribe(() => this.refresh()), onDesk.subscribe(() => this.refresh()))
   }
 
   get visible() {
@@ -83,7 +84,7 @@ export class Visibility {
       mode: config.get().mode as Mode,
       overlapped: !!cov && overlapped(cov.rects, this.o.controller.restBody()),
       fullscreen: cov?.fullscreen ?? false,
-      blocked: editing.get() || this.forcedHide,
+      blocked: editing.get() || onDesk.get() || this.forcedHide,
       inEdge: this.inEdge,
       inDock: this.inDock,
       held: this.holds.size > 0,

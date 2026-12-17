@@ -17,6 +17,7 @@ import SysMini from "./modules/SysMini"
 import ScreenshotBtn from "./modules/ScreenshotBtn"
 import QuickSettings from "./quicksettings/QuickSettings"
 import { editing } from "../desktop/state"
+import { onDesk } from "../../service/desk"
 import Icon from "../common/Icon"
 import { BarLayout } from "./BarLayout"
 import { GLASS } from "./glass/config"
@@ -46,6 +47,10 @@ const endItems = () => [
   <Power />,
 ]
 
+// on the Desk the bar drops below the windows instead of hiding: it keeps its exclusive zone, so
+// no other workspace re-tiles when you come and go
+const barLayer = () => onDesk.as((on) => (on ? Astal.Layer.BOTTOM : Astal.Layer.TOP))
+
 export default function Bar(gdkmonitor: Gdk.Monitor) {
   return GLASS.enabled ? GlassBar(gdkmonitor) : ClassicBar(gdkmonitor)
 }
@@ -61,6 +66,7 @@ function ClassicBar(gdkmonitor: Gdk.Monitor) {
       namespace="bar"
       class={editing.as((on) => (on ? "Bar editing" : "Bar"))}
       gdkmonitor={gdkmonitor}
+      layer={barLayer()}
       exclusivity={Astal.Exclusivity.EXCLUSIVE}
       anchor={TOP | LEFT | RIGHT}
       application={app}
@@ -106,6 +112,7 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
       namespace="bar"
       class={editing.as((on) => ["Bar", "liquid", material, on && "editing"].filter(Boolean).join(" "))}
       gdkmonitor={gdkmonitor}
+      layer={barLayer()}
       exclusivity={Astal.Exclusivity.EXCLUSIVE}
       anchor={TOP | LEFT | RIGHT}
       application={app}

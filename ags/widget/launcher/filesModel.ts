@@ -19,6 +19,8 @@ export function matchTier(path: string, q: string): number {
   return -1
 }
 
+export const isPdf = (path: string) => /\.pdf$/i.test(path)
+
 // newest first; with a query, better tiers first and newest within a tier
 export function matchRecent(list: Recent[], q: string, max: number): Recent[] {
   return list

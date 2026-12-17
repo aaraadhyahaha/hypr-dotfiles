@@ -31,6 +31,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.pomodoro` | Pomodoro timer engine + history | `service/pomodoro.ts` |
 | `svc.motion` | Motion tasks, read-only (session id in keyring) | `service/motion.ts`, `motionModel.ts` |
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
+| `svc.desk` | `onDesk`: true on the Desk, the quiet PDF + browser workspace | `service/desk.ts` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
@@ -77,6 +78,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `dock.surface` | Dock layer windows (bottom/left/right, one per monitor) and static renderer | `widget/dock/Dock.tsx`, `controller.ts`, `DockStrip.ts`, `frame.ts`, `textures.ts`, `styles/_dock.scss` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
+| `ext.hypr.desk` | The Desk (Super+D): PDF beside one browser window; PDF picker (Super+O) | `~/.config/hypr/conf/desk.lua`, `conf/desk_recent.lua` |
 | `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua` |
 | `ext.hypr.session` | Monitors, env, autostart, input, window rules, idle/lock | `~/.config/hypr/conf/*.lua`, `hypridle.conf` |
 | `ext.hypr.scripts` | Wallpaper + theme scripts, fontbench | `~/.config/hypr/scripts/*.sh`, `scripts/fontbench/` |
@@ -183,6 +185,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `service/timer.ts` — `timers` state; wall-clock ends persisted to `~/.local/share/ags/timers.json` (`load`, `saveText`), so they survive restarts and suspend; `ring` (notify-send + paplay `complete.oga`, "late" if it ended while ags was down); `addTimer(secs, label)`; `cancelTimer(id)`; `restoreTimers()` (called in `app.ts`).
 - **Model:** `service/timerModel.ts` — `Timer` type, `fmtSpan`, `fmtLeft`, `fmtClock`, `splitDue`, `sanitize`, `timerTitle`. **Test:** `timerModel.test.ts`.
 - **Used by:** `launcher` (`timer 10m tea` starts one; bare `timer` lists running ones, Enter cancels).
+
+### `svc.desk` — is the Desk on screen
+- **Code:** `service/desk.ts` — `onDesk` state, from the focused workspace's name (`ext.hypr.desk`).
+- **Used by:** `bar.shell` (`barLayer`: the bar drops below the windows, keeping its exclusive zone), `bar.workspaces` (the Desk gets no pip), `dock.visibility` (`blocked`), `toasts` (`held` until you leave, newest `HELD_MAX` then shown; critical ones pass).
 
 ### `svc.hypr` — dispatch helper
 - **Code:** `service/hypr.ts` — `hyprDispatch(lua, legacy)`: Lua `hl.dsp.*` first, legacy `hyprctl dispatch` fallback (AstalHyprland's own dispatch is broken on Hyprland ≥ 0.55).
@@ -358,7 +364,7 @@ All three share the card/field/row look in `styles/_launcher.scss` and use `surf
   - Mode tab: `MODE_LABEL`/`PLACEHOLDER`, `setMode` (revealer + `ENTER.side`/`LEAVE.content`), `setQuery` (a leading prefix becomes the tab), `onText`.
   - Search: `calc` (debounce + `seq` guard, `qalc`); `search` dispatches on `mode` (apps branch: quick actions first unless `riskyPrefix`, then apps with the extras placed by `placeExtras`, web fallback); `recentItem`; `filesSearch` (recent first, fd index merges in after 100ms, `seq` guard).
   - `open(prefill)` (resets per-open caches; `refreshActions()` waits out the open motion via `settle`, cancelled by `close`); keys (Backspace on an empty field drops the mode tab, Shift+Enter `alt`, Alt+Enter `extra`, Ctrl+C copies a file row's path); window (`namespace="launcher"`).
-- **Modes:** `=` calc · `:` emoji · `>` shell (Shift+Enter runs in kitty) · `?` web · `/` files · otherwise apps. A prefix typed at the start becomes a mode tab left of the field (the field keeps only the query); Backspace on an empty field returns to apps (quick-action rows, auto calc row via `looksLikeMath`, "Recent Files" row, Google fallback row). `Super+.` opens with `:` prefilled (`ags request toggle-launcher :`).
+- **Modes:** `=` calc · `:` emoji · `>` shell (Shift+Enter runs in kitty) · `?` web · `/` files · `,` PDFs only (Super+O; the last `RECENT_PDFS` until you type) · otherwise apps. A prefix typed at the start becomes a mode tab left of the field (the field keeps only the query); Backspace on an empty field returns to apps (quick-action rows, auto calc row via `looksLikeMath`, "Recent Files" row, Google fallback row). `Super+.` opens with `:` prefilled (`ags request toggle-launcher :`).
 - **Quick actions (apps mode):** grammar in `actionsModel.ts` `parseAction` (commands resolve by 3+ char prefix, `bt`/`dnd` exact only; table `COMMANDS`):
   - `timer 10m [label]` / `timer 1h30 tea` / `timer 5 min tea` (`parseDuration`: `10m` `1h30` `90s` `1.5h` `1:30` bare = min) · `timer` alone lists running timers → `svc.timer`
   - `vol 30` / `vol +10` · `brightness 50` / `-10` · `mute` / `unmute` / `mic [mute|unmute]`
@@ -592,6 +598,11 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - Focus Super+arrows · Super+Ctrl+arrows resize the active window by `step` (40px, repeating) · Super+LMB/RMB drag move/resize.
 - Workspaces (Super+[0-9] / Super+Shift+[0-9], Super+scroll) · scratchpad `special:magic` (shown by `bar.workspaces`).
 - Media keys (`wpctl`, `playerctl`); the volume OSD comes from `osd` watching WirePlumber, not from these binds.
+
+### `ext.hypr.desk` — the Desk
+- **Code:** `conf/desk.lua` — workspace 10, labelled `desk`. `toggle` (Super+D: there and back, no slide), own layout `lua:desk` (PDF 60% left, the rest right, over the bar's strip), `open_reader` (the PDF last open, else the last one in recent files), `open_web`, `keep_only` (one PDF at a time). Super+O opens the launcher's PDF mode.
+- `conf/desk_recent.lua` — `last_pdf` from `recently-used.xbel` (`lua conf/desk_recent.test.lua`).
+- **Gotcha:** a window closing just as another opens can crash the shell inside AstalHyprland; `keep_only` waits 1 s.
 
 ### `ext.hypr.look` — general, decoration, layouts, animations
 - **Code:** `conf/look.lua` — gaps 6/12, border 0, `resize_on_border` + 15px `extend_border_grab_area` (edges are grabbed in the gap), rounding 10, opacity 0.9/0.8, shadow, blur, `screen_shader` (grayscale, see `cc.theme`), dwindle/master/scrolling, direct scanout, misc.
