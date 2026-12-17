@@ -54,6 +54,7 @@ __pycache__/
 fish/functions/lbuild.fish
 fish/functions/lplan.fish
 
-# yazi plugins: pinned in package.toml, fetched with `ya pkg install`; context-menu is our own
+# yazi plugins: pinned in package.toml, fetched with `ya pkg install`; context-menu and drag-chip are our own
 /yazi/plugins/*
 !/yazi/plugins/context-menu.yazi/
+!/yazi/plugins/drag-chip.yazi/

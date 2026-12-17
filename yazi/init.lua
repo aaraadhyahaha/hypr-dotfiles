@@ -1,6 +1,7 @@
 require("git"):setup { order = 1500 }
 require("smart-enter"):setup { open_multi = true }
 require("context-menu"):setup() -- right-click menu, double click to open
+require("drag-chip"):setup() -- the chip under the pointer while files are dragged out
 
 -- One ink: icons take their row's colour instead of a colour per file type.
 function Entity:icon()
