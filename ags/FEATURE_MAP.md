@@ -547,7 +547,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 
 ### `dock.trash` — Trash
 - **Code:** `widget/dock/trash.ts`: `trashCount` (accessor; `trash::item-count` of gvfs `trash:///`, so every disk's), `watchTrash` (called by `service.ts` `recompose` while the dock and `config.trash` are on; a directory monitor, no polling), `countTrash`, `trashFiles` (`trash_async` each; failures stay put and are notified), `emptyTrash` (`gio trash --empty`, only reached from the confirmation). `controller.ts`: `dropped` plan `trash`; the icon cache in `assetFor` is keyed on `full` too. `Menu.tsx`: `buildTrash`, `confirmEmpty` (Cancel sits where "Empty Trash…" was and has the focus). Click → `openTrash` (`files`).
-- **Icon:** `user-trash-full`; the Pane theme links it to `user-trash` (`~/Projects/pane-icons/build.py`), so both look alike until it gets its own drawing.
+- **Icon:** `user-trash` / `user-trash-full`, two drawings in the Pane theme (`~/Projects/pane-icons/build.py` `files`).
 - **Logic:** `widget/dock/trashModel.ts`: `failureText`, `itemsText`, `emptyQuestion`. **Test:** `trashModel.test.ts`. **Style:** `.dock-menu-danger` in `styles/_dockmenu.scss`.
 - **Testing:** only in `dock.lab`, after `gio trash --list` there shows nothing but your own files. The lab lives on a tmpfs, where trashing fails: link `/run/user/$UID/dl/data` to a throwaway folder on disk before `start.sh`.
 
