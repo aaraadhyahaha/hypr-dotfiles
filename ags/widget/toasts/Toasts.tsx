@@ -11,6 +11,8 @@ import { onDesk } from "../../service/desk"
 
 // after the Desk, only this many held toasts come up; the rest wait in the notification center
 const HELD_MAX = 3
+// timers are why you're at the Desk: their alerts are never held
+const TIMERS = new Set(["pomodoro", "timer", "continuum"])
 
 export default function Toasts() {
   const notifd = AstalNotifd.get_default()
@@ -93,7 +95,7 @@ export default function Toasts() {
     // DND silences toasts but keeps history; critical ones still get through
     if (!n || (notifd.dontDisturb && n.urgency !== AstalNotifd.Urgency.CRITICAL)) return
     // the Desk holds them until you leave it
-    if (onDesk.get() && n.urgency !== AstalNotifd.Urgency.CRITICAL) {
+    if (onDesk.get() && n.urgency !== AstalNotifd.Urgency.CRITICAL && !TIMERS.has((n.appName ?? "").toLowerCase())) {
       held = [...held.filter((h) => h !== id), id]
       return
     }

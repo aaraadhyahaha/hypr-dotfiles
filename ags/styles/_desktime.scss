@@ -1,0 +1,19 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+window.DeskTime {
+  background: transparent;
+}
+
+// solid, so it reads the same over a white page and a dark one
+.desktime {
+  @include text-size($font-size-base);
+  font-feature-settings: "tnum";
+  color: $on-surface-variant;
+  background: $surface-container;
+  border-radius: $radius-full;
+  padding: $spacing-1 $spacing-3;
+  margin: $spacing-3;
+  opacity: 0.7;
+}

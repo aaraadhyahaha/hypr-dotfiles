@@ -32,6 +32,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.motion` | Motion tasks, read-only (session id in keyring) | `service/motion.ts`, `motionModel.ts` |
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
 | `svc.desk` | `onDesk`: true on the Desk, the quiet PDF + browser workspace | `service/desk.ts` |
+| `desk.time` | Time left (Continuum or Pomodoro) in the Desk's corner | `widget/desktime/DeskTime.tsx` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
@@ -188,7 +189,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `svc.desk` — is the Desk on screen
 - **Code:** `service/desk.ts` — `onDesk` state, from the focused workspace's name (`ext.hypr.desk`).
-- **Used by:** `bar.shell` (`barLayer`: the bar drops below the windows, keeping its exclusive zone), `bar.workspaces` (the Desk gets no pip), `dock.visibility` (`blocked`), `toasts` (`held` until you leave, newest `HELD_MAX` then shown; critical ones pass).
+- **Used by:** `bar.shell` (`barLayer`: the bar drops below the windows, keeping its exclusive zone), `bar.workspaces` (the Desk gets no pip), `dock.visibility` (`blocked`), `toasts` (`held` until you leave, newest `HELD_MAX` then shown; critical ones and `TIMERS` pass).
+
+### `desk.time` — time left on the Desk
+- **Code:** `widget/desktime/DeskTime.tsx` (click-through layer window, checked every `CHECK_S` only on the Desk), `service/deskTimeModel.ts` `deskTime` (whole minutes; both running → the one ending first), `styles/_desktime.scss`.
+- Reads `$XDG_RUNTIME_DIR/continuum/state.json` and `svc.pomodoro`.
 
 ### `svc.hypr` — dispatch helper
 - **Code:** `service/hypr.ts` — `hyprDispatch(lua, legacy)`: Lua `hl.dsp.*` first, legacy `hyprctl dispatch` fallback (AstalHyprland's own dispatch is broken on Hyprland ≥ 0.55).

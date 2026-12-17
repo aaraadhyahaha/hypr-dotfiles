@@ -5,6 +5,7 @@ import Bar from "./widget/bar/Bar"
 import Toasts from "./widget/toasts/Toasts"
 import Launcher, { toggleLauncher } from "./widget/launcher/Launcher"
 import Osd, { showBrightness } from "./widget/osd/Osd"
+import DeskTime from "./widget/desktime/DeskTime"
 import Wallpapers, { toggleWallpapers } from "./widget/wallpapers/Wallpapers"
 import Files, { toggleFiles } from "./widget/files/Files"
 import { ownFileManager } from "./widget/files/fileManager"
@@ -66,6 +67,7 @@ app.start({
     Toasts()
     Launcher()
     Osd()
+    DeskTime()
     Wallpapers()
     Files()
     Screenshot()
