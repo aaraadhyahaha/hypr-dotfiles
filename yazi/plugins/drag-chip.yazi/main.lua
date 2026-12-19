@@ -6,7 +6,7 @@
 local M = {}
 
 local HOME = os.getenv("HOME")
-local ICONS = HOME .. "/.local/share/icons/Pane-Dark/scalable/" -- Pane-Light has the same drawings
+local ICONS = HOME .. "/.local/share/icons/Pane-Graphite-Dark/scalable/" -- Pane-Graphite-Light has the same drawings
 local COLORS = HOME .. "/.config/ags/colors.scss" -- from matugen, so the chip follows the wallpaper
 
 -- logical px
