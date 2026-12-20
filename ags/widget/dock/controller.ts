@@ -28,7 +28,7 @@ import type { Layout, Slot } from "./layoutModel.ts"
 import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
-import { hasLid, iconFor, iconTexture, themed, thumbAt, thumbOf } from "./textures.ts"
+import { hasLid, iconFor, iconTexture, iconTextureNow, themed, thumbAt, thumbOf } from "./textures.ts"
 import { trashFiles } from "./trash.ts"
 import { openTrash } from "../files/Files.tsx"
 import { fileIcon } from "../launcher/preview"
@@ -1088,7 +1088,7 @@ export class DockController {
     const settled = strength === 0 && !busy && !drag.busy(now) && !fx.swollen
     // nothing moves (at rest, or magnified under a pointer that stopped): icons go on whole pixels.
     // Not while they move, where rounding would make them jitter.
-    const still = settled ? !this.hops.size : !busy && !drag.busy(now) && done(this.strength, now) && now - this.lastMoveAt >= ms(MOTION.base) && !this.animating(now)
+    const still = settled ? !this.hops.size : !busy && !drag.busy(now) && done(this.strength, now) && now - this.lastMoveAt >= TIMING.sharpen && !this.animating(now)
     const m = metricsFor(size)
     const th = thickness(size)
     const workspace = this.hypr.focusedWorkspace?.id ?? -1
@@ -1130,7 +1130,8 @@ export class DockController {
       icons.push({
         key: item.key,
         rect: crisp?.rect ?? rect,
-        exact: crisp && iconTexture(tex.icon, crisp.px),
+        // magnified sizes are rarely cached: queued one by one they would sharpen visibly late
+        exact: crisp && (settled ? iconTexture : iconTextureNow)(tex.icon, crisp.px),
         rest: tex.rest,
         hi: tex.hi,
         thumb: tex.thumb,

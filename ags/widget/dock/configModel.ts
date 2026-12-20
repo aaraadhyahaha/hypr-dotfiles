@@ -9,6 +9,7 @@ export const TIMING = {
   reveal: 250, // pointer rests on the screen edge (long enough that reaching for the edge in passing does not reveal)
   hide: 400, // pointer left, or a window moved over the dock
   spring: 600, // a drag rests on an app icon
+  sharpen: 50, // pointer stopped: the magnified icons are redrawn pixel-exact
   hold: 500, // press and hold opens the menu
   preview: 200, // pointer rests on a running app
   previewShoot: 80, // the same, when its windows are captured, so the pictures are there when the previews open

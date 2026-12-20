@@ -51,6 +51,14 @@ function load(icon: Gio.Icon, px: number): Gdk.Texture | null {
   }
 }
 
+function store(id: string, icon: Gio.Icon, px: number): Gdk.Texture | null {
+  let t = load(icon, px)
+  if (!t && icon.to_string() !== FALLBACK) t = load(new Gio.ThemedIcon({ name: FALLBACK }), px)
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!) // the oldest
+  cache.set(id, t)
+  return t
+}
+
 function pump() {
   if (idle || !queue.length) return
   idle = GLib.idle_add(GLib.PRIORITY_LOW, () => {
@@ -58,11 +66,8 @@ function pump() {
     const job = queue.shift()
     if (job) {
       queued.delete(job.id)
-      let t = load(job.icon, job.px)
-      if (!t && job.icon.to_string() !== FALLBACK) t = load(new Gio.ThemedIcon({ name: FALLBACK }), job.px)
-      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!) // the oldest
-      cache.set(job.id, t)
-      if (t) listeners.forEach((f) => f())
+      // iconTextureNow may have loaded it meanwhile
+      if (!cache.has(job.id) && store(job.id, job.icon, job.px)) listeners.forEach((f) => f())
     }
     pump()
     return GLib.SOURCE_REMOVE
@@ -80,6 +85,13 @@ export function iconTexture(icon: Gio.Icon, px: number): Gdk.Texture | null {
     pump()
   }
   return null
+}
+
+/** the texture, decoded on the spot if need be (about 2 ms): only for a frame in which nothing moves */
+export function iconTextureNow(icon: Gio.Icon, px: number): Gdk.Texture | null {
+  if (px <= 0) return null
+  const id = idOf(icon, px)
+  return cache.has(id) ? (cache.get(id) ?? null) : store(id, icon, px)
 }
 
 /** an app's icon: its desktop entry's, else a theme icon named like the class, else the fallback */
