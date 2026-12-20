@@ -1,9 +1,351 @@
+@use "sass:map";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
+@use "tracking" as *;
+
+// The launcher: clear glass, one ink, and no transition on anything: every change lands in one
+// frame, as in Spotlight (DESIGN.md › Launcher). Sizes are the approved prototype's.
+
+$ink-muted: rgba($on-surface, 0.74);
+$ink-faint: rgba($on-surface, 0.64);
+$line: rgba($on-surface, 0.12);
+$well: rgba($on-surface, 0.06);
+$select: rgba($on-surface, 0.15);
+@if $is-dark {
+  $ink-muted: rgba($on-surface, 0.72);
+  $ink-faint: rgba($on-surface, 0.62);
+  $select: rgba($on-surface, 0.2);
+}
 
 window.Launcher {
   background: transparent;
+}
+
+// takes the clicks that close the launcher. It has to draw something to be on screen at all
+window.LauncherAway {
+  background: rgba($scrim, 0.004);
+}
+
+.lnch {
+  background: $launcher-glass;
+  box-shadow: $launcher-rim;
+  border-radius: $radius-xl;
+  color: $on-surface;
+  @include text-size($font-size-xl);
+  font-weight: normal;
+
+  &.over-windows {
+    background: $launcher-glass-windows;
+  }
+
+  &,
+  & * {
+    transition: none;
+  }
+}
+
+.lnch-field {
+  padding: 0 $spacing-3 0 18px;
+
+  .lnch-lead {
+    min-width: 26px;
+    margin-right: $spacing-3;
+    color: $ink-muted;
+
+    &.icon {
+      font-size: $font-size-6xl;
+    }
+
+    &.typed {
+      @include text-size($font-size-6xl);
+      font-weight: 500;
+    }
+  }
+
+  entry,
+  .lnch-ghost {
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    background: none;
+    @include text-size($font-size-field);
+    color: $on-surface;
+    caret-color: $on-surface;
+  }
+
+  .lnch-ghost {
+    color: $ink-faint;
+  }
+
+  entry placeholder {
+    color: $ink-faint;
+    opacity: 1;
+  }
+}
+
+.lnch-modes {
+  margin-left: $spacing-3;
+
+  button {
+    @include flat-button;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 10px;
+    color: $ink-muted;
+
+    .icon {
+      font-size: $font-size-5xl;
+    }
+
+    &:hover {
+      background-color: $well;
+      color: $on-surface;
+    }
+
+    &.on {
+      background-color: $select;
+      color: $on-surface;
+    }
+  }
+}
+
+.lnch-body {
+  border-top: 1px solid $line;
+}
+
+.lnch-list {
+  padding: $spacing-2;
+}
+
+.lnch-head {
+  min-height: 26px;
+  padding: 0 10px;
+  @include text-size($font-size-base);
+  color: $ink-muted;
+}
+
+// the first heading sits at the top; the others keep a little air
+.lnch-list > box:not(:first-child) > .lnch-head {
+  margin-top: 6px;
+}
+
+.lnch-more {
+  @include flat-button;
+  padding: 2px $spacing-1;
+  margin-right: -$spacing-1;
+  border-radius: 6px;
+  color: $ink-muted;
+  @include text-size($font-size-base);
+  font-weight: normal;
+
+  &:hover {
+    background-color: $well;
+    color: $on-surface;
+  }
+}
+
+// a key: a hairline outline, no fill (P11: one effect, its job is "this is a key")
+.lnch-key {
+  @include text-size($font-size-sm);
+  padding: 0 5px;
+  border: 1px solid rgba($on-surface, 0.22);
+  border-radius: $radius-xs;
+  color: $ink-muted;
+}
+
+.lnch-row {
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+
+  .desc,
+  .side {
+    @include text-size($font-size-base);
+    color: $ink-muted;
+  }
+
+  .desc {
+    margin-top: 2px;
+  }
+
+  .side {
+    font-feature-settings: "tnum" 1;
+  }
+
+  &.tall {
+    min-height: 48px;
+  }
+
+  // the top hit: the one boxed row
+  &.hit {
+    min-height: 72px;
+    padding: 0 14px;
+    border-radius: $radius-md;
+    background-color: $well;
+
+    .name {
+      @include text-size($font-size-4xl);
+      // the display cut two sizes early: it's a title
+      font-family: $font-display;
+      letter-spacing: map.get($tracking-display, 18);
+      font-weight: 600;
+    }
+  }
+
+  &.sel {
+    background-color: $select;
+
+    .desc,
+    .side {
+      color: $on-surface;
+    }
+  }
+}
+
+.lnch-tile {
+  min-width: 32px;
+  min-height: 28px;
+
+  .symbol {
+    font-size: $font-size-5xl;
+  }
+
+  .glyph {
+    font-size: $font-size-date;
+  }
+
+  .tall > & {
+    min-height: 32px;
+  }
+
+  .hit > & {
+    min-width: 48px;
+    min-height: 48px;
+
+    .symbol,
+    .glyph {
+      font-size: $font-size-7xl;
+    }
+  }
+}
+
+.lnch-cell {
+  min-height: 96px;
+  border-radius: $radius-md;
+  padding: 0 $spacing-1;
+  @include text-size($font-size-base);
+
+  &.sel {
+    background-color: $select;
+  }
+}
+
+// a level (volume, brightness): what it is now, or what Enter will set
+.lnch-level {
+  trough {
+    min-width: 96px;
+    min-height: 4px;
+    border-radius: $radius-full;
+    background-color: rgba($on-surface, 0.2);
+  }
+
+  progress {
+    min-height: 4px;
+    border-radius: $radius-full;
+    background-color: $on-surface;
+  }
+}
+
+.lnch-switch {
+  min-width: 28px;
+  min-height: 14px;
+  padding: 2px;
+  border-radius: $radius-full;
+  background-color: rgba($on-surface, 0.24);
+
+  .knob {
+    min-width: 14px;
+    min-height: 14px;
+    border-radius: $radius-full;
+    background-color: $glass-tint;
+  }
+
+  &.on {
+    background-color: $on-surface;
+
+    .knob {
+      margin-left: 14px;
+      background-color: $surface-container;
+    }
+  }
+}
+
+// beside files and clipboard entries
+.lnch-pane {
+  border-left: 1px solid $line;
+  padding: $spacing-4;
+
+  .lnch-view {
+    margin-bottom: 14px;
+    border-radius: $radius-sm;
+    background-color: $well;
+  }
+
+  .code {
+    padding: $spacing-3;
+    font-family: $font-mono;
+    font-size: $font-size-base;
+    line-height: 1.5em;
+    color: $ink-muted;
+  }
+
+  .hint {
+    color: $ink-faint;
+  }
+
+  .page {
+    background-color: $glass-tint; // paper
+    border-radius: 2px;
+  }
+
+  .name {
+    @include text-size($font-size-2xl);
+    font-weight: 600;
+  }
+
+  .meta {
+    margin-top: 3px;
+    @include text-size($font-size-base);
+    color: $ink-muted;
+  }
+}
+
+.lnch-message {
+  padding: 34px $spacing-5 30px;
+  color: $ink-muted;
+
+  .symbol {
+    margin-bottom: 10px;
+    font-size: 30px;
+    color: $ink-faint;
+  }
+
+  .name {
+    margin-bottom: 3px;
+    font-weight: 500;
+    color: $on-surface;
+  }
+}
+
+.lnch-foot {
+  padding: 0 $spacing-4;
+  border-top: 1px solid $line;
+  @include text-size($font-size-base);
+  color: $ink-muted;
 }
 
 // clipboard + file search: the launcher's card, field and rows (tile and hint reuse .lnch-*)
@@ -69,258 +411,40 @@ window.Files {
     @include text-size($font-size-base);
     color: $text-muted;
   }
-}
 
-// launcher: 520px, padding 8 · 46px search field · rows with a 32px icon tile
-.lnch {
-  @include glass-panel($spacing-2);
-  background: $sheet-fill;
-  min-width: 520px - 2 * $spacing-2;
-  @include text-size($font-size-lg);
-  font-weight: normal;
-  // same as .cc: a layer's shadow room would blur into a halo
-  box-shadow: none;
+  .ffsearch {
+    @include glass-field;
+    min-height: 46px;
+    padding: 0 $spacing-3;
+    border-radius: $radius-sm;
 
-  label:not(.icon) {
-    line-height: 1.2em;
-  }
-}
-
-// files mode: the list keeps the usual 520px card's width and the preview pane is added beside it
-// (pane = 288 content + 2 × 12 padding; 8px gap)
-.lnch.wide {
-  min-width: 520px - 2 * $spacing-2 + 288px + 2 * $spacing-3 + $spacing-2;
-}
-
-.lnch-preview {
-  margin-top: $spacing-2;
-  padding: $spacing-3;
-  // nested in the card's radius-lg with 8px padding
-  border-radius: $radius-sm;
-  background-color: $glass-card;
-
-  // images, text and folder listings sit on their own slightly deeper well (tile radius)
-  .lnch-preview-visual {
-    border-radius: $radius-xs;
-
-    &.text,
-    &.dir {
-      padding: $spacing-2 $spacing-3;
-      background-color: rgba($on-surface, $state-hover);
-    }
-  }
-
-  .pic {
-    border-radius: $radius-xs;
-  }
-
-  .code {
-    font-family: $font-mono;
-    font-size: $font-size-xs;
-    // beats .lnch label's 1.2em
-    line-height: 1.4em;
-    color: $text-muted;
-  }
-
-  .entry {
-    min-height: 20px;
-    @include text-size($font-size-base);
-    color: $text-muted;
-  }
-
-  .hint {
-    @include text-size($font-size-base);
-    color: $text-faint;
-  }
-
-  .empty .symbol {
-    font-size: $font-size-7xl;
-    color: $text-faint;
-    margin-bottom: $spacing-2;
-  }
-
-  .lnch-preview-details {
-    .name {
-      @include text-size($font-size-xl);
-      font-weight: 700;
-    }
-
-    .meta {
-      @include text-size($font-size-base);
+    .ffsearch-icon {
+      min-width: 34px;
+      font-size: $font-size-5xl;
       color: $text-muted;
     }
 
-    .where {
-      @include text-size($font-size-sm);
-      color: $text-faint;
+    entry {
+      min-height: 0;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      outline: none;
+      background: none;
+      @include text-size($font-size-2xl);
     }
   }
-}
 
-.lnch-search,
-.ffsearch {
-  @include glass-field;
-  min-height: 46px;
-  padding: 0 $spacing-3;
-  border-radius: $radius-sm;
-
-  .lnch-search-icon,
-  .ffsearch-icon {
-    // the tile is 32 + 2 × 1px border; GTK's min-width is the content box
-    min-width: 34px;
-    font-size: $font-size-5xl;
-    color: $text-muted;
+  .lnch-hint {
+    @include text-size($font-size-sm);
+    color: $text-faint;
   }
 
-  // the box is the field; the entry inside is bare
-  entry {
-    min-height: 0;
-    padding: 0;
-    border: none;
-    box-shadow: none;
-    outline: none;
-    background: none;
-    @include text-size($font-size-2xl);
-  }
-}
-
-.lnch-hint {
-  @include text-size($font-size-sm);
-  color: $text-faint;
-}
-
-// footer (Raycast-style): the selected row's actions, keys after their names, ↵ rightmost.
-// Always one line tall, so the card doesn't resize when a message row has no actions.
-.lnch-foot {
-  min-height: 24px;
-  margin-top: $spacing-1;
-  padding: 0 $spacing-2;
-  @include text-size($font-size-sm);
-  color: $text-muted;
-}
-
-// a key: a hairline outline, no fill (P11: one effect, its job is "this is a key")
-.lnch-key {
-  min-width: 18px;
-  padding: 0 $spacing-1;
-  border: 1px solid $glass-hairline;
-  border-radius: $radius-xs;
-}
-
-// the active mode's tab, left of the field (Calc, Emoji, Run, Web, Files)
-.lnch-mode {
-  margin-right: $spacing-2;
-  background-color: rgba($primary, $state-selected);
-  color: $primary;
-  @include text-size($font-size-xs);
-  font-weight: 600;
-  padding: 2px $spacing-2;
-  border-radius: $radius-full;
-}
-
-.lnch-list {
-  margin-top: $spacing-2;
-}
-
-.lnch-row {
-  padding: $spacing-2 $spacing-3;
-  margin-bottom: $spacing-1;
-  border-radius: $radius-sm;
-
-  .name {
-    @include text-size($font-size-xl);
-    font-weight: 700;
+  .lnch-tile {
+    min-width: 32px;
+    min-height: 32px;
   }
 
-  .desc {
-    @include text-size($font-size-base);
-    opacity: 0.75;
-  }
-
-  &.sel {
-    background-color: $secondary-container;
-    color: $on-secondary-container;
-
-    .lnch-level progress {
-      background-color: $on-secondary-container;
-    }
-
-    .lnch-level trough {
-      background-color: rgba($on-secondary-container, $state-selected);
-    }
-  }
-}
-
-// nothing to list (no recent files, no match, indexing): bare centred text, never selected
-.lnch-message {
-  padding: $spacing-4 $spacing-3;
-  @include text-size($font-size-base);
-
-  .symbol {
-    font-size: $font-size-5xl;
-  }
-
-  .desc {
-    color: $text-muted;
-  }
-}
-
-// quick-action preview (volume, brightness): the level the row will set
-.lnch-level {
-  margin-right: $spacing-2;
-
-  trough {
-    min-width: 72px;
-    min-height: 4px;
-    border-radius: $radius-full;
-    background-color: rgba($on-surface, $state-selected);
-  }
-
-  progress {
-    min-height: 4px;
-    border-radius: $radius-full;
-    background-color: $primary;
-  }
-}
-
-.lnch-tile {
-  min-width: 32px;
-  min-height: 32px;
-  border-radius: $radius-xs;
-  border: 1px solid $glass-hairline;
-  background-color: $glass-card;
-
-  .glyph {
-    font-size: $font-size-2xl;
-  }
-
-  // app/file icons fill the tile edge to edge; their own outline is the frame
-  &.bare {
-    border-color: transparent;
-    background-color: transparent;
-  }
-
-  // quick actions: a Material Symbol at app-icon size (20px)
-  .symbol {
-    font-size: $font-size-5xl;
-    color: $primary;
-  }
-}
-
-.lnch-row.sel .lnch-tile .symbol {
-  color: $on-secondary-container;
-}
-
-// Liquid Glass (GlassSurface, rollout steps 13–15): clipboard, files and the launcher are
-// regular glass with the old panel fill matched. The selected row is one ink droplet
-// (`.selected`, glass.ts › wantedSurface) sliding between rows; hover selects, so it is the
-// hover too. The rows' old selection/hover fills and the icon tiles' card fill go (no second
-// tint); the tiles keep their hairline. The search field stays a field. Glass-off keeps the
-// rules above.
-window.Clip,
-window.Files,
-window.Launcher {
-  // regular glass reads this as its body: near-solid over windows (glass.ts › readColors)
   .glass-fill {
     color: $sheet-fill;
   }
@@ -333,85 +457,15 @@ window.Launcher {
       color: inherit;
     }
 
-    .lnch-row.sel {
-      background-color: rgba($on-surface, $state-selected);
-      color: inherit;
-    }
-
-    .lnch-tile,
     .clip-thumb {
       background-color: transparent;
     }
 
-    .desc {
-      opacity: 0.7;
-    }
-
+    .desc,
     .empty,
     .clip-count,
-    .ffsearch-icon,
-    .lnch-search-icon {
+    .ffsearch-icon {
       opacity: 0.7;
-    }
-
-    .lnch-hint {
-      opacity: 0.5;
-    }
-
-    .lnch-foot {
-      opacity: 0.7;
-    }
-
-    // accent text keeps its colour past the surface ink: quick-action symbols, the mode tab
-    .lnch-tile .symbol,
-    .lnch-row.sel .lnch-tile .symbol,
-    .lnch-mode {
-      color: $primary;
-    }
-
-    // the mode tab: accent text, no tinted chip
-    .lnch-mode {
-      background-color: transparent;
-      padding-left: 0;
-    }
-
-    .lnch-row.sel .lnch-level progress {
-      background-color: $primary;
-    }
-
-    .lnch-row.sel .lnch-level trough {
-      background-color: rgba($on-surface, $state-selected);
-    }
-
-    // the preview pane is an ink platter: its card fill and inner wells go
-    .lnch-preview {
-      background-color: transparent;
-      border-color: transparent;
-
-      .lnch-preview-visual.text,
-      .lnch-preview-visual.dir {
-        background-color: transparent;
-      }
-
-      // readable text takes the muted step (≥ 4.5:1 on the pane in both modes); only the
-      // placeholder's symbol stays faint
-      .code,
-      .entry,
-      .meta,
-      .hint,
-      .where {
-        opacity: 0.7;
-      }
-
-      // the placeholder's box is `.empty` too: it must not take the sheet's `.empty` step on top
-      // of its own text steps (0.7 × 0.7 left the hint at ~2:1)
-      .lnch-preview-visual.empty {
-        opacity: 1;
-      }
-
-      .empty .symbol {
-        opacity: 0.5;
-      }
     }
   }
 }

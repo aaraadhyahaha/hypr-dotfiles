@@ -265,6 +265,12 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **Search sheets are near-solid.** Launcher, files and clipboard sit over windows; their see-through glass let a card or
   window behind them draw hard-edged blocks inside the panel. P1 beat P8 (the kit's translucent sheet): `$sheet-fill`
   (87%). Ruled by the user, 2026-12-13 launcher review.
+- **The launcher is clear glass and doesn't move.** It replaces "Search sheets are near-solid" for the launcher: the
+  user picked a clearer, Spotlight-like panel (50% tint dark, 55% light) that darkens over windows and widgets (80%,
+  68%), because at 50% names over a white window fell to 2.5:1 (P10). It opens, searches, selects and changes mode in one
+  frame: no slide, no fade, no travelling droplet. Spotlight feels quick because nothing waits for an animation (over
+  "every surface has a home edge"). A flat tint and a thin rim in CSS over Hyprland's blur, not the glass shader.
+  Ruled by the user on a prototype, 2026-12-20.
 - **The Control Center is Liquid Glass.** The user's ruling over "Popovers are solid, not glass" (P1, P11), for this
   popover only: the project's own shader (`Glass.Area`), not CSS or compositor blur alone. Ruled 2026-12-15, `cc` revamp.
   Same review: header, CPU/RAM/Temp graphs and the battery line leave the panel (they stay in the bar's popovers).

@@ -54,6 +54,16 @@ export async function launcherBench(queries: string[]): Promise<string> {
   let clock: Gdk.FrameClock | null = null
   let ids: number[] = []
   let tick = 0
+  // frame counter → when the compositor showed it (ms). A painted frame can still be one that was never
+  // shown: the first after a window opens runs before the compositor has given it a size
+  let shown: { c: number; at: number }[] = []
+  const readShown = () => {
+    if (!clock) return
+    for (let c = Math.max(clock.get_history_start(), clock.get_frame_counter() - 12); c <= clock.get_frame_counter(); c++) {
+      const at = (clock.get_timings(c)?.get_presentation_time() ?? 0) / 1000
+      if (at && !shown.some((f) => f.c === c)) shown.push({ c, at })
+    }
+  }
   const watch = () => {
     clock = win.get_frame_clock()!
     ids = [
@@ -61,6 +71,7 @@ export async function launcherBench(queries: string[]): Promise<string> {
       clock.connect("after-paint", () => {
         const end = now()
         frames.push({ end, cost: end - begun })
+        readShown()
       }),
     ]
     // keeps the clock running, so a gap between two frames is a missed one and not an idle one
@@ -83,9 +94,10 @@ export async function launcherBench(queries: string[]): Promise<string> {
   }
 
   // open: the toggle's own work, then when the first frame was painted
-  const opens = { block: [] as number[], first: [] as number[], onTime: [] as number[] }
+  const opens = { block: [] as number[], first: [] as number[], shown: [] as number[], onTime: [] as number[] }
   for (let i = 0; i < 9; i++) {
     frames = []
+    shown = []
     const t = now()
     toggleLauncher()
     const block = now() - t
@@ -96,6 +108,7 @@ export async function launcherBench(queries: string[]): Promise<string> {
       opens.block.push(block)
       opens.first.push((firstAfter(t) ?? NaN) - t)
       opens.onTime.push(pacing().onTime)
+      opens.shown.push((shown.find((f) => f.at > t)?.at ?? NaN) - t)
     } else opens.first.push((firstAfter(t) ?? NaN) - t)
     unwatch()
     toggleLauncher()
@@ -176,7 +189,7 @@ export async function launcherBench(queries: string[]): Promise<string> {
   return JSON.stringify(
     {
       scale: win.get_surface()?.get_scale() ?? 0,
-      open: { cold: round(cold), block: stats(opens.block), first: stats(warm), onTimeWorst: Math.min(...opens.onTime), onTimeMedian: stats(opens.onTime).p50 },
+      open: { cold: round(cold), block: stats(opens.block), first: stats(warm), shown: stats(opens.shown), onTimeWorst: Math.min(...opens.onTime), onTimeMedian: stats(opens.onTime).p50 },
       typing,
       arrows,
     },

@@ -8,12 +8,10 @@ import {
   frecencyScore,
   looksLikeMath,
   parseEmojiData,
-  placeExtras,
   qalcExpr,
   rank,
   searchEmoji,
   takeMode,
-  webUrl,
 } from "./model.ts"
 
 test("takeMode turns a leading prefix into a mode and keeps the rest", () => {
@@ -23,14 +21,14 @@ test("takeMode turns a leading prefix into a mode and keeps the rest", () => {
   assert.deepEqual(takeMode("=5 km to mi"), { mode: "calc", rest: "5 km to mi" })
   assert.deepEqual(takeMode(":fire"), { mode: "emoji", rest: "fire" })
   assert.deepEqual(takeMode("> htop"), { mode: "shell", rest: "htop" })
-  assert.deepEqual(takeMode("  ?  hyprland lua "), { mode: "web", rest: "hyprland lua " })
+  assert.equal(takeMode("? hyprland"), null) // no web search
   assert.deepEqual(takeMode("/ notes md"), { mode: "files", rest: "notes md" })
   // a prefix later on is just text
   assert.equal(takeMode("a=b"), null)
 })
 
 test("takeMode with a prefix and nothing after it", () => {
-  for (const [p, mode] of [["=", "calc"], [":", "emoji"], [">", "shell"], ["?", "web"], ["/", "files"], [",", "pdfs"]] as const)
+  for (const [p, mode] of [["=", "calc"], [":", "emoji"], [">", "shell"], ["/", "files"], [",", "pdfs"]] as const)
     assert.deepEqual(takeMode(p), { mode, rest: "" })
 })
 
@@ -135,11 +133,6 @@ test("rank prefers recent use over stale use", () => {
   assert.deepEqual(rank(["old", "fresh"], store, now, (x) => x), ["fresh", "old"])
 })
 
-test("webUrl encodes the query", () => {
-  assert.equal(webUrl("hyprland lua"), "https://www.google.com/search?q=hyprland%20lua")
-  assert.equal(webUrl("a&b=c"), "https://www.google.com/search?q=a%26b%3Dc")
-})
-
 test("qalcExpr disables mixed units for conversions only", () => {
   assert.equal(qalcExpr("5 km to mi"), "5 km to -mi")
   assert.equal(qalcExpr("5 km in mi"), "5 km to -mi")
@@ -148,24 +141,13 @@ test("qalcExpr disables mixed units for conversions only", () => {
   assert.equal(qalcExpr("sqrt(2)"), "sqrt(2)")
 })
 
-test("placeExtras puts launcher rows after the top apps for a short query", () => {
-  assert.deepEqual(placeExtras(["a1", "a2", "a3", "a4"], ["x"], "fi"), ["a1", "a2", "a3", "x", "a4"])
-  assert.deepEqual(placeExtras(["a1"], ["x"], "sea"), ["a1", "x"])
-  assert.deepEqual(placeExtras([], ["x"], "rec"), ["x"])
-})
-
-test("placeExtras lets launcher rows lead once the query reads as intent", () => {
-  assert.deepEqual(placeExtras(["a1", "a2"], ["x"], "sear"), ["x", "a1", "a2"])
-  assert.deepEqual(placeExtras(["a1"], ["x", "y"], "wallpapers"), ["x", "y", "a1"])
-})
-
 test("footerActions lists the selected row's keys in order", () => {
   const go = () => {}
-  assert.deepEqual(footerActions({ name: "Firefox", launch: go }), [{ label: "Open", keys: ["↵"] }])
+  assert.deepEqual(footerActions({ name: "Firefox", launch: go }), [{ label: "Open", keys: "↵" }])
   assert.deepEqual(footerActions({ name: "f", hint: "Open", launch: go, alt: go, altHint: "Show in folder", extra: go, extraHint: "Copy" }), [
-    { label: "Open", keys: ["↵"] },
-    { label: "Show in folder", keys: ["⇧", "↵"] },
-    { label: "Copy", keys: ["Alt", "↵"] },
+    { label: "Open", keys: "↵" },
+    { label: "Show in folder", keys: "⇧↵" },
+    { label: "Copy", keys: "Alt↵" },
   ])
 })
 

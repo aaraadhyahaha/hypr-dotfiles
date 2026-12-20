@@ -51,6 +51,7 @@ $font-size-5xl: 20px;
 $font-size-6xl: 24px;
 $font-size-7xl: 32px;
 $font-size-date: 22px;
+$font-size-field: 23px; // the launcher's search field
 $font-size-pomo: 46px; // a glass card's large reading (.cc-big)
 
 // motion: $ease, $ease-out, $ease-in, $dur-fast, $dur, $dur-enter, $dur-exit, … come from the
@@ -76,6 +77,11 @@ $glass-panel: rgba($surface-container, 0.62);
 // search sheets (launcher, files, clipboard) sit over windows: near-solid, so nothing behind them
 // draws shapes inside (PRINCIPLES.md › Precedents, "Search sheets are near-solid")
 $sheet-fill: rgba($surface-container, 0.87);
+// the launcher's clear glass: Hyprland's blur under a light tint, more of it over windows so names
+// keep their contrast, and a thin bright rim. No shadow: a layer's shadow room would blur into a halo
+$launcher-glass: rgba($surface-container, 0.55);
+$launcher-glass-windows: rgba($surface-container, 0.68);
+$launcher-rim: inset 0 1px 0 rgba(#fff, 0.9), inset 0 0 0 1px rgba(#fff, 0.45);
 $glass-card: rgba(#fff, 0.55);
 $glass-track: rgba($on-surface, 0.1);
 $glass-field: rgba($surface, 0.45);
@@ -84,6 +90,9 @@ $glass-hairline: rgba($on-surface, 0.07);
 $separator: rgba($on-surface-variant, 0.22);
 $panel-shadow: 0 16px 48px rgba($shadow, 0.28);
 @if $is-dark {
+  $launcher-glass: rgba($surface-container, 0.5);
+  $launcher-glass-windows: rgba($surface-container, 0.8);
+  $launcher-rim: inset 0 1px 0 rgba(#fff, 0.28), inset 0 0 0 1px rgba(#fff, 0.12);
   $glass-card: rgba($on-surface, 0.075);
   $glass-track: rgba($on-surface, 0.14);
   $glass-hairline: rgba(#fff, 0.1);

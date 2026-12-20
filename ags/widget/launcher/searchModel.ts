@@ -242,3 +242,26 @@ export function remember(history: string[], q: string): string[] {
   if (!t) return history
   return [t, ...history.filter((h) => h.toLowerCase() !== t.toLowerCase())].slice(0, HISTORY_MAX)
 }
+
+// ---- moving through rows and grids ----
+
+// items per line, top to bottom: 1 for a row, up to `cols` for a line of grid cells
+export function linesOf(list: { items: unknown[]; grid?: boolean }[], cols: number): number[] {
+  return list.flatMap((s) => {
+    if (!s.grid) return s.items.map(() => 1)
+    return Array.from({ length: Math.ceil(s.items.length / cols) }, (_, i) => Math.min(cols, s.items.length - i * cols))
+  })
+}
+
+// ↑ and ↓. A list wraps around; a grid keeps the column and stops at its ends
+export function moveLine(lines: number[], sel: number, by: 1 | -1): number {
+  const n = lines.reduce((a, b) => a + b, 0)
+  if (!n) return -1
+  if (sel < 0) return by > 0 ? 0 : n - 1
+  if (lines.every((l) => l === 1)) return (sel + by + n) % n
+  let line = 0
+  let start = 0
+  while (sel >= start + lines[line]) start += lines[line++]
+  if (by > 0) return line + 1 < lines.length ? start + lines[line] + Math.min(sel - start, lines[line + 1] - 1) : n - 1
+  return line ? start - lines[line - 1] + Math.min(sel - start, lines[line - 1] - 1) : 0
+}

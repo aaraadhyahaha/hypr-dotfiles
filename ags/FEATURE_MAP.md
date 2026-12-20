@@ -57,7 +57,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `notif.row` | One notification row (shared) | `widget/notifications/NotifRow.tsx` |
 | `toasts` | Notification popups | `widget/toasts/Toasts.tsx` |
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
-| `launcher` | App launcher, quick actions, calc/emoji/shell/web/files modes | `widget/launcher/Launcher.tsx`, `model.ts` |
+| `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
 | `files` | Fuzzy file search | `widget/files/Files.tsx` |
 | `clipboard` | Clipboard history | `widget/clipboard/Clipboard.tsx` |
 | `wallpapers` | Wallpaper picker | `widget/wallpapers/Wallpapers.tsx` |
@@ -371,31 +371,27 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ## 7. Search-style cards (launcher family)
 
-All three share the card/field/row look in `styles/_launcher.scss` and use `surfaceTop()`.
+All use `surfaceTop()`. Files and clipboard still wear the older card (`window.Files`, `window.Clip` in `_launcher.scss`).
 
 ### `launcher`
-- **Code:** `widget/launcher/Launcher.tsx`
-  - Module level: frecency load/`saveFrecency` (`FRECENCY_FILE`); item builders (`webItem`, `calcItem`, `emojiItem`, `shellItems`, `WALLPAPER_ITEM`, `FILES_ITEM`, `fileItem`, files empty/loading rows); `MAX`, `LIST_H` (list max height = pane height), `RECENT_MAX`, `idOf`; `watchApps` (Gio monitors on XDG `applications` dirs → `apps.reload()`, no rescan per open); `toggleLauncher(prefill?)`.
-  - Preview pane: `swapPane` (crossfade `ENTER.swap`), `showPreview` (`Gio.Cancellable` per selection), `setPane` (`.wide`).
-  - Rows: `setSel` (message rows without `launch` are never drawn selected); `showFooter` (the selected row's actions from `footerActions`, in `.lnch-foot`); `launch(item, "launch"|"alt"|"extra")` (frecency bump, `stay` rows keep it open); `render(keep?)` (keeps the selected row by `idOf`, re-measures the layer window so the card hugs the list).
-  - Mode tab: `MODE_LABEL`/`PLACEHOLDER`, `setMode` (revealer + `ENTER.side`/`LEAVE.content`), `setQuery` (a leading prefix becomes the tab), `onText`.
-  - Search: `calc` (debounce + `seq` guard, `qalc`); `search` dispatches on `mode` (apps branch: quick actions first unless `riskyPrefix`, then apps with the extras placed by `placeExtras`, web fallback); `recentItem`; `filesSearch` (recent first, then the in-memory index).
-  - `open(prefill)` (resets per-open caches; `refreshActions()` waits out the open motion via `settle`, cancelled by `close`); keys (Backspace on an empty field drops the mode tab, Shift+Enter `alt`, Alt+Enter `extra`, Ctrl+C copies a file row's path); window (`namespace="launcher"`).
-- **Benchmark:** `widget/launcher/bench.ts` — `launcherBench(queries)` (`ags request launcher-bench fire /notes`, in `scripts/dock-lab` only): JSON timings of opening, typing, late results and ↓ through the window, its `Gtk.Entry` and its key controller, so it survives a rewrite of the UI.
-- **Modes:** `=` calc · `:` emoji · `>` shell (Shift+Enter runs in kitty) · `?` web · `/` files · `,` PDFs only (Super+O; the last `RECENT_PDFS` until you type) · otherwise apps. A prefix typed at the start becomes a mode tab left of the field (the field keeps only the query); Backspace on an empty field returns to apps (quick-action rows, auto calc row via `looksLikeMath`, "Recent Files" row, Google fallback row). `Super+.` opens with `:` prefilled (`ags request toggle-launcher :`).
-- **Quick actions (apps mode):** grammar in `actionsModel.ts` `parseAction` (commands resolve by 3+ char prefix, `bt`/`dnd` exact only; table `COMMANDS`):
+- **Window:** `widget/launcher/Launcher.tsx` — sizes (`WIDTH`, `LIST_H`, `WINDOW_H`: the window never resizes, the panel grows inside it), `MODES` (buttons, Ctrl+number), `HINT`, `TYPED` (prefix shown as the leading icon); `search`/`fill(sum, late)` (a late fill keeps the row the user moved to), `sumRow` (sums; `qalc` after 40ms, guarded by `asked`), `onSelect` (footer keys, preview), `launch`, `go(mode, text)`, `show` (tint by `glassModeUnder` → `.over-windows`), `open`/`close`, `onKey`; `toggleLauncher(prefill?)`. A second window, `launcher-away` (TOP layer), takes the click outside that closes it.
+- **What a mode lists:** `widget/launcher/sources.ts` — `resultsFor(mode, q, sum)`, `everything` (top hit, Apps, Actions, Files), `appGrid`, `fileList`, `findApps`/`findFiles`/`findActions`, `watchApps` (Gio monitors on XDG `applications` dirs; no rescan per open), `fileItem` (cached while open), `sumFor`, `emptyText`, `idOf`, `warmSources`.
+- **Drawing:** `sectionList.ts` (`SectionList`: sections of rows or grid cells, one selection, `move`/`step`/`reveal`; `COLS`) · `rows.ts` (`Row`, `GridCell`, `Message`: built once, `bind` sets only what changed; `Row.refresh` for a live level, switch or countdown; `draggedOf`).
+- **Memory:** `store.ts` — use counts (`~/.cache/ags-launcher.json`, also read by `dock.store`) and picks per query (`~/.cache/ags-launcher-recall.json`): `picked`, `booster`, `usedScore`.
+- **Benchmark:** `widget/launcher/bench.ts` — `launcherBench(queries)` (`ags request launcher-bench fire /notes`, in `scripts/dock-lab` only): JSON timings of opening (`shown` = the compositor's presentation time), typing, late results and ↓ through the window, its `Gtk.Entry` and its key controller, so it survives a rewrite of the UI.
+- **Modes:** everything · Ctrl+1 apps (grid) · Ctrl+2 or `/` files · `,` PDFs only (Super+O; the last `RECENT_PDFS` until you type) · `=` calc · `:` emoji (Super+.) · `>` shell (Shift+Enter runs in kitty). A prefix typed at the start switches mode (`takeMode`); Backspace on an empty field, or the lit button, returns to everything. No web search.
+- **Keys:** ↵ · ⇧↵ `alt` · Alt+↵ `extra` · ↑↓ (and ←→ in a grid or on a level) · Tab completes the top hit's name · Ctrl+C copies a file row's path · Esc. Drag a file row into any window (`core.filedrag`) or an app row onto the dock (`dock.drop`); `held` keeps late results out until the drag ends.
+- **Typed actions:** grammar in `actionsModel.ts` `parseAction` (commands resolve by 3+ char prefix, `bt`/`dnd` exact only; table `COMMANDS`):
   - `timer 10m [label]` / `timer 1h30 tea` / `timer 5 min tea` (`parseDuration`: `10m` `1h30` `90s` `1.5h` `1:30` bare = min) · `timer` alone lists running timers → `svc.timer`
   - `vol 30` / `vol +10` · `brightness 50` / `-10` · `mute` / `unmute` / `mic [mute|unmute]`
   - `wifi|bt|dnd|night|airplane|caffeine [on|off]` · `dark` / `light` / `theme dark`
-  - `lock` `suspend`/`sleep` `logout` `reboot` `shutdown`/`poweroff` (prefix-matched session-enders rank below apps: `riskyPrefix`)
+  - `lock` `suspend`/`sleep` `logout` `reboot` `shutdown`/`poweroff` (`risky`: never the top hit, preselected only when typed in full, `firstSel`)
   - `play` `pause` `next` `prev` · `screenshot` · `record` · `pomo` (toggle) / `pomo pause|stop` / `focus` / `focus 25 [task]`
-  - Rows: `actions.ts` `actionItems(intent)` → per-kind builders (`toggleItems`, `volumeItems`, `brightnessItems`, `muteItems`, `themeItems`, `powerItems`, `mediaItems`, `timerItems`, `pomoItems`). Each shows the outcome before Enter (`level` meter, "ends 14:32"); missing tool/device → no row. `refreshActions()` caches brightness + caffeine state on open. Calls the shared helpers in `cc.theme`, `bar.caffeine`, `bar.power`, `cc.sliders`, `cc.shell`, `svc.recorder`, `svc.pomodoro`, `svc.timer`.
-- **Files mode (`/`):** `preview.ts` — `listRecent` (Gtk.RecentManager, existing local files, newest first), `addRecent`, `fileIcon`, `loadPreview(path, scale, cancel)` (image `FitPicture` decoded at display size via `loadImage`, text first 40 lines `textVisual`, folder listing `dirVisual`, else icon + details), `emptyPreview`, `PREVIEW_W` = 288. Search/open helpers come from `files` (`fileIndex`, `indexFiles`, `isIndexing`, `openPath`, `showInFolder`). Keys: ↵ open, ⇧↵ show in folder, Ctrl+C copy path; drag a row → drop into any window (`core.filedrag`; a drop counts as recent via `addRecent`; `render` waits for the drag's end via `renderLater` so the dragged row isn't removed).
-- **Rows:** `widget/launcher/rows.ts` — `Row` (built once, `bind(item)` sets only what changed; `select`), `RowPool` (grows to the most rows shown, then only rebinds), `Message` (nothing to list), `draggedOf` (file or app a row drags out). Handlers (`RowHandlers`) read the item the row holds.
-- **Search core:** `widget/launcher/searchModel.ts` (pure): `fold`, `score` (tiers: exact, prefix, word start, words, initials, inside, letters in order; `SURE` splits matches from guesses), `scoreAny` (keywords), `scoreFile` (folders), `Top` (best few of any source without sorting it), `learn`/`boost` (picks per query + frecency), `sections` (top hit, then each source; a `risky` item is never the top hit), `firstSel`, `keepSel`, `completion` (Tab), `remember` (history). Test: `searchModel.test.ts`.
-- **Logic:** `widget/launcher/model.ts` (pure: `Item` type with `level`/`hint`/`alt`/`extra`/`preview`/`stay`, `Mode` + `takeMode`, `looksLikeMath`, `arithmetic` (plain sums, no `qalc`), `qalcExpr`, `cleanCalc`, emoji parse/search, frecency `bump`/`rank`, `placeExtras` (launcher rows lead at 4+ chars, else after the top 3 apps), `footerActions`, `webUrl`) · `actionsModel.ts` (above) · `filesModel.ts` (`matchTier`, `matchRecent`, `mergePaths`, `previewKind`, `looksBinary`, `firstLines`, `formatSize`, `relTime`, `itemCount`, `tildePath`, `fitSize`, `uriList`). **Tests:** `model.test.ts`, `actionsModel.test.ts`, `filesModel.test.ts`.
-- **Data:** `widget/launcher/emojiData.ts` is generated by `gen-emoji.ts` (one-off Node script; commit the output). Frecency cache: `~/.cache/ags-launcher.json`.
-- **Style:** `_launcher.scss`: `.lnch`, `.lnch.wide` + `.lnch-preview*` (pane, visual, code, details), `.lnch-mode` tab, `.lnch-row` (`.info` = message row), `.lnch-foot` + `.lnch-key` (action footer), `.lnch-level` meter, `.lnch-tile`; glass overrides at the end (`window.Launcher`).
+  - Rows: `actions.ts` `actionItems(intent)` → per-kind builders. Each shows the outcome before Enter ("ends 14:32"); missing tool/device → no row. `refreshActions()` caches brightness + caffeine state on open. Calls the shared helpers in `cc.theme`, `bar.caffeine`, `bar.power`, `cc.sliders`, `cc.shell`, `svc.recorder`, `svc.pomodoro`, `svc.timer`.
+- **Preview pane:** `preview.ts` — `PreviewPane` (swaps when the new content is ready, `Gio.Cancellable` per selection), `loadPreview(path, scale, cancel)` (image, text, a PDF's first page through `pdftoppm` → `~/.cache/ags-pdf/`, else a large icon), `pane`, `imageVisual`, `textBox`; also `listRecent`, `addRecent`, `fileIcon` (one icon kept per ending).
+- **Logic (pure, each with a `*.test.ts`):** `searchModel.ts` (`fold`, `score` tiers, `scoreAny`, `scoreFile`, `Top`, `learn`/`boost`, `sections`, `firstSel`, `keepSel`, `completion`, `linesOf`/`moveLine`, `remember`) · `model.ts` (`Item`, `Mode`, `takeMode`, `looksLikeMath`, `arithmetic`, `qalcExpr`, `cleanCalc`, emoji parse/search, frecency `bump`/`rank`, `footerActions`) · `actionsModel.ts` · `filesModel.ts` (`matchRecent`, `mergePaths`, `previewKind`, `firstLines`, `formatSize`, `kindOf`, `whenText`, `tildePath`, `fitSize`, `uriList`).
+- **Data:** `widget/launcher/emojiData.ts` is generated by `gen-emoji.ts` (one-off Node script; commit the output).
+- **Style:** `_launcher.scss` (no transitions at all): `.lnch` (`.over-windows`), `.lnch-field`, `.lnch-modes`, `.lnch-head`/`.lnch-more`, `.lnch-row` (`.hit`, `.tall`, `.sel`), `.lnch-cell`, `.lnch-level`, `.lnch-switch`, `.lnch-pane`, `.lnch-message`, `.lnch-foot`, `.lnch-key`; tokens `$launcher-glass*`, `$launcher-rim`.
 
 ### `files` — fuzzy file search
 - **Code:** `widget/files/fileList.ts` — `openPath` (Yazi for dirs, `xdg-open` for files), `showInFolder`, `openTrash` (all through `yazi()`: kitty with class `yazi-files`, env read by `~/.config/yazi/init.lua`); the list in memory: `fileIndex()`, `isIndexing`, `indexFiles()` (one `fd` run over `$HOME` → `~/.cache/ags-files.txt`, shared by concurrent callers, loaded in idle steps), `warmIndex()` (startup). Pure: `fileIndexModel.ts` `FileIndex` (`build`, `search`), test `fileIndexModel.test.ts`.
@@ -657,7 +653,8 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | `~/.local/share/recently-used.xbel` (via `Gtk.RecentManager`; opening a file adds it) | `launcher` files mode |
 | `~/.cache/theme_mode`, `theme_idx`, `last_wall` | `cc.theme` (read by `desktop.gallery` for the Goal sample) |
 | `~/.cache/grayscale` | `cc.theme` (read by `ext.hypr.look`) |
-| `~/.cache/ags-launcher.json` | `launcher` frecency |
+| `~/.cache/ags-launcher.json`, `ags-launcher-recall.json` | `launcher` (use counts; picks per query) |
+| `~/.cache/ags-pdf/` | `launcher` previews (first pages, dropped after a month) |
 | `~/.cache/ags-glass/` | `bar.glass` wallpaper backdrop |
 | `~/.local/state/hypr-float-memory.tsv` | `ext.hypr.binds` |
 | `~/.cache/ags-files.txt` | `files` |

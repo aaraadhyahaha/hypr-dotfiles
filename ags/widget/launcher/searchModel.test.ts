@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  SURE, Top, boost, completion, firstSel, fold, keepSel, learn, remember, score, scoreAny, scoreFile, sections,
+  SURE, Top, boost, completion, firstSel, fold, keepSel, learn, remember, linesOf, moveLine, score, scoreAny, scoreFile, sections,
   type Picks, type Pool,
 } from "./searchModel.ts"
 
@@ -170,4 +170,21 @@ test("remember: newest first, once each, bounded", () => {
   let h: string[] = []
   for (let i = 0; i < 80; i++) h = remember(h, `q${i}`)
   assert.equal(h.length, 50)
+})
+
+test("linesOf and moveLine: a list wraps, a grid keeps its column", () => {
+  const list = linesOf([{ items: [1] }, { items: [1, 2] }], 6)
+  assert.deepEqual(list, [1, 1, 1])
+  assert.equal(moveLine(list, 2, 1), 0)
+  assert.equal(moveLine(list, 0, -1), 2)
+  assert.equal(moveLine(list, -1, 1), 0)
+  assert.equal(moveLine([], 0, 1), -1)
+  // a short first section, then 8 apps: lines of 3, 6 and 2
+  const grid = linesOf([{ items: [1, 2, 3], grid: true }, { items: Array(8).fill(0), grid: true }], 6)
+  assert.deepEqual(grid, [3, 6, 2])
+  assert.equal(moveLine(grid, 1, 1), 4)
+  assert.equal(moveLine(grid, 8, 1), 10)
+  assert.equal(moveLine(grid, 8, -1), 2)
+  assert.equal(moveLine(grid, 10, 1), 10)
+  assert.equal(moveLine(grid, 2, -1), 0)
 })

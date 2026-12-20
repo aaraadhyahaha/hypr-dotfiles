@@ -1,0 +1,279 @@
+import Apps from "gi://AstalApps"
+import GLib from "gi://GLib"
+import Gio from "gi://Gio"
+import { Gtk } from "ags/gtk4"
+import { execAsync } from "ags/process"
+import { timeout } from "ags/time"
+import { fileIndex, isIndexing, openPath, showInFolder } from "../files/fileList.ts"
+import { type Found } from "../files/fileIndexModel.ts"
+import { toggleWallpapers } from "../wallpapers/Wallpapers"
+import { actionItems } from "./actions"
+import { parseAction } from "./actionsModel"
+import emojiTsv from "./emojiData"
+import { isPdf, kindOf, matchRecent, mergePaths, whenText, type Recent } from "./filesModel"
+import { arithmetic, looksLikeMath, parseEmojiData, rank, searchEmoji, type Emoji, type Item, type Mode } from "./model"
+import { addRecent, listRecent } from "./preview"
+import { fold, scoreAny, sections, Top, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
+import { booster, pickedFor, usedScore, useStore } from "./store"
+
+// What each mode lists for a query. Everything here answers at once from memory; a sum that needs
+// qalc is the one late answer (Launcher.tsx › calc).
+
+const MAX = 40 // rows in a list
+const RECENT_MAX = 200
+const RECENT_PDFS = 5 // PDFs with nothing typed: a short list, so there is little to scan
+const MOST_USED = 6 // one line of the grid
+
+/** a row's identity across searches (two files can share a name) */
+export const idOf = (a?: Item) => a?.preview ?? a?.key ?? a?.name
+
+export const copy = (text: string) => execAsync(["wl-copy", text]).catch(console.error)
+
+// ---- apps ----
+
+type App = { item: Item; name: string; also: string[] }
+let apps: App[] = []
+const registry = new Apps.Apps()
+
+function readApps() {
+  apps = registry.list
+    .map((a): App => ({
+      name: fold(a.name),
+      also: [a.description, a.executable?.split(" ")[0].split("/").pop(), a.entry?.replace(/\.desktop$/, ""), ...(a.keywords ?? [])]
+        .filter((s): s is string => !!s)
+        .map(fold),
+      item: { key: `app:${a.entry}`, name: a.name, description: a.description || "Application", iconName: a.iconName, launch: () => a.launch() },
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// the monitors live as long as the shell, so they're kept here from GC
+const monitors: Gio.FileMonitor[] = []
+
+/** rescans when a .desktop file is added, removed or edited, never on open; `changed` runs after */
+export function watchApps(changed: () => void) {
+  readApps()
+  let pending: ReturnType<typeof timeout> | null = null
+  const dirs = [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()].map((d) => `${d}/applications`)
+  for (const dir of new Set(dirs)) {
+    if (!GLib.file_test(dir, GLib.FileTest.IS_DIR)) continue
+    const mon = Gio.File.new_for_path(dir).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null)
+    mon.connect("changed", () => {
+      // an install touches many files at once: rescan once it settles
+      pending?.cancel()
+      pending = timeout(500, () => {
+        pending = null
+        registry.reload()
+        readApps()
+        changed()
+      })
+    })
+    monitors.push(mon)
+  }
+}
+
+function findApps(q: string, max: number, extra: (id: string) => number): Ranked<Item> {
+  const top = new Top<Item>(max)
+  const query = fold(q)
+  for (const a of apps) {
+    const s = scoreAny(query, a.name, a.also)
+    if (s > 0) top.add(a.item, s, extra(a.item.key!))
+  }
+  return top.ranked
+}
+
+function appGrid(q: string): Section<Item>[] {
+  if (q) {
+    const items = findApps(q, apps.length, booster(q)).hits.map((h) => h.item)
+    return items.length ? [{ head: "Apps", items, grid: true }] : []
+  }
+  const now = Date.now()
+  const used = apps
+    .map((a) => ({ a, s: usedScore(a.item.key!, now) }))
+    .filter((x) => x.s > 0.05)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, MOST_USED)
+    .map((x) => x.a.item)
+  const rest = apps.map((a) => a.item).filter((i) => !used.includes(i))
+  return [
+    ...(used.length ? [{ head: "Most used", items: used, grid: true }] : []),
+    { head: "All apps", items: rest, grid: true },
+  ]
+}
+
+// ---- files ----
+
+// GTK's recent files, newest first: read when they change, not on open
+let recent: Recent[] | null = null
+let lift = new Map<string, number>()
+Gtk.RecentManager.get_default().connect("changed", () => (recent = null))
+
+function recents(): Recent[] {
+  if (!recent) {
+    recent = listRecent(RECENT_MAX)
+    // a recent file climbs past equal names, the newest by the most
+    lift = new Map(recent.map((r, i) => [r.path, 8 * 0.95 ** i]))
+  }
+  return recent
+}
+
+// rows are kept while the launcher is open: each costs a stat for its date
+const rows = new Map<string, Item>()
+export const forgetRows = () => rows.clear()
+
+const modified = (path: string) => {
+  try {
+    const info = Gio.File.new_for_path(path).query_info("time::modified", Gio.FileQueryInfoFlags.NONE, null)
+    return info.get_attribute_uint64("time::modified") * 1000
+  } catch {
+    return 0
+  }
+}
+
+function fileItem(path: string, dir = GLib.file_test(path, GLib.FileTest.IS_DIR)): Item {
+  const had = rows.get(path)
+  if (had) return had
+  const name = GLib.path_get_basename(path)
+  const when = modified(path)
+  const type = dir ? "" : Gio.content_type_get_description(Gio.content_type_guess(path, null)[0])
+  const item: Item = {
+    name,
+    description: [kindOf(name, dir, type), when ? whenText(when, Date.now()) : ""].filter(Boolean).join(" · "),
+    preview: path,
+    dir,
+    hint: "Open",
+    launch: () => { addRecent(path); openPath(path) },
+    altHint: "Show in folder",
+    alt: () => showInFolder(path),
+  }
+  rows.set(path, item)
+  return item
+}
+
+function findFiles(q: string, max: number, opts: { inPaths?: boolean; only?: string } = {}): Ranked<Found> {
+  recents()
+  // only files picked for this very query or opened lately gain anything, so look those up first
+  const extra = new Map(lift)
+  const boostOf = booster(q)
+  for (const path of Object.keys(pickedFor(q))) extra.set(path, (lift.get(path) ?? 0) + boostOf(path))
+  return fileIndex().search(fold(q), max, { ...opts, recent: extra })
+}
+
+function fileList(q: string, pdfs: boolean): Section<Item>[] {
+  const pool = pdfs ? recents().filter((r) => isPdf(r.path)) : recents()
+  if (!q) {
+    // the recent list can hold one file under two spellings of its address: merging drops the repeat
+    const paths = mergePaths(pool.map((r) => r.path), [], pdfs ? RECENT_PDFS : MAX)
+    return paths.length ? [{ head: pdfs ? "Recent PDFs" : "Recent", items: paths.map((p) => fileItem(p)) }] : []
+  }
+  const found = findFiles(q, MAX, { inPaths: true, only: pdfs ? ".pdf" : "" }).hits.map((h) => h.item)
+  const dirs = new Map(found.map((f) => [f.path, f.dir]))
+  // recent files the index doesn't hold (another disk, a hidden folder) come last
+  const paths = mergePaths([...dirs.keys()], matchRecent(pool, q, MAX).map((r) => r.path), MAX)
+  return paths.length ? [{ head: pdfs ? "PDFs" : "Files", items: paths.map((p) => fileItem(p, dirs.get(p))) }] : []
+}
+
+// ---- sums, emoji, commands ----
+
+export const calcItem = (q: string, result: string): Item => ({
+  name: result,
+  description: q,
+  iconName: "accessories-calculator",
+  hint: "Copy",
+  launch: () => copy(result),
+  altHint: "Copy with sum",
+  alt: () => copy(`${q} = ${result}`),
+})
+
+const EMOJI = parseEmojiData(emojiTsv)
+const emojiItem = (e: Emoji): Item => ({
+  key: `emoji:${e.glyph}`,
+  name: e.name,
+  glyph: e.glyph,
+  hint: "Copy",
+  launch: () => copy(e.glyph),
+})
+
+// setsid -f detaches the command so it outlives the launcher and execAsync returns at once
+const runDetached = (cmd: string) =>
+  execAsync(["setsid", "-f", "sh", "-c", cmd]).catch(console.error)
+const runInTerminal = (cmd: string) =>
+  execAsync(["setsid", "-f", "kitty", "--hold", "sh", "-c", cmd]).catch(console.error)
+
+const shellItem = (cmd: string): Item => ({
+  name: `Run ${cmd}`,
+  description: "In the background",
+  iconName: "kitty",
+  hint: "Run",
+  launch: () => runDetached(cmd),
+  altHint: "Run in terminal",
+  alt: () => runInTerminal(cmd),
+})
+
+// ---- everything ----
+
+const WALLPAPERS: Item = { name: "Wallpapers", symbol: "wallpaper", hint: "Open", launch: () => toggleWallpapers() }
+
+function findActions(q: string, extra: (id: string) => number): Ranked<Item> {
+  const top = new Top<Item>(MAX)
+  const query = fold(q)
+  top.add(WALLPAPERS, scoreAny(query, "wallpapers"), extra("Wallpapers"))
+  const intent = parseAction(q)
+  if (intent) for (const a of actionItems(intent)) top.add({ ...a, risky: intent.kind === "power" && intent.op !== "lock" && intent.op !== "suspend" }, 99)
+  return top.ranked
+}
+
+function everything(q: string, sum: Item | null): Section<Item>[] {
+  if (!q) return []
+  const extra = booster(q)
+  const pool = (mode: Mode | string, head: string, r: Ranked<Item>, show: number, rest: Partial<Pool<Item>> = {}): Pool<Item> =>
+    ({ mode, head, show, ...r, ...rest })
+  const files = findFiles(q, 4)
+  return sections<Item>([
+    pool("apps", "Apps", findApps(q, 4, extra), 3, { lean: 2 }),
+    pool("actions", "Actions", findActions(q, extra), 3),
+    pool("files", "Files", { total: files.total, hits: files.hits.map((h): Hit<Item> => ({ score: h.score, item: fileItem(h.item.path, h.item.dir) })) }, 3, { lean: -6 }),
+  ], sum)
+}
+
+/** does `q` want a sum on top? `now`: the answer, when it needs no qalc */
+export function sumFor(mode: Mode, q: string): { now: string | null } | null {
+  if (!q || (mode !== "calc" && !(mode === "all" && looksLikeMath(q)))) return null
+  return { now: arithmetic(q) }
+}
+
+/** the sections for a mode and query; `sum` is the calculator's row, if there is one */
+export function resultsFor(mode: Mode, q: string, sum: Item | null): Section<Item>[] {
+  switch (mode) {
+    case "all": return everything(q, sum)
+    case "apps": return appGrid(q)
+    case "files": return fileList(q, false)
+    case "pdfs": return fileList(q, true)
+    case "calc": return sum ? [{ items: [sum], big: true }] : []
+    case "shell": return q ? [{ items: [shellItem(q)], big: true }] : []
+    case "emoji": {
+      // with no query, the most used first; otherwise the match tiers stay
+      const hits = searchEmoji(EMOJI, q, MAX).map(emojiItem)
+      const items = rank(hits, useStore(), Date.now(), (i) => i.key!, q ? 0 : hits.length)
+      return items.length ? [{ head: "Emoji", items }] : []
+    }
+  }
+}
+
+/** what to say when a mode has nothing to list: symbol, line, second line; null = stay compact */
+export function emptyText(mode: Mode, q: string): [string, string, string] | null {
+  if (q) {
+    if ((mode === "files" || mode === "pdfs") && isIndexing()) return ["hourglass_empty", "Indexing your files", "Matches show up as soon as it's done"]
+    return ["search_off", `No results for “${q}”`, mode === "all" ? "Try fewer letters" : "Backspace in an empty field searches everything"]
+  }
+  if (mode === "files") return ["history", "No recent files yet", "Type to search your home folder"]
+  if (mode === "pdfs") return ["history", "No recent PDFs yet", "Type to search your home folder"]
+  return null
+}
+
+/** at startup, while the shell is idle: what the first search would otherwise read */
+export function warmSources() {
+  recents()
+  // first pages of PDFs not looked at for a month
+  execAsync(["find", `${GLib.get_user_cache_dir()}/ags-pdf`, "-name", "*.png", "-mtime", "+30", "-delete"]).catch(() => {})
+}

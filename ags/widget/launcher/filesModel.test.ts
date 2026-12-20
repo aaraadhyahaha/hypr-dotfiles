@@ -1,6 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  kindOf,
+  whenText,
   matchTier,
   matchRecent,
   mergePaths,
@@ -8,7 +10,6 @@ import {
   looksBinary,
   firstLines,
   formatSize,
-  relTime,
   isPdf,
   itemCount,
   tildePath,
@@ -73,16 +74,6 @@ test("formatSize", () => {
   assert.equal(formatSize(52_000_000), "52 MB")
 })
 
-test("relTime", () => {
-  const now = 1_000_000_000_000
-  assert.equal(relTime(now - 10_000, now), "just now")
-  assert.equal(relTime(now - 5 * 60_000, now), "5 min ago")
-  assert.equal(relTime(now - 3 * 3_600_000, now), "3 h ago")
-  assert.equal(relTime(now - 30 * 3_600_000, now), "yesterday")
-  assert.equal(relTime(now - 4 * 86_400_000, now), "4 days ago")
-  assert.equal(relTime(now + 5000, now), "just now")
-})
-
 test("itemCount", () => {
   assert.equal(itemCount(0, false), "0 items")
   assert.equal(itemCount(1, false), "1 item")
@@ -111,4 +102,20 @@ test("isPdf goes by the extension, in any case", () => {
   assert.equal(isPdf("/h/a.pdf"), true)
   assert.equal(isPdf("/h/pdf"), false)
   assert.equal(isPdf("/h/a.pdf.part"), false)
+})
+
+test("whenText: today with the time, yesterday, then the date", () => {
+  const now = new Date(2026, 11, 20, 9, 30).getTime()
+  const at = (...a: [number, number, number, number, number]) => whenText(new Date(...a).getTime(), now)
+  assert.equal(at(2026, 11, 20, 0, 5), "Today, 00:05")
+  assert.equal(at(2026, 11, 19, 23, 59), "Yesterday")
+  assert.equal(at(2026, 11, 18, 23, 59), "18 Dec")
+  assert.equal(at(2025, 2, 3, 12, 0), "3 Mar 2025")
+})
+
+test("kindOf: a short word, else the system's name for the type", () => {
+  assert.equal(kindOf("a.PDF", false, "PDF document"), "PDF")
+  assert.equal(kindOf("a.pdf", true), "Folder")
+  assert.equal(kindOf("a.rs", false, "Rust source code"), "Rust source code")
+  assert.equal(kindOf("a.zzz", false, "unknown"), "File")
 })

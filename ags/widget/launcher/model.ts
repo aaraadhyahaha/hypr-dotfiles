@@ -24,6 +24,20 @@ export type Item = {
   // Alt+Enter, and its label
   extra?: () => unknown
   extraHint?: string
+  // other words it's found by, folded ("reboot" for Restart)
+  also?: string[]
+  // ends the session: never the top hit, and only preselected when its name is typed in full
+  risky?: boolean
+  // two lines: the description shows under the name (the top hit and file rows always do)
+  tall?: boolean
+  // ← and → change its level by this many steps, in place
+  adjust?: (steps: number) => void
+  // a switch on the right: Enter flips it and the launcher stays
+  on?: boolean
+  // small text on the right
+  side?: string
+  // Shift+Delete
+  remove?: () => unknown
   // a file or folder path: the row shows its icon and the preview pane shows it
   preview?: string
   // a folder (with `preview`); read from the disk when not given
@@ -32,14 +46,15 @@ export type Item = {
   stay?: boolean
 }
 
-export type Mode = "apps" | "calc" | "emoji" | "shell" | "web" | "files" | "pdfs"
+// "all" searches everything; the others are one source each
+export type Mode = "all" | "apps" | "files" | "pdfs" | "calc" | "emoji" | "shell"
 
-const PREFIXES: Record<string, Exclude<Mode, "apps">> = { "=": "calc", ":": "emoji", ">": "shell", "?": "web", "/": "files", ",": "pdfs" }
+const PREFIXES: Record<string, Mode> = { "=": "calc", ":": "emoji", ">": "shell", "/": "files", ",": "pdfs" }
 
-// A mode prefix at the start of apps-mode text (typed, pasted or prefilled): the launcher turns
-// it into the mode tab and keeps the rest as the query. Only the start is trimmed: the rest is
+// A mode prefix at the start of the text (typed, pasted or prefilled): the launcher switches to
+// the mode and keeps the rest as the query. Only the start is trimmed: the rest is
 // still being typed.
-export function takeMode(text: string): { mode: Exclude<Mode, "apps">; rest: string } | null {
+export function takeMode(text: string): { mode: Mode; rest: string } | null {
   const t = text.trimStart()
   const mode = PREFIXES[t[0]]
   return mode ? { mode, rest: t.slice(1).trimStart() } : null
@@ -49,7 +64,7 @@ const MATH_WORDS = /\b(sqrt|cbrt|sin|cos|tan|asin|acos|atan|log|ln|exp|abs|floor
 const MATH_FUNC = /\b(sqrt|cbrt|sin|cos|tan|asin|acos|atan|log|ln|exp|abs|floor|ceil|round)\s*\(/i
 const CONVERSION = /^\d[\d.,]*\s*[a-z°%$€£₹][a-z°%/²³]*\s+(to|in)\s+[a-z°%$€£₹][a-z°%/²³]*$/i
 
-// Decides whether apps mode should also show a calc row. qalc turns plain
+// Decides whether the main search should also show a calc row. qalc turns plain
 // words into nonsense units, so this must stay strict.
 export function looksLikeMath(q: string): boolean {
   const t = q.trim()
@@ -182,26 +197,15 @@ export function rank<T>(
 }
 
 // The footer names the selected row's keys (one place for every mode, P8). Listed in key order:
-// ↵ first, then ⇧↵, then Alt↵; a message row (no launch) has none.
-export type FooterAction = { label: string; keys: string[] }
+// ↵ first, then ⇧↵, then Alt↵.
+export type FooterAction = { label: string; keys: string }
 export function footerActions(item?: Item | null): FooterAction[] {
-  if (!item?.launch) return []
-  const out: FooterAction[] = [{ label: item.hint ?? "Open", keys: ["↵"] }]
-  if (item.alt) out.push({ label: item.altHint ?? "Alternate", keys: ["⇧", "↵"] })
-  if (item.extra) out.push({ label: item.extraHint ?? "More", keys: ["Alt", "↵"] })
+  if (!item) return []
+  const out: FooterAction[] = []
+  if (item.adjust) out.push({ label: "Adjust", keys: "← →" })
+  if (item.launch) out.push({ label: item.hint ?? "Open", keys: "↵" })
+  if (item.alt) out.push({ label: item.altHint ?? "Alternate", keys: "⇧↵" })
+  if (item.extra) out.push({ label: item.extraHint ?? "More", keys: "Alt↵" })
+  if (item.remove) out.push({ label: "Delete", keys: "⇧Del" })
   return out
-}
-
-// Launcher rows (Search Files, Recent Files, Wallpapers) match by prefix, so a 2–3 letter query
-// that is really an app's start ("fi" → Firefox) would put them first. They lead only once the
-// query reads as intent (EXTRAS_LEAD chars); below that they follow the best EXTRAS_AFTER apps.
-export const EXTRAS_LEAD = 4
-export const EXTRAS_AFTER = 3
-export function placeExtras<T>(apps: T[], extras: T[], query: string): T[] {
-  if (query.trim().length >= EXTRAS_LEAD) return [...extras, ...apps]
-  return [...apps.slice(0, EXTRAS_AFTER), ...extras, ...apps.slice(EXTRAS_AFTER)]
-}
-
-export function webUrl(q: string): string {
-  return "https://www.google.com/search?q=" + encodeURIComponent(q)
 }

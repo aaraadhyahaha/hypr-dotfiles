@@ -4,14 +4,49 @@ import { attachDrag, type Dragged } from "../common/fileDrag"
 import { fileIcon } from "./preview"
 import { type Item } from "./model"
 
-// Launcher rows are built once and rebound: a keystroke sets the few properties that changed and
+// Launcher rows and grid cells are built once and rebound: a keystroke sets the few properties that changed and
 // never creates or destroys a widget. A row's controllers read the item it holds at that moment.
 
+export type Cell = { item: Item | null; index: number; widget: Gtk.Widget }
 export type RowHandlers = {
-  click: (row: Row) => void
-  enter: (row: Row) => void
-  dragBegin: (row: Row) => void
-  dragEnd: (row: Row, dropped: boolean) => void
+  click: (row: Cell) => void
+  enter: (row: Cell) => void
+  dragBegin: (row: Cell) => void
+  dragEnd: (row: Cell, dropped: boolean) => void
+}
+
+// what a row and a cell have in common: the item they hold, and what the pointer does to it
+abstract class Slot implements Cell {
+  abstract readonly widget: Gtk.Box
+  item: Item | null = null
+  index = -1 // in the whole list, across sections
+  private selected = false
+
+  protected listen(h: RowHandlers) {
+    const click = new Gtk.GestureClick()
+    // released, not pressed: a drag claims the press and resets this gesture
+    click.connect("released", () => h.click(this))
+    this.widget.add_controller(click)
+    const hover = new Gtk.EventControllerMotion()
+    hover.connect("enter", () => h.enter(this))
+    this.widget.add_controller(hover)
+    attachDrag(this.widget, () => draggedOf(this.item), {
+      begin: () => h.dragBegin(this),
+      end: (dropped) => h.dragEnd(this, dropped),
+    })
+  }
+
+  select(on: boolean) {
+    if (on === this.selected) return
+    this.selected = on
+    toggle(this.widget, "sel", on)
+  }
+
+  hide() {
+    if (!this.widget.visible) return
+    this.widget.visible = false
+    this.select(false)
+  }
 }
 
 const appIdOf = (a: Item) =>
@@ -36,7 +71,7 @@ const textLabel = (cls: string) => {
 // the icon: an app's or file's own, or a glyph or symbol in a tile
 class Tile {
   readonly box = new Gtk.Box({ valign: Gtk.Align.CENTER, halign: Gtk.Align.CENTER, homogeneous: true, cssClasses: ["lnch-tile"] })
-  private image = new Gtk.Image({ pixelSize: 32 })
+  private image = new Gtk.Image({ pixelSize: 28 })
   private text = new Gtk.Label({ visible: false })
   private shown = "" // what it shows now: "kind:value"
   private kind = ""
@@ -44,6 +79,10 @@ class Tile {
   constructor() {
     this.box.append(this.image)
     this.box.append(this.text)
+  }
+
+  set size(px: number) {
+    if (this.image.pixelSize !== px) this.image.pixelSize = px
   }
 
   bind(a: Item) {
@@ -66,113 +105,126 @@ class Tile {
     this.image.visible = !isText
     this.text.visible = isText
     if (isText) this.text.cssClasses = kind === "glyph" ? ["glyph"] : ["icon", "fill", "symbol"]
-    // app and file icons carry their own shape: no frame
-    toggle(this.box, "bare", !isText)
   }
 }
 
-export class Row {
+export class Row extends Slot {
   readonly widget = new Gtk.Box({ spacing: 12, cssClasses: ["lnch-row"] })
-  item: Item | null = null
   private tile = new Tile()
   private name = textLabel("name")
   private desc = textLabel("desc")
   private meter: Gtk.ProgressBar | null = null
-  private selected = false
+  private side: Gtk.Label | null = null
+  private toggle: Gtk.Box | null = null
+  private look = ""
 
-  constructor(readonly index: number, h: RowHandlers) {
+  constructor(h: RowHandlers) {
+    super()
     const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
     text.append(this.name)
     text.append(this.desc)
     this.widget.append(this.tile.box)
     this.widget.append(text)
-
-    const click = new Gtk.GestureClick()
-    // released, not pressed: a drag claims the press and resets this gesture
-    click.connect("released", () => h.click(this))
-    this.widget.add_controller(click)
-    const hover = new Gtk.EventControllerMotion()
-    hover.connect("enter", () => h.enter(this))
-    this.widget.add_controller(hover)
-    attachDrag(this.widget, () => draggedOf(this.item), {
-      begin: () => h.dragBegin(this),
-      end: (dropped) => h.dragEnd(this, dropped),
-    })
+    this.listen(h)
   }
 
-  bind(a: Item) {
-    const was = this.item
+  bind(a: Item, index: number, big: boolean) {
+    this.index = index
+    this.setLook(big ? "hit" : a.tall || a.preview ? "tall" : "")
     this.item = a
     this.tile.bind(a)
-    if (was?.name !== a.name) this.name.label = a.name
-    if (was?.description !== a.description || !was) {
-      this.desc.label = a.description ?? ""
-      this.desc.visible = !!a.description
-    }
-    // the middle of a folder path is the part worth losing
-    if (!was?.preview !== !a.preview) this.desc.ellipsize = a.preview ? Pango.EllipsizeMode.MIDDLE : Pango.EllipsizeMode.END
-    if (was?.level !== a.level) this.setLevel(a.level)
-    if (!this.widget.visible) this.widget.visible = true
+    setText(this.name, a.name)
+    setText(this.desc, a.description ?? "")
+    this.desc.visible = this.look !== "" && !!a.description
+    this.refresh()
+    this.widget.visible = true
   }
 
-  private setLevel(level: number | undefined) {
-    if (level !== undefined && !this.meter) {
+  // the parts that change while the row is on screen: a level, a switch, a countdown
+  refresh() {
+    const a = this.item!
+    const side = a.level !== undefined ? `${Math.round(a.level * 100)}%` : a.side
+    if (a.level !== undefined && !this.meter) {
       this.meter = new Gtk.ProgressBar({ valign: Gtk.Align.CENTER, cssClasses: ["lnch-level"] })
-      this.widget.append(this.meter)
+      this.widget.insert_child_after(this.meter, this.name.get_parent())
     }
-    if (!this.meter) return
-    this.meter.visible = level !== undefined
-    if (level !== undefined) this.meter.fraction = level
+    if (side && !this.side) {
+      this.side = new Gtk.Label({ xalign: 1, cssClasses: ["side"] })
+      this.widget.append(this.side)
+    }
+    if (a.on !== undefined && !this.toggle) {
+      this.toggle = new Gtk.Box({ valign: Gtk.Align.CENTER, cssClasses: ["lnch-switch"] })
+      this.toggle.append(new Gtk.Box({ cssClasses: ["knob"] }))
+      this.widget.append(this.toggle)
+    }
+    if (this.meter) {
+      this.meter.visible = a.level !== undefined
+      if (a.level !== undefined) this.meter.fraction = a.level
+    }
+    if (this.side) {
+      this.side.visible = !!side
+      // as wide as "100%", so the meters line up
+      this.side.widthRequest = a.level !== undefined ? 32 : -1
+      if (side) setText(this.side, side)
+    }
+    if (this.toggle) {
+      this.toggle.visible = a.on !== undefined
+      toggle(this.toggle, "on", !!a.on)
+    }
   }
 
-  select(on: boolean) {
-    if (on === this.selected) return
-    this.selected = on
-    toggle(this.widget, "sel", on)
-  }
-
-  hide() {
-    if (!this.widget.visible) return
-    this.widget.visible = false
-    this.select(false)
+  private setLook(look: string) {
+    if (look === this.look) return
+    for (const c of ["hit", "tall"]) toggle(this.widget, c, c === look)
+    this.look = look
+    this.widget.spacing = look === "hit" ? 14 : 12
+    this.tile.size = look === "hit" ? 48 : look ? 32 : 28
   }
 }
 
-// grows to the most rows ever shown, then only rebinds
-export class RowPool {
-  readonly rows: Row[] = []
-  shown = 0
-  constructor(private box: Gtk.Box, private handlers: RowHandlers) {}
+const setText = (l: Gtk.Label, text: string) => {
+  if (l.label !== text) l.label = text
+}
 
-  bind(items: Item[]) {
-    items.forEach((a, i) => this.row(i).bind(a))
-    for (let i = items.length; i < this.shown; i++) this.rows[i].hide()
-    this.shown = items.length
+// an app in the grid: its icon over its name
+export class GridCell extends Slot {
+  readonly widget = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8, cssClasses: ["lnch-cell"] })
+  private image = new Gtk.Image({ pixelSize: 48, vexpand: true, valign: Gtk.Align.END })
+  private name = new Gtk.Label({
+    vexpand: true, valign: Gtk.Align.START, widthChars: 1, maxWidthChars: 1, hexpand: true, ellipsize: Pango.EllipsizeMode.END,
+  })
+
+  constructor(h: RowHandlers) {
+    super()
+    this.widget.append(this.image)
+    this.widget.append(this.name)
+    this.listen(h)
   }
 
-  private row(i: number): Row {
-    if (!this.rows[i]) {
-      this.rows[i] = new Row(i, this.handlers)
-      this.box.append(this.rows[i].widget)
+  bind(a: Item, index: number) {
+    this.index = index
+    if (this.item !== a) {
+      this.image.set_from_icon_name(a.iconName ?? "application-x-executable")
+      setText(this.name, a.name)
+      this.item = a
     }
-    return this.rows[i]
+    this.widget.visible = true
   }
 }
 
 // nothing to list: a symbol over a line or two, never selected
 export class Message {
-  readonly widget = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, visible: false, cssClasses: ["lnch-message"] })
+  readonly widget = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: true, visible: false, cssClasses: ["lnch-message"] })
   private symbol = new Gtk.Label({ cssClasses: ["icon", "symbol"] })
-  private name = new Gtk.Label({ cssClasses: ["name"], ellipsize: Pango.EllipsizeMode.END, maxWidthChars: 48 })
-  private desc = new Gtk.Label({ cssClasses: ["desc"] })
+  private name = new Gtk.Label({ cssClasses: ["name"], ellipsize: Pango.EllipsizeMode.END })
+  private desc = new Gtk.Label({ cssClasses: ["desc"], ellipsize: Pango.EllipsizeMode.END })
   constructor() {
     for (const l of [this.symbol, this.name, this.desc]) this.widget.append(l)
   }
-  show(symbol: string, name: string, desc = "") {
-    this.symbol.label = symbol
-    this.name.label = name
-    this.desc.label = desc
-    this.desc.visible = !!desc
+  show(symbol: string, name: string, desc: string) {
+    setText(this.symbol, symbol)
+    setText(this.name, name)
+    setText(this.desc, desc)
     this.widget.visible = true
   }
   hide() {

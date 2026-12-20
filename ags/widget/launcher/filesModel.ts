@@ -68,16 +68,39 @@ export function formatSize(bytes: number): string {
   return u === 0 ? `${v} B` : `${v < 10 ? v.toFixed(1) : Math.round(v)} ${UNITS[u]}`
 }
 
-// "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date
-export function relTime(ms: number, now: number): string {
-  const s = Math.max(0, (now - ms) / 1000)
-  if (s < 60) return "just now"
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
-  const days = Math.floor(s / 86400)
-  if (days === 1) return "yesterday"
-  if (days < 7) return `${days} days ago`
-  return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+// a file row's second line: what it is, in a word or two. `desc` is the system's name for the type
+const KINDS: [RegExp, string][] = [
+  [/\.pdf$/i, "PDF"],
+  [/\.(md|markdown)$/i, "Markdown"],
+  [/\.(png|jpe?g|webp|gif|svg|avif|heic|bmp)$/i, "Image"],
+  [/\.(mp4|mkv|webm|mov|avi)$/i, "Video"],
+  [/\.(mp3|flac|ogg|opus|wav|m4a)$/i, "Audio"],
+  [/\.(csv|ods|xlsx?)$/i, "Spreadsheet"],
+  [/\.(docx?|odt|rtf)$/i, "Document"],
+  [/\.(pptx?|odp)$/i, "Presentation"],
+  [/\.(zip|tar|gz|xz|zst|7z|rar|bz2)$/i, "Archive"],
+  [/\.(sh|bash|fish|zsh)$/i, "Shell script"],
+  [/\.[cm]?tsx?$/i, "TypeScript"],
+]
+// by name, `.ts` is a video stream to the system: here it's far more often a script
+export const isScript = (name: string) => /\.[cm]?tsx?$/i.test(name)
+export function kindOf(name: string, dir: boolean, desc = ""): string {
+  if (dir) return "Folder"
+  return KINDS.find(([re]) => re.test(name))?.[1] ?? (desc && desc !== "unknown" ? desc[0].toUpperCase() + desc.slice(1) : "File")
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+// "Today, 14:10", "Yesterday", "18 Dec", "3 Mar 2025"
+export function whenText(ms: number, now: number): string {
+  const d = new Date(ms)
+  const today = new Date(now)
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const two = (n: number) => String(n).padStart(2, "0")
+  if (ms >= midnight.getTime() && ms < midnight.getTime() + 86_400_000) return `Today, ${two(d.getHours())}:${two(d.getMinutes())}`
+  const before = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+  if (ms >= before.getTime() && ms < midnight.getTime()) return "Yesterday"
+  const day = `${d.getDate()} ${MONTHS[d.getMonth()]}`
+  return d.getFullYear() === today.getFullYear() ? day : `${day} ${d.getFullYear()}`
 }
 
 // `capped`: the listing stopped early, so the real count is higher

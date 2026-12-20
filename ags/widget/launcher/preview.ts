@@ -4,30 +4,33 @@ import GLib from "gi://GLib"
 import GObject from "gi://GObject"
 import GdkPixbuf from "gi://GdkPixbuf"
 import Pango from "gi://Pango"
+import { execAsync } from "ags/process"
 import {
   type Recent,
   previewKind,
   looksBinary,
   firstLines,
   formatSize,
-  relTime,
   itemCount,
   tildePath,
-  fitSize,
+  kindOf,
+  whenText,
+  isPdf,
+  isScript,
 } from "./filesModel"
 
-// Launcher files mode: Gtk.RecentManager's list, file icons, and the preview pane's content.
+// Gtk.RecentManager's list, file icons, and the preview pane beside files and clipboard entries.
 // Everything that touches the disk is async and takes a Gio.Cancellable, so arrowing
 // through results never stalls the launcher.
 
 const HOME = GLib.get_home_dir()
-// the visual area inside the pane (content box, px); the width matches .lnch.wide in _launcher.scss.
+// the pane's content box, px: the panel's 640 less the 332 list, the hairline and 2 × 16 padding.
 // Labels get width/maxWidthChars 1 so their natural width is ~0 and the pane never grows past it
-export const PREVIEW_W = 288
-const VISUAL_H = 260
+const PREVIEW_W = 275
+const PREVIEW_H = 396 - 2 * 16
+const VISUAL_H = 286 // at most: it gives way to a name on two lines
 const TEXT_CHUNK = 16 * 1024
 const TEXT_LINES = 40
-const DIR_SHOWN = 10
 const DIR_CAP = 500
 const PRIO = GLib.PRIORITY_DEFAULT
 
@@ -68,7 +71,7 @@ export function fileIcon(path: string, dir = GLib.file_test(path, GLib.FileTest.
   const kind = dir ? "/" : dot > 0 ? name.slice(dot).toLowerCase() : name
   let icon = icons.get(kind)
   if (!icon) {
-    icon = Gio.content_type_get_icon(dir ? "inode/directory" : Gio.content_type_guess(path, null)[0])
+    icon = Gio.content_type_get_icon(dir ? "inode/directory" : isScript(name) ? "text/javascript" : Gio.content_type_guess(path, null)[0])
     if (icons.size < 500) icons.set(kind, icon)
   }
   return icon
@@ -91,46 +94,106 @@ const readHead = (f: Gio.File, cancel: Gio.Cancellable) =>
       })
     }))
 
-// names (folders first, then A–Z, hidden ones skipped) and whether the count stopped at DIR_CAP
-const listDir = (f: Gio.File, cancel: Gio.Cancellable) =>
-  new Promise<{ entries: Gio.FileInfo[]; capped: boolean }>((ok, fail) =>
-    f.enumerate_children_async(
-      "standard::name,standard::display-name,standard::type,standard::is-hidden,standard::icon",
-      Gio.FileQueryInfoFlags.NONE, PRIO, cancel,
-      (_s, res) => {
-        let en: Gio.FileEnumerator
-        try { en = f.enumerate_children_finish(res) } catch (e) { return fail(e) }
-        en.next_files_async(DIR_CAP + 1, PRIO, cancel, (_s2, res2) => {
-          try {
-            const all = en.next_files_finish(res2).filter((i) => !i.get_is_hidden())
-            const isDir = (i: Gio.FileInfo) => i.get_file_type() === Gio.FileType.DIRECTORY
-            all.sort((a, b) => Number(isDir(b)) - Number(isDir(a)) ||
-              a.get_display_name().localeCompare(b.get_display_name()))
-            ok({ entries: all.slice(0, DIR_CAP), capped: all.length > DIR_CAP })
-          } catch (e) { fail(e) }
-          finally { en.close_async(PRIO, null, null) }
-        })
-      }))
-
-// decoded at the size it's shown, off the main loop (same approach as desktop.goal)
-const loadImage = (path: string, scale: number, cancel: Gio.Cancellable) =>
-  new Promise<{ tex: Gdk.Texture; w: number; h: number; iw: number; ih: number }>((ok, fail) => {
+// decoded off the main loop at the size it's shown, at the device scale. It covers the visual area;
+// a smaller picture keeps its own size
+export const loadImage = (path: string, scale: number, cancel: Gio.Cancellable) =>
+  new Promise<{ tex: Gdk.Texture; small: boolean; iw: number; ih: number }>((ok, fail) => {
     const [, iw, ih] = GdkPixbuf.Pixbuf.get_file_info(path)
     if (!iw || !ih) return fail(new Error("not an image"))
-    const [w, h] = fitSize(iw, ih, PREVIEW_W, VISUAL_H)
-    // decoded at the device scale so it stays sharp on HiDPI
-    const [dw, dh] = fitSize(iw, ih, w * scale, h * scale)
+    const s = Math.min(1, Math.max((PREVIEW_W * scale) / iw, (VISUAL_H * scale) / ih))
     let stream: Gio.FileInputStream
     try { stream = Gio.File.new_for_path(path).read(cancel) } catch (e) { return fail(e) }
-    GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream, dw, dh, true, cancel, (_s, res) => {
-      try { ok({ tex: Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_stream_finish(res)!), w, h, iw, ih }) }
-      catch (e) { fail(e) }
+    GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream, Math.ceil(iw * s), Math.ceil(ih * s), true, cancel, (_s, res) => {
+      try {
+        const tex = Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_stream_finish(res)!)
+        ok({ tex, small: iw < PREVIEW_W && ih < VISUAL_H, iw, ih })
+      } catch (e) { fail(e) }
       finally { stream.close(null) }
     })
   })
 
+const label = (text: string, cls: string, props: Partial<Gtk.Label.ConstructorProps> = {}) => {
+  const l = new Gtk.Label({ label: text, xalign: 0, ...props })
+  l.add_css_class(cls)
+  return l
+}
+
+// the well the picture, text or icon sits in: it takes the height the text below leaves
+const visualBox = (cls: string) =>
+  new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, vexpand: true, overflow: Gtk.Overflow.HIDDEN, cssClasses: ["lnch-view", cls] })
+
+const iconVisual = (gicon: Gio.Icon) => {
+  const v = visualBox("icon-view")
+  v.append(new Gtk.Image({ gicon, pixelSize: 96, vexpand: true, valign: Gtk.Align.CENTER }))
+  return v
+}
+
+export const imageVisual = (tex: Gdk.Texture, small: boolean) => {
+  const v = visualBox("image-view")
+  // asks for no size of its own, so a large picture can't push the pane wider
+  const box = new Gtk.Overlay({ vexpand: true, hexpand: true })
+  box.add_overlay(new Gtk.Picture({ paintable: tex, contentFit: small ? Gtk.ContentFit.SCALE_DOWN : Gtk.ContentFit.COVER }))
+  v.append(box)
+  return v
+}
+
+// `text` in the code font, cut off at the bottom of the well; long lines wrap
+export const textBox = (text: string) => {
+  const v = visualBox("text-view")
+  if (!text) {
+    v.append(label("Empty file", "hint", { xalign: 0.5, vexpand: true }))
+    return v
+  }
+  const sw = new Gtk.ScrolledWindow({
+    hscrollbarPolicy: Gtk.PolicyType.NEVER, vscrollbarPolicy: Gtk.PolicyType.EXTERNAL, vexpand: true, canTarget: false,
+  })
+  sw.set_child(label(text, "code", {
+    yalign: 0, widthChars: 1, maxWidthChars: 1, hexpand: true, wrap: true, wrapMode: Pango.WrapMode.WORD_CHAR,
+  }))
+  v.append(sw)
+  return v
+}
+
+// the well, then the name and a line or two about it
+export function pane(visual: Gtk.Widget, name: string, lines: string[], where = "") {
+  const b = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, heightRequest: PREVIEW_H, widthRequest: PREVIEW_W })
+  b.append(visual)
+  const line = (text: string, cls: string, props = {}) =>
+    b.append(label(text, cls, { widthChars: 1, maxWidthChars: 1, ellipsize: Pango.EllipsizeMode.END, ...props }))
+  if (name) line(name, "name", { wrap: true, wrapMode: Pango.WrapMode.WORD_CHAR, lines: 2 })
+  for (const l of lines) if (l) line(l, "meta")
+  if (where) line(where, "meta", { ellipsize: Pango.EllipsizeMode.MIDDLE })
+  return b
+}
+
+// a PDF's first page as a picture, kept in the cache by path and date
+async function pdfPage(path: string, modified: number, scale: number): Promise<string> {
+  const dir = `${GLib.get_user_cache_dir()}/ags-pdf`
+  const key = GLib.compute_checksum_for_string(GLib.ChecksumType.MD5, `${path}:${modified}:${scale}`, -1)
+  const out = `${dir}/${key}`
+  if (!GLib.file_test(`${out}.png`, GLib.FileTest.EXISTS)) {
+    GLib.mkdir_with_parents(dir, 0o700)
+    await execAsync(["pdftoppm", "-png", "-singlefile", "-f", "1", "-l", "1", "-scale-to", String(Math.round(VISUAL_H * 0.8 * scale)), path, out])
+  }
+  return `${out}.png`
+}
+
+// the page on the well, whole, at the size it was drawn for
+async function pdfVisual(path: string, modified: number, scale: number) {
+  const tex = Gdk.Texture.new_from_filename(await pdfPage(path, modified, scale))
+  const v = visualBox("pdf-view")
+  const w = Math.min(tex.get_width() / scale, PREVIEW_W - 24)
+  const pic = new FitPicture({
+    paintable: tex, contentFit: Gtk.ContentFit.FILL, canShrink: true, vexpand: true, cssClasses: ["page"],
+    widthRequest: Math.round(w), heightRequest: Math.round((w * tex.get_height()) / tex.get_width()),
+    halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER,
+  })
+  v.append(pic)
+  return v
+}
+
 // a Picture whose size is its size request: a plain one asks for the texture's pixel size,
-// which for a HiDPI decode is twice the space it should take
+// which for a HiDPI picture is more than the space it should take
 const FitPicture = GObject.registerClass(
   { GTypeName: "AgsFitPicture" },
   class FitPicture extends Gtk.Picture {
@@ -141,136 +204,92 @@ const FitPicture = GObject.registerClass(
   },
 )
 
-const label = (text: string, cls: string, props: Partial<Gtk.Label.ConstructorProps> = {}) => {
-  const l = new Gtk.Label({ label: text, xalign: 0, ...props })
-  l.add_css_class(cls)
-  return l
-}
-
-// the visual area: always VISUAL_H tall, so the text below never moves
-const visualBox = (cls: string) => {
-  const b = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, heightRequest: VISUAL_H, widthRequest: PREVIEW_W })
-  b.add_css_class("lnch-preview-visual")
-  b.add_css_class(cls)
-  return b
-}
-
-const iconVisual = (gicon: Gio.Icon) => {
-  const v = visualBox("icon")
-  v.append(new Gtk.Image({ gicon, pixelSize: 96, vexpand: true, valign: Gtk.Align.CENTER }))
-  return v
-}
-
-// name, kind · size, modified, and where it lives
-function details(path: string, lines: string[]) {
-  const b = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 })
-  b.add_css_class("lnch-preview-details")
-  b.append(label(GLib.path_get_basename(path) || path, "name", {
-    widthChars: 1, maxWidthChars: 1, ellipsize: Pango.EllipsizeMode.MIDDLE, wrap: false,
-  }))
-  for (const l of lines) b.append(label(l, "meta", { widthChars: 1, maxWidthChars: 1, ellipsize: Pango.EllipsizeMode.END }))
-  b.append(label(tildePath(GLib.path_get_dirname(path), HOME), "where", {
-    widthChars: 1, maxWidthChars: 1, ellipsize: Pango.EllipsizeMode.MIDDLE,
-  }))
-  return b
-}
-
-function pane(visual: Gtk.Widget, path: string, lines: string[]) {
-  const b = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 12 })
-  b.append(visual)
-  b.append(details(path, lines))
-  return b
-}
-
-// a placeholder for rows with nothing to show (empty states)
-export function emptyPreview(symbol: string, text: string): Gtk.Widget {
-  const v = visualBox("empty")
-  const s = new Gtk.Label({ label: symbol, vexpand: true, valign: Gtk.Align.END })
-  s.add_css_class("icon")
-  s.add_css_class("symbol")
-  v.append(s)
-  v.append(label(text, "hint", { xalign: 0.5, vexpand: true, valign: Gtk.Align.START, wrap: true, justify: Gtk.Justification.CENTER }))
-  return v
-}
-
-async function textVisual(f: Gio.File, cancel: Gio.Cancellable): Promise<Gtk.Widget | null> {
-  const head = await readHead(f, cancel)
-  if (looksBinary(head)) return null
-  const text = firstLines(new TextDecoder("utf-8", { fatal: false }).decode(head), TEXT_LINES)
-  const v = visualBox("text")
-  if (!text) {
-    v.append(label("Empty file", "hint", { xalign: 0.5, vexpand: true }))
-    return v
-  }
-  // EXTERNAL: clipped to the visual area with no scrollbar; each line ellipsizes on its own
-  const sw = new Gtk.ScrolledWindow({
-    hscrollbarPolicy: Gtk.PolicyType.NEVER, vscrollbarPolicy: Gtk.PolicyType.EXTERNAL, vexpand: true,
-  })
-  sw.set_child(label(text, "code", {
-    yalign: 0, widthChars: 1, maxWidthChars: 1, hexpand: true, ellipsize: Pango.EllipsizeMode.END, selectable: false,
-  }))
-  v.append(sw)
-  return v
-}
-
-async function dirVisual(f: Gio.File, cancel: Gio.Cancellable) {
-  const { entries, capped } = await listDir(f, cancel)
-  const v = visualBox("dir")
-  if (!entries.length) {
-    v.append(label("Empty folder", "hint", { xalign: 0.5, vexpand: true }))
-    return { v, count: itemCount(0, false) }
-  }
-  for (const e of entries.slice(0, DIR_SHOWN)) {
-    const row = new Gtk.Box({ spacing: 8 })
-    row.add_css_class("entry")
-    const icon = e.get_icon()
-    if (icon) row.append(new Gtk.Image({ gicon: icon, pixelSize: 16 }))
-    row.append(label(e.get_display_name(), "entry-name", { widthChars: 1, maxWidthChars: 1, hexpand: true, ellipsize: Pango.EllipsizeMode.MIDDLE }))
-    v.append(row)
-  }
-  if (entries.length > DIR_SHOWN) v.append(label(`and ${entries.length - DIR_SHOWN}${capped ? "+" : ""} more`, "hint"))
-  return { v, count: itemCount(entries.length, capped) }
-}
+const dirCount = (f: Gio.File, cancel: Gio.Cancellable) =>
+  new Promise<string>((ok, fail) =>
+    f.enumerate_children_async("standard::is-hidden", Gio.FileQueryInfoFlags.NONE, PRIO, cancel, (_s, res) => {
+      let en: Gio.FileEnumerator
+      try { en = f.enumerate_children_finish(res) } catch (e) { return fail(e) }
+      en.next_files_async(DIR_CAP + 1, PRIO, cancel, (_s2, res2) => {
+        try {
+          const n = en.next_files_finish(res2).filter((i) => !i.get_is_hidden()).length
+          ok(itemCount(Math.min(n, DIR_CAP), n > DIR_CAP))
+        } catch (e) { fail(e) }
+        finally { en.close_async(PRIO, null, null) }
+      })
+    }))
 
 // the pane for one path; rejects when cancelled or unreadable (the caller shows a fallback).
-// `scale`: the window's scale factor
+// `scale`: the window's scale
 export async function loadPreview(path: string, scale: number, cancel: Gio.Cancellable): Promise<Gtk.Widget> {
   const f = Gio.File.new_for_path(path)
   const info = await queryInfo(f, cancel)
   const isDir = info.get_file_type() === Gio.FileType.DIRECTORY
   const ct = info.get_content_type() ?? "application/octet-stream"
-  const kind = previewKind(ct, isDir, Gio.content_type_is_a)
-  const modified = info.get_modification_date_time()
-  const when = modified ? `Modified ${relTime(modified.to_unix() * 1000, Date.now())}` : ""
-  const desc = Gio.content_type_get_description(ct)
-  const icon = Gio.content_type_get_icon(isDir ? "inode/directory" : ct)
+  const modified = (info.get_modification_date_time()?.to_unix() ?? 0) * 1000
+  const name = GLib.path_get_basename(path) || path
+  const about = (size: string) =>
+    [kindOf(name, isDir, Gio.content_type_get_description(ct)), size, modified && whenText(modified, Date.now())].filter(Boolean).join(" · ")
+  const show = (v: Gtk.Widget, lines: string[]) => pane(v, name, lines, tildePath(GLib.path_get_dirname(path), HOME))
 
-  if (kind === "dir") {
-    const { v, count } = await dirVisual(f, cancel)
-    return pane(v, path, [`Folder · ${count}`, when].filter(Boolean))
-  }
-  const meta = `${desc} · ${formatSize(info.get_size())}`
-  if (kind === "image") {
-    try {
+  if (isDir) return show(iconVisual(fileIcon(path, true)), [about(await dirCount(f, cancel))])
+  const size = formatSize(info.get_size())
+  const kind = isScript(name) ? "text" : previewKind(ct, false, Gio.content_type_is_a)
+  try {
+    if (kind === "image") {
       const img = await loadImage(path, scale, cancel)
-      const v = visualBox("image")
-      const pic = new FitPicture({
-        paintable: img.tex, contentFit: Gtk.ContentFit.FILL, canShrink: true,
-        widthRequest: img.w, heightRequest: img.h,
-        halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER, vexpand: true,
-      })
-      pic.overflow = Gtk.Overflow.HIDDEN
-      pic.add_css_class("pic")
-      v.append(pic)
-      return pane(v, path, [`${meta} · ${img.iw}×${img.ih}`, when].filter(Boolean))
-    } catch (e) {
-      if (cancel.is_cancelled()) throw e
-      // a format GdkPixbuf can't read: fall through to the icon
+      return show(imageVisual(img.tex, img.small), [about(size), `${img.iw} × ${img.ih}`])
     }
+    if (isPdf(path)) return show(await pdfVisual(path, modified, scale), [about(size)])
+    if (kind === "text") {
+      const head = await readHead(f, cancel)
+      if (!looksBinary(head)) {
+        const text = firstLines(new TextDecoder("utf-8", { fatal: false }).decode(head), TEXT_LINES)
+        return show(textBox(text), [about(size)])
+      }
+    }
+  } catch (e) {
+    if (cancel.is_cancelled()) throw e
+    // unreadable as what it claims to be: its icon
   }
-  if (kind === "text") {
-    const v = await textVisual(f, cancel)
-    if (v) return pane(v, path, [meta, when].filter(Boolean))
+  return show(iconVisual(fileIcon(path, false)), [about(size)])
+}
+
+// the pane beside the list. The old content stays until the new one is ready, so arrowing never
+// shows a blank pane
+export class PreviewPane {
+  readonly widget = new Gtk.Box({ visible: false, cssClasses: ["lnch-pane"] })
+  private shown: string | null = null
+  private cancel: Gio.Cancellable | null = null
+
+  // `id` names what is shown; `load` is only called when it changed
+  show(id: string, load: (cancel: Gio.Cancellable) => Promise<Gtk.Widget>) {
+    if (id === this.shown) return
+    this.stop()
+    this.shown = id
+    const cancel = (this.cancel = new Gio.Cancellable())
+    load(cancel)
+      .then((w) => { if (!cancel.is_cancelled()) this.swap(w) })
+      .catch((e) => {
+        if (cancel.is_cancelled()) return
+        console.error("launcher preview:", id, e)
+        this.swap(null)
+      })
   }
-  return pane(iconVisual(icon), path, [meta, when].filter(Boolean))
+
+  clear() {
+    this.stop()
+    this.swap(null)
+  }
+
+  private stop() {
+    this.cancel?.cancel()
+    this.cancel = null
+    this.shown = null
+  }
+
+  private swap(w: Gtk.Widget | null) {
+    const old = this.widget.get_first_child()
+    if (old) this.widget.remove(old)
+    if (w) this.widget.append(w)
+  }
 }

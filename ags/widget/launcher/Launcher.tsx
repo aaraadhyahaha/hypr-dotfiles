@@ -1,633 +1,460 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { Motion, ENTER, LEAVE, MOTION } from "../common/motion"
-import GlassSurface from "../common/GlassSurface"
-import { surfaceTop } from "../common/surface"
-import { Message, RowPool, type RowHandlers } from "./rows"
-import { appDrop, dropTaken } from "../dock/dropModel.ts"
-import Apps from "gi://AstalApps"
-import { toggleWallpapers } from "../wallpapers/Wallpapers"
-import { toggleFiles } from "../files/Files"
-import { fileIndex, indexFiles, isIndexing, openPath, showInFolder } from "../files/fileList.ts"
-import { fold } from "./searchModel.ts"
-import { timeout } from "ags/time"
 import { execAsync } from "ags/process"
+import { timeout } from "ags/time"
 import GLib from "gi://GLib"
-import Gio from "gi://Gio"
-import { readFile, writeFile } from "ags/file"
-import { takeMode, looksLikeMath, cleanCalc, qalcExpr, webUrl, parseEmojiData, searchEmoji, bump, rank, placeExtras, footerActions, type Emoji, type Frecency, type Item, type Mode } from "./model"
-import { parseAction, riskyPrefix } from "./actionsModel"
-import { actionItems, refreshActions } from "./actions"
-import { type Recent, isPdf, matchRecent, mergePaths, tildePath } from "./filesModel"
-import { listRecent, addRecent, loadPreview, emptyPreview, PREVIEW_W } from "./preview"
-import emojiTsv from "./emojiData"
+import { surfaceTop } from "../common/surface"
+import { appDrop, dropTaken } from "../dock/dropModel.ts"
+import { glassModeUnder } from "../bar/quicksettings/cc"
+import { fileIndex, indexFiles } from "../files/fileList.ts"
+import { refreshActions } from "./actions"
+import { cleanCalc, footerActions, qalcExpr, takeMode, type Item, type Mode } from "./model"
+import { addRecent, loadPreview, PreviewPane } from "./preview"
+import { Message } from "./rows"
+import { completion, firstSel, keepSel } from "./searchModel"
+import { COLS, SectionList, type ListHandlers } from "./sectionList"
+import { calcItem, copy, emptyText, forgetRows, idOf, resultsFor, sumFor, warmSources, watchApps } from "./sources"
+import { picked } from "./store"
 
-const FRECENCY_FILE = `${GLib.get_home_dir()}/.cache/ags-launcher.json`
-// fuzzy order wins past this many apps; frecency only reorders the top few
-const APP_WINDOW = 8
+// The launcher window: the field, its modes and the keys. It opens and changes in one frame:
+// no slide, no fade, nothing inside it animates (PRINCIPLES.md › Precedents).
+// What a mode lists is in sources.ts, how it's drawn in sectionList.ts and rows.ts.
 
-// loaded once at startup, then kept in memory
-let frecency: Frecency = (() => {
-    try { return JSON.parse(readFile(FRECENCY_FILE)) } catch { return {} }
-})()
+const WIDTH = 640
+const FIELD_H = 60
+const LIST_H = 396
+const FOOT_H = 34
+// the window is always this tall and the panel grows inside it: resizing a layer surface takes a
+// round trip to the compositor, and the panel would trail its own content by a frame
+const WINDOW_H = FIELD_H + 1 + LIST_H + 1 + FOOT_H
 
-const saveFrecency = () => {
-    try { writeFile(FRECENCY_FILE, JSON.stringify(frecency)) } catch (e) { console.error(e) }
-}
-
-const copy = (text: string) => execAsync(["wl-copy", text]).catch(console.error)
-const openUrl = (url: string) => execAsync(["xdg-open", url]).catch(console.error)
-
-// quick actions wear the icon of the app that carries them out
-const BROWSER_ICON =
-    Gio.AppInfo.get_default_for_uri_scheme("https")?.get_icon()?.to_string() ?? "web-browser"
-
-const webItem = (q: string): Item => ({
-    name: `Search Google for "${q}"`,
-    iconName: BROWSER_ICON,
-    hint: "Search",
-    launch: () => openUrl(webUrl(q)),
-})
-
-const calcItem = (q: string, result: string): Item => ({
-    name: result,
-    description: q,
-    iconName: "accessories-calculator",
-    hint: "Copy",
-    launch: () => copy(result),
-    altHint: "Copy with sum",
-    alt: () => copy(`${q} = ${result}`),
-})
-
-const EMOJI = parseEmojiData(emojiTsv)
-
-const emojiItem = (e: Emoji): Item => ({
-    key: `emoji:${e.glyph}`,
-    name: e.name,
-    glyph: e.glyph,
-    hint: "Copy",
-    launch: () => copy(e.glyph),
-})
-
-// setsid -f detaches the command so it outlives the launcher and execAsync returns at once
-const runDetached = (cmd: string) =>
-    execAsync(["setsid", "-f", "sh", "-c", cmd]).catch(console.error)
-const runInTerminal = (cmd: string) =>
-    execAsync(["setsid", "-f", "kitty", "--hold", "sh", "-c", cmd]).catch(console.error)
-
-const shellItems = (cmd: string): Item[] => [
-    {
-        name: `Run ${cmd}`,
-        description: "In the background",
-        iconName: "kitty",
-        hint: "Run",
-        launch: () => runDetached(cmd),
-        altHint: "Run in terminal",
-        alt: () => runInTerminal(cmd),
-    },
-    {
-        name: "Run in terminal",
-        description: cmd,
-        iconName: "kitty",
-        hint: "Run",
-        launch: () => runInTerminal(cmd),
-    },
+// the modes with a button, in Ctrl+number order
+const MODES: [Mode, string, string][] = [
+  ["apps", "apps", "Apps"],
+  ["files", "draft", "Files"],
 ]
-
-const WALLPAPER_ITEM: Item = {
-    name: "Wallpapers",
-    description: "Pick a wallpaper",
-    iconName: "preferences-desktop-theme",
-    launch: () => toggleWallpapers(),
+const HINT: Record<Mode, string> = {
+  all: "Search",
+  apps: "Search apps",
+  files: "Search files",
+  pdfs: "Search PDFs",
+  calc: "Calculate or convert",
+  emoji: "Search emoji",
+  shell: "Run a command",
 }
+// modes reached by typing a character show it where the search icon is
+const TYPED: Partial<Record<Mode, string>> = { calc: "=", emoji: ":", shell: ">", pdfs: "," }
+const keyOf = (mode: string) => `Ctrl ${MODES.findIndex((m) => m[0] === mode) + 1}`
 
-const FILES_ITEM: Item = {
-    name: "Search Files",
-    description: "Fuzzy find files and folders",
-    iconName: "org.gnome.Nautilus",
-    launch: () => toggleFiles(),
-}
-
-const fileItem = (path: string): Item => ({
-    name: GLib.path_get_basename(path),
-    description: tildePath(GLib.path_get_dirname(path), GLib.get_home_dir()),
-    preview: path,
-    hint: "Open",
-    launch: () => { addRecent(path); openPath(path) },
-    altHint: "Show in folder",
-    alt: () => showInFolder(path),
-})
-
-const NO_RECENT_PDF: Item = { name: "No recent PDFs yet", description: "Type to search your home folder", symbol: "history" }
-const NO_RECENT: Item = { name: "No recent files yet", description: "Type to search your home folder", symbol: "history" }
-const INDEXING: Item = { name: "Indexing your files…", description: "Matches show up as soon as it's done", symbol: "hourglass_empty" }
-const noMatch = (q: string, what = "files"): Item => ({ name: `No ${what} match “${q}”`, description: "Try fewer or different letters", symbol: "search_off" })
-
-const MAX = 40
-// glass: the preview pane's old card fill becomes static nested glass ($radius-sm)
-const LAUNCHER_PLATTERS = { "lnch-preview": { tint: "ink" as const, radius: 8 } }
-// the list's max height; the preview pane is exactly this tall, so the card never jumps
-const LIST_H = 380
-// the recent list is read once per open, newest first
-const RECENT_MAX = 200
-// PDF mode with nothing typed: a short list, so there is little to scan
-const RECENT_PDFS = 5
-// a row's identity across re-renders (two files can share a name)
-const idOf = (a?: Item) => a?.preview ?? a?.name
-// call `changed` (debounced) when a .desktop file is added, removed or edited in any XDG
-// applications dir; the monitors live as long as the shell, so they're kept here from GC
-const appMonitors: Gio.FileMonitor[] = []
-function watchApps(changed: () => void) {
-    let pending: ReturnType<typeof timeout> | null = null
-    const dirs = [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()].map((d) => `${d}/applications`)
-    for (const dir of new Set(dirs)) {
-        if (!GLib.file_test(dir, GLib.FileTest.IS_DIR)) continue
-        const mon = Gio.File.new_for_path(dir).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null)
-        mon.connect("changed", () => {
-            // an install touches many files at once: rescan once it settles
-            pending?.cancel()
-            pending = timeout(500, () => { pending = null; changed() })
-        })
-        appMonitors.push(mon)
-    }
-}
-
-let toggleFn = (_prefill?: string) => { }
+let toggleFn = (_prefill?: string) => {}
 export const toggleLauncher = (prefill?: string) => toggleFn(prefill)
 
 export default function Launcher() {
-    const apps = new Apps.Apps()
-    // rescan .desktop files only when one changes, not on every open (~5ms before the first frame)
-    watchApps(() => {
-        apps.reload()
-        if (win?.visible && mode === "apps") search(idOf(results[sel]) ?? "")
+  let win: Astal.Window
+  let away: Astal.Window
+  let panel: Gtk.Box
+  let entry: Gtk.Entry
+  let ghost: Gtk.Label
+  let lead: Gtk.Label
+  let body: Gtk.Box
+  let foot: Gtk.Box
+  const buttons = new Map<Mode, Gtk.Button>()
+  const message = new Message()
+  const pane = new PreviewPane()
+
+  let mode: Mode = "all"
+  let moved = false // the user chose a row: late results keep it
+  let quiet = false // the code is rewriting the field: its notify is not typing
+  // the pointer only selects once it has really moved: rows appearing under it don't count
+  let armed = false
+  let last: [number, number] | null = null
+
+  // ---- results ----
+
+  // a sum qalc is working out, or the last one it answered
+  let sum: { q: string; item: Item } | null = null
+  let calcTimer: ReturnType<typeof timeout> | null = null
+  let asked = 0
+
+  const sumRow = (q: string): Item | null => {
+    calcTimer?.cancel()
+    calcTimer = null
+    asked++
+    const want = sumFor(mode, q)
+    if (!want) return (sum = null)
+    if (want.now !== null) sum = { q, item: calcItem(q, want.now) }
+    else if (sum?.q !== q) {
+      // the row is there from the first keystroke, so the answer moves nothing when it lands
+      sum = { q, item: { ...calcItem(q, sum?.item.name ?? "…"), launch: undefined, alt: undefined } }
+      const my = asked
+      calcTimer = timeout(40, () => {
+        execAsync(["qalc", "-t", qalcExpr(q)]).catch(() => "").then((out) => {
+          if (my !== asked) return
+          const r = cleanCalc(q, out)
+          sum = { q, item: calcItem(q, r ?? "") }
+          fill(r ? sum.item : null, true)
+        })
+      })
+    }
+    return sum!.item
+  }
+
+  const query = () => entry.text.trim()
+  const search = () => {
+    moved = false
+    fill(sumRow(query()))
+  }
+
+  // results waiting for a drag to end: the row being dragged must keep its item
+  let dragging = false
+  let held: (() => void) | null = null
+
+  // `late`: the query is the same, so the row the user is on and the scroll position stay
+  const fill = (sumItem: Item | null, late = false) => {
+    if (dragging) {
+      held = () => fill(sumItem, late)
+      return
+    }
+    const q = query()
+    const was = idOf(list.selected)
+    const sections = resultsFor(mode, q, sumItem)
+    const two = mode === "files" || mode === "pdfs"
+    list.bind(sections, late)
+    armed = armed && late
+
+    const n = list.items.length
+    const note = n ? null : emptyText(mode, q)
+    body.visible = n > 0 || !!note
+    foot.visible = n > 0
+    list.widget.visible = n > 0
+    list.widget.widthRequest = two ? 332 : -1
+    list.widget.hexpand = !two
+    list.widget.minContentHeight = two ? LIST_H : -1
+    pane.widget.visible = two && n > 0
+    if (note) message.show(...note)
+    else message.hide()
+
+    select(keepSel(list.items.map((i) => idOf(i)!), was, late && moved, firstSel(list.items[0], q)))
+    if (late && moved) list.revealLater()
+    const rest = mode === "all" ? completion(entry.text, sumItem ? undefined : list.items[0]?.name) : ""
+    ghost.label = rest ? `<span alpha="1">${GLib.markup_escape_text(entry.text, -1)}</span>${GLib.markup_escape_text(rest, -1)}` : ""
+  }
+
+  // ---- selection ----
+
+  const keys = Array.from({ length: 4 }, () => {
+    const box = new Gtk.Box({ spacing: 6, visible: false, valign: Gtk.Align.CENTER })
+    const name = new Gtk.Label()
+    const cap = new Gtk.Label({ cssClasses: ["lnch-key"] })
+    box.append(name)
+    box.append(cap)
+    return { box, name, cap }
+  })
+  // the selected row's keys, ↵ at the right end
+  const showKeys = (a?: Item) => {
+    const acts = footerActions(a)
+    keys.forEach(({ box, name, cap }, i) => {
+      const act = acts[keys.length - 1 - i]
+      box.visible = !!act
+      if (!act) return
+      name.label = act.label
+      cap.label = act.keys
     })
-    let win: Astal.Window
-    let entry: Gtk.Entry
-    let results: Item[] = []
-    let scroller: Gtk.ScrolledWindow
-    let armed = false
-    let lastX: number | null = null
-    let lastY: number | null = null
-    let pool: RowPool
-    const message = new Message()
-    let sel = 0
-    // the mode tab left of the field; the field holds only the query
-    let mode: Mode = "apps"
-    let modeTab: Gtk.Revealer
-    let modeChip: Gtk.Label
-    let modeMotion: Motion
-    // set while the code rewrites the field, so its notify doesn't search twice
-    let quiet = false
-    let debounce: { cancel: () => void } | null = null
-    let seq = 0
-    let body: Gtk.Box
-    let foot: Gtk.Box
-    let pane: Gtk.Box
-    let paneMotion: Motion
-    // what the pane shows (a path, or "" for the placeholder) and the load in flight
-    let paneFor: string | null = null
-    let paneCancel: Gio.Cancellable | null = null
-    let recent: Recent[] | null = null
-    let indexed = false
-    // a file row is being dragged; the card is hidden, but keeps its state for a cancelled drag
-    let dragging = false
-    // a render that arrived mid-drag (a late index search): run on drag end, so the dragged row stays put
-    let renderLater: { keep?: string } | null = null
+  }
 
-    const swapPane = (w: Gtk.Widget) => {
-        let c
-        while ((c = paneMotion.get_first_child())) paneMotion.remove(c)
-        paneMotion.append(w)
-        paneMotion.animate(ENTER.swap)
+  const onSelect = () => {
+    const a = list.selected
+    showKeys(a)
+    if (!pane.widget.visible) pane.clear()
+    else if (a?.preview) {
+      const path = a.preview
+      pane.show(path, (cancel) => loadPreview(path, win.get_surface()?.get_scale() ?? 1, cancel))
     }
+  }
+  const select = (i: number) => {
+    list.select(i)
+    onSelect()
+  }
+  const move = (go: () => void) => {
+    if (!list.items.length) return
+    moved = true
+    armed = false
+    go()
+    onSelect()
+  }
 
-    // the old content stays until the new one is ready, so arrowing never shows a blank pane
-    const showPreview = (a?: Item) => {
-        if (!pane.visible) return
-        const path = a?.preview ?? ""
-        if (path === paneFor) return
-        paneFor = path
-        paneCancel?.cancel()
-        paneCancel = null
-        if (!path) return swapPane(emptyPreview("draft", "Select a file to preview it"))
-        const cancel = (paneCancel = new Gio.Cancellable())
-        loadPreview(path, win.get_scale_factor(), cancel)
-            .then((w) => { if (!cancel.is_cancelled()) swapPane(w) })
-            .catch((e) => {
-                if (cancel.is_cancelled()) return
-                console.error("launcher preview:", path, e)
-                swapPane(emptyPreview("error", "Can't preview this file"))
-            })
+  // ---- acting ----
+
+  const launch = (a: Item | undefined, how: "launch" | "alt" | "extra" = "launch") => {
+    const fn = a?.[how]
+    if (!a || !fn) return
+    picked(mode === "all" ? query() : "", idOf(a)!, a.key)
+    if (!a.stay) close()
+    fn()
+  }
+
+  const setMode = (m: Mode) => {
+    mode = m
+    for (const [name, b] of buttons) (name === m ? b.add_css_class("on") : b.remove_css_class("on"))
+    entry.placeholderText = HINT[m]
+    const typed = TYPED[m]
+    lead.label = typed ?? MODES.find((x) => x[0] === m)?.[1] ?? "search"
+    lead.cssClasses = typed ? ["lnch-lead", "typed"] : ["lnch-lead", "icon"]
+  }
+
+  const go = (m: Mode, text = entry.text) => {
+    setMode(m)
+    quiet = true
+    if (entry.text !== text) entry.set_text(text)
+    quiet = false
+    entry.set_position(-1)
+    search()
+  }
+
+  const onText = () => {
+    if (quiet) return
+    const took = mode === "all" ? takeMode(entry.text) : null
+    if (took) go(took.mode, took.rest)
+    else search()
+  }
+
+  const handlers: ListHandlers = {
+    more: (m) => go(m as Mode),
+    click: (row) => launch(row.item ?? undefined),
+    enter: (row) => {
+      if (!armed || dragging || row.index === list.sel) return
+      moved = true
+      select(row.index)
+    },
+    dragBegin: () => {
+      taken = appDrop.n
+      dragging = true
+      close()
+    },
+    dragEnd: (row, dropped) => {
+      const a = row.item
+      dragging = false
+      const later = held
+      held = null
+      later?.()
+      // the dock says whether it took an app (the drag's own cancel flag is unreliable there)
+      if (a?.preview ? dropped : dropTaken(taken)) {
+        if (a?.preview) addRecent(a.preview) // a dropped file counts as used, like opening it
+        return
+      }
+      // cancelled: the card comes back as it was, query, mode and row
+      show()
+    },
+  }
+  let taken = 0 // the dock's app-drop count when this drag began
+  const list = new SectionList(handlers, keyOf, LIST_H)
+
+  // ---- opening ----
+
+  let settle: ReturnType<typeof timeout> | null = null
+
+  const show = () => {
+    armed = false
+    last = null
+    // clear over the wallpaper, darker over windows, where names would drown (PRINCIPLES.md › Precedents)
+    const w = app.get_monitors()[0]?.get_geometry().width ?? 1280
+    const under = glassModeUnder({ right: (w - WIDTH) / 2, w: WIDTH, h: WINDOW_H + surfaceTop() })
+    if (under === "regular") panel.add_css_class("over-windows")
+    else panel.remove_css_class("over-windows")
+    win.visible = true
+    entry.grab_focus_without_selecting()
+  }
+
+  const open = (prefill = "") => {
+    sum = null
+    const took = takeMode(prefill)
+    go(took?.mode ?? "all", took?.rest ?? prefill)
+    show()
+    // what the first frame doesn't need: spawning a process blocks for ~3ms each
+    settle?.cancel()
+    settle = timeout(120, () => {
+      settle = null
+      away.visible = true
+      refreshActions()
+      // what's on screen stays, unless it was waiting for a first list
+      const waiting = fileIndex().size === 0
+      indexFiles().then(() => { if (waiting && win.visible) search() })
+    })
+  }
+
+  const close = () => {
+    settle?.cancel()
+    settle = null
+    win.visible = false
+    away.visible = false
+    if (dragging) return
+    calcTimer?.cancel()
+    asked++
+    forgetRows()
+  }
+
+  toggleFn = (prefill) => (win.visible ? close() : open(prefill))
+
+  watchApps(() => win?.visible && fill(sum?.item ?? null, true))
+  refreshActions()
+  // ready before the first open: its widgets, recent files and icons
+  GLib.idle_add(GLib.PRIORITY_LOW, () => {
+    warmSources()
+    list.reserve(5, 4, 60)
+    return GLib.SOURCE_REMOVE
+  })
+
+  const onKey = (keyval: number, state: Gdk.ModifierType): boolean => {
+    const ctrl = !!(state & Gdk.ModifierType.CONTROL_MASK)
+    const shift = !!(state & Gdk.ModifierType.SHIFT_MASK)
+    const alt = !!(state & Gdk.ModifierType.ALT_MASK)
+    const a = list.selected
+    switch (keyval) {
+      case Gdk.KEY_Escape:
+        close()
+        return true
+      case Gdk.KEY_Down:
+        move(() => list.move(1))
+        return true
+      case Gdk.KEY_Up:
+        move(() => list.move(-1))
+        return true
+      case Gdk.KEY_Left:
+      case Gdk.KEY_Right: {
+        const by = keyval === Gdk.KEY_Right ? 1 : -1
+        if (ctrl || shift) return false
+        if (list.inGrid) move(() => list.step(by))
+        else if (a?.adjust) {
+          a.adjust(by)
+          list.refresh(list.sel)
+        } else return false
+        return true
+      }
+      case Gdk.KEY_Tab:
+      case Gdk.KEY_ISO_Left_Tab: {
+        const rest = mode === "all" && list.items.length ? completion(entry.text, list.items[0].name) : ""
+        if (rest) go("all", list.items[0].name)
+        return true
+      }
+      case Gdk.KEY_BackSpace:
+        // in an empty field it returns to everything
+        if (mode === "all" || entry.text) return false
+        go("all", "")
+        return true
+      case Gdk.KEY_Return:
+      case Gdk.KEY_KP_Enter:
+        if (!shift && !alt) return false
+        launch(a, shift ? "alt" : "extra")
+        return true
+      case Gdk.KEY_c:
+        // Ctrl+C on a file row copies its path, unless there's text selected to copy
+        if (!ctrl || !a?.preview || entry.get_selection_bounds()[0]) return false
+        close()
+        copy(a.preview)
+        return true
     }
-
-    const setPane = (on: boolean) => {
-        if (pane.visible === on) return
-        pane.visible = on
-        // .wide: the card makes room for the pane
-        const card = body.get_parent()!
-        if (on) card.add_css_class("wide")
-        else {
-            card.remove_css_class("wide")
-            paneCancel?.cancel()
-            paneCancel = null
-            paneFor = null
-        }
+    const nth = keyval - Gdk.KEY_1
+    if ((ctrl || alt) && nth >= 0 && nth < MODES.length) {
+      go(mode === MODES[nth][0] ? "all" : MODES[nth][0])
+      return true
     }
+    return false
+  }
 
-    // work after the open motion (see `open`); cancelled if the launcher closes first.
-    // Read the quick actions' state once now, so the first open has it too
-    let settle: ReturnType<typeof timeout> | null = null
-    refreshActions()
+  // a click anywhere else closes the launcher. Its own window, under it: nearly transparent, since
+  // one that draws nothing never appears
+  away = (
+    <window
+      visible={false}
+      name="launcher-away"
+      namespace="launcher-away"
+      class="LauncherAway"
+      layer={Astal.Layer.TOP}
+      keymode={Astal.Keymode.NONE}
+      exclusivity={Astal.Exclusivity.IGNORE}
+      anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.BOTTOM | Astal.WindowAnchor.LEFT | Astal.WindowAnchor.RIGHT}
+      application={app}
+    >
+      <box>
+        <Gtk.GestureClick button={0} onPressed={() => close()} />
+      </box>
+    </window>
+  ) as Astal.Window
 
-    // hiding is instant; Hyprland fades the last frame out
-    const close = () => {
-        settle?.cancel()
-        settle = null
-        win.visible = false
-    }
+  return (
+    <window
+      $={(self) => {
+        win = self
+        const key = new Gtk.EventControllerKey()
+        key.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        key.connect("key-pressed", (_, keyval, _code, state) => onKey(keyval, state))
+        self.add_controller(key)
 
-    // footer: the selected row's actions, primary (↵) at the right end; keeps its height when
-    // empty so the card never changes size for it (P3)
-    const showFooter = (item?: Item) => {
-        let c
-        while ((c = foot.get_first_child())) foot.remove(c)
-        for (const { label, keys } of footerActions(item).reverse()) {
-            const action = new Gtk.Box({ spacing: 6 })
-            action.add_css_class("lnch-foot-action")
-            action.append(new Gtk.Label({ label }))
-            for (const k of keys) {
-                const cap = new Gtk.Label({ label: k })
-                cap.add_css_class("lnch-key")
-                action.append(cap)
-            }
-            foot.append(action)
-        }
-    }
-
-    const setSel = (i: number) => {
-        const n = pool.shown
-        pool.rows[sel]?.select(false)
-        if (!n) { sel = 0; showPreview(); showFooter(); return }
-        sel = (i + n) % n
-        const row = pool.rows[sel]
-        // a row with no action is never drawn as selected: it can't be acted on (P5)
-        row.select(!!row.item?.launch)
-        showPreview(results[sel])
-        showFooter(results[sel])
-        const a = row.widget.get_allocation()
-        const adj = scroller.get_vadjustment()
-        if (a.y < adj.value) adj.value = a.y
-        else if (a.y + a.height > adj.value + adj.page_size)
-            adj.value = a.y + a.height - adj.page_size
-    }
-
-    const launch = (a?: Item, key: "launch" | "alt" | "extra" = "launch") => {
-        if (!a) return
-        const fn = a[key]
-        if (!fn) return
-        if (a.key) {
-            frecency = bump(frecency, a.key, Date.now())
-            saveFrecency()
-        }
-        if (!a.stay) close()
-        fn()
-    }
-
-    let taken = 0 // the dock's app-drop count when this drag began
-    const handlers: RowHandlers = {
-        click: (row) => launch(row.item ?? undefined),
-        enter: (row) => { if (armed && !dragging) setSel(row.index) },
-        dragBegin: () => {
-            taken = appDrop.n
-            dragging = true
-            close()
-        },
-        dragEnd: (row, dropped) => {
-            dragging = false
-            const later = renderLater
-            renderLater = null
-            const a = row.item
-            // the dock says whether it took an app (the drag's own cancel flag is unreliable there)
-            if (a?.preview ? dropped : dropTaken(taken)) {
-                // a dropped file counts as used, like opening it
-                if (a?.preview) addRecent(a.preview)
-                if (later) render(later.keep)
-                return
-            }
-            // cancelled: bring the card back as it was (query, mode tab, selection, preview),
-            // without open()'s reset; hover stays off until the pointer really moves
-            if (later) render(idOf(a ?? undefined))
-            armed = false; lastX = null; lastY = null
-            win.visible = true
-            entry.grab_focus()
-        },
-    }
-
-    // `keep`: the name of the row to stay on, for a data refresh under an unchanged query
-    const render = (keep?: string) => {
-        if (dragging) { renderLater = { keep }; return }
-        armed = false
-        if (keep === undefined) scroller.get_vadjustment().set_value(0)
-        // a lone row with no action is a message (no match, indexing)
-        const note = results.length === 1 && !results[0].launch ? results[0] : null
-        if (note) message.show(note.symbol ?? "search_off", note.name, note.description ?? "")
-        else message.hide()
-        pool.bind(note ? [] : results)
-        const kept = keep === undefined ? -1 : results.findIndex((r) => idOf(r) === keep)
-        setSel(Math.max(0, kept))
-        // a layer-shell surface keeps its largest size; re-measure so the card hugs the list
-        win.set_default_size(-1, -1)
-        win.queue_resize()
-    }
-
-    const MODE_LABEL: Record<Mode, string> = { apps: "", calc: "Calc", emoji: "Emoji", shell: "Run", web: "Web", files: "Files", pdfs: "PDF" }
-    const PLACEHOLDER: Record<Mode, string> = {
-        apps: "Search apps…",
-        calc: "Expression or conversion…",
-        emoji: "Search emoji…",
-        shell: "Command…",
-        web: "Search the web…",
-        files: "Search files…",
-        pdfs: "Search PDFs…",
-    }
-
-    // the tab widens in from the field's left edge; `animate` off snaps it (a fresh open)
-    const setMode = (m: Mode, animate = true) => {
-        entry.placeholderText = PLACEHOLDER[m]
-        if (m === mode) return
-        mode = m
-        modeTab.transitionDuration = animate ? MOTION.base : 0
-        if (m === "apps") {
-            if (animate) modeMotion.animate(LEAVE.content)
-            modeTab.revealChild = false
-            return
-        }
-        modeChip.label = MODE_LABEL[m]
-        modeTab.revealChild = true
-        if (animate) modeMotion.animate(ENTER.side)
-        else { modeMotion.stop(); modeMotion.set({}) }
-    }
-
-    // puts `text` in the field; a leading prefix becomes the mode tab
-    const setQuery = (text: string, animate = true) => {
-        const took = takeMode(text)
-        setMode(took?.mode ?? "apps", animate)
-        quiet = true
-        entry.set_text(took?.rest ?? text)
-        quiet = false
-        entry.set_position(-1)
-        search()
-    }
-
-    const onText = () => {
-        if (quiet) return
-        if (mode === "apps" && takeMode(entry.text)) return setQuery(entry.text)
-        search()
-    }
-
-    // qalc runs after a short pause; `seq` drops answers for stale input
-    const calc = (q: string, done: (it: Item | null) => void) => {
-        debounce?.cancel()
-        const my = ++seq
-        debounce = timeout(100, () => {
-            execAsync(["qalc", "-t", qalcExpr(q)])
-                .then((out) => {
-                    if (my !== seq) return
-                    const r = cleanCalc(q, out)
-                    done(r ? calcItem(q, r) : null)
-                })
-                .catch(() => { if (my === seq) done(null) })
+        const mv = new Gtk.EventControllerMotion()
+        mv.connect("motion", (_, x, y) => {
+          if (last && (x !== last[0] || y !== last[1])) armed = true
+          last = [x, y]
         })
-    }
+        self.add_controller(mv)
 
-    const search = (keep?: string) => {
-        const q = entry.text.trim()
-        debounce?.cancel()
-        seq++
-        setPane(mode === "files" || mode === "pdfs")
-
-        if (mode === "calc") {
-            // the last answer stays until the new one lands: clearing first flashed an empty card
-            // and re-ramped the selection on every keystroke (P3)
-            if (!q) { results = []; render(); return }
-            calc(q, (it) => { results = it ? [it] : []; render() })
-            return
-        }
-        if (mode === "emoji") {
-            // with no query, show the most used first; otherwise keep match tiers
-            const hits = searchEmoji(EMOJI, q, MAX).map(emojiItem)
-            results = rank(hits, frecency, Date.now(), (i) => i.key!, q ? 0 : hits.length)
-            render()
-            return
-        }
-        if (mode === "shell") {
-            results = q ? shellItems(q) : []
-            render()
-            return
-        }
-        if (mode === "web") {
-            results = q ? [webItem(q)] : []
-            render()
-            return
-        }
-        if (mode === "files" || mode === "pdfs") {
-            filesSearch(q, keep)
-            return
-        }
-
-        const t = q
-        const lq = t.toLowerCase()
-        const matches: Item[] = (t ? apps.fuzzy_query(t) : apps.list).slice(0, MAX).map((a): Item => ({
-            key: `app:${a.entry}`,
-            name: a.name,
-            description: a.description,
-            iconName: a.iconName,
-            launch: () => a.launch(),
-        }))
-        const found = rank(matches, frecency, Date.now(), (i) => i.key!, t ? APP_WINDOW : matches.length)
-        const extras: Item[] = []
-        if (lq.length >= 2 && "wallpapers".startsWith(lq)) extras.push(WALLPAPER_ITEM)
-        if (lq.length >= 2 && "recent files".startsWith(lq)) extras.push(recentItem)
-        if (lq.length >= 2 && ("search files".startsWith(lq) || "find files".startsWith(lq))) extras.push(FILES_ITEM)
-        // a typed quick action ranks first, except a session-ender reached by prefix ("reb"),
-        // which waits below the apps so a quick Enter can't fire it
-        const intent = parseAction(t)
-        const acts = intent ? actionItems(intent) : []
-        const risky = intent ? riskyPrefix(t, intent) : false
-        const base = [...(risky ? [] : acts), ...placeExtras(found, extras, t)].slice(0, MAX)
-        const tail = [...(risky ? acts : []), ...(t ? [webItem(t)] : [])]
-        results = [...base, ...tail]
-        render()
-        if (looksLikeMath(t)) {
-            calc(t, (it) => {
-                if (!it) return
-                results = [it, ...base, ...tail]
-                render()
-            })
-        }
-    }
-
-    // opens files mode in place
-    const recentItem: Item = {
-        name: "Recent Files",
-        description: "Browse and preview them · type / to search",
-        iconName: "document-open-recent",
-        hint: "Browse",
-        stay: true,
-        launch: () => setQuery("/"),
-    }
-
-    // recent matches first, then the index's
-    const filesSearch = (q: string, keep?: string) => {
-        const pdfs = mode === "pdfs"
-        if (!indexed) {
-            // the index refreshes once per open. What's on screen stays, unless it was waiting for a first list
-            indexed = true
-            const waiting = fileIndex().size === 0
-            indexFiles().then(() => {
-                if (waiting && win.visible && (mode === "files" || mode === "pdfs")) search(idOf(results[sel]))
-            })
-        }
-        recent ??= listRecent(RECENT_MAX)
-        const pool = pdfs ? recent.filter((r) => isPdf(r.path)) : recent
-        // the recent list can hold one file under two spellings of its address: merging drops the repeat
-        const hits = mergePaths(matchRecent(pool, q, RECENT_MAX).map((r) => r.path), [], pdfs && !q ? RECENT_PDFS : MAX)
-        if (!q) {
-            results = hits.length ? hits.map(fileItem) : [pdfs ? NO_RECENT_PDF : NO_RECENT]
-            render(keep)
-            return
-        }
-        const found = fileIndex().search(fold(q), MAX, { inPaths: true, only: pdfs ? ".pdf" : "" })
-        const all = mergePaths(hits, found.hits.map((h) => h.item.path), MAX)
-        results = all.length ? all.map(fileItem) : [isIndexing() ? INDEXING : noMatch(q, pdfs ? "PDFs" : "files")]
-        render(keep)
-    }
-
-    const open = (prefill = "") => {
-        armed = false; lastX = null; lastY = null
-        recent = null
-        indexed = false
-        setQuery(prefill, false)
-        win.visible = true
-        entry.grab_focus()
-        // refreshing the quick actions' state spawns processes (~10ms), which the first frame
-        // doesn't need: it waits out the open motion, and until then rows use the last state
-        settle?.cancel()
-        settle = timeout(MOTION.enter, () => {
-            settle = null
-            refreshActions()
+        // the window's empty part, under a short panel
+        const click = new Gtk.GestureClick()
+        click.connect("pressed", (_, _n, _x, y) => {
+          if (y > panel.get_height()) close()
         })
-    }
-
-    toggleFn = (prefill) => (win.visible ? close() : open(prefill))
-
-    return (
-        <window
-            $={(self) => {
-                win = self
-                const key = new Gtk.EventControllerKey()
-                key.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-                key.connect("key-pressed", (_, keyval, _code, state) => {
-                    if (keyval === Gdk.KEY_Escape) { close(); return true }
-                    if (keyval === Gdk.KEY_Down) { setSel(sel + 1); return true }
-                    if (keyval === Gdk.KEY_Up) { setSel(sel - 1); return true }
-                    // Backspace on an empty field drops the mode tab
-                    if (keyval === Gdk.KEY_BackSpace && mode !== "apps" && !entry.text) { setQuery(""); return true }
-                    if ((keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter) && state & Gdk.ModifierType.SHIFT_MASK) {
-                        launch(results[sel], "alt")
-                        return true
-                    }
-                    if ((keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter) && state & Gdk.ModifierType.ALT_MASK) {
-                        launch(results[sel], "extra")
-                        return true
-                    }
-                    // Ctrl+C on a file row copies its path, unless there's text selected to copy
-                    const path = results[sel]?.preview
-                    if (keyval === Gdk.KEY_c && state & Gdk.ModifierType.CONTROL_MASK && path && !entry.get_selection_bounds()[0]) {
-                        close()
-                        copy(path)
-                        return true
-                    }
-                    return false
-                })
-                self.add_controller(key)
-
-                const mv = new Gtk.EventControllerMotion()
-                mv.connect("motion", (_, x, y) => {
-                    if (lastX !== null && (x !== lastX || y !== lastY)) armed = true
-                    lastX = x
-                    lastY = y
-                })
-                self.add_controller(mv)
-            }}
-            visible={false}
-            name="launcher"
-            namespace="launcher"
-            class="Launcher"
-            layer={Astal.Layer.OVERLAY}
-            keymode={Astal.Keymode.EXCLUSIVE}
-            exclusivity={Astal.Exclusivity.IGNORE}
-            // pinned from the top, so the search field holds still while results change height
-            anchor={Astal.WindowAnchor.TOP}
-            marginTop={surfaceTop()}
-            application={app}
-        >
-            {/* regular glass: the selected result is the one droplet; the preview pane is a
-                platter; the search field stays a field */}
-            <GlassSurface mode="regular" itemRadius={8} platters={LAUNCHER_PLATTERS} snapIn>
-            <box class="lnch" orientation={Gtk.Orientation.VERTICAL}>
-                <box class="lnch-search" spacing={12}>
-                    <label class="icon lnch-search-icon" label="search" />
-                    <box hexpand>
-                        <revealer
-                            $={(self) => (modeTab = self)}
-                            transitionType={Gtk.RevealerTransitionType.SLIDE_RIGHT}
-                            valign={Gtk.Align.CENTER}
-                        >
-                            <Motion $={(self) => (modeMotion = self)}>
-                                <label $={(self) => (modeChip = self)} class="lnch-mode" />
-                            </Motion>
-                        </revealer>
-                        <entry
-                            $={(self) => (entry = self)}
-                            hexpand
-                            placeholderText="Search apps…"
-                            onNotifyText={onText}
-                            onActivate={() => launch(results[sel])}
-                        />
-                    </box>
-                </box>
-                <box $={(self) => (body = self)} class="lnch-body" spacing={8}>
-                    <scrolledwindow
-                        $={(self) => (scroller = self)}
-                        hexpand
-                        propagateNaturalHeight
-                        maxContentHeight={LIST_H}
-                        hscrollbarPolicy={Gtk.PolicyType.NEVER}
-                    >
-                        <box
-                            $={(self) => {
-                                pool = new RowPool(self, handlers)
-                                self.append(message.widget)
-                            }}
-                            class="lnch-list"
-                            orientation={Gtk.Orientation.VERTICAL}
-                        />
-                    </scrolledwindow>
-                    <box
-                        $={(self) => (pane = self)}
-                        class="lnch-preview"
-                        visible={false}
-                        valign={Gtk.Align.START}
-                        heightRequest={LIST_H}
-                    >
-                        <Motion $={(self) => (paneMotion = self)} widthRequest={PREVIEW_W} hexpand={false} />
-                    </box>
-                </box>
-                <box $={(self) => (foot = self)} class="lnch-foot" halign={Gtk.Align.END} spacing={16} />
+        self.add_controller(click)
+      }}
+      visible={false}
+      name="launcher"
+      namespace="launcher"
+      class="Launcher"
+      layer={Astal.Layer.OVERLAY}
+      keymode={Astal.Keymode.EXCLUSIVE}
+      exclusivity={Astal.Exclusivity.IGNORE}
+      // pinned from the top, so the field holds still while results change height
+      anchor={Astal.WindowAnchor.TOP}
+      marginTop={surfaceTop()}
+      application={app}
+    >
+      <box widthRequest={WIDTH} heightRequest={WINDOW_H}>
+        <box $={(self) => (panel = self)} class="lnch" orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.START} hexpand>
+          <box class="lnch-field" heightRequest={FIELD_H}>
+            <label $={(self) => (lead = self)} class="lnch-lead icon" label="search" />
+            <overlay hexpand valign={Gtk.Align.CENTER}>
+              <label $={(self) => (ghost = self)} class="lnch-ghost" useMarkup xalign={0} canTarget={false} />
+              <entry
+                $type="overlay"
+                $={(self) => (entry = self)}
+                placeholderText={HINT.all}
+                onNotifyText={onText}
+                onActivate={() => launch(list.selected)}
+              />
+            </overlay>
+            <box class="lnch-modes" spacing={4} valign={Gtk.Align.CENTER}>
+              {MODES.map(([m, symbol, name], i) => (
+                <button
+                  $={(self) => buttons.set(m, self)}
+                  focusable={false}
+                  focusOnClick={false}
+                  tooltipText={`${name}  Ctrl+${i + 1}`}
+                  onClicked={() => go(mode === m ? "all" : m)}
+                >
+                  <label class="icon" label={symbol} />
+                </button>
+              ))}
             </box>
-            </GlassSurface>
-        </window>
-    )
+          </box>
+          <box $={(self) => (body = self)} class="lnch-body" visible={false}>
+            {list.widget}
+            {pane.widget}
+            {message.widget}
+          </box>
+          <box $={(self) => (foot = self)} class="lnch-foot" heightRequest={FOOT_H} visible={false}>
+            <box hexpand />
+            <box spacing={18}>{keys.map((k) => k.box)}</box>
+          </box>
+        </box>
+      </box>
+    </window>
+  )
 }
