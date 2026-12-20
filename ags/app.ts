@@ -11,6 +11,7 @@ import DeskTime from "./widget/desktime/DeskTime"
 import Wallpapers, { toggleWallpapers } from "./widget/wallpapers/Wallpapers"
 import Files, { toggleFiles } from "./widget/files/Files"
 import { ownFileManager } from "./widget/files/fileManager"
+import { warmIndex } from "./widget/files/fileList.ts"
 import Screenshot, { ShotPreview, screenshotRegion, screenshotFull } from "./widget/screenshot/Screenshot"
 import ShotMenu, { toggleShotMenu } from "./widget/screenshot/ShotMenu"
 import Clipboard, { toggleClipboard } from "./widget/clipboard/Clipboard"
@@ -78,6 +79,7 @@ app.start({
     GLib.chdir(GLib.get_home_dir())
     restoreTimers()
     ownFileManager()
+    warmIndex()
     Desktop()
     app.get_monitors().map(Bar)
     Toasts()

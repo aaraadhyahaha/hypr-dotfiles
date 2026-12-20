@@ -30,7 +30,7 @@ import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
 import { hasLid, iconFor, iconTexture, iconTextureCached, iconTextureNow, themed, thumbAt, thumbOf, warmIcon } from "./textures.ts"
 import { trashFiles } from "./trash.ts"
-import { openTrash } from "../files/Files.tsx"
+import { openTrash } from "../files/fileList.ts"
 import { fileIcon } from "../launcher/preview"
 import { readDropText } from "./dragRead.ts"
 

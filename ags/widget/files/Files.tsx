@@ -1,60 +1,19 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
-import { timeout } from "ags/time"
 import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
 import { attachFileDrag } from "../common/fileDrag"
-import { execAsync } from "ags/process"
+import { fileIndex, indexFiles, isIndexing, openPath } from "./fileList.ts"
+import { fold } from "../launcher/searchModel.ts"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import Pango from "gi://Pango"
 
 const HOME = GLib.get_home_dir()
-const INDEX = `${HOME}/.cache/ags-files.txt`
 const MAX = 8
 
 let toggleFn = () => { }
 export const toggleFiles = () => toggleFn()
-
-// Yazi in its own kitty window; the class matches yazi-files.desktop (~/.config/yazi/applications).
-// The variables are read by ~/.config/yazi/init.lua.
-const yazi = (args: string[], ...env: string[]) =>
-    execAsync(["setsid", "-f", "env", ...env, "kitty", "--class", "yazi-files", "yazi", ...args]).catch(console.error)
-
-// shared with the launcher's `/` mode
-export const openPath = (path: string) => {
-    const isDir = GLib.file_test(path, GLib.FileTest.IS_DIR)
-    if (isDir) yazi([path])
-    else execAsync(["xdg-open", path]).catch(console.error)
-}
-
-export const showInFolder = (path: string) =>
-    yazi([GLib.path_get_dirname(path)], `YAZI_REVEAL=${path}`)
-
-export const openTrash = () => yazi([], "YAZI_TRASH=1")
-
-// fzf over the fd index, best first; "" or a missing index gives []. `only` (a grep pattern) narrows the paths first
-export const searchIndex = (q: string, max: number, only = ""): Promise<string[]> =>
-    execAsync([
-        "sh", "-c",
-        'grep -i -e "$4" "$2" | fzf -i --scheme=path --filter "$1" | head -n "$3"',
-        "sh", q, INDEX, String(max), only,
-    ])
-        .then((out) => out.split("\n").filter(Boolean))
-        .catch(() => [])
-
-// one fd run at a time; callers that ask while it runs share it
-let indexRun: Promise<void> | null = null
-export const isIndexing = () => indexRun !== null
-export const indexFiles = (): Promise<void> =>
-    (indexRun ??= execAsync([
-        "sh", "-c",
-        'fd --type f --type d -E node_modules . "$HOME" > "$1.tmp" && mv "$1.tmp" "$1"',
-        "sh", INDEX,
-    ])
-        .then(() => { })
-        .catch(console.error)
-        .finally(() => { indexRun = null }))
 
 export default function Files() {
     let win: Astal.Window
@@ -65,8 +24,6 @@ export default function Files() {
     let results: string[] = []
     let rows: Gtk.Box[] = []
     let sel = 0
-    let seq = 0
-    let debounce: { cancel: () => void } | null = null
     let dragging = false
 
     const setSel = (i: number) => {
@@ -151,24 +108,10 @@ export default function Files() {
     }
 
     const search = (text: string) => {
-        debounce?.cancel()
-        const q = text.trim()
-        if (!q) {
-            seq++
-            results = []
-            render()
-            setStatus()
-            return
-        }
-        debounce = timeout(100, () => {
-            const my = ++seq
-            searchIndex(q, MAX).then((paths) => {
-                if (my !== seq) return
-                results = paths
-                render()
-                setStatus()
-            })
-        })
+        const q = fold(text.trim())
+        results = q ? fileIndex().search(q, MAX, { inPaths: true }).hits.map((h) => h.item.path) : []
+        render()
+        setStatus()
     }
 
     const reindex = () => {

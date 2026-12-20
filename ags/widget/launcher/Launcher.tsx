@@ -8,7 +8,9 @@ import { appDrop, dropTaken } from "../dock/dropModel.ts"
 import Pango from "gi://Pango"
 import Apps from "gi://AstalApps"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
-import { toggleFiles, openPath, showInFolder, searchIndex, indexFiles, isIndexing } from "../files/Files"
+import { toggleFiles } from "../files/Files"
+import { fileIndex, indexFiles, isIndexing, openPath, showInFolder } from "../files/fileList.ts"
+import { fold } from "./searchModel.ts"
 import { timeout } from "ags/time"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
@@ -119,7 +121,6 @@ const fileItem = (path: string): Item => ({
 
 const NO_RECENT_PDF: Item = { name: "No recent PDFs yet", description: "Type to search your home folder", symbol: "history" }
 const NO_RECENT: Item = { name: "No recent files yet", description: "Type to search your home folder", symbol: "history" }
-const SEARCHING: Item = { name: "Searching…", symbol: "search" }
 const INDEXING: Item = { name: "Indexing your files…", description: "Matches show up as soon as it's done", symbol: "hourglass_empty" }
 const noMatch = (q: string, what = "files"): Item => ({ name: `No ${what} match “${q}”`, description: "Try fewer or different letters", symbol: "search_off" })
 
@@ -561,14 +562,15 @@ export default function Launcher() {
         launch: () => setQuery("/"),
     }
 
-    // recent matches show at once; the fd index's answer follows and merges in below them
+    // recent matches first, then the index's
     const filesSearch = (q: string, keep?: string) => {
         const pdfs = mode === "pdfs"
         if (!indexed) {
-            // the index refreshes once per open; whatever's on screen re-runs when it lands
+            // the index refreshes once per open. What's on screen stays, unless it was waiting for a first list
             indexed = true
+            const waiting = fileIndex().size === 0
             indexFiles().then(() => {
-                if (win.visible && (mode === "files" || mode === "pdfs")) search(idOf(results[sel]))
+                if (waiting && win.visible && (mode === "files" || mode === "pdfs")) search(idOf(results[sel]))
             })
         }
         recent ??= listRecent(RECENT_MAX)
@@ -580,21 +582,10 @@ export default function Launcher() {
             render(keep)
             return
         }
-        // nothing recent matches: keep the last file rows up until the index answers, so typing doesn't flash
-        if (hits.length || !results.some((r) => r.preview)) {
-            results = hits.length ? hits.map(fileItem) : [SEARCHING]
-            render(keep)
-        }
-        const my = seq
-        debounce = timeout(100, () => {
-            searchIndex(q, MAX, pdfs ? "\\.pdf$" : "").then((paths) => {
-                if (my !== seq) return
-                const cur = idOf(results[sel])
-                const all = mergePaths(hits, paths, MAX)
-                results = all.length ? all.map(fileItem) : [isIndexing() ? INDEXING : noMatch(q, pdfs ? "PDFs" : "files")]
-                render(cur)
-            })
-        })
+        const found = fileIndex().search(fold(q), MAX, { inPaths: true, only: pdfs ? ".pdf" : "" })
+        const all = mergePaths(hits, found.hits.map((h) => h.item.path), MAX)
+        results = all.length ? all.map(fileItem) : [isIndexing() ? INDEXING : noMatch(q, pdfs ? "PDFs" : "files")]
+        render(keep)
     }
 
     const open = (prefill = "") => {

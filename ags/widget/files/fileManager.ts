@@ -1,7 +1,7 @@
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import { execAsync } from "ags/process"
-import { openPath, showInFolder } from "./Files"
+import { openPath, showInFolder } from "./fileList.ts"
 
 // "Show in folder" from browsers and other apps is a call to this D-Bus name, which Nautilus owns by
 // default. The shell takes it at startup; while the shell is down, D-Bus starts Nautilus as before.
