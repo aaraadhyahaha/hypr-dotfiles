@@ -58,8 +58,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `toasts` | Notification popups | `widget/toasts/Toasts.tsx` |
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
 | `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
-| `files` | Fuzzy file search | `widget/files/Files.tsx` |
-| `clipboard` | Clipboard history | `widget/clipboard/Clipboard.tsx` |
+| `files` | The file list in memory, opening and showing files (shown by `launcher`) | `widget/files/fileList.ts`, `fileManager.ts` |
+| `clipboard` | Clipboard history (shown by `launcher`) | `widget/clipboard/clips.ts` |
 | `wallpapers` | Wallpaper picker | `widget/wallpapers/Wallpapers.tsx` |
 | `shot.*` | Screenshot session (overlay + toolbar), capture, preview toast | `widget/screenshot/Screenshot.tsx`, `ShotMenu.tsx` |
 | `overview.*` | Workspace overview with window previews | `widget/overview/Overview.tsx` |
@@ -91,8 +91,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ## 1. Core
 
 ### `core.app` — startup & IPC
-- **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Files, Screenshot, ShotPreview, ShotMenu, Clipboard, Overview). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
-- **IPC commands:** `toggle-launcher`, `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `toggle-files`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-clipboard`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-widgets`, `toggle-focus`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
+- **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Screenshot, ShotPreview, ShotMenu, Overview, Dock). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
+- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-widgets`, `toggle-focus`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland's Lua config):**
@@ -131,7 +131,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` with `{ kind: "surface" }` (`wantedSurface`, `judgeRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
 - **Rollout:** `native/glass/HANDOFF.md` › Glass rollout (one element per step).
-- **Used by:** `launcher`, `files`, `clipboard`, `wallpapers`, `osd`, `toasts`, `overview.*`, `shot.*` (toolbar and preview). Popovers are not glass (they are `core.bloom`), except the Control Center (`cc.shell`) and Pomodoro (`bar.pomodoro`); those two share `widget/common/glassPopover.ts` (`enterWhenInked`, `warmGlass`, `FLOOR`/`LARGE_FLOOR`, `MODULE_PARAMS`).
+- **Used by:** `wallpapers`, `osd`, `toasts`, `overview.*`, `shot.*` (toolbar and preview). Popovers are not glass (they are `core.bloom`), except the Control Center (`cc.shell`) and Pomodoro (`bar.pomodoro`); those two share `widget/common/glassPopover.ts` (`enterWhenInked`, `warmGlass`, `FLOOR`/`LARGE_FLOOR`, `MODULE_PARAMS`).
 - **Multi-shape surfaces:** `shapes` (class → radius; each match is its own `.glass-shape` pill with its own ink and per-shape hover/open/selected highlights; max 8), `rim` (keep the preset's specular), `params` (shader overrides, e.g. `merge: 0`); `findShapes` in `GlassSurface.tsx`, `BarGlass.track(name, widget, radius)`, pure `capShapes` in `glassModel.ts`. `.glass-keep`: a selected row keeps its own highlight. **In a popover:** `BarGlass.origin`/`placed`/`watch`, `surfaceOrigin` in `glass.ts`; an Accessor `mode` preloads the wallpaper; `BarGlass.unscaled` draws nothing until a full-mode popup has the parent's fractional scale. `tintSpec` (`TintSpec`): per-surface overrides of `GLASS.tint`. Wallpaper prep: `backdrop.ts` `prepare` is queued and cached, so many areas share one file.
 
 ### `core.bloom`: Bloom menus and popovers
@@ -141,12 +141,12 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `styles/_bloom.scss` (`.bloom`, `.tone-*` → `--tone`/`--tone-press`/`--tone-tint`/`--tone-wash`/`--tone-ink`, `button.bloom-row|bloom-pill|bloom-round|bloom-cta`, `.bloom-switch`, `.bloom-head`, `.bloom-card`, `.bloom-bare` (corner inset for text/icons with no fill; a label placed straight in the panel gets it unasked), `.bloom-thumb`, `scale.bloom-slider`); tones `$bloom-*` in `_tokens.scss`. Motion: `CURVES.pop`/`EASE.pop`, `ENTER.bloom`/`bloomLarge`, origins `top-right`/`left`/`right`. Rules: `DESIGN.md › Bloom menus and popovers`.
 
 ### `core.surface`
-- **Code:** `widget/common/surface.ts` — `surfaceTop()`: top margin (16% of monitor height) for launcher, files, clipboard.
+- **Code:** `widget/common/surface.ts` — `surfaceTop()`: top margin (16% of monitor height) of the launcher.
 
 ### `core.filedrag` — drag a file row into any window
 - **Code:** `widget/common/fileDrag.ts` — `attachDrag(row, what, { begin, end(dropped) })` (`what()` is read when the drag starts: a file, or a launcher app for `dock.drop`) and `attachFileDrag(row, path, …)`: `Gtk.DragSource`, COPY only (a drop never moves the file); content is `text/uri-list` (`uriList` in `filesModel.ts`) + `text/plain;charset=utf-8` path; drag icon is a static 48px themed-icon paintable (`fileIcon`), so the compositor moves it and AGS does no per-frame work. `drag-cancel` → `end(false)`.
-- **Callers' contract:** rows activate on `released` (a drag claims the press); `begin` hides the card (`close()`; hiding the source window mid-drag is fine); `end(true)` leaves it closed; `end(false)` re-shows it (Hyprland slides it back down) without `open()`'s reset; hover doesn't change the selection while dragging.
-- **Used by:** `files`, `launcher` files mode.
+- **Callers' contract:** rows activate on `released` (a drag claims the press); `begin` hides the card (`close()`; hiding the source window mid-drag is fine); `end(true)` leaves it closed; `end(false)` re-shows it without `open()`'s reset; hover doesn't change the selection while dragging.
+- **Used by:** `launcher` (file and app rows), `dock.stacks`.
 
 ### `core.styles`
 - `colors.scss` — **generated by matugen**; edit `~/.config/matugen/templates/ags-colors.scss` instead.
@@ -371,15 +371,15 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ## 7. Search-style cards (launcher family)
 
-All use `surfaceTop()`. Files and clipboard still wear the older card (`window.Files`, `window.Clip` in `_launcher.scss`).
+The launcher is the one search window; files and the clipboard are modes of it (their data lives in `files` and `clipboard`).
 
 ### `launcher`
-- **Window:** `widget/launcher/Launcher.tsx` — sizes (`WIDTH`, `LIST_H`, `WINDOW_H`: the window never resizes, the panel grows inside it), `MODES` (buttons, Ctrl+number), `HINT`, `TYPED` (prefix shown as the leading icon); `search`/`fill(sum, late)` (a late fill keeps the row the user moved to), `sumRow` (sums; `qalc` after 40ms, guarded by `asked`), `onSelect` (footer keys, preview), `launch`, `go(mode, text)`, `show` (tint by `glassModeUnder` → `.over-windows`), `open`/`close`, `onKey`; `toggleLauncher(prefill?)`. A second window, `launcher-away` (TOP layer), takes the click outside that closes it.
+- **Window:** `widget/launcher/Launcher.tsx` — sizes (`WIDTH`, `LIST_H`, `WINDOW_H`: the window never resizes, the panel grows inside it), `MODES` (buttons, Ctrl+number), `HINT`, `TYPED` (prefix shown as the leading icon); `search`/`fill(sum, late)` (a late fill keeps the row the user moved to), `sumRow` (sums; `qalc` after 40ms, guarded by `asked`), `onSelect` (footer keys, preview), `launch`, `go(mode, text)`, `show` (tint by `glassModeUnder` → `.over-windows`), `open`/`close`, `onKey`; `toggleLauncher(prefill?)`, `toggleLauncherMode(mode)` (`toggle-files`, `toggle-clipboard`: closes if that mode is showing, switches and keeps the query if another is). A second window, `launcher-away` (TOP layer), takes the click outside that closes it.
 - **What a mode lists:** `widget/launcher/sources.ts` — `resultsFor(mode, q, sum)`, `everything` (top hit, Apps, Actions, Files, Clipboard), `appGrid`, `fileList`, `findApps`/`findFiles`/`findActions`, `watchApps` (Gio monitors on XDG `applications` dirs; no rescan per open), `fileItem` (cached while open), `sumFor`, `emptyText`, `idOf`, `warmSources`.
-- **Drawing:** `sectionList.ts` (`SectionList`: sections of rows or grid cells, one selection, `move`/`step`/`reveal`; `COLS`) · `rows.ts` (`Row`, `GridCell`, `Message`: built once, `bind` sets only what changed; `Row.refresh` for a live level, switch or countdown; `draggedOf`).
-- **Memory:** `store.ts` — use counts (`~/.cache/ags-launcher.json`, also read by `dock.store`) and picks per query (and past searches (`~/.cache/ags-launcher-recall.json`): `picked`, `searched`, `searches`, `booster`, `usedScore`. Commands, clipboard entries and what was typed to find them are never stored.
+- **Drawing:** `sectionList.ts` (`SectionList`: sections of rows or grid cells, one selection, `move`/`step`/`reveal`; a long list binds its first `FIRST` rows with the key and the rest after `REST_MS` or the first ↓; `COLS`) · `rows.ts` (`Row`, `GridCell`, `Message`: built once, `bind` sets only what changed; `Row.refresh` for a live level, switch or countdown; `draggedOf`).
+- **Memory:** `store.ts` — use counts (`~/.cache/ags-launcher.json`, also read by `dock.store`) and picks per query and past searches (`~/.cache/ags-launcher-recall.json`): `picked`, `searched`, `searches`, `booster`, `usedScore`. Commands, clipboard entries and what was typed to find them are never stored.
 - **Benchmark:** `widget/launcher/bench.ts` — `launcherBench(queries)` (`ags request launcher-bench fire /notes`, in `scripts/dock-lab` only): JSON timings of opening (`shown` = the compositor's presentation time), typing, late results and ↓ through the window, its `Gtk.Entry` and its key controller, so it survives a rewrite of the UI.
-- **Modes:** everything · Ctrl+1 apps (grid) · Ctrl+2 or `/` files · `,` PDFs only (Super+O; the last `RECENT_PDFS` until you type) · Ctrl+3 actions · Ctrl+4 clipboard · `=` calc · `:` emoji (Super+.) · `>` shell (Shift+Enter runs in kitty). A prefix typed at the start switches mode (`takeMode`); Backspace on an empty field, or the lit button, returns to everything. No web search.
+- **Modes:** everything · Ctrl+1 apps (grid) · Ctrl+2, `/` or Super+Shift+F files · `,` PDFs only (Super+O; the last `RECENT_PDFS` until you type) · Ctrl+3 actions · Ctrl+4 or Super+Shift+V clipboard · `=` calc · `:` emoji (Super+.) · `>` shell (Shift+Enter runs in kitty). A prefix typed at the start switches mode (`takeMode`); Backspace on an empty field, or the lit button, returns to everything. No web search.
 - **Keys:** ↵ · ⇧↵ `alt` · Alt+↵ `extra` · ↑↓ (and ←→ in a grid or on a level) · ↑ in an empty field lists past searches (`past`) · ⇧Del deletes a clipboard entry · Tab completes the top hit's name · Ctrl+C copies a file row's path · Esc. Drag a file row into any window (`core.filedrag`) or an app row onto the dock (`dock.drop`); `held` keeps late results out until the drag ends.
 - **Actions:** `actions.ts` `liveActions()` — every action by name with its state: levels (`adjust`), switches (`on`, `stay`), running timers (`live`, refreshed each second), the rest run and close. `typedActions(q)` adds rows for what was typed with a value and for what the list lacks (mute, media). The lab shares the real Wi-Fi, Bluetooth, brightness and power: never act on those rows there.
 - **Typed actions:** grammar in `actionsModel.ts` `parseAction` (commands resolve by 3+ char prefix, `bt`/`dnd` exact only; table `COMMANDS`):
@@ -394,17 +394,13 @@ All use `surfaceTop()`. Files and clipboard still wear the older card (`window.F
 - **Data:** `widget/launcher/emojiData.ts` is generated by `gen-emoji.ts` (one-off Node script; commit the output).
 - **Style:** `_launcher.scss` (no transitions at all): `.lnch` (`.over-windows`), `.lnch-field`, `.lnch-modes`, `.lnch-head`/`.lnch-more`, `.lnch-row` (`.hit`, `.tall`, `.sel`), `.lnch-cell`, `.lnch-level`, `.lnch-switch`, `.lnch-pane`, `.lnch-message`, `.lnch-foot`, `.lnch-key`; tokens `$launcher-glass*`, `$launcher-rim`.
 
-### `files` — fuzzy file search
+### `files` — the file list
 - **Code:** `widget/files/fileList.ts` — `openPath` (Yazi for dirs, `xdg-open` for files), `showInFolder`, `openTrash` (all through `yazi()`: kitty with class `yazi-files`, env read by `~/.config/yazi/init.lua`); the list in memory: `fileIndex()`, `isIndexing`, `indexFiles()` (one `fd` run over `$HOME` → `~/.cache/ags-files.txt`, shared by concurrent callers, loaded in idle steps), `warmIndex()` (startup). Pure: `fileIndexModel.ts` `FileIndex` (`build`, `search`), test `fileIndexModel.test.ts`.
-- **Window:** `widget/files/Files.tsx` `Files()`: rows with drag (`core.filedrag`) in `render`, `search`, `reindex`, `open`, window (`namespace="files"`). Keys: ↵/click open, Esc close; drag a row → drop into any window.
 - **Show in folder from other apps:** `widget/files/fileManager.ts` `ownFileManager()` (called from `app.ts` `main()`) owns `org.freedesktop.FileManager1` on the session bus (`ShowFolders`, `ShowItems`, `ShowItemProperties`); with the shell down, D-Bus starts Nautilus instead.
 - **Files app:** `~/.config/yazi/` (config, theme, `applications/yazi-files.desktop` linked into `~/.local/share/applications`). Right-click menu, double click to open: `plugins/context-menu.yazi/main.lua` (`main_menu` and `sub` build the items, `run` holds the actions, `setup` wraps the mouse functions). Super+E in `ext.hypr.binds`, `kitty-glass` and `scroll-kitty` rules cover its class.
-- **Style:** `_launcher.scss` (`window.Files`, `.ffsearch*`), `_files.scss`.
 
 ### `clipboard` — clipboard history
 - **Data:** `widget/clipboard/clips.ts` — `loadClips` (cliphist list in memory; read on open), `clipItems` (copy, delete), `thumb` (32px tiles in `~/.cache/ags-clip`, one decode at a time), `clipPreview`; pure `clipsModel.ts` (`parseClips`, `findClips`), test `clipsModel.test.ts`. Shown by `launcher`.
-- **Code:** `widget/clipboard/Clipboard.tsx` — `parse` (cliphist list), `pick` (`cliphist decode | wl-copy`), image thumbnails cached in `~/.cache/ags-clip` (`makeThumb`, `prune`), `open` loads the list, `filter`, `remove` (Shift+Delete), window (`namespace="clipboard"`).
-- **Style:** `_launcher.scss` (`.ffsearch*`), `_clipboard.scss`.
 
 ### `wallpapers` — wallpaper picker
 - **Code:** `widget/wallpapers/Wallpapers.tsx` — source `~/Pictures/Wallpapers`, thumbs cached in `~/.cache/ags-wp` (240×135); `listImages`/`texture`; grid `render()` + idle thumbnail fill; `open`/`close`; `apply()` → `~/.config/hypr/scripts/wallpaper-set.sh`; window (`namespace="wallpapers"`).
@@ -606,8 +602,8 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 
 ### `ext.hypr.shell` — AGS keybinds & layer rules
 - **Code:** `conf/shell.lua`. `ags(cmd)` helper → `ags request <cmd>`.
-- **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F files · Super+Shift+V clipboard · Super+W wallpapers · Super+G widgets · Super+F focus mode (`toggle-focus`) · Super+Tab overview · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
-- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `launcher|files|clipboard|wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-blur` for `bar|desktop|launcher|files|clipboard|wallpapers|overview|toasts|osd|shotpreview|shotmenu` · `bar-blur-popups` (popup blur) for `bar|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
+- **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F launcher in files mode (`toggle-files`) · Super+Shift+V in clipboard mode (`toggle-clipboard`) · Super+W wallpapers · Super+G widgets · Super+F focus mode (`toggle-focus`) · Super+Tab overview · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
+- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`; `dock-fx`; `launcher` and `launcher-away`: it opens in one frame) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-blur` for `bar|desktop|launcher|wallpapers|overview|toasts|osd|shotpreview|shotmenu` · `bar-blur-popups` (popup blur) for `bar|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
 - **Pairs with:** `core.app` (one `if` per IPC command), `core.motion` (Hyprland fades and slides layers, AGS moves the rest).
 
 ### `ext.hypr.binds` — window, workspace & media binds

@@ -116,7 +116,7 @@ function recents(): Recent[] {
   return recent
 }
 
-// rows are kept while the launcher is open: each costs a stat for its date
+// rows are kept while the launcher is open: each costs a stat for its date once shown
 const rows = new Map<string, Item>()
 export const forgetRows = () => rows.clear()
 
@@ -133,11 +133,16 @@ function fileItem(path: string, dir = GLib.file_test(path, GLib.FileTest.IS_DIR)
   const had = rows.get(path)
   if (had) return had
   const name = GLib.path_get_basename(path)
-  const when = modified(path)
-  const type = dir ? "" : Gio.content_type_get_description(Gio.content_type_guess(path, null)[0])
+  // read when a row first shows it: most of a long list is never looked at
+  let about: string | null = null
+  const describe = () => {
+    const when = modified(path)
+    const type = dir ? "" : Gio.content_type_get_description(Gio.content_type_guess(path, null)[0])
+    return [kindOf(name, dir, type), when ? whenText(when, Date.now()) : ""].filter(Boolean).join(" · ")
+  }
   const item: Item = {
     name,
-    description: [kindOf(name, dir, type), when ? whenText(when, Date.now()) : ""].filter(Boolean).join(" · "),
+    get description() { return (about ??= describe()) },
     preview: path,
     dir,
     hint: "Open",

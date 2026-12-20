@@ -86,7 +86,7 @@ const KINDS: [RegExp, string][] = [
 export const isScript = (name: string) => /\.[cm]?tsx?$/i.test(name)
 export function kindOf(name: string, dir: boolean, desc = ""): string {
   if (dir) return "Folder"
-  return KINDS.find(([re]) => re.test(name))?.[1] ?? (desc && desc !== "unknown" ? desc[0].toUpperCase() + desc.slice(1) : "File")
+  return KINDS.find(([re]) => re.test(name))?.[1] ?? (desc && desc.toLowerCase() !== "unknown" ? desc[0].toUpperCase() + desc.slice(1) : "File")
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

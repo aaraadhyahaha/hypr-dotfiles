@@ -34,7 +34,7 @@ Each partial starts with:
 | Placeholder / disabled | `$text-faint` (`$outline`) |
 | Separators, hairlines | `$outline-variant` |
 | Accent (fills, active dots, progress) | `$primary` / `$on-primary` |
-| List selection (launcher row, audio device) | `$secondary-container` / `$on-secondary-container` |
+| List selection (audio device) | `$secondary-container` / `$on-secondary-container` |
 | Pomodoro | ink, rings included; glyphs on white buttons `$glass-on-fg`. Phases have no colour |
 | Destructive | `$error` / `$on-error` |
 | Urgent / critical (urgent workspace pip, critical notification edge) | `$error` |
@@ -95,13 +95,14 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 
 ## Motion
 
-**Every surface has a home edge**: it slides in from it and leaves the same way. Nothing scales into being, except the overview, desktop widgets and Bloom menus and popovers (below).
+**Every surface has a home edge**: it slides in from it and leaves the same way. Nothing scales into being, except the overview, desktop widgets and Bloom menus and popovers (below). The launcher is the one surface that doesn't move at all.
 
 | Surface | Home | Moved by |
 |---|---|---|
 | windows | bottom | Hyprland (`slide bottom`) |
 | workspaces | side by side, full-width, no fade | Hyprland (`slide`) |
-| launcher, files, clipboard, wallpapers | top | Hyprland (layer rule `ags-sheets`) |
+| wallpapers | top | Hyprland (layer rule `ags-sheets`) |
+| launcher | none: opens, changes and closes in one frame | nothing (layer rule `ags-no-anim`) |
 | OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
 | popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge` / `glass`) |
 | the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu uses the Bloom entrance (`ENTER.bloom`, AGS) |
@@ -112,11 +113,11 @@ Between the two: **Hyprland owns opacity and whole-layer travel, AGS owns geomet
 
 **One source:** every duration and curve below lives in `widget/common/motionTokens.ts`. `motion.ts` imports it, and `npm run motion` generates `styles/_motion.scss` (forwarded by `_tokens.scss`) and `~/.config/hypr/conf/motion.lua` (read by `animations.lua`). To change the shell's speed or feel, edit that one file, run `npm run motion`, then `hyprctl reload` and restart AGS. Never edit the generated files; `motionTokensModel.test.ts` fails if they drift.
 
-- Hyprland fades every AGS layer and popup (`fadeLayersIn/Out`, `fadePopupsIn/Out`), so the blur behind a panel fades with its tint. A new sheet or riser needs its namespace in `ags-sheets`/`ags-risers` (`hypr/conf/shell.lua`) and no AGS entrance of its own. Fades in use `$dur-enter` + `$ease-out`, the same clock and curve as the move, and fades out use `$dur-exit` + `$ease-in`. An opacity fade drawn by AGS can't do that: with `ignore_alpha` the blur snaps on and off at the threshold, which is a flicker. Only `shot` (the region selector) and `fontbench` keep `no_anim`.
+- Hyprland fades every AGS layer and popup (`fadeLayersIn/Out`, `fadePopupsIn/Out`), so the blur behind a panel fades with its tint. A new sheet or riser needs its namespace in `ags-sheets`/`ags-risers` (`hypr/conf/shell.lua`) and no AGS entrance of its own. Fades in use `$dur-enter` + `$ease-out`, the same clock and curve as the move, and fades out use `$dur-exit` + `$ease-in`. An opacity fade drawn by AGS can't do that: with `ignore_alpha` the blur snaps on and off at the threshold, which is a flicker. Only `shot` (the region selector), `fontbench`, `dock-fx` and the launcher have `no_anim`.
 - AGS moves content with `<Motion>` (`widget/common/motion.ts`), a wrapper that transforms its children at paint time on the frame clock. There's no relayout and no CSS-animation start race; the first frame paints the start pose, it can be interrupted, and it honours GTK's animations setting.
 - Surfaces leave by hiding at once (`win.visible = false`, popover popdown); the compositor slides or fades the last frame out. There are no exit timers.
 - Never animate the size of a popover or other surface: a popup or layer that resizes every frame jitters. Content inside an open panel takes its space at once and settles in (`ENTER.content`).
-- Launcher, files and clipboard are pinned from the top (`surfaceTop()`), not centred, so the search field holds still while the results change height.
+- The launcher is pinned from the top (`surfaceTop()`), not centred, so the search field holds still while the results change height.
 
 | SCSS | `MOTION` (TS) | Use |
 |---|---|---|
@@ -164,12 +165,18 @@ Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.t
 - Hover motion is a CSS transform (a row's content steps 5px right), so nothing resizes. Not in context menus, where nothing moves.
 - Gotcha: popover buttons under a bar pill are reset to `color: inherit` (so the pill's glass ink doesn't paint them), and that reset outranks a button colour set by the kit or a partial. Colours still go on `label` / `.icon`.
 
-## Search sheets
+## Launcher
 
-Launcher, files and clipboard sit over windows, so their regular glass body is near-solid: `$sheet-fill` (`$surface-container` at 87%), set on the window's `.glass-fill` probe and on the glass-off card. Anything behind them may only tint the panel, never draw shapes in it (PRINCIPLES.md › Precedents).
+One panel for everything: apps, files, actions and the clipboard are modes of it, not windows of their own. Ruled by the user on a prototype (PRINCIPLES.md › Precedents, "The launcher is clear glass and doesn't move").
 
-- **Action footer:** the selected row's actions are named once, in a one-line footer under the list (`.lnch-foot`), never on the rows: name then keys, in key order ↵, ⇧↵, Alt↵, with ↵ at the right end. Keys are `.lnch-key`: a hairline outline, no fill. The footer keeps its height when a message row has no actions. Every launchable row names its ↵ action (`hint`, "Open" when unset) and its ⇧↵/Alt↵ ones (`altHint`/`extraHint`); a subtitle never spells out a key.
-- **Message rows** (no recent files, no match, indexing) have no action: they're a centred symbol over text, never selected.
+- **Nothing in it animates.** It opens, searches, selects, switches mode and changes height in one frame: no slide, fade, transition or travelling droplet. `_launcher.scss` has no `transition`, and the window no AGS entrance.
+- **Clear glass, in CSS:** `$launcher-glass` over the wallpaper, `$launcher-glass-windows` (`.over-windows`) over windows and widgets, so names keep their contrast; `$launcher-rim`, no shadow. Not `GlassSurface`.
+- **The field never moves** and its leading icon names the mode (its symbol, or the character typed). The window keeps its full height; only the panel grows.
+- **Selection** is a flat `$select` fill that jumps. Late results never move the row the user is on.
+- **Grouped results:** one boxed top hit, then short sections with a quiet heading; "Show N more" opens that mode with the query kept. Restart, Shut down and Log out are never the top hit.
+- **One neutral ink;** switches and levels are in the ink too.
+- **Action footer:** the selected row's actions are named once, in a one-line footer under the list (`.lnch-foot`), never on the rows: name then keys, in key order ↵, ⇧↵, Alt↵, with ↵ at the right end. Keys are `.lnch-key`: a hairline outline, no fill. With no rows there is no footer. Every launchable row names its ↵ action (`hint`, "Open" when unset) and its ⇧↵/Alt↵ ones (`altHint`/`extraHint`); a subtitle never spells out a key.
+- **Messages** (no recent files, no match, indexing) are a centred symbol over two lines of text, in place of the list.
 
 ## Fields
 

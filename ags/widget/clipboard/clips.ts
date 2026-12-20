@@ -92,7 +92,8 @@ const clipItem = (c: Clip, removed: () => void): Item => ({
   hint: "Copy",
   launch: () => execAsync(["sh", "-c", 'cliphist decode "$1" | wl-copy', "sh", c.id]).catch(console.error),
   remove: () => {
-    clips = clips.filter((x) => x !== c)
+    // by id: the history may have been read again since this row was made
+    clips = clips.filter((x) => x.id !== c.id)
     execAsync(["sh", "-c", 'printf "%s\\n" "$1" | cliphist delete', "sh", c.line])
       .then(() => GLib.unlink(thumbPath(c.id)))
       .catch(console.error)

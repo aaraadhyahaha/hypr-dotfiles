@@ -127,11 +127,6 @@ $transition: color $dur-fast $ease, background-color $dur-fast $ease, border-col
   }
 }
 
-@mixin glass-field {
-  @include field;
-  background: $glass-field;
-}
-
 // shared notification text (popover list + toasts)
 @mixin notif-text {
   .app {

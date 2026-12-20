@@ -117,5 +117,6 @@ test("kindOf: a short word, else the system's name for the type", () => {
   assert.equal(kindOf("a.PDF", false, "PDF document"), "PDF")
   assert.equal(kindOf("a.pdf", true), "Folder")
   assert.equal(kindOf("a.rs", false, "Rust source code"), "Rust source code")
+  assert.equal(kindOf("a.conf", false, "Unknown"), "File")
   assert.equal(kindOf("a.zzz", false, "unknown"), "File")
 })

@@ -32,7 +32,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n1 set 5%- && a
 -- "fontbench" is scripts/fontbench: grim captures its cards right after first paint, so no fade.
 hl.layer_rule({
     name    = "ags-no-anim",
-    match   = { namespace = "^(shot|fontbench|dock-fx)$" },
+    match   = { namespace = "^(shot|fontbench|dock-fx|launcher|launcher-away)$" },
     no_anim = true,
 })
 
@@ -49,7 +49,7 @@ hl.layer_rule({
 -- toolbar come up from the bottom, and each leaves the way it came
 hl.layer_rule({
     name      = "ags-sheets",
-    match     = { namespace = "^(launcher|files|clipboard|wallpapers)$" },
+    match     = { namespace = "^wallpapers$" },
     animation = "slide top",
 })
 
@@ -61,7 +61,7 @@ hl.layer_rule({
 
 hl.layer_rule({
     name         = "ags-blur",
-    match        = { namespace = "^(bar|desktop|launcher|files|clipboard|wallpapers|overview|toasts|osd|shotpreview|shotmenu)$" },
+    match        = { namespace = "^(bar|desktop|launcher|wallpapers|overview|toasts|osd|shotpreview|shotmenu)$" },
     blur         = true,
     ignore_alpha = 0.1,
 })

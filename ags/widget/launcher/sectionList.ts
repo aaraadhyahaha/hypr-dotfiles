@@ -1,5 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
+import { timeout } from "ags/time"
 import { GridCell, Row, type RowHandlers } from "./rows"
 import { linesOf, moveLine, type Section } from "./searchModel"
 import { type Item } from "./model"
@@ -8,6 +9,9 @@ import { type Item } from "./model"
 // is reused, so a whole new set of results lands in one frame.
 
 export const COLS = 6
+// a list shows about 8 rows: a key fills this many, and the rest follow once typing pauses
+const FIRST = 12
+const REST_MS = 120
 const EDGE = 8 // the list's padding: what stays visible around a row scrolled to
 
 export type ListHandlers = RowHandlers & { more: (mode: string) => void }
@@ -38,8 +42,8 @@ class SectionView {
     for (const w of [this.head, this.rowBox, this.grid]) this.widget.append(w)
   }
 
-  // the slots showing `s`, whose first item is number `from` of the whole list
-  bind(s: Section<Item>, from: number, keyOf: (mode: string) => string): (Row | GridCell)[] {
+  // the slots showing `s`, whose first item is number `from` of the whole list; at most `max` rows
+  bind(s: Section<Item>, from: number, keyOf: (mode: string) => string, max = Infinity): (Row | GridCell)[] {
     this.head.visible = !!s.head
     if (s.head) this.title.label = s.head
     this.more.visible = !!s.more && s.more > 0
@@ -48,7 +52,7 @@ class SectionView {
       this.moreText.label = `Show ${s.more} more`
       this.moreKey.label = keyOf(s.mode)
     }
-    const rows = s.grid ? [] : s.items
+    const rows = s.grid ? [] : s.items.slice(0, max)
     const cells = s.grid ? s.items : []
     this.reserve(rows.length, cells.length)
     rows.forEach((a, i) => this.rows[i].bind(a, from + i, !!s.big))
@@ -89,6 +93,8 @@ export class SectionList {
   private views: SectionView[] = []
   private slots: (Row | GridCell)[] = []
   private lines: number[] = []
+  private rest: (() => void) | null = null // binds the rows FIRST left out
+  private restTimer: ReturnType<typeof timeout> | null = null
   items: Item[] = []
   sel = -1
 
@@ -113,13 +119,31 @@ export class SectionList {
 
   bind(sections: Section<Item>[], keepScroll = false) {
     this.slots[this.sel]?.select(false)
+    this.restTimer?.cancel()
+    this.rest = null
     this.slots = []
-    sections.forEach((s, i) => this.slots.push(...this.view(i).bind(s, this.slots.length, this.keyOf)))
+    // one long list. A late fill is whole at once: the scroll position depends on its height
+    const [only] = sections
+    const cut = sections.length === 1 && !only.grid && only.items.length > FIRST && !keepScroll
+    sections.forEach((s, i) => this.slots.push(...this.view(i).bind(s, this.slots.length, this.keyOf, cut ? FIRST : undefined)))
+    if (cut) {
+      this.rest = () => (this.slots = this.views[0].bind(only, 0, this.keyOf))
+      this.restTimer = timeout(REST_MS, () => this.bindRest())
+    }
     for (let i = sections.length; i < this.views.length; i++) this.views[i].hide()
     this.items = sections.flatMap((s) => s.items)
     this.lines = linesOf(sections, COLS)
     this.sel = -1
     if (!keepScroll) this.widget.vadjustment.value = 0
+  }
+
+  // true if there were any: they have no position until the next frame
+  private bindRest(): boolean {
+    this.restTimer?.cancel()
+    const rest = this.rest
+    this.rest = null
+    rest?.()
+    return !!rest
   }
 
   // builds widgets ahead of the first search, while the shell is idle
@@ -128,14 +152,17 @@ export class SectionList {
   }
 
   select(i: number) {
+    if (i >= this.slots.length) this.bindRest()
     this.slots[this.sel]?.select(false)
     this.sel = i >= 0 && i < this.items.length ? i : -1
     this.slots[this.sel]?.select(true)
   }
 
   move(by: 1 | -1) {
+    const late = this.bindRest()
     this.select(moveLine(this.lines, this.sel, by))
-    this.reveal()
+    if (late) this.revealLater()
+    else this.reveal()
   }
 
   // to the cell beside it
@@ -167,7 +194,13 @@ export class SectionList {
 
   // the same after new results, once they have been laid out
   revealLater() {
-    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => (this.reveal(), GLib.SOURCE_REMOVE))
+    // a tick runs before its own frame's layout, so the second one is the first to see the rows placed
+    let ticks = 0
+    this.widget.add_tick_callback(() => {
+      if (!ticks++) return GLib.SOURCE_CONTINUE
+      this.reveal()
+      return GLib.SOURCE_REMOVE
+    })
   }
 
   private view(i: number): SectionView {

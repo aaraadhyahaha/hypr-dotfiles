@@ -4,17 +4,15 @@ import { timeout } from "ags/time"
 import style from "./style.scss"
 import Bar from "./widget/bar/Bar"
 import Toasts from "./widget/toasts/Toasts"
-import Launcher, { toggleLauncher } from "./widget/launcher/Launcher"
+import Launcher, { toggleLauncher, toggleLauncherMode } from "./widget/launcher/Launcher"
 import { launcherBench } from "./widget/launcher/bench"
 import Osd, { showBrightness } from "./widget/osd/Osd"
 import DeskTime from "./widget/desktime/DeskTime"
 import Wallpapers, { toggleWallpapers } from "./widget/wallpapers/Wallpapers"
-import Files, { toggleFiles } from "./widget/files/Files"
 import { ownFileManager } from "./widget/files/fileManager"
 import { warmIndex } from "./widget/files/fileList.ts"
 import Screenshot, { ShotPreview, screenshotRegion, screenshotFull } from "./widget/screenshot/Screenshot"
 import ShotMenu, { toggleShotMenu } from "./widget/screenshot/ShotMenu"
-import Clipboard, { toggleClipboard } from "./widget/clipboard/Clipboard"
 import Overview, { toggleOverview } from "./widget/overview/Overview"
 import { toggleDateMenu } from "./widget/bar/modules/DateMenu"
 import { toggleCC } from "./widget/bar/quicksettings/cc"
@@ -55,13 +53,13 @@ app.start({
       return response("ok")
     }
     if (argv[0] === "toggle-files") {
-      toggleFiles()
+      toggleLauncherMode("files")
       return response("ok")
     }
     if (argv[0] === "screenshot") { screenshotRegion(); return response("ok") }
     if (argv[0] === "screenshot-full") { screenshotFull(); return response("ok") }
     if (argv[0] === "toggle-shotmenu") { toggleShotMenu(); return response("ok") }
-    if (argv[0] === "toggle-clipboard") { toggleClipboard(); return response("ok") }
+    if (argv[0] === "toggle-clipboard") { toggleLauncherMode("clips"); return response("ok") }
     if (argv[0] === "toggle-overview") { toggleOverview(); return response("ok") }
     if (argv[0] === "toggle-datemenu") { withBar(toggleDateMenu); return response("ok") }
     if (argv[0] === "toggle-cc") { withBar(toggleCC); return response("ok") }
@@ -87,11 +85,9 @@ app.start({
     Osd()
     DeskTime()
     Wallpapers()
-    Files()
     Screenshot()
     ShotPreview()
     ShotMenu()
-    Clipboard()
     Overview()
     Dock()
   },

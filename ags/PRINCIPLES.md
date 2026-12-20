@@ -262,12 +262,10 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **Popovers are solid, not glass.** P1 and P11 over novelty. Glass over windows read as noise, so glass stays on surfaces that never sit over windows.
 - **Panels lost their rims.** P11: a rim had no job once state edges existed.
 - **The open state energizes the pill instead of filling it.** P5 and P9: a flat accent fill turned muddy over complementary backdrops.
-- **Search sheets are near-solid.** Launcher, files and clipboard sit over windows; their see-through glass let a card or
-  window behind them draw hard-edged blocks inside the panel. P1 beat P8 (the kit's translucent sheet): `$sheet-fill`
-  (87%). Ruled by the user, 2026-12-13 launcher review.
-- **The launcher is clear glass and doesn't move.** It replaces "Search sheets are near-solid" for the launcher: the
-  user picked a clearer, Spotlight-like panel (50% tint dark, 55% light) that darkens over windows and widgets (80%,
-  68%), because at 50% names over a white window fell to 2.5:1 (P10). It opens, searches, selects and changes mode in one
+- **The launcher is clear glass and doesn't move.** It replaces "Search sheets are near-solid" (an 87% fill, ruled
+  2026-12-13), and no window follows that one any more: Files and Clipboard are modes of the launcher now. The user
+  picked a clearer, Spotlight-like panel (50% tint dark, 55% light) that darkens over windows and widgets (80%, 68%),
+  because at 50% names over a white window fell to 2.5:1 (P10). It opens, searches, selects and changes mode in one
   frame: no slide, no fade, no travelling droplet. Spotlight feels quick because nothing waits for an animation (over
   "every surface has a home edge"). A flat tint and a thin rim in CSS over Hyprland's blur, not the glass shader.
   Ruled by the user on a prototype, 2026-12-20.

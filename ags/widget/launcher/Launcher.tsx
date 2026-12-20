@@ -54,7 +54,10 @@ const TYPED: Partial<Record<Mode, string>> = { calc: "=", emoji: ":", shell: ">"
 const keyOf = (mode: string) => `Ctrl ${MODES.findIndex((m) => m[0] === mode) + 1}`
 
 let toggleFn = (_prefill?: string) => {}
+let toggleModeFn = (_mode: Mode) => {}
 export const toggleLauncher = (prefill?: string) => toggleFn(prefill)
+/** the shortcuts that open one mode: closes the launcher if it already shows that mode */
+export const toggleLauncherMode = (mode: Mode) => toggleModeFn(mode)
 
 export default function Launcher() {
   let win: Astal.Window
@@ -286,14 +289,15 @@ export default function Launcher() {
     const under = glassModeUnder({ right: (w - WIDTH) / 2, w: WIDTH, h: WINDOW_H + surfaceTop() })
     if (under === "regular") panel.add_css_class("over-windows")
     else panel.remove_css_class("over-windows")
-    win.visible = true
+    // focused before it maps: a window that maps with nothing focused picks the field itself, and
+    // selects the text in it
     entry.grab_focus_without_selecting()
+    win.visible = true
   }
 
-  const open = (prefill = "") => {
+  const open = (m: Mode, text = "") => {
     sum = null
-    const took = takeMode(prefill)
-    go(took?.mode ?? "all", took?.rest ?? prefill)
+    go(m, text)
     show()
     // what the first frame doesn't need: spawning a process blocks for ~3ms each
     settle?.cancel()
@@ -330,7 +334,16 @@ export default function Launcher() {
     forgetRows()
   }
 
-  toggleFn = (prefill) => (win.visible ? close() : open(prefill))
+  toggleFn = (prefill = "") => {
+    if (win.visible) return close()
+    const took = takeMode(prefill)
+    open(took?.mode ?? "all", took?.rest ?? prefill)
+  }
+  toggleModeFn = (m) => {
+    if (!win.visible) open(m)
+    else if (mode === m) close()
+    else go(m) // the query is kept, as with Ctrl+number
+  }
 
   watchApps(() => win?.visible && refill())
   refreshActions()

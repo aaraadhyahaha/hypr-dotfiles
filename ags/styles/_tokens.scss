@@ -74,9 +74,6 @@ $track-bg: $surface-container-highest;
 // colors.scss doesn't expose the matugen mode, so read it off the surface lightness.
 $is-dark: color.channel($surface, "lightness", $space: hsl) < 50%;
 $glass-panel: rgba($surface-container, 0.62);
-// search sheets (launcher, files, clipboard) sit over windows: near-solid, so nothing behind them
-// draws shapes inside (PRINCIPLES.md › Precedents, "Search sheets are near-solid")
-$sheet-fill: rgba($surface-container, 0.87);
 // the launcher's clear glass: Hyprland's blur under a light tint, more of it over windows so names
 // keep their contrast, and a thin bright rim. No shadow: a layer's shadow room would blur into a halo
 $launcher-glass: rgba($surface-container, 0.55);
@@ -84,7 +81,6 @@ $launcher-glass-windows: rgba($surface-container, 0.68);
 $launcher-rim: inset 0 1px 0 rgba(#fff, 0.9), inset 0 0 0 1px rgba(#fff, 0.45);
 $glass-card: rgba(#fff, 0.55);
 $glass-track: rgba($on-surface, 0.1);
-$glass-field: rgba($surface, 0.45);
 // light: a faint dark edge, not a white rim (a white rim glows against the wallpaper)
 $glass-hairline: rgba($on-surface, 0.07);
 $separator: rgba($on-surface-variant, 0.22);
