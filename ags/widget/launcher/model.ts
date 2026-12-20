@@ -26,6 +26,8 @@ export type Item = {
   extraHint?: string
   // a file or folder path: the row shows its icon and the preview pane shows it
   preview?: string
+  // a folder (with `preview`); read from the disk when not given
+  dir?: boolean
   // Enter keeps the launcher open (a row that switches mode)
   stay?: boolean
 }

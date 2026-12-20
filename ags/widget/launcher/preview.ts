@@ -59,11 +59,19 @@ export function addRecent(path: string) {
     Gtk.RecentManager.get_default().add_item(Gio.File.new_for_path(path).get_uri())
 }
 
-// by name only: one stat for folders, no file reads
-export function fileIcon(path: string): Gio.Icon {
-  if (GLib.file_test(path, GLib.FileTest.IS_DIR)) return Gio.content_type_get_icon("inode/directory")
-  const [ct] = Gio.content_type_guess(path, null)
-  return Gio.content_type_get_icon(ct)
+// by name only: one stat for folders (none with `dir` given), no file reads. One icon per ending is
+// kept: a list of files asks for the same few on every keystroke
+const icons = new Map<string, Gio.Icon>()
+export function fileIcon(path: string, dir = GLib.file_test(path, GLib.FileTest.IS_DIR)): Gio.Icon {
+  const name = path.slice(path.lastIndexOf("/") + 1)
+  const dot = name.lastIndexOf(".")
+  const kind = dir ? "/" : dot > 0 ? name.slice(dot).toLowerCase() : name
+  let icon = icons.get(kind)
+  if (!icon) {
+    icon = Gio.content_type_get_icon(dir ? "inode/directory" : Gio.content_type_guess(path, null)[0])
+    if (icons.size < 500) icons.set(kind, icon)
+  }
+  return icon
 }
 
 const queryInfo = (f: Gio.File, cancel: Gio.Cancellable) =>

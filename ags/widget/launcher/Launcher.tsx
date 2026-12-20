@@ -3,9 +3,8 @@ import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { Motion, ENTER, LEAVE, MOTION } from "../common/motion"
 import GlassSurface from "../common/GlassSurface"
 import { surfaceTop } from "../common/surface"
-import { attachAppDrag, attachFileDrag } from "../common/fileDrag"
+import { Message, RowPool, type RowHandlers } from "./rows"
 import { appDrop, dropTaken } from "../dock/dropModel.ts"
-import Pango from "gi://Pango"
 import Apps from "gi://AstalApps"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { toggleFiles } from "../files/Files"
@@ -20,7 +19,7 @@ import { takeMode, looksLikeMath, cleanCalc, qalcExpr, webUrl, parseEmojiData, s
 import { parseAction, riskyPrefix } from "./actionsModel"
 import { actionItems, refreshActions } from "./actions"
 import { type Recent, isPdf, matchRecent, mergePaths, tildePath } from "./filesModel"
-import { listRecent, addRecent, fileIcon, loadPreview, emptyPreview, PREVIEW_W } from "./preview"
+import { listRecent, addRecent, loadPreview, emptyPreview, PREVIEW_W } from "./preview"
 import emojiTsv from "./emojiData"
 
 const FRECENCY_FILE = `${GLib.get_home_dir()}/.cache/ags-launcher.json`
@@ -164,14 +163,14 @@ export default function Launcher() {
         if (win?.visible && mode === "apps") search(idOf(results[sel]) ?? "")
     })
     let win: Astal.Window
-    let list: Gtk.Box
     let entry: Gtk.Entry
     let results: Item[] = []
     let scroller: Gtk.ScrolledWindow
     let armed = false
     let lastX: number | null = null
     let lastY: number | null = null
-    let rows: Gtk.Box[] = []
+    let pool: RowPool
+    const message = new Message()
     let sel = 0
     // the mode tab left of the field; the field holds only the query
     let mode: Mode = "apps"
@@ -267,15 +266,16 @@ export default function Launcher() {
     }
 
     const setSel = (i: number) => {
-        if (!rows.length) { showFooter(); return }
-        sel = (i + rows.length) % rows.length
-        rows.forEach((r, idx) =>
-            // "selected": the glass's droplet, sliding to the new row
-            // a message row (no action) is never drawn as selected: it can't be acted on (P5)
-            idx === sel && results[idx]?.launch ? (r.add_css_class("sel"), r.add_css_class("selected")) : (r.remove_css_class("sel"), r.remove_css_class("selected")))
+        const n = pool.shown
+        pool.rows[sel]?.select(false)
+        if (!n) { sel = 0; showPreview(); showFooter(); return }
+        sel = (i + n) % n
+        const row = pool.rows[sel]
+        // a row with no action is never drawn as selected: it can't be acted on (P5)
+        row.select(!!row.item?.launch)
         showPreview(results[sel])
         showFooter(results[sel])
-        const a = rows[sel].get_allocation()
+        const a = row.widget.get_allocation()
         const adj = scroller.get_vadjustment()
         if (a.y < adj.value) adj.value = a.y
         else if (a.y + a.height > adj.value + adj.page_size)
@@ -294,130 +294,46 @@ export default function Launcher() {
         fn()
     }
 
+    let taken = 0 // the dock's app-drop count when this drag began
+    const handlers: RowHandlers = {
+        click: (row) => launch(row.item ?? undefined),
+        enter: (row) => { if (armed && !dragging) setSel(row.index) },
+        dragBegin: () => {
+            taken = appDrop.n
+            dragging = true
+            close()
+        },
+        dragEnd: (row, dropped) => {
+            dragging = false
+            const later = renderLater
+            renderLater = null
+            const a = row.item
+            // the dock says whether it took an app (the drag's own cancel flag is unreliable there)
+            if (a?.preview ? dropped : dropTaken(taken)) {
+                // a dropped file counts as used, like opening it
+                if (a?.preview) addRecent(a.preview)
+                if (later) render(later.keep)
+                return
+            }
+            // cancelled: bring the card back as it was (query, mode tab, selection, preview),
+            // without open()'s reset; hover stays off until the pointer really moves
+            if (later) render(idOf(a ?? undefined))
+            armed = false; lastX = null; lastY = null
+            win.visible = true
+            entry.grab_focus()
+        },
+    }
+
     // `keep`: the name of the row to stay on, for a data refresh under an unchanged query
     const render = (keep?: string) => {
         if (dragging) { renderLater = { keep }; return }
         armed = false
         if (keep === undefined) scroller.get_vadjustment().set_value(0)
-        let c
-        while ((c = list.get_first_child())) list.remove(c)
-        rows = []
-        results.forEach((a, i) => {
-            const row = new Gtk.Box({ spacing: 12 })
-            row.add_css_class("lnch-row")
-            row.add_css_class("glass-item")
-            // 32px tile: a framed glyph/symbol, or the app's own icon at full size
-            const tile = new Gtk.Box({ valign: Gtk.Align.CENTER, homogeneous: true })
-            tile.add_css_class("lnch-tile")
-            if (a.glyph) {
-                const g = new Gtk.Label({ label: a.glyph })
-                g.add_css_class("glyph")
-                tile.append(g)
-            } else if (a.symbol) {
-                const s = new Gtk.Label({ label: a.symbol })
-                s.add_css_class("icon")
-                s.add_css_class("fill")
-                s.add_css_class("symbol")
-                tile.append(s)
-            } else {
-                // app/file icons carry their own shape: fill the whole tile, no frame
-                tile.add_css_class("bare")
-                tile.append(a.preview
-                    ? new Gtk.Image({ gicon: fileIcon(a.preview), pixelSize: 32 })
-                    : new Gtk.Image({ iconName: a.iconName ?? "application-x-executable", pixelSize: 32 }))
-            }
-            const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
-            // file rows take the width they're given, so a long name can't widen the card;
-            // the middle of a folder path is the part worth losing
-            const fit = a.preview ? { widthChars: 1, maxWidthChars: 1 } : { maxWidthChars: 48 }
-            const name = new Gtk.Label({ label: a.name, xalign: 0, ...fit, ellipsize: Pango.EllipsizeMode.END })
-            name.add_css_class("name")
-            text.append(name)
-            if (a.description) {
-                const d = new Gtk.Label({
-                    label: a.description, xalign: 0, ...fit,
-                    ellipsize: a.preview ? Pango.EllipsizeMode.MIDDLE : Pango.EllipsizeMode.END,
-                })
-                d.add_css_class("desc")
-                text.append(d)
-            }
-            row.append(tile)
-            row.append(text)
-            if (a.level !== undefined) {
-                const meter = new Gtk.ProgressBar({ fraction: a.level, valign: Gtk.Align.CENTER })
-                meter.add_css_class("lnch-level")
-                row.append(meter)
-            }
-            // the selected row's keys are named in the footer (showFooter), not on the row
-            if (!a.launch) {
-                // a message, not a result: a centred stack (symbol over text), like the preview's placeholder
-                row.add_css_class("info")
-                row.orientation = Gtk.Orientation.VERTICAL
-                row.spacing = 4
-                tile.halign = Gtk.Align.CENTER
-                text.halign = Gtk.Align.CENTER
-                name.xalign = 0.5
-                text.get_last_child()?.set_property("xalign", 0.5)
-            }
-            const click = new Gtk.GestureClick()
-            // released, not pressed: a drag claims the press and resets this gesture
-            click.connect("released", () => launch(a))
-            row.add_controller(click)
-            const hover = new Gtk.EventControllerMotion()
-            hover.connect("enter", () => { if (armed && !dragging) setSel(i) })
-            row.add_controller(hover)
-            const path = a.preview
-            if (path) attachFileDrag(row, path, {
-                begin: () => {
-                    dragging = true
-                    close()
-                },
-                end: (dropped) => {
-                    dragging = false
-                    const later = renderLater
-                    renderLater = null
-                    if (dropped) {
-                        // a dropped file counts as used, like opening it
-                        addRecent(path)
-                        if (later) render(later.keep)
-                        return
-                    }
-                    // cancelled: bring the card back as it was (query, mode tab, selection, preview),
-                    // without open()'s reset; hover stays off until the pointer really moves
-                    if (later) render(path)
-                    armed = false; lastX = null; lastY = null
-                    win.visible = true
-                    entry.grab_focus()
-                },
-            })
-            // an app row can be dragged onto the dock to pin it (app rows carry key app:<id>.desktop)
-            const appId = !path && a.key?.startsWith("app:") && a.key.endsWith(".desktop") ? a.key.slice(4, -8) : null
-            let taken = 0 // the dock's app-drop count when this row's drag began
-            if (appId) attachAppDrag(row, appId, a.iconName, {
-                begin: () => {
-                    taken = appDrop.n
-                    dragging = true
-                    close()
-                },
-                end: () => {
-                    dragging = false
-                    const later = renderLater
-                    renderLater = null
-                    // the dock says whether it took the app (the drag's own cancel flag is unreliable here)
-                    if (dropTaken(taken)) {
-                        if (later) render(later.keep)
-                        return
-                    }
-                    // not taken: the card comes back as it was
-                    if (later) render(a.name)
-                    armed = false; lastX = null; lastY = null
-                    win.visible = true
-                    entry.grab_focus()
-                },
-            })
-            list.append(row)
-            rows.push(row)
-        })
+        // a lone row with no action is a message (no match, indexing)
+        const note = results.length === 1 && !results[0].launch ? results[0] : null
+        if (note) message.show(note.symbol ?? "search_off", note.name, note.description ?? "")
+        else message.hide()
+        pool.bind(note ? [] : results)
         const kept = keep === undefined ? -1 : results.findIndex((r) => idOf(r) === keep)
         setSel(Math.max(0, kept))
         // a layer-shell surface keeps its largest size; re-measure so the card hugs the list
@@ -690,7 +606,14 @@ export default function Launcher() {
                         maxContentHeight={LIST_H}
                         hscrollbarPolicy={Gtk.PolicyType.NEVER}
                     >
-                        <box $={(self) => (list = self)} class="lnch-list" orientation={Gtk.Orientation.VERTICAL} />
+                        <box
+                            $={(self) => {
+                                pool = new RowPool(self, handlers)
+                                self.append(message.widget)
+                            }}
+                            class="lnch-list"
+                            orientation={Gtk.Orientation.VERTICAL}
+                        />
                     </scrolledwindow>
                     <box
                         $={(self) => (pane = self)}

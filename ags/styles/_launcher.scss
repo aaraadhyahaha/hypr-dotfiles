@@ -226,7 +226,6 @@ window.Files {
   padding: $spacing-2 $spacing-3;
   margin-bottom: $spacing-1;
   border-radius: $radius-sm;
-  transition: $transition;
 
   .name {
     @include text-size($font-size-xl);
@@ -250,26 +249,19 @@ window.Files {
       background-color: rgba($on-secondary-container, $state-selected);
     }
   }
+}
 
-  // a message row (no action: no recent files, no match, indexing): bare centred text, never
-  // selected; the symbol goes frameless like the preview pane's placeholder
-  &.info {
-    padding: $spacing-4 $spacing-3;
+// nothing to list (no recent files, no match, indexing): bare centred text, never selected
+.lnch-message {
+  padding: $spacing-4 $spacing-3;
+  @include text-size($font-size-base);
 
-    .lnch-tile {
-      border-color: transparent;
-      background-color: transparent;
-    }
+  .symbol {
+    font-size: $font-size-5xl;
+  }
 
-    .name {
-      @include text-size($font-size-base);
-      font-weight: normal;
-    }
-
-    .desc {
-      color: $text-muted;
-      opacity: 1;
-    }
+  .desc {
+    color: $text-muted;
   }
 }
 
@@ -336,9 +328,13 @@ window.Launcher {
   .glass-surface.live > .glass-content {
     .row,
     .row:hover,
-    .row.sel,
-    .lnch-row.sel {
+    .row.sel {
       background-color: transparent;
+      color: inherit;
+    }
+
+    .lnch-row.sel {
+      background-color: rgba($on-surface, $state-selected);
       color: inherit;
     }
 
