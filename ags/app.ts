@@ -5,6 +5,7 @@ import style from "./style.scss"
 import Bar from "./widget/bar/Bar"
 import Toasts from "./widget/toasts/Toasts"
 import Launcher, { toggleLauncher } from "./widget/launcher/Launcher"
+import { launcherBench } from "./widget/launcher/bench"
 import Osd, { showBrightness } from "./widget/osd/Osd"
 import DeskTime from "./widget/desktime/DeskTime"
 import Wallpapers, { toggleWallpapers } from "./widget/wallpapers/Wallpapers"
@@ -39,6 +40,10 @@ app.start({
     if (argv[0] === "toggle-launcher") {
       toggleLauncher(argv[1])
       return response("ok")
+    }
+    if (argv[0] === "launcher-bench") {
+      launcherBench(argv.slice(1)).then(response, (e) => response(`${e}\n${e.stack}`))
+      return
     }
     if (argv[0] === "osd-brightness") {
       showBrightness()

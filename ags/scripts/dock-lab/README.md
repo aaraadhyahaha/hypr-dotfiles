@@ -9,6 +9,7 @@ scripts/dock-lab/start.sh            # or: start.sh 1.5   (fractional scale)
 scripts/dock-lab/shell.sh            # (re)start the shell in the lab after code changes
 ( . scripts/dock-lab/env.sh; hyprctl dispatch 'hl.dsp.exec_cmd("kitty")' )
 python3 -I scripts/dock-lab/vpointer.py 1920 1080 'move 960 1050 20; sleep 300; click'
+( . scripts/dock-lab/env.sh; ags request launcher-bench fire settings '12*37' /notes )   # launcher timings (ms)
 scripts/dock-lab/stop.sh             # always, when done
 ```
 
