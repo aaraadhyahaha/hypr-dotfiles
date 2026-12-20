@@ -66,6 +66,45 @@ export function qalcExpr(q: string): string {
   return m ? `${m[1]} to -${m[2]}` : t
 }
 
+// Plain arithmetic, worked out here so the answer is there with the keystroke; anything else (units,
+// functions, percentages, decimal commas) is null and goes to qalc. Same rules as qalc: a minus binds
+// looser than a power (-2^2 = -4), powers group to the right.
+export function arithmetic(q: string): string | null {
+  const t = q.replace(/\s+/g, "").replace(/\*\*/g, "^")
+  if (!/^[\d.+\-*/^()]+$/.test(t) || !/\d/.test(t)) return null
+  let i = 0
+  const sum = (): number => {
+    let v = product()
+    while (t[i] === "+" || t[i] === "-") v = t[i++] === "+" ? v + product() : v - product()
+    return v
+  }
+  const product = (): number => {
+    let v = signed()
+    while (t[i] === "*" || t[i] === "/") v = t[i++] === "*" ? v * signed() : v / signed()
+    return v
+  }
+  const signed = (): number => (t[i] === "-" ? (i++, -signed()) : t[i] === "+" ? (i++, signed()) : power())
+  const power = (): number => {
+    const v = atom()
+    return t[i] === "^" ? (i++, Math.pow(v, signed())) : v
+  }
+  const atom = (): number => {
+    if (t[i] === "(") {
+      i++
+      const v = sum()
+      return t[i++] === ")" ? v : NaN
+    }
+    const m = t.slice(i).match(/^(\d+\.?\d*|\.\d+)/)
+    if (!m) return NaN
+    i += m[0].length
+    return +m[0]
+  }
+  const v = sum()
+  // unfinished or odd input, and sizes where the two would write the number differently
+  if (i !== t.length || !Number.isFinite(v) || Math.abs(v) >= 1e10 || (v !== 0 && Math.abs(v) < 1e-4)) return null
+  return String(+v.toPrecision(10))
+}
+
 // null = nothing worth showing (empty, an error, or just the input echoed back)
 export function cleanCalc(input: string, output: string): string | null {
   const out = output.trim()

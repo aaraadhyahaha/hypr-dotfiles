@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  arithmetic,
   bump,
   cleanCalc,
   footerActions,
@@ -171,4 +172,17 @@ test("footerActions lists the selected row's keys in order", () => {
 test("footerActions is empty for a message row or no selection", () => {
   assert.deepEqual(footerActions({ name: "No recent files yet" }), [])
   assert.deepEqual(footerActions(undefined), [])
+})
+
+test("arithmetic: plain sums are answered without qalc", () => {
+  const cases: [string, string][] = [
+    ["12*37", "444"], ["1 + 2 * 3", "7"], ["(1+2)*3", "9"], ["0.1+0.2", "0.3"], ["-2^2", "-4"], ["2^3^2", "512"],
+    ["2**10", "1024"], ["2^-1", "0.5"], ["10/4", "2.5"], ["1/3", "0.3333333333"], ["5--3", "8"], [".5*4", "2"],
+  ]
+  for (const [q, r] of cases) assert.equal(arithmetic(q), r, q)
+})
+
+test("arithmetic: everything else goes to qalc", () => {
+  for (const q of ["12*", "(1+2", "1/0", "20%", "sqrt(2)", "5 km to mi", "1,5+1", "1.2.3", "", "()", "99999*999999", "3(4)"])
+    assert.equal(arithmetic(q), null, q)
 })
