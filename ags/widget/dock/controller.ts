@@ -28,7 +28,7 @@ import type { Layout, Slot } from "./layoutModel.ts"
 import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
-import { hasLid, iconFor, iconTexture, iconTextureNow, themed, thumbAt, thumbOf } from "./textures.ts"
+import { hasLid, iconFor, iconTexture, iconTextureCached, iconTextureNow, themed, thumbAt, thumbOf, warmIcon } from "./textures.ts"
 import { trashFiles } from "./trash.ts"
 import { openTrash } from "../files/Files.tsx"
 import { fileIcon } from "../launcher/preview"
@@ -1029,6 +1029,7 @@ export class DockController {
     const rest = icon ? iconTexture(icon, Math.round(px * scale)) : null
     if (item.kind === "trash") this.lidArt(item, size, scale) // loaded before a drag needs it
     const hi = icon && mag > 1 ? iconTexture(icon, Math.round(px * mag * scale)) : null
+    if (icon && mag > 1 && !thumb && rest && hi) warmIcon(icon, Math.round(size * scale), Math.round(size * mag * scale))
     // a new size's textures load lazily: the old ones (scaled) stand in, so the icons don't blink out
     a = { icon, sig, rest: rest ?? a?.rest ?? null, hi: hi ?? a?.hi ?? null, thumb, thumbRest, fresh: !icon || (!!rest && (mag <= 1 || !!hi)) }
     this.assets.set(item.key, a)
@@ -1086,9 +1087,11 @@ export class DockController {
     if (fx.swollen) slots = slots.map((s) => ({ ...s, grow: fx.grow(s.key, now) }))
     const l = at === null && !busy && !drag.arranging && !fx.swollen && size === f.size ? f.rest : layout(slots, size, f.length, at, strength, mag)
     const settled = strength === 0 && !busy && !drag.busy(now) && !fx.swollen
-    // nothing moves (at rest, or magnified under a pointer that stopped): icons go on whole pixels.
-    // Not while they move, where rounding would make them jitter.
+    // nothing moves (at rest, or magnified under a pointer that stopped): icons go on whole pixels
     const still = settled ? !this.hops.size : !busy && !drag.busy(now) && done(this.strength, now) && now - this.lastMoveAt >= TIMING.sharpen && !this.animating(now)
+    // the zoom follows the pointer: whole pixels too, with the sizes warmIcon prepared, or it all looks blurry.
+    // Not while icons hop, appear, swell or are dragged, where rounding would make them jitter.
+    const zooming = !settled && !busy && !this.hops.size && !drag.busy(now) && !drag.arranging && !drag.resizing && !fx.swollen
     const m = metricsFor(size)
     const th = thickness(size)
     const workspace = this.hypr.focusedWorkspace?.id ?? -1
@@ -1126,12 +1129,12 @@ export class DockController {
         const fall = fx.fallen(swollen(position, rect, size * SWELL), now)!
         icons.push({ ...PLAIN, key: "dropped", rect: fall.rect, rest: iconTexture(fx.falling.icon, this.filePx(W, H)), scale: fall.rect.w / size, opacity: fall.opacity })
       }
-      const crisp = still && !tex.thumb ? pixelRect(position, rect, scale) : null // thumbRects places thumbnails
+      const crisp = (still || zooming) && !tex.thumb ? pixelRect(position, rect, scale) : null // thumbRects places thumbnails
       icons.push({
         key: item.key,
         rect: crisp?.rect ?? rect,
         // magnified sizes are rarely cached: queued one by one they would sharpen visibly late
-        exact: crisp && (settled ? iconTexture : iconTextureNow)(tex.icon, crisp.px),
+        exact: crisp && (settled ? iconTexture : still ? iconTextureNow : iconTextureCached)(tex.icon, crisp.px),
         rest: tex.rest,
         hi: tex.hi,
         thumb: tex.thumb,

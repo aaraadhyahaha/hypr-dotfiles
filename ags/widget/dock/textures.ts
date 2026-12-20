@@ -10,10 +10,13 @@ import { thumbCrop } from "./minimizeModel.ts"
 // so nothing is decoded on the startup path; `onTexture` fires when one arrives.
 
 const FALLBACK = "application-x-executable"
-const CACHE_MAX = 512 // magnified icons are kept at every size the pointer stopped at
+const CACHE_MAX = 2048 // magnified icons are kept at every size between rest and full zoom
 const cache = new Map<string, Gdk.Texture | null>()
 const queue: { id: string; icon: Gio.Icon; px: number }[] = []
 const queued = new Set<string>()
+// sizes wanted later (warmIcon): loaded only when nothing is queued, and without telling anyone
+const warm: { id: string; icon: Gio.Icon; px: number }[] = []
+const warmed = new Set<string>()
 const listeners = new Set<() => void>()
 let idle = 0
 let renderer: Gtk.Widget | null = null
@@ -60,7 +63,7 @@ function store(id: string, icon: Gio.Icon, px: number): Gdk.Texture | null {
 }
 
 function pump() {
-  if (idle || !queue.length) return
+  if (idle || !(queue.length || warm.length)) return
   idle = GLib.idle_add(GLib.PRIORITY_LOW, () => {
     idle = 0
     const job = queue.shift()
@@ -68,6 +71,9 @@ function pump() {
       queued.delete(job.id)
       // iconTextureNow may have loaded it meanwhile
       if (!cache.has(job.id) && store(job.id, job.icon, job.px)) listeners.forEach((f) => f())
+    } else {
+      const next = warm.shift()
+      if (next && !cache.has(next.id)) store(next.id, next.icon, next.px)
     }
     pump()
     return GLib.SOURCE_REMOVE
@@ -93,6 +99,18 @@ export function iconTextureNow(icon: Gio.Icon, px: number): Gdk.Texture | null {
   const id = idOf(icon, px)
   return cache.has(id) ? (cache.get(id) ?? null) : store(id, icon, px)
 }
+
+/** load every size from `from` to `to` device px in the background, so zooming never waits for one */
+export function warmIcon(icon: Gio.Icon, from: number, to: number) {
+  const span = `${idOf(icon, from)}-${to}`
+  if (from <= 0 || warmed.has(span)) return
+  warmed.add(span)
+  for (let px = from; px <= to; px++) warm.push({ id: idOf(icon, px), icon, px })
+  pump()
+}
+
+/** the texture if it is already loaded; asks for nothing */
+export const iconTextureCached = (icon: Gio.Icon, px: number) => cache.get(idOf(icon, px)) ?? null
 
 /** an app's icon: its desktop entry's, else a theme icon named like the class, else the fallback */
 export function iconFor(app: { desktopId: string | null; key: string }): Gio.Icon {
@@ -143,6 +161,8 @@ export function watchTheme() {
   hooked = true
   theme().connect("changed", () => {
     cache.clear()
+    warm.length = 0
+    warmed.clear()
     listeners.forEach((f) => f())
   })
 }
