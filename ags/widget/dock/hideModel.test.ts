@@ -4,7 +4,7 @@ import { fire, step, type HideCtx, type HideState } from "./hideModel.ts"
 import { TIMING } from "./configModel.ts"
 
 const ctx = (c: Partial<HideCtx> = {}): HideCtx => ({
-  mode: "dodge", overlapped: false, fullscreen: false, blocked: false, inEdge: false, inDock: false, held: false, ...c,
+  mode: "dodge", overlapped: false, fullscreen: false, blocked: false, focus: false, inEdge: false, inDock: false, held: false, ...c,
 })
 const hidden: HideState = { visible: false, pending: null }
 const shown: HideState = { visible: true, pending: null }
@@ -50,4 +50,11 @@ test("always stays up, even under edit mode and fullscreen", () => {
 
 test("edit mode beats an open menu in the other modes", () => {
   assert.deepEqual(step(shown, ctx({ blocked: true, held: true })).state, hidden)
+})
+
+test("focus mode hides every mode at once, held or not", () => {
+  for (const mode of ["always", "dodge", "autohide"] as const) {
+    const c = { mode, overlapped: false, fullscreen: false, blocked: false, focus: true, inEdge: true, inDock: true, held: true }
+    assert.deepEqual(step({ visible: true, pending: null }, c), { state: { visible: false, pending: null }, timer: "cancel" })
+  }
 })

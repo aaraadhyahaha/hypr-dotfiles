@@ -17,6 +17,7 @@ import { createFrame, previewCard, type Frame, type Ghost, type Host } from "./F
 import { Gallery, PREVIEW_SCALE } from "./Gallery"
 import { editing, setEditing } from "./state"
 import * as store from "./store"
+import { focusMode } from "../../service/focusMode"
 
 // The desktop: one full-screen layer under the windows (layer BOTTOM, inside the bar's exclusive
 // zone) holding every widget on a snapping grid. Edit mode lifts it above the windows (TOP),
@@ -321,7 +322,7 @@ export default function Desktop() {
       keymode={Astal.Keymode.ON_DEMAND}
       application={app}
       // last: the surface maps with every layer-shell property already set
-      visible
+      visible={focusMode.as((on) => !on)}
     >
       {overlay}
     </window>

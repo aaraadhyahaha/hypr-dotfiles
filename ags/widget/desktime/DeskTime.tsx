@@ -3,6 +3,7 @@ import { Astal, Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import cairo from "cairo"
 import { onDesk } from "../../service/desk"
+import { focusMode } from "../../service/focusMode"
 import { deskTime } from "../../service/deskTimeModel"
 import { pomodoro } from "../../service/pomodoro"
 import { readText } from "../../service/stateFile"
@@ -18,7 +19,7 @@ export default function DeskTime() {
   let timer = 0
 
   const refresh = () => {
-    const text = onDesk.get() ? deskTime(readText(CONTINUUM), pomodoro.state, Date.now()) : ""
+    const text = onDesk.get() && !focusMode.get() ? deskTime(readText(CONTINUUM), pomodoro.state, Date.now()) : ""
     if (text && text !== label.label) {
       label.label = text
       win.set_default_size(-1, -1) // a layer surface keeps its largest size
@@ -56,6 +57,7 @@ export default function DeskTime() {
     </window>
   )
   onDesk.subscribe(follow)
+  focusMode.subscribe(refresh)
   follow()
   return window
 }

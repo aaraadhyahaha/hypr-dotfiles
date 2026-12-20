@@ -7,6 +7,7 @@ export type HideCtx = {
   overlapped: boolean // a window covers the resting body (dodge)
   fullscreen: boolean
   blocked: boolean // desktop edit mode (the gallery needs the bottom edge) or the Desk
+  focus: boolean // focus mode: windows take the whole screen, so even "always" goes
   inEdge: boolean // pointer (or a drag) rests on the screen edge
   inDock: boolean
   held: boolean // menu or popover open, dragging, keyboard mode, explicit show
@@ -16,6 +17,7 @@ export type HideState = { visible: boolean; pending: "show" | "hide" | null }
 export type Step = { state: HideState; timer: number | "keep" | "cancel" }
 
 export function wants(s: HideState, c: HideCtx): boolean {
+  if (c.focus) return false
   // "always" holds an exclusive zone; unmapping it would re-tile every window
   if (c.mode === "always") return true
   if (c.blocked) return false
@@ -31,7 +33,7 @@ export function step(s: HideState, c: HideCtx, t = TIMING): Step {
   const dir = want ? "show" : "hide"
   // only the edge dwell and leaving are debounced; an empty workspace shows at once
   const byEdge = want && !wants(s, { ...c, inEdge: false })
-  const delay = want ? (byEdge ? t.reveal : 0) : c.blocked || c.fullscreen ? 0 : t.hide
+  const delay = want ? (byEdge ? t.reveal : 0) : c.focus || c.blocked || c.fullscreen ? 0 : t.hide
   if (delay === 0) return { state: { visible: want, pending: null }, timer: "cancel" }
   if (s.pending === dir) return { state: s, timer: "keep" }
   return { state: { visible: s.visible, pending: dir }, timer: delay }

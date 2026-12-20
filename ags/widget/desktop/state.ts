@@ -1,10 +1,15 @@
 import AstalHyprland from "gi://AstalHyprland"
 import { createComputed, createState } from "ags"
+import { focusMode, setFocusMode } from "../../service/focusMode"
 
 // Edit mode (gallery open, remove badges, desktop lifted above windows) and whether the
 // desktop can be seen at all. Ticking widgets (clock hand, sparklines) pause while it can't.
 
 export const [editing, setEditing] = createState(false)
+
+// edit mode needs the widgets on screen and focus mode hides them: starting one ends the other
+editing.subscribe(() => editing.get() && setFocusMode(false))
+focusMode.subscribe(() => focusMode.get() && setEditing(false))
 
 const hypr = AstalHyprland.get_default()
 const [uncovered, setUncovered] = createState(true)
@@ -20,4 +25,4 @@ hypr.connect("event", (_h, name: string) => {
 })
 refresh()
 
-export const live = createComputed(() => editing() || uncovered())
+export const live = createComputed(() => editing() || (uncovered() && !focusMode()))

@@ -32,6 +32,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.motion` | Motion tasks, read-only (session id in keyring) | `service/motion.ts`, `motionModel.ts` |
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
 | `svc.desk` | `onDesk`: true on the Desk, the quiet PDF + browser workspace | `service/desk.ts` |
+| `svc.focus` | Focus mode (Super+F): hides the bar, dock and desktop widgets | `service/focusMode.ts` |
 | `desk.time` | Time left (Continuum or Pomodoro) in the Desk's corner | `widget/desktime/DeskTime.tsx` |
 | `svc.animations` | One switch for all animations (GNOME `enable-animations`) | `service/animations.ts` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
@@ -91,7 +92,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `core.app` — startup & IPC
 - **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Files, Screenshot, ShotPreview, ShotMenu, Clipboard, Overview). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
-- **IPC commands:** `toggle-launcher`, `osd-brightness`, `toggle-wallpapers`, `toggle-files`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-clipboard`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-widgets`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
+- **IPC commands:** `toggle-launcher`, `osd-brightness`, `toggle-wallpapers`, `toggle-files`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-clipboard`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-widgets`, `toggle-focus`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland's Lua config):**
@@ -191,6 +192,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `svc.desk` — is the Desk on screen
 - **Code:** `service/desk.ts` — `onDesk` state, from the focused workspace's name (`ext.hypr.desk`).
 - **Used by:** `bar.shell` (`barLayer`: the bar drops below the windows, keeping its exclusive zone), `bar.workspaces` (the Desk gets no pip), `dock.visibility` (`blocked`), `toasts` (`held` until you leave, newest `HELD_MAX` then shown; critical ones and `TIMERS` pass).
+
+### `svc.focus` — focus mode: only the windows stay
+- **Code:** `service/focusMode.ts` — `focusMode` state, `setFocusMode`, `toggleFocusMode`. IPC `toggle-focus`, Super+F (`ext.hypr.shell`). Every workspace and monitor; not saved.
+- **Used by:** `bar.shell` (`barVisible`, `closeOnFocus`: the bar unmaps with its exclusive zone, so windows grow into the space), `dock.visibility` (`focus` in `hideModel.ts`: hides every mode, "always" too), `widget/desktop/Desktop.tsx` (unmapped), `widget/desktop/state.ts` (edit mode and focus mode end each other; `live` pauses), `desk.time` (hidden), `toasts` (held like on the Desk).
+- `toggle-cc` and `toggle-datemenu` end it: their panels hang from the bar.
 
 ### `desk.time` — time left on the Desk
 - **Code:** `widget/desktime/DeskTime.tsx` (click-through layer window, checked every `CHECK_S` only on the Desk), `service/deskTimeModel.ts` `deskTime` (whole minutes; both running → the one ending first), `styles/_desktime.scss`.
@@ -598,7 +604,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 
 ### `ext.hypr.shell` — AGS keybinds & layer rules
 - **Code:** `conf/shell.lua`. `ags(cmd)` helper → `ags request <cmd>`.
-- **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F files · Super+Shift+V clipboard · Super+W wallpapers · Super+G widgets · Super+Tab overview · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
+- **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F files · Super+Shift+V clipboard · Super+W wallpapers · Super+G widgets · Super+F focus mode (`toggle-focus`) · Super+Tab overview · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
 - **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `launcher|files|clipboard|wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-blur` for `bar|desktop|launcher|files|clipboard|wallpapers|overview|toasts|osd|shotpreview|shotmenu` · `bar-blur-popups` (popup blur) for `bar|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
 - **Pairs with:** `core.app` (one `if` per IPC command), `core.motion` (Hyprland fades and slides layers, AGS moves the rest).
 

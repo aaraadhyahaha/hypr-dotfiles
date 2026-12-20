@@ -8,6 +8,7 @@ import NotifRow from "../notifications/NotifRow"
 import GlassSurface from "../common/GlassSurface"
 import { toastTimeout } from "../notifications/model"
 import { onDesk } from "../../service/desk"
+import { focusMode } from "../../service/focusMode"
 
 // after the Desk, only this many held toasts come up; the rest wait in the notification center
 const HELD_MAX = 3
@@ -90,25 +91,29 @@ export default function Toasts() {
     resolved = n.connect("resolved", () => leave())
   }
 
+  const quiet = () => onDesk.get() || focusMode.get()
+
   notifd.connect("notified", (_, id) => {
     const n = notifd.get_notification(id)
     // DND silences toasts but keeps history; critical ones still get through
     if (!n || (notifd.dontDisturb && n.urgency !== AstalNotifd.Urgency.CRITICAL)) return
-    // the Desk holds them until you leave it
-    if (onDesk.get() && n.urgency !== AstalNotifd.Urgency.CRITICAL && !TIMERS.has((n.appName ?? "").toLowerCase())) {
+    // the Desk and focus mode hold them until you leave
+    if (quiet() && n.urgency !== AstalNotifd.Urgency.CRITICAL && !TIMERS.has((n.appName ?? "").toLowerCase())) {
       held = [...held.filter((h) => h !== id), id]
       return
     }
     show(n)
   })
 
-  onDesk.subscribe(() => {
-    if (onDesk.get()) return
+  const release = () => {
+    if (quiet()) return
     // one dismissed or withdrawn meanwhile is gone from notifd
     const waiting = held.map((id) => notifd.get_notification(id)).filter((n) => n !== null)
     held = []
     waiting.slice(-HELD_MAX).forEach(show)
-  })
+  }
+  onDesk.subscribe(release)
+  focusMode.subscribe(release)
 
   const { TOP, RIGHT } = Astal.WindowAnchor
 

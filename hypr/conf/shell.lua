@@ -10,6 +10,7 @@ hl.bind(mod .. " + SHIFT + F",   ags("toggle-files"))
 hl.bind(mod .. " + SHIFT + V",   ags("toggle-clipboard"))
 hl.bind(mod .. " + W",           ags("toggle-wallpapers"))
 hl.bind(mod .. " + G",           ags("toggle-widgets")) -- desktop edit mode + gallery
+hl.bind(mod .. " + F",           ags("toggle-focus")) -- focus mode: only the windows stay
 hl.bind(mod .. " + TAB",         ags("toggle-overview"))
 hl.bind(mod .. " + A",           ags("toggle-cc")) -- Control Center
 hl.bind(mod .. " + H",           ags("dock minimize")) -- the window goes into the dock

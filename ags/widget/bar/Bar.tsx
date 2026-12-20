@@ -18,6 +18,7 @@ import ScreenshotBtn from "./modules/ScreenshotBtn"
 import QuickSettings from "./quicksettings/QuickSettings"
 import { editing } from "../desktop/state"
 import { onDesk } from "../../service/desk"
+import { focusMode } from "../../service/focusMode"
 import Icon from "../common/Icon"
 import { BarLayout } from "./BarLayout"
 import { GLASS } from "./glass/config"
@@ -51,6 +52,16 @@ const endItems = () => [
 // no other workspace re-tiles when you come and go
 const barLayer = () => onDesk.as((on) => (on ? Astal.Layer.BOTTOM : Astal.Layer.TOP))
 
+// focus mode unmaps the bar: its exclusive zone goes too, and the windows take the space
+const barVisible = () => focusMode.as((on) => !on)
+
+// a panel left open would outlive the bar it hangs from
+function closePopovers(w: Gtk.Widget) {
+  if (w instanceof Gtk.Popover) return w.popdown()
+  for (let c = w.get_first_child(); c; c = c.get_next_sibling()) closePopovers(c)
+}
+const closeOnFocus = (win: Gtk.Window) => focusMode.subscribe(() => focusMode.get() && closePopovers(win))
+
 export default function Bar(gdkmonitor: Gdk.Monitor) {
   return GLASS.enabled ? GlassBar(gdkmonitor) : ClassicBar(gdkmonitor)
 }
@@ -61,10 +72,11 @@ function ClassicBar(gdkmonitor: Gdk.Monitor) {
 
   return (
     <window
-      visible
+      visible={barVisible()}
       name="bar"
       namespace="bar"
       class={editing.as((on) => (on ? "Bar editing" : "Bar"))}
+      $={(self) => closeOnFocus(self as Gtk.Window)}
       gdkmonitor={gdkmonitor}
       layer={barLayer()}
       exclusivity={Astal.Exclusivity.EXCLUSIVE}
@@ -107,7 +119,7 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
 
   return (
     <window
-      visible
+      visible={barVisible()}
       name="bar"
       namespace="bar"
       class={editing.as((on) => ["Bar", "liquid", material, on && "editing"].filter(Boolean).join(" "))}
@@ -116,7 +128,10 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
       exclusivity={Astal.Exclusivity.EXCLUSIVE}
       anchor={TOP | LEFT | RIGHT}
       application={app}
-      $={(self) => glass.attach(self as Gtk.Window)}
+      $={(self) => {
+        glass.attach(self as Gtk.Window)
+        closeOnFocus(self as Gtk.Window)
+      }}
     >
       <overlay>
         {glass.area ?? <box class="glass-base" />}

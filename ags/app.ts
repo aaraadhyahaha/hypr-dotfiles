@@ -1,5 +1,6 @@
 import app from "ags/gtk4/app"
 import GLib from "gi://GLib"
+import { timeout } from "ags/time"
 import style from "./style.scss"
 import Bar from "./widget/bar/Bar"
 import Toasts from "./widget/toasts/Toasts"
@@ -16,12 +17,21 @@ import Overview, { toggleOverview } from "./widget/overview/Overview"
 import { toggleDateMenu } from "./widget/bar/modules/DateMenu"
 import { toggleCC } from "./widget/bar/quicksettings/cc"
 import Desktop, { toggleEditWidgets } from "./widget/desktop/Desktop"
+import { focusMode, setFocusMode, toggleFocusMode } from "./service/focusMode"
+import { LAYER_GONE } from "./widget/common/motion"
 import { restoreTimers } from "./service/timer"
 import { glasses } from "./widget/bar/glass/glass"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { barDebug } from "./widget/bar/barDebug"
 import { dockRequest } from "./widget/dock/debug"
 import Dock from "./widget/dock/Dock"
+
+// a panel hangs from the bar: leave focus mode first, and give the bar time to be on screen again
+function withBar(open: () => void) {
+  if (!focusMode.get()) return open()
+  setFocusMode(false)
+  timeout(LAYER_GONE, open)
+}
 
 app.start({
   css: style,
@@ -47,9 +57,10 @@ app.start({
     if (argv[0] === "toggle-shotmenu") { toggleShotMenu(); return response("ok") }
     if (argv[0] === "toggle-clipboard") { toggleClipboard(); return response("ok") }
     if (argv[0] === "toggle-overview") { toggleOverview(); return response("ok") }
-    if (argv[0] === "toggle-datemenu") { toggleDateMenu(); return response("ok") }
-    if (argv[0] === "toggle-cc") { toggleCC(); return response("ok") }
+    if (argv[0] === "toggle-datemenu") { withBar(toggleDateMenu); return response("ok") }
+    if (argv[0] === "toggle-cc") { withBar(toggleCC); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
+    if (argv[0] === "toggle-focus") { toggleFocusMode(); return response("ok") }
     if (argv[0] === "bar-debug") return response(barDebug(argv.slice(1)))
     if (argv[0] === "dock") return response(dockRequest(argv.slice(1)))
     if (argv[0] === "glass-surface") return response(glassSurfaceRequest(argv.slice(1)))
