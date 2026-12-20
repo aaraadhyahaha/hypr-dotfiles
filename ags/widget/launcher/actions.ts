@@ -5,7 +5,7 @@ import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import AstalNotifd from "gi://AstalNotifd?version=0.1"
 import AstalMpris from "gi://AstalMpris"
 import { timeout } from "ags/time"
-import { type Intent, type ToggleTarget } from "./actionsModel"
+import { parseAction, type Intent, type ToggleTarget } from "./actionsModel"
 import { type Item } from "./model"
 import { pickPlayer } from "../media/model"
 import { LAYER_GONE } from "../common/motion"
@@ -19,6 +19,7 @@ import { readBrightness, setBrightness } from "../bar/quicksettings/Sliders"
 import { caffeineOn, setCaffeine } from "../bar/modules/Caffeine"
 import { POWER, runPower } from "../bar/modules/Power"
 import { showBrightness } from "../osd/Osd"
+import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { toggleShotMenu } from "../screenshot/ShotMenu"
 import { screenshotRegion } from "../screenshot/Screenshot"
 
@@ -249,6 +250,104 @@ function pomoItems(op: "start" | "pause" | "toggle", mins?: number, task?: strin
     hint: fresh ? "Start" : "Resume",
     launch: () => pomodoro.start(),
   }]
+}
+
+// ---- the list: every action by name, showing its state ----
+
+const flip = (name: string, symbol: string, on: boolean, also: string[], set: (on: boolean) => unknown): Item => {
+  const it: Item = { key: `action:${name}`, name, symbol, also, on, stay: true, hint: on ? "Turn off" : "Turn on" }
+  it.launch = () => {
+    it.on = !it.on
+    it.hint = it.on ? "Turn off" : "Turn on"
+    set(it.on)
+  }
+  return it
+}
+
+const level = (name: string, symbol: string, also: string[], at: number, min: number, set: (pct: number) => unknown): Item => {
+  const it: Item = { key: `action:${name}`, name, symbol, also, level: at / 100 }
+  it.adjust = (steps) => {
+    const pct = Math.max(min, clamp(it.level! * 100 + steps * 5))
+    it.level = pct / 100
+    set(pct)
+  }
+  return it
+}
+
+const run = (name: string, symbol: string, also: string[], launch: () => unknown, rest: Partial<Item> = {}): Item =>
+  ({ key: `action:${name}`, name, symbol, also, hint: "Run", launch, ...rest })
+
+// made anew for each search, so every row shows the state of the moment
+export function liveActions(): Item[] {
+  const out: (Item | false | null | undefined)[] = []
+  const speaker = AstalWp.get_default()?.audio.defaultSpeaker
+  const wifi = AstalNetwork.get_default().wifi
+  const bt = AstalBluetooth.get_default()
+  const notifd = AstalNotifd.get_default()
+  const pomo = pomodoro.state
+  const rec = recording.get()
+
+  out.push(
+    speaker && level("Volume", speaker.mute ? "volume_off" : "volume_up", ["sound", "audio"], clamp(speaker.volume * 100), 0, (pct) => {
+      speaker.volume = pct / 100
+      if (speaker.mute && pct > 0) speaker.mute = false
+    }),
+    typeof brightness === "number" && level("Brightness", "light_mode", ["display", "backlight", "screen"], brightness, 1, (pct) => {
+      brightness = pct
+      setBrightness(pct)
+    }),
+    ...timers.get().map((t): Item => {
+      const it = run(t.label ? `${t.label} timer` : `${fmtSpan(t.secs)} timer`, "timer", ["timer", "timers", "countdown"], () => cancelTimer(t.id), { hint: "Cancel" })
+      it.key = `timer:${t.id}`
+      it.live = () => (it.side = fmtLeft((t.endWall - Date.now()) / 1000))
+      it.live()
+      return it
+    }),
+    flip("Do Not Disturb", "do_not_disturb_on", notifd.dontDisturb, ["dnd", "notifications", "silence"], (on) => (notifd.dontDisturb = on)),
+    flip("Dark theme", "contrast", themeMode.get() !== "light", ["dark", "light theme", "appearance"], (on) => setTheme(on ? "dark" : "light")),
+    has("hyprsunset") && flip("Night Light", "nightlight", nightOn.get(), ["nightlight", "warm"], setNight),
+    wifi && flip("Wi-Fi", "wifi", wifi.enabled, ["wifi", "wireless", "network"], (on) => (wifi.enabled = on)),
+    bt.adapter && flip("Bluetooth", "bluetooth", bt.isPowered, ["bt"], (on) => (bt.adapter!.powered = on)),
+    has("rfkill") && flip("Airplane mode", "flight", planeOn.get(), ["airplane"], setPlane),
+    has("hypridle") && awake !== undefined && flip("Keep awake", "coffee", awake, ["caffeine", "idle"], (on) => {
+      awake = on
+      setCaffeine(on)
+    }),
+    run("Screenshot", "screenshot_region", ["capture"], () => toggleShotMenu(), { alt: () => afterHide(screenshotRegion), altHint: "Capture a region" }),
+    has("wf-recorder") && run(rec ? "Stop recording" : "Record screen", rec ? "stop_circle" : "radio_button_checked", ["record", "recording"],
+      () => (rec ? toggleRecording() : afterHide(toggleRecording))),
+    pomo.running
+      ? run(`Pause ${PHASE[pomo.phase].toLowerCase()}`, "pause", ["pomo", "pomodoro", "focus"], () => pomodoro.pause(), { side: fmtLeft(pomo.remaining) })
+      : run("Start focus", "target", ["pomo", "pomodoro", "focus"], () => pomodoro.startFocus(), { side: `${pomodoro.settings.focus} min` }),
+    run("Wallpapers", "wallpaper", ["background"], () => toggleWallpapers()),
+    ...(["lock", "suspend", "logout", "reboot", "shutdown"] as const).map((op) =>
+      run(POWER[op].text, POWER[op].icon, POWER_WORDS[op], () => runPower(op), { risky: op !== "lock" && op !== "suspend" })),
+  )
+  return out.filter((i): i is Item => !!i)
+}
+const POWER_WORDS = { lock: [], suspend: ["sleep"], logout: ["logout", "log off"], reboot: ["reboot"], shutdown: ["shutdown", "poweroff", "power off"] }
+
+// rows for what was typed with a value ("vol 30", "timer 10m tea", "wifi off") or that the list
+// doesn't have ("mute", "next"); the plain names are the list's own
+export function typedActions(q: string): Item[] {
+  const intent = parseAction(q)
+  if (!intent) return []
+  switch (intent.kind) {
+    case "toggle":
+      return intent.state === undefined ? [] : actionItems(intent)
+    case "timers":
+      return timers.get().length ? [] : timerItems()
+    case "theme":
+      return intent.mode === "dark" ? [] : themeItems("light")
+    case "pomo":
+      return intent.mins ? actionItems(intent) : []
+    case "power":
+    case "screenshot":
+    case "record":
+      return []
+    default:
+      return actionItems(intent)
+  }
 }
 
 export function actionItems(intent: Intent): Item[] {

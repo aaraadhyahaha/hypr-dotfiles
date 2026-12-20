@@ -32,22 +32,26 @@ export type Item = {
   tall?: boolean
   // ← and → change its level by this many steps, in place
   adjust?: (steps: number) => void
-  // a switch on the right: Enter flips it and the launcher stays
+  // a switch on the right: Enter flips it (with `stay`)
   on?: boolean
   // small text on the right
   side?: string
+  // reads what changes while the row is on screen (a countdown), once a second
+  live?: () => void
+  // a clipboard image's id: its thumbnail is the icon
+  thumb?: string
   // Shift+Delete
   remove?: () => unknown
   // a file or folder path: the row shows its icon and the preview pane shows it
   preview?: string
   // a folder (with `preview`); read from the disk when not given
   dir?: boolean
-  // Enter keeps the launcher open (a row that switches mode)
+  // Enter keeps the launcher open (a switch, a past search)
   stay?: boolean
 }
 
 // "all" searches everything; the others are one source each
-export type Mode = "all" | "apps" | "files" | "pdfs" | "calc" | "emoji" | "shell"
+export type Mode = "all" | "apps" | "files" | "actions" | "clips" | "pdfs" | "calc" | "emoji" | "shell"
 
 const PREFIXES: Record<string, Mode> = { "=": "calc", ":": "emoji", ">": "shell", "/": "files", ",": "pdfs" }
 

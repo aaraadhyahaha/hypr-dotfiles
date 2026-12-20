@@ -7,14 +7,15 @@ import { surfaceTop } from "../common/surface"
 import { appDrop, dropTaken } from "../dock/dropModel.ts"
 import { glassModeUnder } from "../bar/quicksettings/cc"
 import { fileIndex, indexFiles } from "../files/fileList.ts"
+import { clipPreview, loadClips } from "../clipboard/clips"
 import { refreshActions } from "./actions"
 import { cleanCalc, footerActions, qalcExpr, takeMode, type Item, type Mode } from "./model"
 import { addRecent, loadPreview, PreviewPane } from "./preview"
 import { Message } from "./rows"
 import { completion, firstSel, keepSel } from "./searchModel"
 import { COLS, SectionList, type ListHandlers } from "./sectionList"
-import { calcItem, copy, emptyText, forgetRows, idOf, resultsFor, sumFor, warmSources, watchApps } from "./sources"
-import { picked } from "./store"
+import { calcItem, copy, emptyText, forgetRows, idOf, pastSearches, resultsFor, sumFor, warmSources, watchApps } from "./sources"
+import { picked, searched } from "./store"
 
 // The launcher window: the field, its modes and the keys. It opens and changes in one frame:
 // no slide, no fade, nothing inside it animates (PRINCIPLES.md › Precedents).
@@ -32,12 +33,18 @@ const WINDOW_H = FIELD_H + 1 + LIST_H + 1 + FOOT_H
 const MODES: [Mode, string, string][] = [
   ["apps", "apps", "Apps"],
   ["files", "draft", "Files"],
+  ["actions", "bolt", "Actions"],
+  ["clips", "content_paste", "Clipboard"],
 ]
+// the modes with a preview beside the list
+const PREVIEWED: Mode[] = ["files", "pdfs", "clips"]
 const HINT: Record<Mode, string> = {
   all: "Search",
   apps: "Search apps",
   files: "Search files",
   pdfs: "Search PDFs",
+  actions: "Search actions",
+  clips: "Search clipboard",
   calc: "Calculate or convert",
   emoji: "Search emoji",
   shell: "Run a command",
@@ -63,6 +70,7 @@ export default function Launcher() {
   const pane = new PreviewPane()
 
   let mode: Mode = "all"
+  let past = false // the list shows past searches (↑ in an empty field)
   let moved = false // the user chose a row: late results keep it
   let quiet = false // the code is rewriting the field: its notify is not typing
   // the pointer only selects once it has really moved: rows appearing under it don't count
@@ -101,7 +109,7 @@ export default function Launcher() {
 
   const query = () => entry.text.trim()
   const search = () => {
-    moved = false
+    moved = past = false
     fill(sumRow(query()))
   }
 
@@ -116,9 +124,9 @@ export default function Launcher() {
       return
     }
     const q = query()
-    const was = idOf(list.selected)
-    const sections = resultsFor(mode, q, sumItem)
-    const two = mode === "files" || mode === "pdfs"
+    const was = { id: idOf(list.selected), at: list.sel }
+    const sections = past ? pastSearches((text) => go("all", text)) : resultsFor(mode, q, sumItem, refill)
+    const two = PREVIEWED.includes(mode)
     list.bind(sections, late)
     armed = armed && late
 
@@ -139,6 +147,9 @@ export default function Launcher() {
     const rest = mode === "all" ? completion(entry.text, sumItem ? undefined : list.items[0]?.name) : ""
     ghost.label = rest ? `<span alpha="1">${GLib.markup_escape_text(entry.text, -1)}</span>${GLib.markup_escape_text(rest, -1)}` : ""
   }
+
+  // the same query again, because what it found has changed
+  const refill = () => fill(sum?.item ?? null, true)
 
   // ---- selection ----
 
@@ -162,13 +173,17 @@ export default function Launcher() {
     })
   }
 
+  const scale = () => win.get_surface()?.get_scale() ?? 1
   const onSelect = () => {
     const a = list.selected
     showKeys(a)
     if (!pane.widget.visible) pane.clear()
     else if (a?.preview) {
       const path = a.preview
-      pane.show(path, (cancel) => loadPreview(path, win.get_surface()?.get_scale() ?? 1, cancel))
+      pane.show(path, (cancel) => loadPreview(path, scale(), cancel))
+    } else if (a?.key) {
+      const key = a.key
+      pane.show(key, (cancel) => clipPreview(key, scale(), cancel))
     }
   }
   const select = (i: number) => {
@@ -188,9 +203,18 @@ export default function Launcher() {
   const launch = (a: Item | undefined, how: "launch" | "alt" | "extra" = "launch") => {
     const fn = a?.[how]
     if (!a || !fn) return
-    picked(mode === "all" ? query() : "", idOf(a)!, a.key)
+    // clipboard text and commands are never remembered, nor what was typed to find them
+    if (!past && !a.key?.startsWith("clip:")) {
+      const q = mode === "all" ? query() : ""
+      picked(q, idOf(a)!, a.key)
+      if (q) searched(q)
+    }
     if (!a.stay) close()
     fn()
+    if (a.stay && !past) {
+      list.refresh(list.sel)
+      onSelect()
+    }
   }
 
   const setMode = (m: Mode) => {
@@ -252,6 +276,7 @@ export default function Launcher() {
   // ---- opening ----
 
   let settle: ReturnType<typeof timeout> | null = null
+  let clock: ReturnType<typeof setInterval> | null = null // countdowns, while open
 
   const show = () => {
     armed = false
@@ -279,12 +304,24 @@ export default function Launcher() {
       // what's on screen stays, unless it was waiting for a first list
       const waiting = fileIndex().size === 0
       indexFiles().then(() => { if (waiting && win.visible) search() })
+      loadClips().then((changed) => {
+        if (changed && win.visible && !past && (mode === "clips" || (mode === "all" && query()))) refill()
+      })
     })
+    clock ??= setInterval(() => {
+      list.items.forEach((a, i) => {
+        if (!a.live) return
+        a.live()
+        list.refresh(i)
+      })
+    }, 1000)
   }
 
   const close = () => {
     settle?.cancel()
     settle = null
+    if (clock !== null) clearInterval(clock)
+    clock = null
     win.visible = false
     away.visible = false
     if (dragging) return
@@ -295,11 +332,12 @@ export default function Launcher() {
 
   toggleFn = (prefill) => (win.visible ? close() : open(prefill))
 
-  watchApps(() => win?.visible && fill(sum?.item ?? null, true))
+  watchApps(() => win?.visible && refill())
   refreshActions()
   // ready before the first open: its widgets, recent files and icons
   GLib.idle_add(GLib.PRIORITY_LOW, () => {
     warmSources()
+    loadClips()
     list.reserve(5, 4, 60)
     return GLib.SOURCE_REMOVE
   })
@@ -317,6 +355,11 @@ export default function Launcher() {
         move(() => list.move(1))
         return true
       case Gdk.KEY_Up:
+        if (mode === "all" && !entry.text && !past) {
+          past = true
+          fill(null)
+          return true
+        }
         move(() => list.move(-1))
         return true
       case Gdk.KEY_Left:
@@ -338,13 +381,19 @@ export default function Launcher() {
       }
       case Gdk.KEY_BackSpace:
         // in an empty field it returns to everything
-        if (mode === "all" || entry.text) return false
+        if ((mode === "all" && !past) || entry.text) return false
         go("all", "")
         return true
       case Gdk.KEY_Return:
       case Gdk.KEY_KP_Enter:
         if (!shift && !alt) return false
         launch(a, shift ? "alt" : "extra")
+        return true
+      case Gdk.KEY_Delete:
+        // plain Delete still edits the text
+        if (!shift || !a?.remove) return false
+        moved = true
+        a.remove()
         return true
       case Gdk.KEY_c:
         // Ctrl+C on a file row copies its path, unless there's text selected to copy

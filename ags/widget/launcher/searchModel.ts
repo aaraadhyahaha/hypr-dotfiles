@@ -23,6 +23,7 @@ function wordAt(n: string, q: string): number {
 // Tiers, best first. A name never leaves its tier for being long or matching late in the name.
 const EXACT = 110
 const PREFIX = 100
+const ALIAS = 96 // a whole other word for it ("reboot" for Restart)
 const WORD = 80
 const WORDS = 72 // every typed word starts a word, in any order
 const INITIALS = 68 // "gc" → Google Chrome
@@ -81,7 +82,7 @@ export function scoreAny(q: string, name: string, also: readonly string[] = []):
   for (const a of also) {
     if (best >= WORD) break
     const s = score(q, a)
-    if (s >= SURE) best = Math.max(best, s * 0.6)
+    if (s >= SURE) best = Math.max(best, s === EXACT ? ALIAS : s * 0.6)
   }
   return best
 }
@@ -125,8 +126,8 @@ export function boost(key: string, q: string, store: Frecency, picks: Picks, now
 
 export type Hit<T> = { item: T; score: number }
 
-// the best `max` of a source, and how many matched in all
-export type Ranked<T> = { hits: Hit<T>[]; total: number }
+// the best `max` of a source, and how many matched in all. `sure`: they are matches, not guesses
+export type Ranked<T> = { hits: Hit<T>[]; total: number; sure?: boolean }
 
 // Keeps the best `max` as it goes, so 10,000 files are never sorted. Equal scores keep the
 // incoming order. Guesses (under SURE) are dropped once anything sure matches.
@@ -158,7 +159,7 @@ export class Top<T> {
     if (list.length > this.max) list.pop()
   }
   get ranked(): Ranked<T> {
-    return this.nSure ? { hits: this.sure, total: this.nSure } : { hits: this.loose, total: this.nLoose }
+    return this.nSure ? { hits: this.sure, total: this.nSure, sure: true } : { hits: this.loose, total: this.nLoose, sure: false }
   }
 }
 
@@ -219,11 +220,12 @@ export function firstSel(first: { name: string; risky?: boolean; also?: readonly
   return fold(first.name) === typed || (first.also ?? []).includes(typed) ? 0 : -1
 }
 
-// Results that arrive late (the clipboard, a conversion) keep the row the user moved to
-export function keepSel(ids: string[], was: string | undefined, moved: boolean, fresh: number): number {
-  if (!moved || was === undefined) return fresh
-  const at = ids.indexOf(was)
-  return at >= 0 ? at : fresh
+// Results that arrive late (the clipboard, a conversion) keep the row the user moved to; when it's
+// gone (deleted), the one that took its place
+export function keepSel(ids: string[], was: { id?: string; at: number }, moved: boolean, fresh: number): number {
+  if (!moved || was.id === undefined || !ids.length) return fresh
+  const at = ids.indexOf(was.id)
+  return at >= 0 ? at : Math.min(was.at, ids.length - 1)
 }
 
 // what Tab would add to the query: the rest of the top hit's name, "" when it doesn't start with it

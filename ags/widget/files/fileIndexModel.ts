@@ -55,7 +55,7 @@ export class FileIndex {
       const s = scoreFile(q, names[i], rel[i], inPaths)
       if (s > 0) top.add(i, s, recent?.get(paths[i]) ?? 0)
     }
-    const { hits, total } = top.ranked
-    return { total, hits: hits.map((h) => ({ score: h.score, item: { path: paths[h.item], dir: this.dirs[h.item] } })) }
+    const { hits, total, sure } = top.ranked
+    return { total, sure, hits: hits.map((h) => ({ score: h.score, item: { path: paths[h.item], dir: this.dirs[h.item] } })) }
   }
 }

@@ -1,6 +1,7 @@
-import { Gtk } from "ags/gtk4"
+import { Gdk, Gtk } from "ags/gtk4"
 import Pango from "gi://Pango"
 import { attachDrag, type Dragged } from "../common/fileDrag"
+import { thumb } from "../clipboard/clips"
 import { fileIcon } from "./preview"
 import { type Item } from "./model"
 
@@ -73,12 +74,19 @@ class Tile {
   readonly box = new Gtk.Box({ valign: Gtk.Align.CENTER, halign: Gtk.Align.CENTER, homogeneous: true, cssClasses: ["lnch-tile"] })
   private image = new Gtk.Image({ pixelSize: 28 })
   private text = new Gtk.Label({ visible: false })
+  // an overlay child asks for no size, so the picture keeps to the 32px it's given
+  private picture = new Gtk.Picture({ contentFit: Gtk.ContentFit.COVER })
+  private thumbBox = new Gtk.Overlay({
+    widthRequest: 32, heightRequest: 32, valign: Gtk.Align.CENTER, visible: false, overflow: Gtk.Overflow.HIDDEN, cssClasses: ["lnch-thumb"],
+  })
   private shown = "" // what it shows now: "kind:value"
   private kind = ""
 
   constructor() {
     this.box.append(this.image)
     this.box.append(this.text)
+    this.thumbBox.add_overlay(this.picture)
+    this.box.append(this.thumbBox)
   }
 
   set size(px: number) {
@@ -86,6 +94,15 @@ class Tile {
   }
 
   bind(a: Item) {
+    if (a.thumb) {
+      const id = a.thumb
+      return this.show("thumb", id, () => {
+        this.picture.paintable = null
+        thumb(id)
+          .then((path) => { if (this.shown === `thumb:${id}`) this.picture.paintable = Gdk.Texture.new_from_filename(path) })
+          .catch(console.error)
+      })
+    }
     if (a.glyph || a.symbol) return this.show(a.glyph ? "glyph" : "symbol", (a.glyph ?? a.symbol)!, () => (this.text.label = (a.glyph ?? a.symbol)!))
     if (a.preview) {
       const icon = fileIcon(a.preview, a.dir)
@@ -102,7 +119,8 @@ class Tile {
     if (kind === this.kind) return
     this.kind = kind
     const isText = kind === "glyph" || kind === "symbol"
-    this.image.visible = !isText
+    this.image.visible = !isText && kind !== "thumb"
+    this.thumbBox.visible = kind === "thumb"
     this.text.visible = isText
     if (isText) this.text.cssClasses = kind === "glyph" ? ["glyph"] : ["icon", "fill", "symbol"]
   }

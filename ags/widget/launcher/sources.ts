@@ -6,15 +6,14 @@ import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
 import { fileIndex, isIndexing, openPath, showInFolder } from "../files/fileList.ts"
 import { type Found } from "../files/fileIndexModel.ts"
-import { toggleWallpapers } from "../wallpapers/Wallpapers"
-import { actionItems } from "./actions"
-import { parseAction } from "./actionsModel"
+import { clipItems, clipsFailed } from "../clipboard/clips"
+import { liveActions, typedActions } from "./actions"
 import emojiTsv from "./emojiData"
 import { isPdf, kindOf, matchRecent, mergePaths, whenText, type Recent } from "./filesModel"
 import { arithmetic, looksLikeMath, parseEmojiData, rank, searchEmoji, type Emoji, type Item, type Mode } from "./model"
 import { addRecent, listRecent } from "./preview"
 import { fold, scoreAny, sections, Top, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
-import { booster, pickedFor, usedScore, useStore } from "./store"
+import { booster, pickedFor, searches, usedScore, useStore } from "./store"
 
 // What each mode lists for a query. Everything here answers at once from memory; a sum that needs
 // qalc is the one late answer (Launcher.tsx › calc).
@@ -212,27 +211,31 @@ const shellItem = (cmd: string): Item => ({
 
 // ---- everything ----
 
-const WALLPAPERS: Item = { name: "Wallpapers", symbol: "wallpaper", hint: "Open", launch: () => toggleWallpapers() }
-
 function findActions(q: string, extra: (id: string) => number): Ranked<Item> {
   const top = new Top<Item>(MAX)
   const query = fold(q)
-  top.add(WALLPAPERS, scoreAny(query, "wallpapers"), extra("Wallpapers"))
-  const intent = parseAction(q)
-  if (intent) for (const a of actionItems(intent)) top.add({ ...a, risky: intent.kind === "power" && intent.op !== "lock" && intent.op !== "suspend" }, 99)
+  for (const a of typedActions(q)) top.add(a, 100)
+  for (const a of liveActions()) {
+    const s = scoreAny(query, fold(a.name), a.also)
+    if (s > 0) top.add(a, s, extra(a.key!))
+  }
   return top.ranked
 }
 
-function everything(q: string, sum: Item | null): Section<Item>[] {
+function everything(q: string, sum: Item | null, changed: () => void): Section<Item>[] {
   if (!q) return []
   const extra = booster(q)
   const pool = (mode: Mode | string, head: string, r: Ranked<Item>, show: number, rest: Partial<Pool<Item>> = {}): Pool<Item> =>
     ({ mode, head, show, ...r, ...rest })
-  const files = findFiles(q, 4)
+  // among 10,000 names some always have the letters in order: such guesses are only for files mode
+  const found = findFiles(q, 4)
+  const files = found.sure ? found : { hits: [], total: 0 }
+  const clips = clipItems(q, 2, changed)
   return sections<Item>([
     pool("apps", "Apps", findApps(q, 4, extra), 3, { lean: 2 }),
     pool("actions", "Actions", findActions(q, extra), 3),
     pool("files", "Files", { total: files.total, hits: files.hits.map((h): Hit<Item> => ({ score: h.score, item: fileItem(h.item.path, h.item.dir) })) }, 3, { lean: -6 }),
+    pool("clips", "Clipboard", { total: clips.total, hits: clips.items.map((item) => ({ item, score: 1 })) }, 2, { noTop: true }),
   ], sum)
 }
 
@@ -242,13 +245,29 @@ export function sumFor(mode: Mode, q: string): { now: string | null } | null {
   return { now: arithmetic(q) }
 }
 
-/** the sections for a mode and query; `sum` is the calculator's row, if there is one */
-export function resultsFor(mode: Mode, q: string, sum: Item | null): Section<Item>[] {
+/** past searches, newest first; `go` runs one again */
+export const pastSearches = (go: (q: string) => void): Section<Item>[] => {
+  const items = searches().map((q): Item => ({ name: q, symbol: "history", hint: "Search", stay: true, launch: () => go(q) }))
+  return items.length ? [{ head: "Recent searches", items }] : []
+}
+
+/** the sections for a mode and query; `sum` is the calculator's row, if there is one. `changed` runs
+ * when a row removes itself */
+export function resultsFor(mode: Mode, q: string, sum: Item | null, changed: () => void): Section<Item>[] {
   switch (mode) {
-    case "all": return everything(q, sum)
+    case "all": return everything(q, sum, changed)
     case "apps": return appGrid(q)
     case "files": return fileList(q, false)
     case "pdfs": return fileList(q, true)
+    case "actions": {
+      const items = q ? findActions(q, booster(q)).hits.map((h) => h.item) : liveActions()
+      return items.length ? [{ head: "Actions", items }] : []
+    }
+    case "clips": {
+      // beside the preview every row has two lines
+      const items = clipItems(q, MAX, changed).items.map((i) => ({ ...i, tall: true }))
+      return items.length ? [{ head: "Clipboard", items }] : []
+    }
     case "calc": return sum ? [{ items: [sum], big: true }] : []
     case "shell": return q ? [{ items: [shellItem(q)], big: true }] : []
     case "emoji": {
@@ -266,6 +285,7 @@ export function emptyText(mode: Mode, q: string): [string, string, string] | nul
     if ((mode === "files" || mode === "pdfs") && isIndexing()) return ["hourglass_empty", "Indexing your files", "Matches show up as soon as it's done"]
     return ["search_off", `No results for “${q}”`, mode === "all" ? "Try fewer letters" : "Backspace in an empty field searches everything"]
   }
+  if (mode === "clips") return clipsFailed() ? ["error", "The clipboard history isn't available", "cliphist didn't answer"] : ["content_paste", "Nothing copied yet", "What you copy shows up here"]
   if (mode === "files") return ["history", "No recent files yet", "Type to search your home folder"]
   if (mode === "pdfs") return ["history", "No recent PDFs yet", "Type to search your home folder"]
   return null

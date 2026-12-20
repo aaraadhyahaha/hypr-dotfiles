@@ -1,7 +1,7 @@
 import GLib from "gi://GLib"
 import { debounced, readText, saveText } from "../../service/stateFile"
 import { bump, frecencyScore, type Frecency } from "./model"
-import { boost, fold, learn, type Picks } from "./searchModel"
+import { boost, fold, learn, remember, type Picks } from "./searchModel"
 
 // What the launcher remembers: how often things are opened, and what was picked for which search.
 // Read once at startup, then kept in memory.
@@ -20,7 +20,7 @@ function load<T extends object>(path: string, empty: T): T {
 }
 
 let use: Frecency = load(USE, {})
-const recall = load<{ picks: Picks }>(RECALL, { picks: {} })
+const recall = load<{ picks: Picks; history: string[] }>(RECALL, { picks: {}, history: [] })
 
 const saveUse = debounced(() => saveText(USE, JSON.stringify(use), "launcher"))
 const saveRecall = debounced(() => {
@@ -39,6 +39,13 @@ export function picked(q: string, id: string, key?: string) {
     saveRecall()
   }
 }
+
+/** a search that led somewhere; never a command or anything about the clipboard (the caller's part) */
+export function searched(q: string) {
+  recall.history = remember(recall.history, q)
+  saveRecall()
+}
+export const searches = (): string[] => recall.history
 
 /** what past use adds to a match for `q`; one function per search, so it reads the clock once */
 export function booster(q: string): (id: string) => number {

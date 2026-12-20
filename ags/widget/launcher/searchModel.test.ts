@@ -78,6 +78,7 @@ test("Top: guesses count only when nothing sure matches", () => {
   const t = new Top<string>(5)
   t.add("guess", 25, 24) // use can't turn a guess into a match
   assert.deepEqual([t.ranked.hits[0].item, t.ranked.total], ["guess", 1])
+  assert.equal(t.ranked.sure, false)
   t.add("sure", 60)
   assert.deepEqual([t.ranked.hits.map((h) => h.item), t.ranked.total], [["sure"], 1])
 })
@@ -152,9 +153,11 @@ test("firstSel: risky rows need their whole name", () => {
 })
 
 test("keepSel: late results keep a row the user moved to", () => {
-  assert.equal(keepSel(["new", "a", "b"], "b", true, 0), 2)
-  assert.equal(keepSel(["new", "a", "b"], "a", false, 0), 0)
-  assert.equal(keepSel(["new"], "gone", true, 0), 0)
+  assert.equal(keepSel(["new", "a", "b"], { id: "b", at: 1 }, true, 0), 2)
+  assert.equal(keepSel(["new", "a", "b"], { id: "a", at: 0 }, false, 0), 0)
+  assert.equal(keepSel(["a", "b", "c"], { id: "gone", at: 1 }, true, 0), 1)
+  assert.equal(keepSel(["a"], { id: "gone", at: 1 }, true, 0), 0)
+  assert.equal(keepSel([], { id: "gone", at: 1 }, true, -1), -1)
 })
 
 test("completion", () => {

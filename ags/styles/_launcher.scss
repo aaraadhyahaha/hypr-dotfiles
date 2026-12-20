@@ -233,6 +233,11 @@ window.LauncherAway {
   }
 }
 
+.lnch-thumb {
+  border-radius: 5px;
+  background-color: $well;
+}
+
 .lnch-cell {
   min-height: 96px;
   border-radius: $radius-md;
