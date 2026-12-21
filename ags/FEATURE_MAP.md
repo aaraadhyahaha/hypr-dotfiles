@@ -194,7 +194,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Used by:** `bar.shell` (`barLayer`: the bar drops below the windows, keeping its exclusive zone), `bar.workspaces` (the Desk gets no pip), `dock.visibility` (`blocked`), `toasts` (`held` until you leave, newest `HELD_MAX` then shown; critical ones and `TIMERS` pass).
 
 ### `svc.focus` — focus mode: only the windows stay
-- **Code:** `service/focusMode.ts` — `focusMode` state, `setFocusMode`, `toggleFocusMode`. IPC `toggle-focus`, Super+F (`ext.hypr.shell`). Every workspace and monitor; not saved.
+- **Code:** `service/focusMode.ts` — `focusMode` state, `setFocusMode`, `toggleFocusMode`; exiting clamps floating windows back inside each monitor's usable area (`reserved + gaps_out`) via pure `service/focusModeModel.ts` (`parseGapsOut`, `monitorBounds`, `monitorUsableArea`, `hasReserved`, `clampFloat`, `floatsToClamp`; test: `focusModeModel.test.ts`). IPC `toggle-focus`, Super+F (`ext.hypr.shell`). Every workspace and monitor; not saved.
 - **Used by:** `bar.shell` (`barVisible`, `closeOnFocus`: the bar unmaps with its exclusive zone, so windows grow into the space), `dock.visibility` (`focus` in `hideModel.ts`: hides every mode, "always" too), `widget/desktop/Desktop.tsx` (unmapped), `widget/desktop/state.ts` (edit mode and focus mode end each other; `live` pauses), `desk.time` (hidden), `toasts` (held like on the Desk).
 - `toggle-cc` and `toggle-datemenu` end it: their panels hang from the bar.
 
