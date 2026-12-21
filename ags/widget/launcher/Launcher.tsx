@@ -21,10 +21,10 @@ import { picked, searched } from "./store"
 // no slide, no fade, nothing inside it animates (PRINCIPLES.md › Precedents).
 // What a mode lists is in sources.ts, how it's drawn in sectionList.ts and rows.ts.
 
-const WIDTH = 640
-const FIELD_H = 60
-const LIST_H = 396
-const FOOT_H = 34
+const WIDTH = 540
+const FIELD_H = 50
+const LIST_H = 336
+const FOOT_H = 30
 // the window is always this tall and the panel grows inside it: resizing a layer surface takes a
 // round trip to the compositor, and the panel would trail its own content by a frame
 const WINDOW_H = FIELD_H + 1 + LIST_H + 1 + FOOT_H
@@ -138,7 +138,7 @@ export default function Launcher() {
     body.visible = n > 0 || !!note
     foot.visible = n > 0
     list.widget.visible = n > 0
-    list.widget.widthRequest = two ? 332 : -1
+    list.widget.widthRequest = two ? 280 : -1
     list.widget.hexpand = !two
     list.widget.minContentHeight = two ? LIST_H : -1
     pane.widget.visible = two && n > 0
@@ -513,7 +513,7 @@ export default function Launcher() {
           </box>
           <box $={(self) => (foot = self)} class="lnch-foot" heightRequest={FOOT_H} visible={false}>
             <box hexpand />
-            <box spacing={18}>{keys.map((k) => k.box)}</box>
+            <box spacing={14}>{keys.map((k) => k.box)}</box>
           </box>
         </box>
       </box>

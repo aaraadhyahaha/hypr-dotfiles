@@ -30,9 +30,9 @@ window.LauncherAway {
 .lnch {
   background: $launcher-glass;
   box-shadow: $launcher-rim;
-  border-radius: $radius-xl;
+  border-radius: $radius-lg;
   color: $on-surface;
-  @include text-size($font-size-xl);
+  @include text-size($font-size-lg);
   font-weight: normal;
 
   &.over-windows {
@@ -46,26 +46,26 @@ window.LauncherAway {
 }
 
 .lnch-field {
-  padding: 0 $spacing-3 0 18px;
+  padding: 0 10px 0 15px;
 
   .lnch-lead {
-    min-width: 26px;
-    margin-right: $spacing-3;
+    min-width: 22px;
+    margin-right: 10px;
     color: $ink-muted;
 
     &.icon {
-      font-size: $font-size-6xl;
+      font-size: $font-size-5xl;
     }
 
     &.typed {
-      @include text-size($font-size-6xl);
+      @include text-size($font-size-5xl);
       font-weight: 500;
     }
   }
 
   entry,
   .lnch-ghost {
-    min-height: 32px;
+    min-height: 28px;
     padding: 0;
     border: none;
     box-shadow: none;
@@ -87,18 +87,18 @@ window.LauncherAway {
 }
 
 .lnch-modes {
-  margin-left: $spacing-3;
+  margin-left: 10px;
 
   button {
     @include flat-button;
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 30px;
+    min-height: 30px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: $radius-sm;
     color: $ink-muted;
 
     .icon {
-      font-size: $font-size-5xl;
+      font-size: $font-size-4xl;
     }
 
     &:hover {
@@ -118,28 +118,28 @@ window.LauncherAway {
 }
 
 .lnch-list {
-  padding: $spacing-2;
+  padding: 6px;
 }
 
 .lnch-head {
-  min-height: 26px;
-  padding: 0 10px;
-  @include text-size($font-size-base);
+  min-height: 22px;
+  padding: 0 8px;
+  @include text-size($font-size-sm);
   color: $ink-muted;
 }
 
 // the first heading sits at the top; the others keep a little air
 .lnch-list > box:not(:first-child) > .lnch-head {
-  margin-top: 6px;
+  margin-top: 5px;
 }
 
 .lnch-more {
   @include flat-button;
   padding: 2px $spacing-1;
   margin-right: -$spacing-1;
-  border-radius: 6px;
+  border-radius: 5px;
   color: $ink-muted;
-  @include text-size($font-size-base);
+  @include text-size($font-size-sm);
   font-weight: normal;
 
   &:hover {
@@ -150,26 +150,26 @@ window.LauncherAway {
 
 // a key: a hairline outline, no fill (P11: one effect, its job is "this is a key")
 .lnch-key {
-  @include text-size($font-size-sm);
-  padding: 0 5px;
+  @include text-size($font-size-xs);
+  padding: 0 4px;
   border: 1px solid rgba($on-surface, 0.22);
   border-radius: $radius-xs;
   color: $ink-muted;
 }
 
 .lnch-row {
-  min-height: 40px;
-  padding: 0 10px;
-  border-radius: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: $radius-sm;
 
   .desc,
   .side {
-    @include text-size($font-size-base);
+    @include text-size($font-size-sm);
     color: $ink-muted;
   }
 
   .desc {
-    margin-top: 2px;
+    margin-top: 1px;
   }
 
   .side {
@@ -177,21 +177,21 @@ window.LauncherAway {
   }
 
   &.tall {
-    min-height: 48px;
+    min-height: 41px;
   }
 
   // the top hit: the one boxed row
   &.hit {
-    min-height: 72px;
-    padding: 0 14px;
-    border-radius: $radius-md;
+    min-height: 60px;
+    padding: 0 12px;
+    border-radius: 10px;
     background-color: $well;
 
     .name {
-      @include text-size($font-size-4xl);
+      @include text-size($font-size-2xl);
       // the display cut two sizes early: it's a title
       font-family: $font-display;
-      letter-spacing: map.get($tracking-display, 18);
+      letter-spacing: map.get($tracking-display, 15);
       font-weight: 600;
     }
   }
@@ -207,42 +207,42 @@ window.LauncherAway {
 }
 
 .lnch-tile {
-  min-width: 32px;
-  min-height: 28px;
+  min-width: 28px;
+  min-height: 24px;
 
   .symbol {
-    font-size: $font-size-5xl;
+    font-size: $font-size-4xl;
   }
 
   .glyph {
-    font-size: $font-size-date;
+    font-size: 19px;
   }
 
   .tall > & {
-    min-height: 32px;
+    min-height: 28px;
   }
 
   .hit > & {
-    min-width: 48px;
-    min-height: 48px;
+    min-width: 40px;
+    min-height: 40px;
 
     .symbol,
     .glyph {
-      font-size: $font-size-7xl;
+      font-size: 27px;
     }
   }
 }
 
 .lnch-thumb {
-  border-radius: 5px;
+  border-radius: $radius-xs;
   background-color: $well;
 }
 
 .lnch-cell {
-  min-height: 96px;
-  border-radius: $radius-md;
+  min-height: 82px;
+  border-radius: 10px;
   padding: 0 $spacing-1;
-  @include text-size($font-size-base);
+  @include text-size($font-size-sm);
 
   &.sel {
     background-color: $select;
@@ -252,7 +252,7 @@ window.LauncherAway {
 // a level (volume, brightness): what it is now, or what Enter will set
 .lnch-level {
   trough {
-    min-width: 96px;
+    min-width: 82px;
     min-height: 4px;
     border-radius: $radius-full;
     background-color: rgba($on-surface, 0.2);
@@ -266,15 +266,15 @@ window.LauncherAway {
 }
 
 .lnch-switch {
-  min-width: 28px;
-  min-height: 14px;
+  min-width: 24px;
+  min-height: 12px;
   padding: 2px;
   border-radius: $radius-full;
   background-color: rgba($on-surface, 0.24);
 
   .knob {
-    min-width: 14px;
-    min-height: 14px;
+    min-width: 12px;
+    min-height: 12px;
     border-radius: $radius-full;
     background-color: $glass-tint;
   }
@@ -283,7 +283,7 @@ window.LauncherAway {
     background-color: $on-surface;
 
     .knob {
-      margin-left: 14px;
+      margin-left: 12px;
       background-color: $surface-container;
     }
   }
@@ -292,18 +292,18 @@ window.LauncherAway {
 // beside files and clipboard entries
 .lnch-pane {
   border-left: 1px solid $line;
-  padding: $spacing-4;
+  padding: $spacing-3;
 
   .lnch-view {
-    margin-bottom: 14px;
-    border-radius: $radius-sm;
+    margin-bottom: 10px;
+    border-radius: 6px;
     background-color: $well;
   }
 
   .code {
-    padding: $spacing-3;
+    padding: 10px;
     font-family: $font-mono;
-    font-size: $font-size-base;
+    font-size: $font-size-sm;
     line-height: 1.5em;
     color: $ink-muted;
   }
@@ -318,37 +318,37 @@ window.LauncherAway {
   }
 
   .name {
-    @include text-size($font-size-2xl);
+    @include text-size($font-size-lg);
     font-weight: 600;
   }
 
   .meta {
-    margin-top: 3px;
-    @include text-size($font-size-base);
+    margin-top: 2px;
+    @include text-size($font-size-sm);
     color: $ink-muted;
   }
 }
 
 .lnch-message {
-  padding: 34px $spacing-5 30px;
+  padding: 28px $spacing-4 24px;
   color: $ink-muted;
 
   .symbol {
-    margin-bottom: 10px;
-    font-size: 30px;
+    margin-bottom: 8px;
+    font-size: 26px;
     color: $ink-faint;
   }
 
   .name {
-    margin-bottom: 3px;
+    margin-bottom: 2px;
     font-weight: 500;
     color: $on-surface;
   }
 }
 
 .lnch-foot {
-  padding: 0 $spacing-4;
+  padding: 0 $spacing-3;
   border-top: 1px solid $line;
-  @include text-size($font-size-base);
+  @include text-size($font-size-sm);
   color: $ink-muted;
 }

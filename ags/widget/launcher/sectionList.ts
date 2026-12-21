@@ -12,7 +12,7 @@ export const COLS = 6
 // a list shows about 8 rows: a key fills this many, and the rest follow once typing pauses
 const FIRST = 12
 const REST_MS = 120
-const EDGE = 8 // the list's padding: what stays visible around a row scrolled to
+const EDGE = 6 // the list's padding: what stays visible around a row scrolled to
 
 export type ListHandlers = RowHandlers & { more: (mode: string) => void }
 
@@ -32,7 +32,7 @@ class SectionView {
   private mode = ""
 
   constructor(private h: ListHandlers) {
-    const inner = new Gtk.Box({ spacing: 8 })
+    const inner = new Gtk.Box({ spacing: 6 })
     inner.append(this.moreText)
     inner.append(this.moreKey)
     this.more.set_child(inner)

@@ -24,11 +24,11 @@ import {
 // through results never stalls the launcher.
 
 const HOME = GLib.get_home_dir()
-// the pane's content box, px: the panel's 640 less the 332 list, the hairline and 2 × 16 padding.
+// the pane's content box, px: the panel's 540 less the 280 list, the hairline and 2 × 12 padding.
 // Labels get width/maxWidthChars 1 so their natural width is ~0 and the pane never grows past it
-const PREVIEW_W = 275
-const PREVIEW_H = 396 - 2 * 16
-const VISUAL_H = 286 // at most: it gives way to a name on two lines
+const PREVIEW_W = 235
+const PREVIEW_H = 336 - 2 * 12
+const VISUAL_H = 240 // at most: it gives way to a name on two lines
 const TEXT_CHUNK = 16 * 1024
 const TEXT_LINES = 40
 const DIR_CAP = 500
@@ -124,7 +124,7 @@ const visualBox = (cls: string) =>
 
 const iconVisual = (gicon: Gio.Icon) => {
   const v = visualBox("icon-view")
-  v.append(new Gtk.Image({ gicon, pixelSize: 96, vexpand: true, valign: Gtk.Align.CENTER }))
+  v.append(new Gtk.Image({ gicon, pixelSize: 80, vexpand: true, valign: Gtk.Align.CENTER }))
   return v
 }
 
@@ -182,7 +182,7 @@ async function pdfPage(path: string, modified: number, scale: number): Promise<s
 async function pdfVisual(path: string, modified: number, scale: number) {
   const tex = Gdk.Texture.new_from_filename(await pdfPage(path, modified, scale))
   const v = visualBox("pdf-view")
-  const w = Math.min(tex.get_width() / scale, PREVIEW_W - 24)
+  const w = Math.min(tex.get_width() / scale, PREVIEW_W - 20)
   const pic = new FitPicture({
     paintable: tex, contentFit: Gtk.ContentFit.FILL, canShrink: true, vexpand: true, cssClasses: ["page"],
     widthRequest: Math.round(w), heightRequest: Math.round((w * tex.get_height()) / tex.get_width()),

@@ -72,12 +72,12 @@ const textLabel = (cls: string) => {
 // the icon: an app's or file's own, or a glyph or symbol in a tile
 class Tile {
   readonly box = new Gtk.Box({ valign: Gtk.Align.CENTER, halign: Gtk.Align.CENTER, homogeneous: true, cssClasses: ["lnch-tile"] })
-  private image = new Gtk.Image({ pixelSize: 28 })
+  private image = new Gtk.Image({ pixelSize: 24 })
   private text = new Gtk.Label({ visible: false })
-  // an overlay child asks for no size, so the picture keeps to the 32px it's given
+  // an overlay child asks for no size, so the picture keeps to the 28px it's given
   private picture = new Gtk.Picture({ contentFit: Gtk.ContentFit.COVER })
   private thumbBox = new Gtk.Overlay({
-    widthRequest: 32, heightRequest: 32, valign: Gtk.Align.CENTER, visible: false, overflow: Gtk.Overflow.HIDDEN, cssClasses: ["lnch-thumb"],
+    widthRequest: 28, heightRequest: 28, valign: Gtk.Align.CENTER, visible: false, overflow: Gtk.Overflow.HIDDEN, cssClasses: ["lnch-thumb"],
   })
   private shown = "" // what it shows now: "kind:value"
   private kind = ""
@@ -127,7 +127,7 @@ class Tile {
 }
 
 export class Row extends Slot {
-  readonly widget = new Gtk.Box({ spacing: 12, cssClasses: ["lnch-row"] })
+  readonly widget = new Gtk.Box({ spacing: 10, cssClasses: ["lnch-row"] })
   private tile = new Tile()
   private name = textLabel("name")
   private desc = textLabel("desc")
@@ -195,8 +195,8 @@ export class Row extends Slot {
     if (look === this.look) return
     for (const c of ["hit", "tall"]) toggle(this.widget, c, c === look)
     this.look = look
-    this.widget.spacing = look === "hit" ? 14 : 12
-    this.tile.size = look === "hit" ? 48 : look ? 32 : 28
+    this.widget.spacing = look === "hit" ? 12 : 10
+    this.tile.size = look === "hit" ? 40 : look ? 28 : 24
   }
 }
 
@@ -206,8 +206,8 @@ const setText = (l: Gtk.Label, text: string) => {
 
 // an app in the grid: its icon over its name
 export class GridCell extends Slot {
-  readonly widget = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8, cssClasses: ["lnch-cell"] })
-  private image = new Gtk.Image({ pixelSize: 48, vexpand: true, valign: Gtk.Align.END })
+  readonly widget = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 6, cssClasses: ["lnch-cell"] })
+  private image = new Gtk.Image({ pixelSize: 40, vexpand: true, valign: Gtk.Align.END })
   private name = new Gtk.Label({
     vexpand: true, valign: Gtk.Align.START, widthChars: 1, maxWidthChars: 1, hexpand: true, ellipsize: Pango.EllipsizeMode.END,
   })
