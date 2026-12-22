@@ -4,32 +4,14 @@ import Pango from "gi://Pango"
 import AstalWp from "gi://AstalWp?version=0.1"
 import Icon from "../../common/Icon"
 import { appIcon } from "../../common/appIcon"
-import { Panel, Row, Section } from "./Panel"
+import { bloomRow } from "../../common/bloom"
+import { openSettings } from "../../settings/open"
+import { closeCC } from "./cc"
+import { Panel, Row, Section, Sep } from "./Panel"
+import { byName, full, outputIcon, shortNames } from "./audio"
 
 type Endpoint = AstalWp.Endpoint
 type Stream = AstalWp.Stream
-
-const full = (n: AstalWp.Node) => n.description || n.name || "Unknown"
-
-// ALSA names every port "<card name> <port> (Stereo)": drop the words all of them share
-// and the channel suffix, leaving "Speaker", "HDMI / DisplayPort 1 Output", "Digital Microphone"
-function shortNames(nodes: AstalWp.Node[]) {
-  const words = nodes.map((n) => full(n).split(" "))
-  let k = 0
-  if (words.length > 1)
-    while (words.every((w) => k < w.length - 1 && w[k] === words[0][k])) k++
-  return new Map(
-    nodes.map((n, i) => [n, words[i].slice(k).join(" ").replace(/ \((Stereo|Mono)\)$/, "")]),
-  )
-}
-
-// HDMI / DisplayPort sinks are screens; anything with a headset icon or name is headphones
-function outputIcon(e: Endpoint) {
-  const s = `${e.icon} ${e.description} ${e.name}`.toLowerCase()
-  if (/hdmi|displayport/.test(s)) return "tv"
-  if (/head(set|phone)|bluez/.test(s)) return "headphones"
-  return "speaker"
-}
 
 function DeviceRow({ e, icon, names }: { e: Endpoint; icon: string; names: Accessor<Map<AstalWp.Node, string>> }) {
   const selected = createBinding(e, "isDefault")
@@ -93,7 +75,6 @@ function AppRow({ s }: { s: Stream }) {
 
 export default function AudioPanel() {
   const audio = AstalWp.get_default()!.audio
-  const byName = (l: Endpoint[] | null) => [...(l ?? [])].sort((a, b) => full(a).localeCompare(full(b)))
   const speakers = createBinding(audio, "speakers").as(byName)
   const mics = createBinding(audio, "microphones").as(byName)
   const names = createComputed(() => shortNames([...speakers(), ...mics()]))
@@ -119,6 +100,16 @@ export default function AudioPanel() {
           <For each={apps}>{(s: Stream) => <AppRow s={s} />}</For>
         </box>
       </box>
+      <Sep />
+      {bloomRow({
+        text: "Sound settings…",
+        icon: "settings",
+        tone: "slate",
+        onClick: () => {
+          closeCC()
+          openSettings("sound")
+        },
+      })}
     </Panel>
   )
 }

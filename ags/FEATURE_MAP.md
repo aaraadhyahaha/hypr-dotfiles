@@ -80,7 +80,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `dock.settings` | Dock settings popover (separator or empty-dock right-click) | `widget/dock/Settings.tsx`, `settingsModel.ts` |
 | `dock.drag` | Dock drag to reorder, remove (unpin) and resize | `widget/dock/drag.ts`, `reorderModel.ts`, `controller.ts` |
 | `dock.surface` | Dock layer windows (bottom/left/right, one per monitor) and static renderer | `widget/dock/Dock.tsx`, `controller.ts`, `DockStrip.ts`, `frame.ts`, `textures.ts`, `styles/_dock.scss` |
-| `settings` | Settings app (Super+comma): sidebar, live search, one page so far (Dock) | `widget/settings/Settings.tsx`, `pages.ts` |
+| `settings` | Settings app (Super+comma): sidebar, live search, ten pages | `widget/settings/Settings.tsx`, `pages/*.ts` |
+| `svc.prefs` | Preferences saved by Settings, also read by Hyprland | `service/prefs.ts`, `~/.config/hypr/conf/prefs.lua` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
 | `ext.hypr.desk` | The Desk (Super+D): PDF beside one browser window; PDF picker (Super+O) | `~/.config/hypr/conf/desk.lua`, `conf/desk_recent.lua` |
@@ -211,6 +212,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `svc.caffeine` — keep awake
 - **Code:** `service/caffeine.ts` — `awake`, `caffeineOn()` (`pgrep hypridle`, updates the state), `setCaffeine(on)` (sets the state at once, kills/starts hypridle), `watchCaffeine()` (re-checks every 30s). **Used by:** `cc.modules`, `cc.shell` (the pill's cup), `launcher`.
 
+### `svc.prefs` — preferences with no widget of their own
+- **Code:** `service/prefs.ts` (`prefs`, `updatePrefs`: `~/.local/state/ags/settings.json`), pure `prefsModel.ts` (`Prefs`, `DEFAULTS`, `normalize`; test: `prefsModel.test.ts`). `~/.config/hypr/conf/prefs.lua` reads the same file for `input.lua` and `monitors.lua` (the latter is skip-worktree: this machine's copy isn't in git).
+- **Applied by:** `service/hyprPrefs.ts` (`setScale`, `setInput`: live through `hyprctl eval`), `cc.ts` `setNightK` (Night Light), `Toasts.tsx` (toast time), `service/idle.ts` `setIdle` (dim, lock, sleep: writes `~/.local/state/ags/hypridle.conf` from pure `idleModel.ts` `idleConfig` and restarts a running hypridle; test: `idleModel.test.ts`).
+- **Starting hypridle:** always `~/.config/hypr/scripts/hypridle-run.sh` (`HYPRIDLE_RUN`): the generated file when there is one, else `hypr/hypridle.conf`. Once a timer was set in Settings, edits to `hypridle.conf` do nothing: change `idleModel.ts`, or delete the generated file.
+
 ### `svc.power` — power actions
 - **Code:** `service/power.ts` — `runPower(op)`, at once. **Model:** `powerModel.ts` (`POWER`: icon, text, key, sub, cmd, `risky`; `pressPower`: a risky one needs a second press between `ARM_GUARD` and `ARM_HOLD`; `opForKey`). **Test:** `powerModel.test.ts`. **Used by:** `cc.power`, `launcher`.
 
@@ -320,18 +326,18 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ## 4. Control Center (`widget/bar/quicksettings/`)
 
 ### `cc.modules` — module grid
-- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth` (capsules), `Dnd`, `Awake`, `NightLight`, `MicMute` (rounds with a `caption`: only what you turn on for a while), `Doors` (one capsule: Capture, Settings, Power). Airplane mode is in the Wi-Fi panel; dark mode, greyscale and animations are launcher actions until the Settings app exists, and Settings opens `nwg-look` until then. `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
+- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth` (capsules), `Dnd`, `Awake`, `NightLight`, `MicMute` (rounds with a `caption`: only what you turn on for a while), `Doors` (one capsule: Capture, Settings, Power). Airplane mode is in the Wi-Fi panel; dark mode, greyscale and animations are in `settings` (and launcher actions); the Settings door opens it. `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
 - **Style:** `_quicksettings.scss` (`.cc-mod`, `.cc-capsule`, `.cc-well`, `.cc-round`, `.cc-slider`, `.cc-media`; solid fallback under `.cc:not(.cc-live)`).
 
 ### `cc.shell` — pill, popover, page stack, glass
 - **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (keep-awake, night-light, wifi, bt, volume icons; the cup and moon are `pillAwake` / `pillNight`, held while the popover is open so it never shifts; scroll = volume, middle-click = mute); popover with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio` / `power` (`keys`: Esc goes back a page, then closes); the `cc` page is `.bloom.large.cc` (`.cc-live` under glass) holding three `GlassSurface`s (`TOP_SHAPES`, `SLIDER_SHAPES`, `ACTION_SHAPES`; 8 shapes at most each; `MODULE_PARAMS`, class `cc-glass`); each panel page is one `GlassSurface` (`PANEL_RADIUS`); `FLOOR`/`LARGE_FLOOR` (`glassPopover.ts`) and `SHAPE_FLOOR` are the tints (`GlassSurface` `tintSpec`, `shapeTint`). With glass `bloomFrame` + `enterWhenInked` (`ENTER.glass`, every surface `snapIn`), else `bloomEnter`. `warmGlass` realizes every page's glass in the background after startup, so no first open waits for a shader compile. SUPER+A runs `toggle-cc`, SUPER+X `toggle-power` (`togglePage`) (`ext.hypr.shell`).
-- **Shared state:** `cc.ts` — `open`, `setPopover`, `closeCC`, `toggleCC`, `page`/`setPage`, `glassMode`/`pickGlassMode` (Hyprland IPC on `show`; `glassModeUnder(column)` for any popover), `CELL`/`GAP`/`CARD_RADIUS`, `afterOpen(fn)` (refresh once the open motion has played: spawns block ~3ms each), `readSys`/`listDir` sysfs helpers, `run()` (safe shell), night light (`hyprsunset`, `NIGHT_K`=4000, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (sysfs `rfkill/*/soft`, `planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
+- **Shared state:** `cc.ts` — `open`, `setPopover`, `closeCC`, `toggleCC`, `page`/`setPage`, `glassMode`/`pickGlassMode` (Hyprland IPC on `show`; `glassModeUnder(column)` for any popover), `CELL`/`GAP`/`CARD_RADIUS`, `afterOpen(fn)` (refresh once the open motion has played: spawns block ~3ms each), `readSys`/`listDir` sysfs helpers, `run()` (safe shell), night light (`hyprsunset`, warmth from `svc.prefs`, `setNightK`, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (sysfs `rfkill/*/soft`, `planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
 - **Model:** `ccModel.ts` (`glassModeFor`: full only over bare desktop, tinted when a window or a desktop widget from `desktop.store` is under the column). **Test:** `ccModel.test.ts`.
 - **Lab recipes:** `cc`, `cc-look`, `cc-widget`.
 - **Style:** `styles/_quicksettings.scss` (`.cc`, `.cc-live`, `.cc-glass`); pill `_bar.scss` (`menubutton.cc-btn`), `.cc-pill-night`.
 
 ### `cc.sliders` — volume / brightness
-- **Code:** `Sliders.tsx` — `SliderRow`, `Volume` (+ round button → audio panel), `Brightness` (read from sysfs, set with `brightnessctl`, hidden without backlight); exported `readBrightness()` (null without backlight or brightnessctl) / `setBrightness(pct)` (clamped 1–100; callers pop the OSD themselves via `showBrightness`) are shared with the launcher. **Style:** `_quicksettings.scss` (`.cc-slider`, `.cc-scale`, `.cc-slider-more`).
+- **Code:** `Sliders.tsx` — `SliderRow`, `Volume` (+ round button → audio panel), `Brightness` (state shared with `settings`: `brightness`, `hasBacklight`, `refreshBrightness`, `changeBrightness`; read from sysfs, set with `brightnessctl`, hidden without backlight); exported `readBrightness()` (null without backlight or brightnessctl) / `setBrightness(pct)` (clamped 1–100, one brightnessctl at a time; callers pop the OSD themselves via `showBrightness`) are shared with the launcher. **Style:** `_quicksettings.scss` (`.cc-slider`, `.cc-scale`, `.cc-slider-more`).
 
 ### `cc.media` — mini player
 - **Code:** `MediaMini.tsx` — playing player (else first), prev/play/next. A persistent `.cc-mod.cc-media` box holds `<With>`, so its glass shape is stable. **Style:** `_quicksettings.scss` (`.cc-media`, `.cc-cover`).
@@ -343,15 +349,17 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `PowerPanel.tsx` — a `Row` per `POWER` op; `armed`, `press`, `powerKey` (L/S/E/R/P), `cancelPower` (Esc). **Model:** `svc.power`. **Style:** `_panels.scss` (`.armed`, `$arm-hold`, `.pnl-back`, `.pnl-key`).
 
 ### `cc.wifi` — Wi-Fi panel
-- **Code:** `WifiPanel.tsx` — `signal`/`security` helpers, `networks()` (one row per SSID), `Network` row with inline password prompt + connect, `WifiPanel()` with rescan on show.
+- **Shared with `settings`:** `wifi.ts` — `networks`, `signal`, `security`, `saved`, `subline`, `connect`, `openNetworkSettings`.
+- **Code:** `WifiPanel.tsx` — `Network` row with inline password prompt + connect, `WifiPanel()` with rescan on show.
 - **Building blocks:** `Panel.tsx` (`Panel(tone, title, sub, on, onToggle)` with its wash header, `Row`, `Section`, `Sep`, `List`), `Switch.tsx`.
 - **Style:** Bloom (`core.bloom`): root `.bloom.large.pnl.tone-*`, `.pnl-head`, `button.bloom-row(.selected)`, `entry.pnl-field` in `_panels.scss`; `button.switch` in `_popovers.scss`. Under glass, ink-based overrides in `_panels.scss`; rows are `.glass-keep` (each selected row keeps its highlight), connected rows add `Check`, the switch is `.glass-solid`.
 
 ### `cc.bt` — Bluetooth panel
-- **Code:** `BluetoothPanel.tsx` — `deviceIcon`, `DeviceRow` (connect/battery), `BluetoothPanel()` (sort, discovery only while visible; `discovery` calls BlueZ asynchronously). **Style:** same as `cc.wifi`.
+- **Shared with `settings`:** `bluetooth.ts` — `deviceIcon`, `listed`, `toggleDevice`, `wantScan(owner, on)` (one BlueZ discovery for both).
+- **Code:** `BluetoothPanel.tsx` — `DeviceRow` (connect/battery), `BluetoothPanel()` (sort, discovery only while visible; `discovery` calls BlueZ asynchronously). **Style:** same as `cc.wifi`.
 
 ### `cc.audio` — audio panel
-- **Code:** `AudioPanel.tsx` — `shortNames`, `outputIcon`, `DeviceRow`, per-app `AppRow` mixer, `AudioPanel()` (outputs, inputs, apps). **Style:** as `cc.wifi`; mixer `.pnl-app*` with `scale.bloom-slider`.
+- **Code:** `audio.ts` (shared with `settings`: `shortNames`, `outputIcon`, `byName`), `AudioPanel.tsx` — `DeviceRow`, per-app `AppRow` mixer, `AudioPanel()` (outputs, inputs, apps). **Style:** as `cc.wifi`; mixer `.pnl-app*` with `scale.bloom-slider`.
 
 ---
 
@@ -604,7 +612,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Hyprland:** layer rules `ags-dock-<edge>`, `ags-dock-blur`, `ags-dock-xray` and `dock-fx` in `ags-no-anim`, in `hypr/conf/shell.lua`.
 
 ### `settings` — the Settings app
-- **Code:** `widget/settings/Settings.tsx`: `toggleSettings` (IPC `toggle-settings`, Super+comma: opens, focuses when open behind something, closes when focused), `build` (an ordinary `Gtk.Window`, class `ags-settings` set on `map`; built on the first open, then only hidden; pages built when first shown), `Column` (keeps the rows' width). `pages.ts`: `PAGES`, `Row` (`switch`/`segment`/`slider`, each with `value`/`set`, optional `hint` and `needs`); a new page is one more entry. `rows.ts`: `buildRow`, `buildGroup`; rows follow their state only while mapped (`follow` in `bloom.ts`), sliders are `commitScale`. The Dock page writes through `dock.store` `update`; `dock.settings` shows the same options.
+- **Code:** `widget/settings/Settings.tsx`: `toggleSettings` (IPC `toggle-settings`, Super+comma: opens, focuses when open behind something, closes when focused), `build` (an ordinary `Gtk.Window`, class `ags-settings` set on `map`; built on the first open, then only hidden; pages built when first shown), `Column` (keeps the rows' width). `pages.ts`: `PAGES` in sidebar order; each page is `pages/<id>.ts` (`wifi`, `bluetooth`, `sound`, `display`, `appearance`, `notifications`, `dock`, `power`, `focus`, `trackpad`). `types.ts`: `Row` (`switch`/`segment`/`slider`/`stepper`/`go`/`list`, optional `hint`, `needs`, `visible`) and `Page` (`refresh` just after the window opens, `onShow`/`onHide` for scans). `rows.ts`: `buildRow`, `buildGroup`, `listItem` (updates in place, password field from `ask`); rows follow their state only while mapped (`follow` in `bloom.ts`), sliders are `commitScale`. `open.ts`: `openSettings(id?)`, how the bar and Control Center open a page without an import circle (`ags request toggle-settings <id>` does the same). Name and icon come from `~/.local/share/applications/ags-settings.desktop` (not in git). The Dock page writes through `dock.store` `update`; `dock.settings` shows the same options.
 - **Pure:** `settingsModel.ts` `search`. **Test:** `settingsModel.test.ts`.
 - **Style:** `styles/_settings.scss` (`window.Settings`, `.set-*`), tokens `$app-*`. Spec: `~/Projects/shell-layout-prototype` (`settings.js`, `#set`). Opaque and unanimated through the window rule `ags-settings` in `ext.hypr.shell`.
 - **Speed:** `bench.ts` `settingsBench` (`ags request settings-bench`, in `dock.lab` only).
@@ -661,6 +669,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 |---|---|
 | `~/.local/state/ags/desktop.json` (+ `.bak`) | `desktop.store` |
 | `~/.local/state/ags/dock.json` (+ `.bak`) | `dock.store` |
+| `~/.local/state/ags/settings.json`, `hypridle.conf` | `svc.prefs` |
 | `~/.local/share/pomodoro/data.json` | `svc.pomodoro` |
 | `~/.local/share/ags/timers.json` | `svc.timer` |
 | `~/.local/share/recently-used.xbel` (via `Gtk.RecentManager`; opening a file adds it) | `launcher` files mode |

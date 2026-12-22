@@ -78,33 +78,50 @@ export const readBrightness = async (): Promise<number | null> => {
   return max > 0 && Number.isFinite(cur) ? Math.round((cur * 100) / max) : null
 }
 
-// never 0: a black screen can't be turned back up by eye
-export const setBrightness = (pct: number) =>
-  run(["brightnessctl", "-c", "backlight", "set", `${Math.max(1, Math.min(100, Math.round(pct)))}%`])
+// never 0: a black screen can't be turned back up by eye.
+// A drag asks per pointer event: one brightnessctl runs at a time, then the latest value is sent.
+let wanted: number | null = null
+let writing: Promise<void> | null = null
+export function setBrightness(pct: number): Promise<void> {
+  wanted = Math.max(1, Math.min(100, Math.round(pct)))
+  writing ??= (async () => {
+    while (wanted !== null) {
+      const v = wanted
+      wanted = null
+      await run(["brightnessctl", "-c", "backlight", "set", `${v}%`])
+    }
+    writing = null
+  })()
+  return writing
+}
+
+// one state for the Control Center's slider and the Settings app's, 0..100
+const [brightness, setLevel] = createState(0)
+const [hasBacklight, setHasBacklight] = createState(false)
+export const refreshBrightness = () =>
+  readBrightness().then((n) => {
+    setHasBacklight(n !== null)
+    if (n !== null) setLevel(n)
+  })
+export { brightness, hasBacklight }
+export function changeBrightness(pct: number) {
+  setLevel(Math.round(pct))
+  setBrightness(pct)
+}
 
 // brightnessctl has no change events: read on open; hidden when there's no backlight
 function Brightness() {
-  const [level, setLevel] = createState(0)
-  const [present, setPresent] = createState(false)
-  const read = () =>
-    readBrightness().then((n) => {
-      setPresent(n !== null)
-      if (n !== null) setLevel(n / 100)
-    })
-  read()
-  onCleanup(open.subscribe(() => open.get() && read()))
+  refreshBrightness()
+  onCleanup(open.subscribe(() => open.get() && refreshBrightness()))
 
   return (
-    <box visible={present}>
+    <box visible={hasBacklight}>
       <SliderRow
         title="Display"
         low="light_mode"
         high="light_mode"
-        value={level}
-        onChange={(v) => {
-          setLevel(v)
-          setBrightness(v * 100)
-        }}
+        value={brightness.as((n) => n / 100)}
+        onChange={(v) => changeBrightness(v * 100)}
       />
     </box>
   )

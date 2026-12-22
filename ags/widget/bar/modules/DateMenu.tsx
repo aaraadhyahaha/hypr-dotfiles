@@ -6,6 +6,7 @@ import AstalNotifd from "gi://AstalNotifd"
 import { ModulePopover, Round, cells } from "../../common/modules"
 import { CELL, GAP } from "../quicksettings/cc"
 import Sep from "../common/Sep"
+import { openSettings } from "../../settings/open"
 import { contextMenu } from "../common/barMenu"
 import Clock from "./Clock"
 import DateCalendar from "./DateCalendar"
@@ -121,6 +122,7 @@ export default function DateMenu() {
         contextMenu(() => [
           { icon: "do_not_disturb_on", text: "Do Not Disturb", on: notifd.dontDisturb, act: () => (notifd.dontDisturb = !notifd.dontDisturb) },
           { icon: "delete", text: "Clear Notifications", act: () => notifd.get_notifications().forEach((n) => n.dismiss()) },
+          { icon: "settings", text: "Notification Settings", act: () => openSettings("notifications") },
         ])(self as Gtk.MenuButton)
       }}
     >

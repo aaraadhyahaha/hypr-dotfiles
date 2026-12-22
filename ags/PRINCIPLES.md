@@ -306,7 +306,7 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   swells, a label says what letting go does and the Trash opens its lid. Dimming the other icons was shown and not
   picked. Ruled by the user, 2026-12-17.
 - **One home each.** A control lives in one place: the bar shows status, the Control Center holds what you turn on
-  for a while, the rest goes to a Settings app (not built yet). Screenshot, keep awake and power left the bar; the
+  for a while, the rest is in the Settings app (`settings`). Screenshot, keep awake and power left the bar; the
   Control Center is in the corner. The user found a Control Center of twelve round buttons crowded and asked for it
   slimmer, then for this one to be built from the prototype, 2026-12-22.
 - **Toasts drop from under the clock.** P4: they come from where the notification center is. The user liked it in the

@@ -6,6 +6,7 @@ import { fmtClock } from "../../service/timerModel"
 import { pomodoro, type PomodoroState, type Settings } from "../../service/pomodoro"
 import { GoalBar, Heatmap, Streak } from "./PomodoroStats"
 import Icon from "../common/Icon"
+import { openSettings } from "../settings/open"
 import { contextMenu } from "../bar/common/barMenu"
 import { sessionOf } from "./model"
 
@@ -171,6 +172,7 @@ export default function PomodoroPill() {
           { icon: running ? "pause" : "play_arrow", text: running ? "Pause" : "Start", act: () => pomodoro.toggle() },
           { icon: "skip_next", text: "Skip", act: () => pomodoro.skip() },
           { icon: "replay", text: "Reset", act: () => pomodoro.reset() },
+          { icon: "settings", text: "Timer Settings", act: () => openSettings("focus") },
         ]
       })}
     >

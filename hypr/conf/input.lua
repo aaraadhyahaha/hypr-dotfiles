@@ -1,5 +1,7 @@
 -- Input: https://wiki.hypr.land/Configuring/Basics/Variables/#input
 
+local prefs = require("conf.prefs")
+
 hl.config({
     input = {
         kb_layout  = "us",
@@ -12,10 +14,10 @@ hl.config({
         -- Focus follows the mouse only across a window edge: a window picked from a dock preview (which leaves
         -- the cursor where it is) would otherwise lose focus at the first nudge.
         mouse_refocus = false,
-        sensitivity  = 0.35, -- -1.0 to 1.0, 0 = unmodified
+        sensitivity  = prefs.number("pointerSpeed", 0.35), -- -1.0 to 1.0, 0 = unmodified
 
         touchpad = {
-            natural_scroll       = true,
+            natural_scroll       = prefs.bool("naturalScroll", true),
             disable_while_typing = true,
             clickfinger_behavior = true,
             -- Baseline for every app; per-app scroll_touchpad rules in rules.lua scale from this.

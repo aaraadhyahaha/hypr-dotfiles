@@ -1,8 +1,8 @@
 import Pango from "gi://Pango"
 import { Gtk } from "ags/gtk4"
-import { follow } from "../common/bloom"
+import { follow, icon } from "../common/bloom"
 import { commitScale } from "../common/commitScale"
-import type { Row } from "./pages"
+import type { ListItem, Row } from "./types"
 
 // Rows of the Settings app as plain Gtk widgets. They follow their state only while mapped, so a
 // closed window costs nothing. The look is styles/_settings.scss.
@@ -71,7 +71,7 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>): Gtk.Widget {
   scale.set_increments(row.step, row.step * 4)
   const val = new Gtk.Label({ xalign: 1 })
   val.add_css_class("set-value")
-  const sync = commitScale(scale, { snap: row.snap, show: (v) => val.set_label(row.text(v)), commit: row.set })
+  const sync = commitScale(scale, { snap: row.snap, show: (v) => val.set_label(row.text(v)), commit: row.set, live: row.live })
   const box = new Gtk.Box({ spacing: 14 })
   box.append(scale)
   box.append(val)
@@ -82,9 +82,142 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>): Gtk.Widget {
   return line
 }
 
+function stepperRow(row: Extract<Row, { kind: "stepper" }>): Gtk.Widget {
+  const box = new Gtk.Box({ spacing: 8 })
+  const val = new Gtk.Label()
+  val.add_css_class("set-step-value")
+  const button = (name: string, tip: string, by: number) => {
+    const b = new Gtk.Button({ child: icon(name), tooltipText: tip, valign: Gtk.Align.CENTER })
+    b.add_css_class("set-round")
+    b.connect("clicked", () => row.set(Math.max(row.min, Math.min(row.max, row.value.get() + by))))
+    return b
+  }
+  const less = button("remove", "Less", -row.step)
+  const more = button("add", "More", row.step)
+  box.append(less)
+  box.append(val)
+  box.append(more)
+  follow(box, row.value, (v) => {
+    val.set_label(row.text(v))
+    less.set_sensitive(v > row.min)
+    more.set_sensitive(v < row.max)
+  })
+  return layout(row, box)
+}
+
+function goRow(row: Extract<Row, { kind: "go" }>): Gtk.Widget {
+  const end = new Gtk.Box({ spacing: 8 })
+  if (row.value) {
+    const l = text("", "set-hint")
+    follow(l, row.value, (v) => l.set_label(v))
+    end.append(l)
+  }
+  end.append(icon("chevron_right"))
+  const b = new Gtk.Button({ child: layout(row, end) })
+  b.connect("clicked", row.onClick)
+  return b
+}
+
+// one line of a list; `update` changes it in place, so a rescan never takes a half-typed password
+function listItem(first: ListItem) {
+  let item = first
+  const glyph = icon("")
+  const name = text("", "set-label")
+  const sub = text("", "set-hint")
+  const words = new Gtk.Box({ orientation: VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
+  words.append(name)
+  words.append(sub)
+  const end = text("", "set-hint")
+  const check = icon("check")
+  const line = new Gtk.Box({ spacing: 12 })
+  for (const w of [glyph, words, end, check]) line.append(w)
+  const b = new Gtk.Button({ child: line })
+  b.add_css_class("set-row")
+
+  const field = new Gtk.Entry({ visibility: false, visible: false })
+  field.add_css_class("set-field")
+  const closeField = () => {
+    field.set_text("")
+    field.set_visible(false)
+  }
+  field.connect("activate", () => {
+    const typed = field.get_text()
+    closeField()
+    if (typed) item.ask?.submit(typed)
+  })
+  b.connect("clicked", () => {
+    if (!item.ask) return item.onClick()
+    if (field.visible) return closeField()
+    field.set_visible(true)
+    field.grab_focus()
+  })
+  const root = new Gtk.Box({ orientation: VERTICAL })
+  root.append(b)
+  root.append(field)
+  root.connect("unmap", closeField)
+
+  const update = (next: ListItem) => {
+    item = next
+    glyph.set_visible(!!item.icon)
+    glyph.set_label(item.icon ?? "")
+    name.set_label(item.label)
+    sub.set_visible(!!item.sub)
+    sub.set_label(item.sub ?? "")
+    end.set_visible(!!item.end)
+    end.set_label(item.end ?? "")
+    check.set_visible(item.on)
+    if (item.ask) field.set_placeholder_text(item.ask.placeholder)
+    else if (field.visible) closeField()
+  }
+  update(first)
+  return { root, update }
+}
+
+function listRow(row: Extract<Row, { kind: "list" }>): Gtk.Widget {
+  const box = new Gtk.Box({ orientation: VERTICAL })
+  const none = text("", "set-hint")
+  none.add_css_class("set-row")
+  follow(none, row.empty, (s) => none.set_label(s))
+  box.append(none)
+  const lines = new Map<string, ReturnType<typeof listItem>>()
+  follow(box, row.items, (items) => {
+    none.set_visible(!items.length)
+    const ids = new Set(items.map((i) => i.id))
+    for (const [id, line] of lines) {
+      if (ids.has(id)) continue
+      box.remove(line.root)
+      lines.delete(id)
+    }
+    let before: Gtk.Widget = none
+    for (const item of items) {
+      let line = lines.get(item.id)
+      if (line) line.update(item)
+      else {
+        line = listItem(item)
+        lines.set(item.id, line)
+        box.append(line.root)
+      }
+      if (line.root.get_prev_sibling() !== before) box.reorder_child_after(line.root, before)
+      before = line.root
+    }
+  })
+  return box
+}
+
+function draw(row: Row): Gtk.Widget {
+  switch (row.kind) {
+    case "switch": return switchRow(row)
+    case "segment": return segmentRow(row)
+    case "slider": return sliderRow(row)
+    case "stepper": return stepperRow(row)
+    case "go": return goRow(row)
+    case "list": return listRow(row)
+  }
+}
+
 export function buildRow(row: Row): Gtk.Widget {
-  const w = row.kind === "switch" ? switchRow(row) : row.kind === "segment" ? segmentRow(row) : sliderRow(row)
-  w.add_css_class("set-row")
+  const w = draw(row)
+  if (row.kind !== "list") w.add_css_class("set-row") // a list's lines are rows themselves
   if (row.needs) follow(w, row.needs, (on) => w.set_sensitive(on))
   return w
 }
@@ -92,6 +225,15 @@ export function buildRow(row: Row): Gtk.Widget {
 export function buildGroup(rows: Row[]): Gtk.Widget {
   const box = new Gtk.Box({ orientation: VERTICAL })
   box.add_css_class("set-group")
-  rows.forEach((r) => box.append(buildRow(r)))
+  for (const r of rows) {
+    const w = buildRow(r)
+    box.append(w)
+    // followed by the group: a hidden row never maps, so it couldn't follow anything itself
+    if (r.visible)
+      follow(box, r.visible, (on) => {
+        w.set_visible(on)
+        toggle(box, "empty", rows.every((x) => x.visible?.get() === false))
+      })
+  }
   return box
 }

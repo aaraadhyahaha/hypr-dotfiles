@@ -10,12 +10,13 @@ import { type Item } from "./model"
 import { pickPlayer } from "../media/model"
 import { LAYER_GONE } from "../common/motion"
 import { pomodoro } from "../../service/pomodoro"
+import { prefs } from "../../service/prefs"
 import { reduceMotion, toggleReduceMotion } from "../../service/animations"
 import { timers, addTimer, cancelTimer } from "../../service/timer"
 import { fmtSpan, fmtLeft, fmtClock } from "../../service/timerModel"
 import { recording, toggleRecording } from "../../service/recorder"
 import { themeMode, setTheme } from "../bar/quicksettings/theme"
-import { nightOn, setNight, checkNight, NIGHT_K, planeOn, setPlane, checkPlane, grayOn, setGray, checkGray } from "../bar/quicksettings/cc"
+import { nightOn, setNight, checkNight, planeOn, setPlane, checkPlane, grayOn, setGray, checkGray } from "../bar/quicksettings/cc"
 import { readBrightness, setBrightness } from "../bar/quicksettings/Sliders"
 import { caffeineOn, setCaffeine } from "../../service/caffeine"
 import { POWER, runPower } from "../../service/power"
@@ -83,7 +84,7 @@ function toggleItems(target: ToggleTarget, want?: boolean): Item[] {
     case "nightlight": {
       if (!has("hyprsunset")) return []
       const it = toggleItem("Night Light", "nightlight", nightOn.get(), want, setNight)
-      if (!nightOn.get()) it.description = `Warm the screen to ${NIGHT_K} K`
+      if (!nightOn.get()) it.description = `Warm the screen to ${prefs.get().nightK} K`
       return [it]
     }
     case "airplane":

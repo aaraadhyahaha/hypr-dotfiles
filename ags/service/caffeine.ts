@@ -6,6 +6,9 @@ import { execAsync } from "ags/process"
 // pill and the launcher.
 export const [awake, setAwake] = createState(false)
 
+// starts hypridle with the timers set in Settings
+export const HYPRIDLE_RUN = `${GLib.get_user_config_dir()}/hypr/scripts/hypridle-run.sh`
+
 // pgrep exits non-zero when hypridle isn't running
 export const caffeineOn = () =>
   execAsync(["pgrep", "-x", "hypridle"]).then(
@@ -18,7 +21,8 @@ export const caffeineOn = () =>
 
 export const setCaffeine = (on: boolean) => {
   setAwake(on)
-  return execAsync(["sh", "-c", on ? "pkill -x hypridle" : "setsid hypridle >/dev/null 2>&1 &"]).catch(console.error)
+  const argv = on ? ["pkill", "-x", "hypridle"] : ["sh", "-c", 'setsid "$1" >/dev/null 2>&1 &', "sh", HYPRIDLE_RUN]
+  return execAsync(argv).catch(console.error)
 }
 
 // clicks update the state directly; a slow check catches hypridle started or killed elsewhere

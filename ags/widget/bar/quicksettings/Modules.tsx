@@ -7,9 +7,11 @@ import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import {
   afterOpen, closeCC, setPage, run,
-  NIGHT_K, nightOn, checkNight, toggleNight,
+  nightOn, checkNight, toggleNight,
 } from "./cc"
+import { prefs } from "../../../service/prefs"
 import { awake, caffeineOn, setCaffeine } from "../../../service/caffeine"
+import { openSettings } from "../../settings/open"
 import { recording } from "../../../service/recorder"
 import { openShot } from "../../screenshot/Screenshot"
 import Icon from "../../common/Icon"
@@ -81,7 +83,7 @@ export function NightLight() {
   return (
     <Round
       icon="nightlight"
-      label={nightOn.as((o) => (o ? `Night Light: ${NIGHT_K} K` : "Night Light"))}
+      label={createComputed(() => (nightOn() ? `Night Light: ${prefs().nightK} K` : "Night Light"))}
       caption="Night"
       on={nightOn}
       onClick={toggleNight}
@@ -141,7 +143,7 @@ export function Doors() {
         label={recording.as((r) => (r ? "Stop" : "Capture"))}
         onClick={() => (recording.get() ? openShot() : afterClose(openShot))}
       />
-      <Door icon="settings" label="Settings" onClick={act(() => run(["nwg-look"]))} />
+      <Door icon="settings" label="Settings" onClick={act(() => openSettings())} />
       <Door icon="power_settings_new" label="Power" onClick={() => setPage("power")} />
     </box>
   )

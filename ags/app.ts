@@ -26,6 +26,7 @@ import { barDebug } from "./widget/bar/barDebug"
 import { dockRequest } from "./widget/dock/debug"
 import Dock from "./widget/dock/Dock"
 import { toggleSettings } from "./widget/settings/Settings"
+import { openSettings } from "./widget/settings/open"
 import { settingsBench } from "./widget/settings/bench"
 
 // a panel hangs from the bar: leave focus mode first, and give the bar time to be on screen again
@@ -68,7 +69,7 @@ app.start({
     if (argv[0] === "toggle-power") { withBar(() => togglePage("power")); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
     if (argv[0] === "toggle-focus") { toggleFocusMode(); return response("ok") }
-    if (argv[0] === "toggle-settings") { toggleSettings(); return response("ok") }
+    if (argv[0] === "toggle-settings") { argv[1] ? openSettings(argv[1]) : toggleSettings(); return response("ok") }
     if (argv[0] === "settings-bench") {
       settingsBench(argv[1] ? Number(argv[1]) : undefined).then(response, (e) => response(`${e}\n${e.stack}`))
       return

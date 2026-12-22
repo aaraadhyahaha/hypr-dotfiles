@@ -3,39 +3,10 @@ import { Accessor, createBinding, createComputed, createState, For, onCleanup } 
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import Icon from "../../common/Icon"
 import { bloomRow, bloomSwitchRow } from "../../common/bloom"
-import { checkPlane, closeCC, page, planeOn, run, setPlane } from "./cc"
+import { checkPlane, closeCC, page, planeOn, setPlane } from "./cc"
 import { Panel, Row, Check, Sep, List } from "./Panel"
-
-type AP = AstalNetwork.AccessPoint
-// NM 802.11 AP security flags (NM_802_11_AP_SEC_KEY_MGMT_*)
-const Sec = { KEY_MGMT_802_1X: 0x200, KEY_MGMT_SAE: 0x400 }
-
-// the network_wifi_* glyphs keep the full fan outline, as the mock does
-const signal = (s: number) =>
-  s > 75 ? "wifi" : s > 50 ? "network_wifi_3_bar" : s > 25 ? "network_wifi_2_bar" : "network_wifi_1_bar"
-
-function security(ap: AP) {
-  const rsn = ap.rsnFlags
-  if (rsn & Sec.KEY_MGMT_SAE) return "WPA3"
-  if (rsn & Sec.KEY_MGMT_802_1X || ap.wpaFlags & Sec.KEY_MGMT_802_1X) return "Enterprise"
-  if (rsn) return "WPA2"
-  if (ap.wpaFlags) return "WPA"
-  return ""
-}
-
-// one row per SSID (strongest radio), connected first, then by signal
-function networks(aps: AP[], active: AP | null) {
-  const best = new Map<string, AP>()
-  for (const ap of aps) {
-    if (!ap.ssid) continue
-    const seen = best.get(ap.ssid)
-    if (!seen || ap.strength > seen.strength) best.set(ap.ssid, ap)
-  }
-  if (active?.ssid) best.set(active.ssid, active)
-  return [...best.values()].sort(
-    (a, b) => Number(b.ssid === active?.ssid) - Number(a.ssid === active?.ssid) || b.strength - a.strength,
-  )
-}
+import { openSettings } from "../../settings/open"
+import { type AP, connect, networks, saved, signal, subline } from "./wifi"
 
 function Network({ ap, wifi, asking, setAsking }: {
   ap: AP
@@ -45,15 +16,7 @@ function Network({ ap, wifi, asking, setAsking }: {
 }) {
   const ssid = ap.ssid!
   const active = createBinding(wifi, "activeAccessPoint").as((a) => a?.ssid === ssid)
-  const saved = () => ap.get_connections().length > 0
-  const sub = active.as((on) => {
-    if (on) return ["Connected", security(ap)].filter(Boolean).join(" · ")
-    if (saved()) return "Saved"
-    return ap.requiresPassword ? "Secured" : "Open"
-  })
-
-  const connect = (password: string | null) =>
-    ap.activate(password).catch((e: unknown) => console.error(`wifi: ${e}`))
+  const sub = active.as((on) => subline(ap, on))
 
   return (
     <box orientation={Gtk.Orientation.VERTICAL}>
@@ -70,8 +33,8 @@ function Network({ ap, wifi, asking, setAsking }: {
         }
         onClick={() => {
           if (active.get()) wifi.deactivate_connection().catch(() => {})
-          else if (ap.requiresPassword && !saved()) setAsking(asking.get() === ssid ? "" : ssid)
-          else connect(null)
+          else if (ap.requiresPassword && !saved(ap)) setAsking(asking.get() === ssid ? "" : ssid)
+          else connect(ap, null)
         }}
       />
       <revealer revealChild={asking.as((a) => a === ssid)}>
@@ -82,7 +45,7 @@ function Network({ ap, wifi, asking, setAsking }: {
           placeholderText={`Password for ${ssid}`}
           onActivate={(self: Gtk.Entry) => {
             setAsking("")
-            connect(self.text)
+            connect(ap, self.text)
             self.text = ""
           }}
         />
@@ -136,12 +99,12 @@ export default function WifiPanel() {
       <Sep />
       {bloomSwitchRow({ text: "Airplane Mode", icon: "flight", tone: "slate", on: planeOn, onToggle: setPlane })}
       {bloomRow({
-        text: "Network settings…",
+        text: "Wi-Fi settings…",
         icon: "settings",
         tone: "slate",
         onClick: () => {
           closeCC()
-          run(["sh", "-c", "setsid nm-connection-editor >/dev/null 2>&1 &"])
+          openSettings("wifi")
         },
       })}
     </Panel>

@@ -6,6 +6,7 @@ import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
 import { readText } from "../../../service/stateFile"
 import { awake } from "../../../service/caffeine"
+import { prefs, updatePrefs } from "../../../service/prefs"
 import { MOTION } from "../../common/motion"
 import type { GlassMode } from "../glass/glass"
 import { glassModeFor, type Column } from "./ccModel"
@@ -94,7 +95,6 @@ export async function run(cmd: string | string[]) {
 }
 
 // night light: hyprsunset is ours to start and stop, so track it here and re-check on open
-export const NIGHT_K = 4000
 export const [nightOn, setNightOn] = createState(false)
 
 // the bar pill's moon and cup. They widen the pill, and everything left of it would move, so while the
@@ -117,10 +117,16 @@ export const checkNight = () =>
 
 export function setNight(on: boolean) {
   setNightOn(on)
-  run(["sh", "-c", on ? `setsid hyprsunset -t ${NIGHT_K} >/dev/null 2>&1 &` : "pkill -x hyprsunset"])
+  run(["sh", "-c", on ? `setsid hyprsunset -t ${prefs.get().nightK} >/dev/null 2>&1 &` : "pkill -x hyprsunset"])
 }
 
 export const toggleNight = () => setNight(!nightOn.get())
+
+// a running hyprsunset takes the new warmth over its socket, so the screen never flashes back
+export function setNightK(k: number) {
+  updatePrefs({ nightK: k })
+  if (nightOn.get()) run(["hyprctl", "hyprsunset", "temperature", String(prefs.get().nightK)])
+}
 
 checkNight()
 

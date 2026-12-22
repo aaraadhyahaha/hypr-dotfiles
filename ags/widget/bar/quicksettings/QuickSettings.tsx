@@ -17,6 +17,7 @@ import WifiPanel from "./WifiPanel"
 import BluetoothPanel from "./BluetoothPanel"
 import AudioPanel from "./AudioPanel"
 import PowerPanel, { cancelPower, powerKey } from "./PowerPanel"
+import { openSettings } from "../../settings/open"
 import { awake, setCaffeine, watchCaffeine } from "../../../service/caffeine"
 import { contextMenu } from "../common/barMenu"
 import { bloomEnter, bloomFrame } from "../../common/bloom"
@@ -76,6 +77,7 @@ export default function QuickSettings() {
         { icon: speaker.mute ? "volume_up" : "volume_off", text: speaker.mute ? "Unmute Sound" : "Mute Sound", act: () => (speaker.mute = !speaker.mute) },
         { icon: "do_not_disturb_on", text: "Do Not Disturb", on: notifd.dontDisturb, act: () => (notifd.dontDisturb = !notifd.dontDisturb) },
         { icon: "coffee", text: "Keep Screen Awake", on: awake.get(), act: () => setCaffeine(!awake.get()) },
+        { icon: "settings", text: "Sound Settings", act: () => openSettings("sound") },
       ])}
     >
       <box class="cc-pill" spacing={6}>

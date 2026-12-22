@@ -84,9 +84,13 @@ window.Settings {
   }
 
   button.set-close {
+    margin: 14px;
+  }
+
+  button.set-close,
+  button.set-round {
     min-width: 32px;
     min-height: 32px;
-    margin: 14px;
     border-radius: $radius-full;
     background-color: $app-fill;
     @include focus-ring(2px);
@@ -118,6 +122,11 @@ window.Settings {
     margin-bottom: $spacing-3;
     border-radius: 18px;
     background-color: $app-fill;
+
+    &.empty {
+      padding: 0;
+      margin: 0;
+    }
   }
 
   .set-row {
@@ -187,6 +196,25 @@ window.Settings {
         color: $glass-on-fg;
       }
     }
+  }
+
+  .set-step-value {
+    min-width: 84px;
+    font-weight: 600;
+    font-feature-settings: "tnum";
+  }
+
+  entry.set-field {
+    min-height: 36px;
+    margin: $spacing-1 $spacing-3 $spacing-2;
+    padding: 0 $spacing-3;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    border-radius: $radius-md;
+    background: $app-fill-strong;
+    color: $app-ink;
+    caret-color: $app-ink;
   }
 
   .set-value {

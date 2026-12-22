@@ -5,10 +5,10 @@ const COMMIT_IDLE = 300 // a slider moved by keys (no release) commits when it h
 
 // A scale that commits on release: `show` follows the pointer, `commit` runs once the drag is over (or
 // the keys rest, or the scale goes away), so nothing can move under the pointer while it is dragging.
-// Returns `sync`, which puts a value from outside on the scale; it waits while the user is moving it.
+// With `live`, `commit` also runs on every step. Returns `sync`, which puts a value from outside on the scale; it waits while the user is moving it.
 export function commitScale(
   scale: Gtk.Scale,
-  { snap, show, commit }: { snap: (raw: number) => number; show: (v: number) => void; commit: (v: number) => void },
+  { snap, show, commit, live = false }: { snap: (raw: number) => number; show: (v: number) => void; commit: (v: number) => void; live?: boolean },
 ): (v: number) => void {
   let pending: number | null = null
   let down = false
@@ -36,6 +36,7 @@ export function commitScale(
   scale.connect("change-value", (_s, _t, v: number) => {
     pending = snap(v)
     show(pending)
+    if (live) commit(pending)
     if (!down) arm()
     return false
   })

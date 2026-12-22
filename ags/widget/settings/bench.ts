@@ -59,7 +59,7 @@ export async function settingsBench(runs = 20): Promise<string> {
   if (settingsWindow()?.visible) return "close the Settings window first"
   const built = settingsWindow() !== null
   const first = await once()
-  const warm = []
+  const warm: Awaited<ReturnType<typeof once>>[] = []
   for (let i = 0; i < runs; i++) warm.push(await once())
   const stat = (k: "block" | "paint" | "shown") => {
     const s = warm.map((r) => r[k]).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b)

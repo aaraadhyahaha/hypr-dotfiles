@@ -3,8 +3,12 @@ import { Gdk, Gtk } from "ags/gtk4"
 import GObject from "gi://GObject"
 import GdkWayland from "gi://GdkWayland?version=4.0"
 import { icon } from "../common/bloom"
+import { timeout } from "ags/time"
+import { MOTION } from "../common/motion"
 import { hyprDispatch } from "../../service/hypr"
-import { PAGES, type Page } from "./pages"
+import { setOpener } from "./open"
+import { PAGES } from "./pages"
+import type { Page } from "./types"
 import { buildGroup, text } from "./rows"
 import { search } from "./settingsModel"
 
@@ -16,6 +20,7 @@ const APP_ID = "ags-settings" // its window class in Hyprland
 const { VERTICAL } = Gtk.Orientation
 
 let win: Gtk.Window | null = null
+let goTo: (id: string) => void = () => {}
 
 const COLUMN = 660 // the rows and the padding beside them (_settings.scss .set-body)
 
@@ -53,12 +58,14 @@ function scroller(child: Gtk.Widget, cls: string) {
 function buildPage(page: Page): Gtk.Widget {
   const box = new Gtk.Box({ orientation: VERTICAL })
   box.append(text(page.title, "set-title"))
-  page.groups.forEach((g) => box.append(buildGroup(g)))
+  page.groups.filter((g) => g.length).forEach((g) => box.append(buildGroup(g)))
+  if (page.onShow) box.connect("map", page.onShow)
+  if (page.onHide) box.connect("unmap", page.onHide)
   return box
 }
 
 function build(): Gtk.Window {
-  let current = PAGES[0]
+  let current: Page = PAGES[0]
   const built = new Map<string, Gtk.Widget>()
   const nav = new Map<string, Gtk.Button>()
 
@@ -147,6 +154,8 @@ function build(): Gtk.Window {
     const surface = w.get_surface()
     if (surface instanceof GdkWayland.WaylandToplevel) surface.set_application_id(APP_ID)
     entry.grab_focus()
+    // after the first frames: some of these start a process, which holds the shell for ~3ms
+    timeout(MOTION.fast, () => PAGES.forEach((p) => p.refresh?.()))
   })
   // opens as it was left, but never on an old search
   w.connect("hide", () => entry.set_text(""))
@@ -166,6 +175,13 @@ function build(): Gtk.Window {
   })
   w.add_controller(keys)
 
+  goTo = (id) => {
+    const page = PAGES.find((p) => p.id === id)
+    if (!page) return
+    entry.set_text("")
+    showPage(page)
+  }
+
   showPage(current)
   return w
 }
@@ -175,6 +191,17 @@ export function toggleSettings() {
   win ??= build()
   if (!win.visible) return win.present()
   if (win.is_active) return win.close()
+  focus()
+}
+
+setOpener((id) => {
+  win ??= build()
+  if (id) goTo(id)
+  if (win.visible) focus()
+  else win.present()
+})
+
+function focus() {
   hyprDispatch(`hl.dsp.focus({ window = "class:${APP_ID}" })`, ["focuswindow", `class:${APP_ID}`])
 }
 

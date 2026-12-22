@@ -51,11 +51,11 @@ function findBattery(): Gio.DBusProxy | null {
 const battery = findBattery()
 const prop = <T,>(name: string, fallback: T): T => (battery?.get_cached_property(name)?.unpack() as T) ?? fallback
 
-const [limitOn, setLimitOn] = createState(false)
+export const [limitOn, setLimitOn] = createState(false)
 const [limitEnd, setLimitEnd] = createState(0)
 const [wear, setWear] = createState({ health: 0, cycles: 0 })
 const [rate, setRate] = createState("")
-const hasLimit = prop("ChargeThresholdSupported", false)
+export const hasLimit = prop("ChargeThresholdSupported", false)
 
 const sync = () => {
   setLimitOn(prop("ChargeThresholdEnabled", false))
@@ -66,7 +66,7 @@ const sync = () => {
 battery?.connect("g-properties-changed", sync)
 sync()
 
-const toggleLimit = () =>
+export const toggleLimit = () =>
   battery?.call("EnableChargeThreshold", new GLib.Variant("(b)", [!limitOn.get()]), Gio.DBusCallFlags.NONE, -1, null, (p, res) => {
     try {
       p!.call_finish(res)
@@ -77,7 +77,7 @@ const toggleLimit = () =>
   })
 
 // called at startup and when the popover opens
-function refresh() {
+export function refresh() {
   if (hasPpd)
     execAsync(["powerprofilesctl", "get"])
       .then((o) => setProfile(o.trim()))

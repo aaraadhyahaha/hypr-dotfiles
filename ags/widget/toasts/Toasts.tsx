@@ -10,6 +10,7 @@ import { toastTimeout } from "../notifications/model"
 import { dateMenuOpen } from "../bar/modules/DateMenu"
 import { onDesk } from "../../service/desk"
 import { focusMode } from "../../service/focusMode"
+import { prefs } from "../../service/prefs"
 
 // after the Desk, only this many held toasts come up; the rest wait in the notification center
 const HELD_MAX = 3
@@ -87,7 +88,7 @@ export default function Toasts() {
     motion.animate(ENTER.drop)
     box.append(slot)
     win.visible = true
-    const ms = toastTimeout(n)
+    const ms = toastTimeout(n, prefs.get().toastSeconds * 1000)
     if (ms !== null) timeout(ms, () => leave())
     resolved = n.connect("resolved", () => leave())
   }
