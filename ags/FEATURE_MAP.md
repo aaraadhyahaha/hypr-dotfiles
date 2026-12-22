@@ -36,6 +36,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `desk.time` | Time left (Continuum or Pomodoro) in the Desk's corner | `widget/desktime/DeskTime.tsx` |
 | `svc.animations` | One switch for all animations (GNOME `enable-animations`) | `service/animations.ts` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
+| `svc.caffeine` | Keep awake (hypridle) | `service/caffeine.ts` |
+| `svc.power` | Power actions and their second press | `service/power.ts`, `powerModel.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
 | `bar.shell` | Bar window & item order | `widget/bar/Bar.tsx` |
@@ -47,12 +49,11 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `bar.privacy` | Mic/camera/screen-in-use pill + popover | `bar/modules/Privacy.tsx` |
 | `bar.recording` | Recording indicator | `bar/modules/Recording.tsx` |
 | `bar.sysmini` | CPU/RAM readout + System popover | `bar/modules/SysMini.tsx`, `SysPanel.tsx` |
-| `bar.screenshot` | Screenshot button + session toolbar | `bar/modules/ScreenshotBtn.tsx`, `screenshot/Toolbar.tsx` |
+| `bar.screenshot` | Screenshot session toolbar | `screenshot/Toolbar.tsx` |
 | `bar.battery` | Battery item + battery popover | `bar/modules/Battery.tsx`, `BatteryPanel.tsx` |
 | `bar.pomodoro` | Pomodoro pill + popover + heatmap | `widget/pomodoropill/*` |
 | `bar.tray` | System tray and its apps' menus | `bar/modules/Tray.tsx`, `trayMenu.ts`, `trayMenuModel.ts` |
-| `bar.caffeine` | Keep-awake (hypridle) toggle | `bar/modules/Caffeine.tsx` |
-| `bar.power` | Power menu | `bar/modules/Power.tsx` |
+| `bar.menus` | Right-click menus of the bar's items | `bar/common/barMenu.ts` |
 | `cc.*` | Control Center (quick settings) | `widget/bar/quicksettings/*` |
 | `notif.row` | One notification row (shared) | `widget/notifications/NotifRow.tsx` |
 | `toasts` | Notification popups | `widget/toasts/Toasts.tsx` |
@@ -92,7 +93,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `core.app` — startup & IPC
 - **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Screenshot, ShotPreview, ShotMenu, Overview, Dock). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
-- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-widgets`, `toggle-focus`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
+- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland's Lua config):**
@@ -112,7 +113,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `core.modules` — the glass module kit
 - **Code:** `widget/common/modules.tsx` — `ModulePopover` (a popover of modules under a bar item: `width` in cells, glass mode from the column it covers, `enterWhenInked`, `warmGlass`; solid Bloom panel without glass), `ModuleGlass` (one `GlassSurface` whose shapes are `cc-card` / `cc-capsule` / `cc-round`, at most 8), `moduleClass`, `cells(n)` (px across n cells), `Capsule`, `Action` (a capsule that is one button, optional key hint), `Round` (optional `value` under the glyph), `Segments`, `Gauge` (ring capsule, `hot` = alert), `Ring` (optional `mark` dot), `onClass` (toggles a class without rebinding `class`, which would wipe the glass's ink classes). Entrance, floors and warm-up: `glassPopover.ts`; `CELL`/`GAP`/`CARD_RADIUS`/`glassModeUnder`: `cc.ts`.
 - **Style:** `styles/_quicksettings.scss` (`.cc-mod`, `.cc-card`, `.cc-capsule`, `.cc-round`, `.cc-fill`, `.cc-disc`, `.cc-big`, `.cc-play`, `.cc-seg`, `.cc-gauge`, `.cc-alert`, `.cc-scale`, the `cc-ink` mixin).
-- **Used by:** `cc.modules`, `bar.datemenu`, `bar.media`, `bar.sysmini`, `bar.battery`, `bar.pomodoro`, `bar.screenshot`, `bar.power`, `bar.privacy`.
+- **Used by:** `cc.modules`, `bar.datemenu`, `bar.media`, `bar.sysmini`, `bar.battery`, `bar.pomodoro`, `bar.screenshot`, `svc.power`, `bar.privacy`.
 
 ### `core.glass-menu` — context menus on glass
 - **Code:** `widget/common/glassMenu.ts` — `glassMenu({ width, from, position, under, wrap })` → `{ pop, panel, fill, choose, follow }`: one `GlassSurface` shape (`menu-card`, `MENU_RADIUS`) holding Bloom rows; `under` picks the glass mode as it shows (absent: always regular), `wrap` puts something around the card. One per place, refilled with `fill` on every open: each owns a GL context. `menuSep`. Without glass: a solid Bloom panel. **Selection:** `widget/common/menuSelection.ts` — `menuSelection(pop, panel)`: class `selected` on one `bloom-row`, moved by pointer and keys; `choose(act)` blinks the row, closes, acts (every row that closes its menu goes through it); `follow` after a scroll. Rows are `glass-solid` (`ownHighlight`), so the shader draws no droplet for them.
@@ -206,6 +207,12 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `service/hypr.ts` — `hyprDispatch(lua, legacy)`: Lua `hl.dsp.*` first, legacy `hyprctl dispatch` fallback (AstalHyprland's own dispatch is broken on Hyprland ≥ 0.55).
 - **Used by:** `overview.hypr`.
 
+### `svc.caffeine` — keep awake
+- **Code:** `service/caffeine.ts` — `awake`, `caffeineOn()` (`pgrep hypridle`, updates the state), `setCaffeine(on)` (sets the state at once, kills/starts hypridle), `watchCaffeine()` (re-checks every 30s). **Used by:** `cc.modules`, `cc.shell` (the pill's cup), `launcher`.
+
+### `svc.power` — power actions
+- **Code:** `service/power.ts` — `runPower(op)`, at once. **Model:** `powerModel.ts` (`POWER`: icon, text, key, sub, cmd, `risky`; `pressPower`: a risky one needs a second press between `ARM_GUARD` and `ARM_HOLD`; `opForKey`). **Test:** `powerModel.test.ts`. **Used by:** `cc.power`, `launcher`.
+
 ### `svc.privacy` — apps capturing mic / camera / screen
 - **Code:** `service/privacy.ts` — `privacy` state; `update(gone?)` rebuilds it from `audio.recorders` + `video.recorders` (minus a node being removed) and only sets it when the value changed. Signal-driven, no polling: recorder/source/mic added/removed, per-node `notify::` via `watch`/`unwatch` (recorders `RECORDER`, mics `mute`/`is-default`), `default-microphone`. `targetOf` resolves a stream's target from `targetSerial` or the `target.object` prop (serial or node.name). `audioStream`: a speaker target or `stream.capture.sink` marks desktop-audio `monitor`; otherwise the target mic (else the `isDefault` entry of `microphones`) gives `muted`. `videoStream`: target in `video.sources`, else `guessSource`. The shell's own streams drop out by `ownPid`. `toggleMicMute()`.
 - **AstalWp gotchas (0.1):** `Node.state` never leaves CREATING, so running/paused can't be told; `targetSerial` reads 0 when unset and ignores `target.object`; `defaultMicrophone` is a separate object from its `microphones` entry and can lag on `mute`.
@@ -226,10 +233,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ## 3. Bar (`widget/bar/`)
 
 ### `bar.shell` — bar window & layout
-- **Code:** `widget/bar/Bar.tsx` — layer window (`namespace="bar"`, exclusive, top). `GLASS.enabled` (`glass/config.ts`) picks the layout; `startItems()`/`endItems()` are shared. **`ClassicBar` (flag off):** 48px, one `centerbox.body` (start box, center DateMenu + Media, end box), window class `Bar [editing]`. **`GlassBar` (flag on, default):** a transparent 50px strip. An `<overlay>`: the Glass.Area (or a plain `.glass-base` box without gi://Glass), the edit-mode `.scrim`, then the content `.body` box laid out by `BarLayout` (`bar.glass` › Layout). Three `.glass-pill` capsules (40px, centred): start (launcher, Sep, Workspaces, WindowTitle), clock (DateMenu), status (Privacy, Recording, SysMini, ScreenshotBtn, Battery, Sep, PomodoroPill, QuickSettings, Sep, Tray, Caffeine, Power); Media is its own pill just left of the clock, in the start slot (halign end), so the clock alone is centred and doesn't move when media appears; the window title and media labels ellipsize to make room. The start slot has no spacing or margin, so a long title reaches the media pill or the clock and the pills fuse. Window class `Bar liquid glass|material [editing]`.
+- **Code:** `widget/bar/Bar.tsx` — layer window (`namespace="bar"`, exclusive, top). `GLASS.enabled` (`glass/config.ts`) picks the layout; `startItems()`/`endItems()` are shared. **`ClassicBar` (flag off):** 48px, one `centerbox.body` (start box, center DateMenu + Media, end box), window class `Bar [editing]`. **`GlassBar` (flag on, default):** a transparent 50px strip. An `<overlay>`: the Glass.Area (or a plain `.glass-base` box without gi://Glass), the edit-mode `.scrim`, then the content `.body` box laid out by `BarLayout` (`bar.glass` › Layout). Three `.glass-pill` capsules (40px, centred): start (launcher, Sep, Workspaces, WindowTitle), clock (DateMenu), status (Privacy, Recording, Tray, SysMini, PomodoroPill, Battery, Sep, QuickSettings in the corner); Media is its own pill just left of the clock, in the start slot (halign end), so the clock alone is centred and doesn't move when media appears; the window title and media labels ellipsize to make room. The start slot has no spacing or margin, so a long title reaches the media pill or the clock and the pills fuse. Window class `Bar liquid glass|material [editing]`.
 - `widget/bar/common/Sep.tsx` — bar separator.
 - `widget/bar/barReady.ts` — `barReady` (a bar has painted, so its exclusive zone is in place; reset by focus mode, gives up waiting after `GIVE_UP`), `reportBar(win)`. **Used by:** `desktop.window`.
-- **Style:** `styles/_bar.scss` — window, classic `window.Bar:not(.liquid)` body + edit scrim, shared `.body` icon sizes, then the glass block (`.glass-base`/`.glass-area`, `.scrim`, `.liquid .body`, `.glass-pill` + `.material` fallback) at the top; then shared item shape & state, wintitle, workspaces, clock, battery, sysmini, recording/privacy pills, separators, QS pill, caffeine, pomodoro pill.
+- **Style:** `styles/_bar.scss` — window, classic `window.Bar:not(.liquid)` body + edit scrim, shared `.body` icon sizes, then the glass block (`.glass-base`/`.glass-area`, `.scrim`, `.liquid .body`, `.glass-pill` + `.material` fallback) at the top; then shared item shape & state, wintitle, workspaces, clock, battery, sysmini, recording/privacy pills, separators, QS pill, pomodoro pill. Click areas reach the screen's edges and outer corners through `$bar-reach-y` / `$bar-reach-x` (glass only; `highlightRect` keeps the drawing inside the pill).
 
 ### `bar.glass` — Liquid Glass pills (default: `GLASS.enabled = true`, tag `liquid-glass-v1`)
 - **Flag:** `GLASS.enabled` in `glass/config.ts`. Off: no `gi://Glass` import, no `BarGlass`, no wallprep. Install steps: `native/glass/HANDOFF.md` › How to verify. Launcher copy: `native/glass/ags-launcher.sh` (→ `~/.local/bin/ags`).
@@ -280,8 +287,8 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Model:** `service/systemModel.ts` (`barPercent`: the bar's fixed-width CPU value).
 - **Style:** `core.modules`, all in ink; a gauge turns `.cc-alert` when hot (80 °C) or nearly full (90%); `_system.scss` (`.sys`); readout `_bar.scss` (`menubutton.sysmini`).
 
-### `bar.screenshot` — screenshot button + session toolbar
-- **Code:** `bar/modules/ScreenshotBtn.tsx` — plain button → `openShot()` (stops a running recording instead). `widget/screenshot/Toolbar.tsx`: a row of glass modules (`core.modules`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
+### `bar.screenshot` — session toolbar
+- **Code:** opened by the Control Center's Capture (`cc.modules`), Print and the launcher. `widget/screenshot/Toolbar.tsx`: a row of glass modules (`core.modules`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
 - **Model:** `widget/screenshot/model.ts` (`TIMERS`, `nextTimer`, `timerLabel`, `FPS`, `nextFps`, `fpsLabel`, plus the session geometry: `hitTest`, `dragRect`, `CURSOR`, `defaultRect`, `geometry`, `windowAt`, `physicalCrop`). **Test:** `model.test.ts`.
 - **Calls into:** `shot.capture` (photo), `svc.recorder` (video).
 - **Style:** `core.modules`; `styles/_screenshot.scss` (`.shot-bar`, `.shot-go`).
@@ -304,22 +311,19 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `bar/modules/Tray.tsx` — AstalTray items, hides nm-applet/network/blueman (`HIDDEN`), left-click activate, right-click menu; `TrayIcon` shows the Pane tile or a resampled pixmap (`renderPixmap`). `trayMenu.ts` — `trayMenu(item, under)`: the app's dbusmenu read from `menuModel` / `actionGroup` into a `core.glass-menu`, redrawn when the app changes it; a submenu replaces the page, with a row back. **Pure:** `trayMenuModel.ts` (`plainLabel`, `bareAction`, `tidy`), test `trayMenuModel.test.ts`.
 - **Style:** `_bar.scss` (`.tray`); menus `core.glass-menu`. `_traymenu.scss` (`popover.menu`) is only GTK's own text-field menus.
 
-### `bar.caffeine`
-- **Code:** `bar/modules/Caffeine.tsx` — module-level `awake` state, shared with the launcher through the exported `caffeineOn()` (`pgrep hypridle`, updates the state) and `setCaffeine(awake)` (sets the state at once, kills/starts hypridle). The button re-checks every 30s (`watch`) to catch hypridle changed elsewhere; no per-second poll. **Style:** `_bar.scss` (`button.icon-btn.on`).
-
-### `bar.power` — power menu
-- **Code:** `bar/modules/Power.tsx` — `POWER` (Lock/Suspend/Log out/Restart/Shut down: icon, text, menu key, cmd, danger) and `runPower(op)`, shared with the launcher; `openPowerMenu` export (used by the CC's Power button); live key shortcuts in the menu. A `ModulePopover` of `Action` capsules, Shut down spanning the width. **Style:** `core.modules`.
+### `bar.menus` — right-click menus
+- **Code:** `bar/common/barMenu.ts` — `contextMenu(rows)`: `$` of a bar menubutton; one `core.glass-menu` per bar, refilled per item. **Used by:** `bar.datemenu`, `bar.sysmini`, `bar.pomodoro`, `bar.battery`, `cc.shell` (the tray has its own, `trayMenu.ts`).
 
 ---
 
 ## 4. Control Center (`widget/bar/quicksettings/`)
 
 ### `cc.modules` — module grid
-- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth` (capsules), `Dnd`, `NightLight`, `DarkMode` (`theme.ts`), `ReduceMotion` (`svc.animations`) (a row of rounds), `Actions` (two rows of round buttons: airplane, mic, screenshot, record, grayscale, settings, lock, power). `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
+- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth` (capsules), `Dnd`, `Awake`, `NightLight`, `MicMute` (rounds with a `caption`: only what you turn on for a while), `Doors` (one capsule: Capture, Settings, Power). Airplane mode is in the Wi-Fi panel; dark mode, greyscale and animations are launcher actions until the Settings app exists, and Settings opens `nwg-look` until then. `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
 - **Style:** `_quicksettings.scss` (`.cc-mod`, `.cc-capsule`, `.cc-well`, `.cc-round`, `.cc-slider`, `.cc-media`; solid fallback under `.cc:not(.cc-live)`).
 
 ### `cc.shell` — pill, popover, page stack, glass
-- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (night-light, wifi, bt, volume icons; the moon is `pillNight`, held while the popover is open so it never shifts; scroll = volume, middle-click = mute); popover with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio`; the `cc` page is `.bloom.large.cc` (`.cc-live` under glass) holding three `GlassSurface`s (`TOP_SHAPES`, `SLIDER_SHAPES`, `ACTION_SHAPES`; 8 shapes at most each; `MODULE_PARAMS`, class `cc-glass`); each panel page is one `GlassSurface` (`PANEL_RADIUS`); `FLOOR`/`LARGE_FLOOR` (`glassPopover.ts`) and `SHAPE_FLOOR` are the tints (`GlassSurface` `tintSpec`, `shapeTint`). With glass `bloomFrame` + `enterWhenInked` (`ENTER.glass`, every surface `snapIn`), else `bloomEnter`. `warmGlass` realizes every page's glass in the background after startup, so no first open waits for a shader compile. SUPER+A runs `toggle-cc` (`ext.hypr.shell`).
+- **Code:** `QuickSettings.tsx` — `QuickSettings()`: bar pill (keep-awake, night-light, wifi, bt, volume icons; the cup and moon are `pillAwake` / `pillNight`, held while the popover is open so it never shifts; scroll = volume, middle-click = mute); popover with `Gtk.Stack.large` pages `cc` / `wifi` / `bt` / `audio` / `power` (`keys`: Esc goes back a page, then closes); the `cc` page is `.bloom.large.cc` (`.cc-live` under glass) holding three `GlassSurface`s (`TOP_SHAPES`, `SLIDER_SHAPES`, `ACTION_SHAPES`; 8 shapes at most each; `MODULE_PARAMS`, class `cc-glass`); each panel page is one `GlassSurface` (`PANEL_RADIUS`); `FLOOR`/`LARGE_FLOOR` (`glassPopover.ts`) and `SHAPE_FLOOR` are the tints (`GlassSurface` `tintSpec`, `shapeTint`). With glass `bloomFrame` + `enterWhenInked` (`ENTER.glass`, every surface `snapIn`), else `bloomEnter`. `warmGlass` realizes every page's glass in the background after startup, so no first open waits for a shader compile. SUPER+A runs `toggle-cc`, SUPER+X `toggle-power` (`togglePage`) (`ext.hypr.shell`).
 - **Shared state:** `cc.ts` — `open`, `setPopover`, `closeCC`, `toggleCC`, `page`/`setPage`, `glassMode`/`pickGlassMode` (Hyprland IPC on `show`; `glassModeUnder(column)` for any popover), `CELL`/`GAP`/`CARD_RADIUS`, `afterOpen(fn)` (refresh once the open motion has played: spawns block ~3ms each), `readSys`/`listDir` sysfs helpers, `run()` (safe shell), night light (`hyprsunset`, `NIGHT_K`=4000, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (sysfs `rfkill/*/soft`, `planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
 - **Model:** `ccModel.ts` (`glassModeFor`: full only over bare desktop, tinted when a window or a desktop widget from `desktop.store` is under the column). **Test:** `ccModel.test.ts`.
 - **Lab recipes:** `cc`, `cc-look`, `cc-widget`.
@@ -332,7 +336,10 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Code:** `MediaMini.tsx` — playing player (else first), prev/play/next. A persistent `.cc-mod.cc-media` box holds `<With>`, so its glass shape is stable. **Style:** `_quicksettings.scss` (`.cc-media`, `.cc-cover`).
 
 ### `cc.theme` — dark mode, grayscale
-- **Code:** `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. The controls are the `DarkMode` and Grayscale rounds in `Modules.tsx` (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open).
+- **Code:** `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. The controls are launcher actions (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open).
+
+### `cc.power` — power page
+- **Code:** `PowerPanel.tsx` — a `Row` per `POWER` op; `armed`, `press`, `powerKey` (L/S/E/R/P), `cancelPower` (Esc). **Model:** `svc.power`. **Style:** `_panels.scss` (`.armed`, `$arm-hold`, `.pnl-back`, `.pnl-key`).
 
 ### `cc.wifi` — Wi-Fi panel
 - **Code:** `WifiPanel.tsx` — `signal`/`security` helpers, `networks()` (one row per SSID), `Network` row with inline password prompt + connect, `WifiPanel()` with rescan on show.
@@ -356,7 +363,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Used by:** `bar.datemenu`, `toasts`.
 
 ### `toasts` — notification popups
-- **Code:** `widget/toasts/Toasts.tsx` — `show()` builds a toast in its own root, timeout, slide-in/out (`leave`) & slot collapse; DND filter (critical still shows); window (`namespace="toasts"`, top-right).
+- **Code:** `widget/toasts/Toasts.tsx` — `show()` builds a toast in its own root, timeout, slide-in/out (`leave`) & slot collapse; DND filter (critical still shows); none while the notification center is open (`dateMenuOpen`, which also clears those showing); window (`namespace="toasts"`, top, centred under the clock).
 - **Style:** `styles/_toasts.scss`.
 
 ---
@@ -389,7 +396,7 @@ The launcher is the one search window; files and the clipboard are modes of it (
   - `wifi|bt|dnd|night|airplane|caffeine [on|off]` · `dark` / `light` / `theme dark`
   - `lock` `suspend`/`sleep` `logout` `reboot` `shutdown`/`poweroff` (`risky`: never the top hit, preselected only when typed in full, `firstSel`)
   - `play` `pause` `next` `prev` · `screenshot` · `record` · `pomo` (toggle) / `pomo pause|stop` / `focus` / `focus 25 [task]`
-  - Rows: `actions.ts` `actionItems(intent)` → per-kind builders. Each shows the outcome before Enter ("ends 14:32"); missing tool/device → no row. `refreshActions()` caches brightness + caffeine state on open. Calls the shared helpers in `cc.theme`, `bar.caffeine`, `bar.power`, `cc.sliders`, `cc.shell`, `svc.recorder`, `svc.pomodoro`, `svc.timer`.
+  - Rows: `actions.ts` `actionItems(intent)` → per-kind builders. Each shows the outcome before Enter ("ends 14:32"); missing tool/device → no row. `refreshActions()` caches brightness + caffeine state on open. Calls the shared helpers in `cc.theme`, `svc.caffeine`, `svc.power`, `cc.sliders`, `cc.shell`, `svc.recorder`, `svc.pomodoro`, `svc.timer`.
 - **Preview pane:** `preview.ts` — `PreviewPane` (swaps when the new content is ready, `Gio.Cancellable` per selection), `loadPreview(path, scale, cancel)` (image, text, a PDF's first page through `pdftoppm` → `~/.cache/ags-pdf/`, else a large icon), `pane`, `imageVisual`, `textBox`; also `listRecent`, `addRecent`, `fileIcon` (one icon kept per ending).
 - **Logic (pure, each with a `*.test.ts`):** `searchModel.ts` (`fold`, `score` tiers, `scoreAny` (words we chose, `OWN_WORD`, count for more than an app's own keywords), `kindWords` ("terminal" → kitty, from desktop categories), `fileLean`/`codeLean` (files behind apps and actions for the top hit, source code behind documents; not when an ending is typed), `scoreFile`; typos: `speller` (weighted edit distance: swaps, doubled letters, neighbour keys), `pathSpeller` (files with their folders); `Top` (typos only when nothing typed matches), `withoutTypos`, `learn`/`taught`/`boost` (picks share a query's bonus, count in full from the second on, fade over 30 days, and also count for longer and shorter forms of the query), `sections`, `firstSel`, `keepSel`, `completion`, `linesOf`/`moveLine`, `remember`) · `model.ts` (`Item`, `Mode`, `takeMode`, `looksLikeMath`, `arithmetic`, `qalcExpr`, `cleanCalc`, emoji parse/search, frecency `bump`/`rank`, `footerActions`) · `actionsModel.ts` · `filesModel.ts` (`matchRecent`, `mergePaths`, `previewKind`, `firstLines`, `formatSize`, `kindOf`, `whenText`, `tildePath`, `fitSize`, `uriList`).
 - **Data:** `widget/launcher/emojiData.ts` is generated by `gen-emoji.ts` (one-off Node script; commit the output).
@@ -630,7 +637,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - `conf/autostart.lua` — `hyprland.start`: `scripts/ags-run.sh` (the `~/.local/bin/ags` wrapper also sets `GDK_WAYLAND_DISABLE`), cursor, `hypridle`, nm-applet, polkit agent, cliphist watchers (feed `clipboard`), `wallpaper-init.sh`.
 - `conf/input.lua` — keyboard, touchpad, 3-finger workspace swipe.
 - `conf/rules.lua` — window rules: suppress maximize, XWayland drag fix, float+center pavucontrol/blueman/nm-connection-editor, `hyprland-run` placement, `kitty-glass` (kitty skips the global opacity), per-app touchpad scroll factors.
-- `hypridle.conf` — dim 150s, lock 300s, suspend 600s; `lock_cmd` is just `hyprlock` (no AGS call after unlock). `bar.caffeine` kills/starts `hypridle`.
+- `hypridle.conf` — dim 150s, lock 300s, suspend 600s; `lock_cmd` is just `hyprlock` (no AGS call after unlock). `svc.caffeine` kills/starts `hypridle`.
 - `hyprlock.conf` — **generated by matugen**; edit `~/.config/matugen/templates/hyprlock.conf`.
 
 ### `ext.hypr.scripts`

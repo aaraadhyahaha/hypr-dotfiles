@@ -5,6 +5,7 @@ import AstalHyprland from "gi://AstalHyprland"
 import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
 import { readText } from "../../../service/stateFile"
+import { awake } from "../../../service/caffeine"
 import { MOTION } from "../../common/motion"
 import type { GlassMode } from "../glass/glass"
 import { glassModeFor, type Column } from "./ccModel"
@@ -26,6 +27,12 @@ let pop: Gtk.Popover | null = null
 export const setPopover = (p: Gtk.Popover) => (pop = p)
 export const closeCC = () => pop?.popdown()
 export const toggleCC = () => (pop?.visible ? pop.popdown() : pop?.popup())
+// open straight on a page; again closes it
+export function togglePage(p: Page) {
+  if (pop?.visible && page.get() === p) return pop.popdown()
+  setPage(p)
+  if (!pop?.visible) pop?.popup()
+}
 
 // which glass the popover wears, picked as it shows (ccModel.ts). Asked over Hyprland's socket:
 // synchronous and spawns nothing, so the first frame already has it.
@@ -72,7 +79,7 @@ export function listDir(path: string): string[] {
 
 // the popover shows the Control Center or one of its panels (a chevron swaps them);
 // closing always returns to the Control Center
-export type Page = "cc" | "wifi" | "bt" | "audio"
+export type Page = "cc" | "wifi" | "bt" | "audio" | "power"
 export const [page, setPage] = createState<Page>("cc")
 
 // shell out, resolving "" on failure: a missing tool shouldn't throw into the UI
@@ -90,11 +97,17 @@ export async function run(cmd: string | string[]) {
 export const NIGHT_K = 4000
 export const [nightOn, setNightOn] = createState(false)
 
-// the bar pill's moon. It widens the pill, and the popover is centred on the pill, so while the
+// the bar pill's moon and cup. They widen the pill, and everything left of it would move, so while the
 // Control Center is open the pill keeps its width and catches up once it closes.
 export const [pillNight, setPillNight] = createState(nightOn.get())
-const syncPill = () => !open.get() && setPillNight(nightOn.get())
+export const [pillAwake, setPillAwake] = createState(awake.get())
+const syncPill = () => {
+  if (open.get()) return
+  setPillNight(nightOn.get())
+  setPillAwake(awake.get())
+}
 nightOn.subscribe(syncPill)
+awake.subscribe(syncPill)
 open.subscribe(syncPill)
 
 export const checkNight = () =>

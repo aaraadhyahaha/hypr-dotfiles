@@ -13,6 +13,73 @@
   background-color: var(--tone-wash);
 }
 
+// as wide as the switch at the other end, so the title stays centred
+button.pnl-back {
+  @include flat-button;
+  min-width: 32px;
+  min-height: 32px;
+  margin-right: $spacing-1;
+  padding: 0;
+  border-radius: $radius-full;
+  background-color: rgba($on-surface, $state-selected);
+
+  .icon {
+    font-size: $font-size-4xl;
+  }
+
+  &:hover {
+    background-color: rgba($on-surface, $state-selected + $state-pressed);
+  }
+}
+
+.pnl-key {
+  font-family: $font-mono;
+}
+
+// a power row waiting for its second press: the alert ink, and a line that runs out with the time
+$arm-hold: 3s; // ARM_HOLD in service/powerModel.ts
+
+@keyframes arm-drain {
+  from {
+    background-size: 100% 3px;
+  }
+
+  to {
+    background-size: 0% 3px;
+  }
+}
+
+@mixin armed($alert) {
+  background-image: linear-gradient($alert, $alert);
+  background-repeat: no-repeat;
+  background-origin: content-box; // clear of the row's round corners
+  background-position: left bottom;
+  background-size: 0% 3px;
+  animation: arm-drain $arm-hold linear;
+
+  label,
+  .icon,
+  .bloom-sub,
+  .pnl-row-end {
+    color: $alert;
+  }
+}
+
+.pnl button.bloom-row.armed {
+  background-color: rgba($on-surface, $state-selected);
+  @include armed($error);
+}
+
+.glass-surface.live > .glass-content.pnl {
+  &.ink-light button.bloom-row.selected.armed {
+    @include armed($glass-alert-light);
+  }
+
+  &.ink-dark button.bloom-row.selected.armed {
+    @include armed($glass-alert-dark);
+  }
+}
+
 .pnl-section {
   font-weight: 600;
 }
@@ -186,6 +253,41 @@ $pnl-trough: 0.26; // slider trough and switch-off track
       background-color: $glass-tint;
       border-color: rgba($other, 0.4);
       box-shadow: 0 1px 3px rgba($shadow, 0.4);
+    }
+  }
+
+  // a row's own switch
+  .bloom-switch,
+  button.bloom-row:hover .bloom-switch {
+    background-color: rgba($ink, $pnl-trough);
+
+    .knob {
+      background-color: $glass-ink-light;
+    }
+
+    &.on {
+      background-color: $glass-tint;
+
+      .knob {
+        background-color: $glass-on-fg;
+      }
+    }
+  }
+
+  button.pnl-back {
+    background-color: rgba($ink, $state-selected);
+
+    .icon {
+      color: $ink;
+    }
+
+    &:hover {
+      background-color: rgba($ink, $state-selected + $state-pressed);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $ink;
+      outline-offset: 2px;
     }
   }
 

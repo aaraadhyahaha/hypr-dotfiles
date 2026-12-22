@@ -38,7 +38,7 @@ export type Rect = { x: number; y: number; w: number; h: number }
 // (logical px). Default: the Control Center's. `top`: it starts that far under the bar instead (a menu
 // at the pointer, on the desktop's own layer).
 export type Column = { right: number; w: number; h: number; top?: number }
-const CC_COLUMN: Column = { right: 0, w: 360, h: 600 }
+const CC_COLUMN: Column = { right: 0, w: 360, h: 500 }
 
 export function glassModeFor(
   clients: HyprClient[],

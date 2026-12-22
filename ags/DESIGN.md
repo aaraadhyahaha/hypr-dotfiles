@@ -84,7 +84,7 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 
 Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`.
 
-- Icon-only buttons (launcher, caffeine, power, tray) are 24×24 squares with the icon centred.
+- Icon-only buttons (launcher, tray) are 24×24 squares with the icon centred. On the glass bar every click area also reaches the top edge, and the launcher's and Control Center's reach the screen's corners.
 - Text or composite buttons (bell, pomodoro, QS pill) use `padding: 0 $spacing-2`. Static items (clock, battery, window title) use the same padding with no hover.
 - Gaps inside an item: `$spacing-1` between sibling icons (QS pill, tray) and `$spacing-2` between an icon and its text (battery, bell count, clock date).
 - Live numbers must not move their icon: tabular figures and a value of constant width (`barPercent`: two digits, dimmed leading zero), never a reserved `widthChars` slot, which leaves a hole beside the icon.
@@ -106,7 +106,8 @@ Every bar item is `$bar-item-h` (24px) tall and shares `interactive($radius-sm)`
 | OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
 | popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge` / `glass`) |
 | the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu uses the Bloom entrance (`ENTER.bloom`, AGS) |
-| toasts, screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
+| toasts | the clock, where the notification center is | AGS (`ENTER.drop` / `LEAVE.drop`) |
+| screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
 | overview | none: zooms out from the desktop | AGS (`ENTER.zoom`) |
 
 Between the two: **Hyprland owns opacity and whole-layer travel, AGS owns geometry inside a surface.**
@@ -138,7 +139,7 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 - `bloomLarge`: large Bloom panels (the Control Center and the module popovers, only without glass; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
 - `glass`: the live-glass Control Center, its panels and the module popovers: a 12px slide with its own fade. The glass is at full strength from the start (`snapIn`, no lens ramp) and is held invisible until its glyphs' ink is judged (`enterWhenInked`), so glass and content always arrive as one piece.
 - `zoom`: overview, 1.04 → 1 (zooming out from the desktop). It captures *before* mapping, so it never opens invisible.
-- `edge`: toasts and the screenshot preview slide in from past the screen edge. There's no fade, so the blur travels with the glass. `LEAVE.edge` slides them back out, then the slot's revealer collapses so the toasts below glide up.
+- `edge`: the screenshot preview slides in from past the screen edge; `drop`: toasts drop out from under the bar. There's no fade, so the blur travels with the glass. Their `LEAVE` twins take them back, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.
 - `add` / `LEAVE.remove`: a desktop widget appearing on the grid (0.9 → 1, fading) or removed where it stands. Like `content`, they fade themselves.
 - `LIFT` (1.03): the scale of a desktop widget while it's being dragged.

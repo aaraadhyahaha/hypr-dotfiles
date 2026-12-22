@@ -67,18 +67,19 @@ export function Capsule({ icon, title, sub, on, visible = true, onToggle, onOpen
 }
 
 // a one-cell round control: a toggle when it has `on`, otherwise an action. `value` is a short
-// reading under the glyph, for a control that steps through values.
-export function Round({ icon, label, value, on, sensitive = true, onClick }: {
+// reading under the glyph, for a control that steps through values; `caption` a fixed short name there.
+export function Round({ icon, label, value, caption, on, sensitive = true, onClick }: {
   icon: Val<string>
   label: Val<string>
   value?: Accessor<string>
+  caption?: string
   on?: Accessor<boolean>
   sensitive?: Val<boolean>
   onClick: () => void
 }) {
   return (
     <button
-      class={value ? "cc-mod cc-round valued" : "cc-mod cc-round"}
+      class={value || caption ? "cc-mod cc-round valued" : "cc-mod cc-round"}
       $={onClass(on)}
       widthRequest={CELL}
       heightRequest={CELL}
@@ -86,10 +87,10 @@ export function Round({ icon, label, value, on, sensitive = true, onClick }: {
       tooltipText={label}
       onClicked={onClick}
     >
-      {value ? (
+      {value || caption ? (
         <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER}>
           <Icon name={icon} fill />
-          <label class="cc-sub" label={value} />
+          <label class="cc-sub" label={value ?? caption!} />
         </box>
       ) : (
         <Icon name={icon} fill />

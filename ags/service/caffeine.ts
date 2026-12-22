@@ -1,10 +1,10 @@
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { execAsync } from "ags/process"
-import Icon from "../../common/Icon"
 
-// awake = hypridle stopped, so the screen never idles off. Shared with the launcher's toggle.
-const [awake, setAwake] = createState(false)
+// awake = hypridle stopped, so the screen never idles off. Shared by the Control Center, the bar's
+// pill and the launcher.
+export const [awake, setAwake] = createState(false)
 
 // pgrep exits non-zero when hypridle isn't running
 export const caffeineOn = () =>
@@ -23,7 +23,7 @@ export const setCaffeine = (on: boolean) => {
 
 // clicks update the state directly; a slow check catches hypridle started or killed elsewhere
 let watching = false
-function watch() {
+export function watchCaffeine() {
   if (watching) return
   watching = true
   caffeineOn()
@@ -31,16 +31,4 @@ function watch() {
     caffeineOn()
     return GLib.SOURCE_CONTINUE
   })
-}
-
-export default function Caffeine() {
-  watch()
-  return (
-    <button
-      class={awake.as((a) => (a ? "icon-btn on" : "icon-btn"))}
-      onClicked={() => setCaffeine(!awake.get())}
-    >
-      <Icon name="coffee" class="lg" />
-    </button>
-  )
 }

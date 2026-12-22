@@ -6,6 +6,7 @@ import AstalNotifd from "gi://AstalNotifd"
 import { ModulePopover, Round, cells } from "../../common/modules"
 import { CELL, GAP } from "../quicksettings/cc"
 import Sep from "../common/Sep"
+import { contextMenu } from "../common/barMenu"
 import Clock from "./Clock"
 import DateCalendar from "./DateCalendar"
 import Icon from "../../common/Icon"
@@ -14,6 +15,8 @@ import { groupByApp, notifSummary, relTime } from "../../notifications/model"
 
 let toggleFn = () => {}
 export const toggleDateMenu = () => toggleFn()
+// toasts drop from the clock too: while the notification center is open, it shows them instead
+export const [dateMenuOpen, setDateMenuOpen] = createState(false)
 
 const nowSec = () => Math.floor(Date.now() / 1000)
 
@@ -30,6 +33,7 @@ export default function DateMenu() {
   let ticker: { cancel: () => void } | null = null
 
   const onVisible = (visible: boolean) => {
+    setDateMenuOpen(visible)
     ticker?.cancel()
     ticker = null
     if (!visible) return
@@ -114,6 +118,10 @@ export default function DateMenu() {
       class="datemenu"
       $={(self) => {
         toggleFn = () => (self.active = !self.active)
+        contextMenu(() => [
+          { icon: "do_not_disturb_on", text: "Do Not Disturb", on: notifd.dontDisturb, act: () => (notifd.dontDisturb = !notifd.dontDisturb) },
+          { icon: "delete", text: "Clear Notifications", act: () => notifd.get_notifications().forEach((n) => n.dismiss()) },
+        ])(self as Gtk.MenuButton)
       }}
     >
       <box>

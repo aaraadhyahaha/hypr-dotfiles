@@ -244,6 +244,28 @@ $cc-well: 40px;
   }
 }
 
+// the ways out: a flatter capsule than the switches above it
+.cc .cc-doors {
+  padding: $spacing-1 + 2px;
+
+  button.cc-door {
+    min-height: 40px;
+    border-radius: $radius-full;
+
+    .icon {
+      font-size: $font-size-4xl;
+    }
+
+    &:hover {
+      background-color: rgba($on-surface, $state-hover);
+    }
+  }
+}
+
+.cc-live .cc-doors button.cc-door:hover {
+  background-color: transparent; // the glass draws it
+}
+
 .cc .cc-media {
   padding: $spacing-3;
   border-radius: $cc-module-radius;

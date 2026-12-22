@@ -9,12 +9,9 @@ import DateMenu from "./modules/DateMenu"
 import Media from "../media/Media"
 import Tray from "./modules/Tray"
 import Battery from "./modules/Battery"
-import Caffeine from "./modules/Caffeine"
-import Power from "./modules/Power"
 import Privacy from "./modules/Privacy"
 import Recording from "./modules/Recording"
 import SysMini from "./modules/SysMini"
-import ScreenshotBtn from "./modules/ScreenshotBtn"
 import QuickSettings from "./quicksettings/QuickSettings"
 import { editing } from "../desktop/state"
 import { onDesk } from "../../service/desk"
@@ -25,7 +22,8 @@ import { reportBar } from "./barReady"
 import { GLASS } from "./glass/config"
 import { BarGlass, glassAvailable, glasses } from "./glass/glass"
 
-// the bar's items, shared by both layouts (bar.shell)
+// the bar's items, shared by both layouts (bar.shell). The right side is what comes and goes, then
+// readings, then the Control Center in the corner: controls live in there, not on the bar
 const startItems = () => [
   <button class="edge" onClicked={() => toggleLauncher()}>
     <Icon name="apps" fill class="lg" />
@@ -37,16 +35,12 @@ const startItems = () => [
 const endItems = () => [
   <Privacy />,
   <Recording />,
+  <Tray />,
   <SysMini />,
-  <ScreenshotBtn />,
+  <PomodoroPill />,
   <Battery />,
   <Sep />,
-  <PomodoroPill />,
   <QuickSettings />,
-  <Sep />,
-  <Tray />,
-  <Caffeine />,
-  <Power />,
 ]
 
 // on the Desk the bar drops below the windows instead of hiding: it keeps its exclusive zone, so

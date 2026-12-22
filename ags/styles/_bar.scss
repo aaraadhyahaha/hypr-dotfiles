@@ -38,7 +38,7 @@ window.Bar:not(.liquid) .body {
     -gtk-icon-size: 20px;
   }
 
-  // launcher, screenshot, battery, power, caffeine: a size up from the 16px status icons
+  // launcher, battery: a size up from the 16px status icons
   .icon.lg {
     font-size: 17px;
   }
@@ -237,6 +237,39 @@ window.Bar.liquid.glass .glass-pill {
   }
 }
 
+// Click areas reach the screen's edges, where the pointer stops by itself; the outer two reach the
+// corners. Only the area grows: the padding puts the content back, and the glass draws highlights
+// inside the pill (highlightRect). Square, or the very corner would miss. 5px = the gap above a
+// pill; 16px = the body's margin and the pill's padding.
+$bar-reach-y: 5px;
+$bar-reach-x: 2 * $spacing-2;
+
+window.Bar.liquid.glass .glass-pill {
+  button.edge,
+  button.ws-btn,
+  menubutton>button {
+    margin-top: -$bar-reach-y;
+    margin-bottom: -$bar-reach-y;
+    border-radius: 0;
+  }
+
+  button.edge {
+    margin-left: -$bar-reach-x;
+    padding-left: $bar-reach-x;
+  }
+
+  menubutton.cc-btn>button {
+    margin-right: -$bar-reach-x;
+    padding-right: $spacing-2 + $bar-reach-x;
+  }
+
+  // not what is inside their popovers
+  popover button {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+}
+
 // regular material (no gi://Glass): tint + hairline rim + soft shadow, no refraction
 window.Bar.material .glass-pill {
   background: $bar-bg;
@@ -252,7 +285,6 @@ button.icon-btn,
 menubutton.datemenu>button,
 menubutton.pomo>button,
 menubutton.cc-btn>button,
-menubutton.power>button,
 menubutton.battery>button,
 menubutton.sysmini>button,
 .tray menubutton>button {
@@ -290,7 +322,6 @@ menubutton.cc-btn.open>button {
 // …icon-only items are squares with the icon centred
 button.edge,
 button.icon-btn,
-menubutton.power>button,
 .tray menubutton>button {
   padding: 0;
   min-width: $bar-item-h;
@@ -468,11 +499,6 @@ menubutton.battery.low>button {
 }
 
 // quick settings pill: sibling icons are $spacing-1 apart (box spacing)
-
-// caffeine
-button.icon-btn.on {
-  @include on-state;
-}
 
 // pomodoro pill: ring and time in the pill's own ink, never the phase's colour
 // (shape comes from the shared rule above)

@@ -13,6 +13,8 @@ hl.bind(mod .. " + G",           ags("toggle-widgets")) -- desktop edit mode + g
 hl.bind(mod .. " + F",           ags("toggle-focus")) -- focus mode: only the windows stay
 hl.bind(mod .. " + TAB",         ags("toggle-overview"))
 hl.bind(mod .. " + A",           ags("toggle-cc")) -- Control Center
+hl.bind(mod .. " + N",           ags("toggle-datemenu")) -- notifications and calendar
+hl.bind(mod .. " + X",           ags("toggle-power")) -- the Control Center's power page
 hl.bind(mod .. " + H",           ags("dock minimize")) -- the window goes into the dock
 hl.bind(mod .. " + SHIFT + H",   ags("dock hide-app"))
 hl.bind("Print",                 ags("toggle-shotmenu"))

@@ -61,12 +61,13 @@ export const EASE = {
   pop: curve(CURVES.pop), // overshoots: menus and popovers only
 }
 
-// offset from rest: px translation, fx = fraction of own width, scale, opacity;
+// offset from rest: px translation, fx / fy = fraction of own width / height, scale, opacity;
 // sx/sy stretch one axis on top of scale (a widget morphing between sizes); rot = degrees about the origin
 export type Pose = {
   x?: number
   y?: number
   fx?: number
+  fy?: number
   scale?: number
   sx?: number
   sy?: number
@@ -74,7 +75,7 @@ export type Pose = {
   opacity?: number
 }
 type Full = Required<Pose>
-const REST: Full = { x: 0, y: 0, fx: 0, scale: 1, sx: 1, sy: 1, rot: 0, opacity: 1 }
+const REST: Full = { x: 0, y: 0, fx: 0, fy: 0, scale: 1, sx: 1, sy: 1, rot: 0, opacity: 1 }
 
 export type Anim = {
   from?: Pose // omitted: start from wherever it is now
@@ -89,6 +90,7 @@ const lerp = (a: Full, b: Full, e: number): Full => ({
   x: a.x + (b.x - a.x) * e,
   y: a.y + (b.y - a.y) * e,
   fx: a.fx + (b.fx - a.fx) * e,
+  fy: a.fy + (b.fy - a.fy) * e,
   scale: a.scale + (b.scale - a.scale) * e,
   sx: a.sx + (b.sx - a.sx) * e,
   sy: a.sy + (b.sy - a.sy) * e,
@@ -96,7 +98,7 @@ const lerp = (a: Full, b: Full, e: number): Full => ({
   opacity: a.opacity + (b.opacity - a.opacity) * e,
 })
 const atRest = (p: Full) =>
-  p.x === 0 && p.y === 0 && p.fx === 0 && p.scale === 1 && p.sx === 1 && p.sy === 1 && p.rot === 0 && p.opacity === 1
+  p.x === 0 && p.y === 0 && p.fx === 0 && p.fy === 0 && p.scale === 1 && p.sx === 1 && p.sy === 1 && p.rot === 0 && p.opacity === 1
 
 // off: everything jumps to its end state (the switch is service/animations.ts)
 export const animationsOn = () => Gtk.Settings.get_default()?.gtkEnableAnimations ?? true
@@ -182,7 +184,7 @@ export const Motion = GObject.registerClass(
       const px = o === "top-left" || o === "left" ? 0 : o === "top-right" || o === "right" ? w : w / 2
       const py = o === "top" || o === "top-left" || o === "top-right" ? 0 : o === "bottom" ? h : h / 2
       s.save()
-      s.translate(new Graphene.Point({ x: px + p.x + p.fx * w, y: py + p.y }))
+      s.translate(new Graphene.Point({ x: px + p.x + p.fx * w, y: py + p.y + p.fy * h }))
       if (p.rot !== 0) s.rotate(p.rot)
       if (p.scale !== 1 || p.sx !== 1 || p.sy !== 1) s.scale(p.scale * p.sx, p.scale * p.sy)
       s.translate(new Graphene.Point({ x: -px, y: -py }))
@@ -209,7 +211,9 @@ export const ENTER = {
   glass: { from: { y: -12, opacity: 0 }, duration: MOTION.enter, ease: EASE.out },
   // overview: zoom out from the desktop
   zoom: { from: { scale: 1.04 }, duration: MOTION.enter, ease: EASE.out },
-  // toasts: arrive from the screen edge (no fade, so the blur travels with the glass)
+  // toasts: drop out from under the clock (no fade, so the blur travels with the glass)
+  drop: { from: { fy: -1 }, duration: MOTION.slide, ease: EASE.out },
+  // the screenshot preview: arrives from the screen edge, no fade either
   edge: { from: { fx: 1 }, duration: MOTION.slide, ease: EASE.out },
   // content appearing inside an open panel (it fades itself: no compositor here)
   content: { from: { y: -6, opacity: 0 }, duration: MOTION.enter * 0.8, ease: EASE.out },
@@ -227,6 +231,7 @@ export const settle = (from: Pose): Anim => ({ from, duration: MOTION.enter, eas
 export const LIFT = 1.03
 
 export const LEAVE = {
+  drop: { to: { fy: -1 }, duration: MOTION.exit + 60, ease: EASE.in },
   edge: { to: { fx: 1 }, duration: MOTION.exit + 60, ease: EASE.in },
   content: { to: { opacity: 0 }, duration: MOTION.exit * 0.7, ease: EASE.in },
   // a desktop widget removed: shrink and fade where it stands

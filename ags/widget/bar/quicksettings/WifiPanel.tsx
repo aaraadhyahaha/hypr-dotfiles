@@ -2,8 +2,8 @@ import { Gtk } from "ags/gtk4"
 import { Accessor, createBinding, createComputed, createState, For, onCleanup } from "ags"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import Icon from "../../common/Icon"
-import { bloomRow } from "../../common/bloom"
-import { closeCC, page, run } from "./cc"
+import { bloomRow, bloomSwitchRow } from "../../common/bloom"
+import { checkPlane, closeCC, page, planeOn, run, setPlane } from "./cc"
 import { Panel, Row, Check, Sep, List } from "./Panel"
 
 type AP = AstalNetwork.AccessPoint
@@ -115,6 +115,7 @@ export default function WifiPanel() {
   onCleanup(
     page.subscribe(() => {
       setAsking("")
+      if (page.get() === "wifi") checkPlane()
       if (page.get() === "wifi" && wifi.enabled) wifi.scan()
     }),
   )
@@ -133,6 +134,7 @@ export default function WifiPanel() {
         label={enabled.as((e) => (e ? "Searching…" : "Wi-Fi is off"))}
       />
       <Sep />
+      {bloomSwitchRow({ text: "Airplane Mode", icon: "flight", tone: "slate", on: planeOn, onToggle: setPlane })}
       {bloomRow({
         text: "Network settings…",
         icon: "settings",

@@ -7,6 +7,7 @@ import AstalNotifd from "gi://AstalNotifd"
 import NotifRow from "../notifications/NotifRow"
 import GlassSurface from "../common/GlassSurface"
 import { toastTimeout } from "../notifications/model"
+import { dateMenuOpen } from "../bar/modules/DateMenu"
 import { onDesk } from "../../service/desk"
 import { focusMode } from "../../service/focusMode"
 
@@ -50,9 +51,9 @@ export default function Toasts() {
         if (!box.get_first_child()) win.visible = false
       }
       if (instant) return finish()
-      // back out past the screen edge, then collapse the empty slot so the toasts below glide up
+      // back up under the bar, then collapse the empty slot so the toasts below glide up
       motion.animate({
-        ...LEAVE.edge,
+        ...LEAVE.drop,
         done: () => {
           // last one out: the window hides, nothing to glide
           if (box.get_first_child() === slot && !slot.get_next_sibling()) return finish()
@@ -71,7 +72,7 @@ export default function Toasts() {
     })
     w.add_controller(click)
 
-    // the toast slides in from past the screen edge: the window clips it there.
+    // the toast drops from under the clock, where the notification center is: the window clips it at the bar.
     // No fade, so the compositor blur travels with the glass instead of popping in.
     const motion = new Motion()
     motion.append(GlassSurface({ mode: "regular", children: w as unknown as JSX.Element }) as unknown as Gtk.Widget)
@@ -83,7 +84,7 @@ export default function Toasts() {
     })
 
     live.set(n.id, { leave })
-    motion.animate(ENTER.edge)
+    motion.animate(ENTER.drop)
     box.append(slot)
     win.visible = true
     const ms = toastTimeout(n)
@@ -102,7 +103,7 @@ export default function Toasts() {
       held = [...held.filter((h) => h !== id), id]
       return
     }
-    show(n)
+    if (!dateMenuOpen.get()) show(n)
   })
 
   const release = () => {
@@ -115,7 +116,11 @@ export default function Toasts() {
   onDesk.subscribe(release)
   focusMode.subscribe(release)
 
-  const { TOP, RIGHT } = Astal.WindowAnchor
+  // opening the notification center: they are in there
+  dateMenuOpen.subscribe(() => dateMenuOpen.get() && [...live.values()].forEach((t) => t.leave(true)))
+
+  // anchored to the top alone, the layer is centred: under the clock
+  const { TOP } = Astal.WindowAnchor
 
   return (
     <window
@@ -125,7 +130,7 @@ export default function Toasts() {
       namespace="toasts"
       class="Toasts"
       layer={Astal.Layer.OVERLAY}
-      anchor={TOP | RIGHT}
+      anchor={TOP}
       application={app}
     >
       <box $={(self) => (box = self)} orientation={Gtk.Orientation.VERTICAL} />

@@ -164,10 +164,12 @@ export const settleDelay = (age: number, transition: number, margin: number) => 
 export function highlightRect(kind: "item" | "pip", button: Rect, pill: Rect, inset: number, grow: number): Rect {
   if (kind === "pip")
     return { x: button.x - grow, y: button.y - grow, w: button.w + 2 * grow, h: button.h + 2 * grow }
+  // a button may reach past its pill to the screen's edge: that part is only for the pointer
+  const x0 = Math.max(button.x, pill.x), x1 = Math.min(button.x + button.w, pill.x + pill.w)
   const h = Math.max(0, pill.h - 2 * inset)
-  const w = Math.max(button.w, h)
+  const w = Math.max(x1 - x0, h)
   const lo = pill.x + inset, hi = pill.x + pill.w - inset
-  const x = Math.min(Math.max(button.x + button.w / 2 - w / 2, lo), Math.max(lo, hi - w))
+  const x = Math.min(Math.max((x0 + x1) / 2 - w / 2, lo), Math.max(lo, hi - w))
   return { x, y: pill.y + inset, w: Math.min(w, hi - lo), h }
 }
 

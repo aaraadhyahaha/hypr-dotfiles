@@ -6,6 +6,7 @@ import { fmtClock } from "../../service/timerModel"
 import { pomodoro, type PomodoroState, type Settings } from "../../service/pomodoro"
 import { GoalBar, Heatmap, Streak } from "./PomodoroStats"
 import Icon from "../common/Icon"
+import { contextMenu } from "../bar/common/barMenu"
 import { sessionOf } from "./model"
 
 const [state, setState] = createState<PomodoroState>({ ...pomodoro.state })
@@ -164,12 +165,14 @@ export default function PomodoroPill() {
           }`,
       )}
       tooltipText={state.as((s) => `${PHASE_NAME[s.phase]}${s.task ? " · " + s.task : ""}`)}
-      $={(self: Gtk.MenuButton) => {
-        const g = new Gtk.GestureClick({ button: 3 })
-        g.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        g.connect("pressed", () => pomodoro.toggle())
-        self.add_controller(g)
-      }}
+      $={contextMenu(() => {
+        const running = state.get().running
+        return [
+          { icon: running ? "pause" : "play_arrow", text: running ? "Pause" : "Start", act: () => pomodoro.toggle() },
+          { icon: "skip_next", text: "Skip", act: () => pomodoro.skip() },
+          { icon: "replay", text: "Reset", act: () => pomodoro.reset() },
+        ]
+      })}
     >
       <box spacing={6}>
         <Ring size={16} line={2.5} frac={frac} on={state} />

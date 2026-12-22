@@ -11,7 +11,7 @@ window.Toasts {
   @include glass-panel($spacing-3);
   @include notif-text;
   min-width: 360px - 2 * $spacing-3;
-  margin: $spacing-2 $spacing-3 0 0;
+  margin: $spacing-2 $spacing-3 0;
   @include text-size($font-size-lg);
   font-weight: normal;
   // no shadow room around the glass: it would blur into a halo

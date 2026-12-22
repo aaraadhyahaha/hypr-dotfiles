@@ -10,14 +10,15 @@ import { type Item } from "./model"
 import { pickPlayer } from "../media/model"
 import { LAYER_GONE } from "../common/motion"
 import { pomodoro } from "../../service/pomodoro"
+import { reduceMotion, toggleReduceMotion } from "../../service/animations"
 import { timers, addTimer, cancelTimer } from "../../service/timer"
 import { fmtSpan, fmtLeft, fmtClock } from "../../service/timerModel"
 import { recording, toggleRecording } from "../../service/recorder"
 import { themeMode, setTheme } from "../bar/quicksettings/theme"
-import { nightOn, setNight, checkNight, NIGHT_K, planeOn, setPlane, checkPlane } from "../bar/quicksettings/cc"
+import { nightOn, setNight, checkNight, NIGHT_K, planeOn, setPlane, checkPlane, grayOn, setGray, checkGray } from "../bar/quicksettings/cc"
 import { readBrightness, setBrightness } from "../bar/quicksettings/Sliders"
-import { caffeineOn, setCaffeine } from "../bar/modules/Caffeine"
-import { POWER, runPower } from "../bar/modules/Power"
+import { caffeineOn, setCaffeine } from "../../service/caffeine"
+import { POWER, runPower } from "../../service/power"
 import { showBrightness } from "../osd/Osd"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { toggleShotMenu } from "../screenshot/ShotMenu"
@@ -41,6 +42,7 @@ export function refreshActions() {
   if (has("hypridle")) caffeineOn().then((a) => (awake = a))
   checkNight()
   checkPlane()
+  checkGray()
 }
 
 // the launcher hides first; wait out its fade so it isn't in the capture
@@ -306,6 +308,8 @@ export function liveActions(): Item[] {
     flip("Do Not Disturb", "do_not_disturb_on", notifd.dontDisturb, ["dnd", "notifications", "silence"], (on) => (notifd.dontDisturb = on)),
     flip("Dark theme", "contrast", themeMode.get() !== "light", ["dark", "light theme", "appearance"], (on) => setTheme(on ? "dark" : "light")),
     has("hyprsunset") && flip("Night Light", "nightlight", nightOn.get(), ["nightlight", "warm"], setNight),
+    flip("Greyscale", "filter_b_and_w", grayOn.get(), ["grayscale", "grey", "gray", "black and white"], setGray),
+    flip("Animations", "speed", !reduceMotion.get(), ["motion", "reduce motion"], toggleReduceMotion),
     wifi && flip("Wi-Fi", "wifi", wifi.enabled, ["wifi", "wireless", "network"], (on) => (wifi.enabled = on)),
     bt.adapter && flip("Bluetooth", "bluetooth", bt.isPowered, ["bt"], (on) => (bt.adapter!.powered = on)),
     has("rfkill") && flip("Airplane mode", "flight", planeOn.get(), ["airplane"], setPlane),
@@ -321,7 +325,7 @@ export function liveActions(): Item[] {
       : run("Start focus", "target", ["pomo", "pomodoro", "focus"], () => pomodoro.startFocus(), { side: `${pomodoro.settings.focus} min` }),
     run("Wallpapers", "wallpaper", ["background"], () => toggleWallpapers()),
     ...(["lock", "suspend", "logout", "reboot", "shutdown"] as const).map((op) =>
-      run(POWER[op].text, POWER[op].icon, POWER_WORDS[op], () => runPower(op), { risky: op !== "lock" && op !== "suspend" })),
+      run(POWER[op].text, POWER[op].icon, POWER_WORDS[op], () => runPower(op), { risky: POWER[op].risky })),
   )
   return out.filter((i): i is Item => !!i)
 }

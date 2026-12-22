@@ -9,7 +9,7 @@ import { Capsule, Gauge, ModulePopover, Ring, Segments, cells, onClass } from ".
 import { GAP } from "../quicksettings/cc"
 import { batteryStatus, health, watts } from "./batteryModel"
 
-const PROFILES = [
+export const PROFILES = [
   { id: "power-saver", icon: "eco", label: "Saver" },
   { id: "balanced", icon: "balance", label: "Balanced" },
   { id: "performance", icon: "bolt", label: "Performance" },
@@ -18,10 +18,10 @@ const PROFILES = [
 const LOW = 0.2
 
 // powerprofilesctl has no events we listen to: read at startup and on open; hidden when it isn't installed
-const hasPpd = GLib.find_program_in_path("powerprofilesctl") !== null
-const [profile, setProfile] = createState("")
+export const hasPpd = GLib.find_program_in_path("powerprofilesctl") !== null
+export const [profile, setProfile] = createState("")
 
-function setPowerProfile(id: string) {
+export function setPowerProfile(id: string) {
   setProfile(id)
   execAsync(["powerprofilesctl", "set", id]).catch(() => refresh())
 }

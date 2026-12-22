@@ -5,9 +5,10 @@ import GLib from "gi://GLib"
 import Icon from "../../common/Icon"
 import { glassAvailable } from "../glass/lib"
 import Switch from "./Switch"
+import { setPage } from "./cc"
 import type { Tone } from "../../common/bloom"
 
-// building blocks of the Wi-Fi / Bluetooth / Audio panels (styles in _panels.scss)
+// building blocks of the Wi-Fi / Bluetooth / Audio / Power panels (styles in _panels.scss)
 
 const cls = (base: string, on?: Accessor<boolean>) =>
   on ? on.as((o) => (o ? `${base} selected` : base)) : base
@@ -30,14 +31,16 @@ export function Panel({ tone, title, sub, on, onToggle, children }: {
       widthRequest={340}
     >
       <box class="pnl-head">
-        {toggle && <box widthRequest={36} />}
+        <button class="pnl-back glass-solid" valign={Gtk.Align.CENTER} tooltipText="Back" onClicked={() => setPage("cc")}>
+          <Icon name="chevron_left" />
+        </button>
         <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
           <label class="bloom-title" label={title} />
           {sub && (
             <label class="bloom-sub" maxWidthChars={28} ellipsize={Pango.EllipsizeMode.END} label={sub} />
           )}
         </box>
-        {toggle && <Switch on={on} onToggle={onToggle} />}
+        {toggle ? <Switch on={on} onToggle={onToggle} /> : <box widthRequest={36} />}
       </box>
       {children}
     </box>
@@ -45,16 +48,17 @@ export function Panel({ tone, title, sub, on, onToggle, children }: {
 }
 
 // icon · title / sub · trailing, in the kit's row look; selected = filled tone
-export function Row({ icon, title, sub, end, selected, onClick }: {
+export function Row({ icon, title, sub, end, selected, armed, onClick }: {
   icon: string | Accessor<string>
   title: string | Accessor<string>
   sub?: string | Accessor<string>
   end?: JSX.Element
   selected?: Accessor<boolean>
+  armed?: Accessor<boolean> // waiting for its second press
   onClick?: () => void
 }) {
   return (
-    <button class={cls("bloom-row two-line glass-keep", selected)} onClicked={() => onClick?.()}>
+    <button class={armed ? armed.as((a) => `bloom-row two-line${a ? " selected armed" : ""}`) : cls("bloom-row two-line glass-keep", selected)} onClicked={() => onClick?.()}>
       <box spacing={8}>
         <box class="bloom-row-main" spacing={11} hexpand>
           <Icon name={icon} fill />

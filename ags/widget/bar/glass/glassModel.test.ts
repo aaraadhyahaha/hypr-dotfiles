@@ -153,6 +153,12 @@ test("highlightRect: a wide item keeps its width; stays inside the pill", () => 
   assert.deepEqual(pip, { x: 8, y: 19, w: 30, h: 12 })
 })
 
+test("highlightRect: what reaches past the pill to the screen's corner isn't drawn", () => {
+  const pill = { x: 300, y: 5, w: 200, h: 40 }
+  const r = highlightRect("item", { x: 412, y: 0, w: 96, h: 50 }, pill, 4, 0)
+  assert.deepEqual(r, { x: 408, y: 9, w: 88, h: 32 })
+})
+
 test("highlightInk: dark ink on a light accent; raises alpha when short", () => {
   const ink = { light: 1, dark: 0.01 }
   const r = highlightInk(0.01, 0.55, 0.8, ink, 4.5)

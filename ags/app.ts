@@ -15,7 +15,7 @@ import Screenshot, { ShotPreview, screenshotRegion, screenshotFull } from "./wid
 import ShotMenu, { toggleShotMenu } from "./widget/screenshot/ShotMenu"
 import Overview, { toggleOverview } from "./widget/overview/Overview"
 import { toggleDateMenu } from "./widget/bar/modules/DateMenu"
-import { toggleCC } from "./widget/bar/quicksettings/cc"
+import { toggleCC, togglePage } from "./widget/bar/quicksettings/cc"
 import Desktop, { toggleEditWidgets } from "./widget/desktop/Desktop"
 import { focusMode, setFocusMode, toggleFocusMode } from "./service/focusMode"
 import { LAYER_GONE } from "./widget/common/motion"
@@ -63,6 +63,7 @@ app.start({
     if (argv[0] === "toggle-overview") { toggleOverview(); return response("ok") }
     if (argv[0] === "toggle-datemenu") { withBar(toggleDateMenu); return response("ok") }
     if (argv[0] === "toggle-cc") { withBar(toggleCC); return response("ok") }
+    if (argv[0] === "toggle-power") { withBar(() => togglePage("power")); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
     if (argv[0] === "toggle-focus") { toggleFocusMode(); return response("ok") }
     if (argv[0] === "bar-debug") return response(barDebug(argv.slice(1)))

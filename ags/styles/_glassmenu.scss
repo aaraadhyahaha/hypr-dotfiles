@@ -169,23 +169,6 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
     }
   }
 
-  .bloom-switch,
-  button.bloom-row:hover .bloom-switch {
-    background-color: rgba($ink, $pnl-trough);
-
-    .knob {
-      background-color: $glass-ink-light;
-    }
-
-    &.on {
-      background-color: $glass-tint;
-
-      .knob {
-        background-color: $glass-on-fg;
-      }
-    }
-  }
-
   .dock-menu-thumb,
   button:hover .dock-menu-thumb {
     border-color: $ink;

@@ -1,6 +1,6 @@
 import app from "ags/gtk4/app"
 import { Gtk } from "ags/gtk4"
-import { caffeineOn, setCaffeine } from "./modules/Caffeine"
+import { caffeineOn, setCaffeine } from "../../service/caffeine"
 import { setPage } from "./quicksettings/cc"
 
 // `ags request bar-debug …`: drive bar states a script can't click (captures, comparisons).
@@ -8,7 +8,7 @@ import { setPage } from "./quicksettings/cc"
 //   caffeine on|off            the real toggle (stops/starts hypridle)
 //   popup <css-class> on|off   open / close the popover of the first bar menubutton with that class
 //   popup <css-class> bounds   the open popover's surface "x y w h" in logical px, relative to the bar
-//   cc-page cc|wifi|bt|audio  which page the Control Center shows
+//   cc-page cc|wifi|bt|audio|power  which page the Control Center shows
 export function barDebug(args: string[]): string {
   const [cmd, a, b] = args
   if (cmd === "caffeine") {
