@@ -18,7 +18,7 @@ export type From = "top" | "top-left" | "top-right" | "bottom" | "left" | "right
 const BLEED = 6
 
 // apply `v` now, and while `w` is mapped follow it if it's an accessor
-function follow<T>(w: Gtk.Widget, v: Val<T>, apply: (x: T) => void) {
+export function follow<T>(w: Gtk.Widget, v: Val<T>, apply: (x: T) => void) {
   if (!(v instanceof Accessor)) return apply(v)
   apply(v.get())
   let unsub: (() => void) | null = null

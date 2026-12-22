@@ -1,6 +1,6 @@
-import GLib from "gi://GLib"
-import { Gdk, Gtk } from "ags/gtk4"
+import { Gtk } from "ags/gtk4"
 import { bloomHead, bloomPills, bloomSwitchRow, setTone } from "../common/bloom"
+import { commitScale } from "../common/commitScale"
 import { config, update } from "./store.ts"
 import { patchFor, ROWS, sliderText, sliderValue } from "./settingsModel.ts"
 import type { Row, SliderKey, SwitchKey } from "./settingsModel.ts"
@@ -9,8 +9,6 @@ import type { Row, SliderKey, SwitchKey } from "./settingsModel.ts"
 // Plain Gtk widgets, rebuilt on every open: each row reads its value from `config` and writes through
 // `update`. They follow `config` only while mapped. The look is the Bloom kit's: pills, switch rows
 // and `bloom-slider`.
-
-const COMMIT_IDLE = 300 // a slider moved by keys (no release) commits when it has rested this long
 
 function label(text: string) {
   const l = new Gtk.Label({ label: text, xalign: 0, hexpand: true })
@@ -53,61 +51,13 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>, sync: (() => void)[]) 
   val.add_css_class("dock-set-val")
   val.add_css_class("bloom-muted")
 
-  let pending: number | null = null
-  let down = false
-  let timer = 0
-  const stop = () => {
-    if (timer) GLib.source_remove(timer)
-    timer = 0
-  }
-  const commit = () => {
-    stop()
-    if (pending === null) return
-    const v = pending
-    pending = null
-    update(patchFor(key, v))
-  }
-  const arm = () => {
-    stop()
-    timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, COMMIT_IDLE, () => {
-      timer = 0
-      commit()
-      return GLib.SOURCE_REMOVE
-    })
-  }
-  // change-value fires only for user input, so syncing from the config never writes back
-  scale.connect("change-value", (_s, _t, v: number) => {
-    pending = sliderValue(key, v)
-    val.set_label(sliderText(key, pending))
-    if (!down) arm()
-    return false
-  })
-  // the range's own drag gesture claims the sequence, so a click gesture never sees the release:
-  // read the raw events instead (capture phase, so they arrive before the range's)
-  const raw = new Gtk.EventControllerLegacy({ propagationPhase: Gtk.PropagationPhase.CAPTURE })
-  raw.connect("event", (_c, ev: Gdk.Event) => {
-    const t = ev.get_event_type()
-    if (t === Gdk.EventType.BUTTON_PRESS || t === Gdk.EventType.TOUCH_BEGIN) {
-      down = true
-      stop()
-    } else if (t === Gdk.EventType.BUTTON_RELEASE || t === Gdk.EventType.TOUCH_END || t === Gdk.EventType.TOUCH_CANCEL) {
-      down = false
-      commit()
-    }
-    return false
-  })
-  scale.add_controller(raw)
-  scale.connect("unmap", () => {
-    stop()
-    commit() // closing the popover with the pointer still down must not lose the value
+  const set = commitScale(scale, {
+    snap: (v) => sliderValue(key, v),
+    show: (v) => val.set_label(sliderText(key, v)),
+    commit: (v) => update(patchFor(key, v)),
   })
 
-  sync.push(() => {
-    if (pending !== null) return
-    const v = config.get()[key]
-    scale.set_value(v)
-    val.set_label(sliderText(key, v))
-  })
+  sync.push(() => set(config.get()[key]))
   const box = new Gtk.Box({ spacing: 12 })
   box.add_css_class("dock-set-row")
   box.add_css_class("bloom-card")

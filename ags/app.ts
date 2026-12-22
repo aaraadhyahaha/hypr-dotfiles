@@ -25,6 +25,8 @@ import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { barDebug } from "./widget/bar/barDebug"
 import { dockRequest } from "./widget/dock/debug"
 import Dock from "./widget/dock/Dock"
+import { toggleSettings } from "./widget/settings/Settings"
+import { settingsBench } from "./widget/settings/bench"
 
 // a panel hangs from the bar: leave focus mode first, and give the bar time to be on screen again
 function withBar(open: () => void) {
@@ -66,6 +68,11 @@ app.start({
     if (argv[0] === "toggle-power") { withBar(() => togglePage("power")); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
     if (argv[0] === "toggle-focus") { toggleFocusMode(); return response("ok") }
+    if (argv[0] === "toggle-settings") { toggleSettings(); return response("ok") }
+    if (argv[0] === "settings-bench") {
+      settingsBench(argv[1] ? Number(argv[1]) : undefined).then(response, (e) => response(`${e}\n${e.stack}`))
+      return
+    }
     if (argv[0] === "bar-debug") return response(barDebug(argv.slice(1)))
     if (argv[0] === "dock") return response(dockRequest(argv.slice(1)))
     if (argv[0] === "glass-surface") return response(glassSurfaceRequest(argv.slice(1)))

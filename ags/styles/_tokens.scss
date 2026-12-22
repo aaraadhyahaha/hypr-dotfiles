@@ -175,3 +175,19 @@ $widget-pick-ink: #1c1c1e;
 // text on a picture, and the shade behind it
 $widget-photo-ink: #fff;
 $widget-photo-shade: #000;
+
+// the Settings app (_settings.scss): a solid window in one ink; blue only on a switch that is on
+$app-bg: #f3f3f7;
+$app-ink: $glass-ink-dark;
+$app-ink-muted: rgba(#000, 0.66);
+$app-fill: rgba(#000, 0.07);
+$app-fill-strong: rgba(#000, 0.12);
+$app-switch-on: #4f82e8;
+$app-knob: #fff; // knobs and the picked segment, in both modes
+@if $is-dark {
+  $app-bg: #16171e;
+  $app-ink: $glass-ink-light;
+  $app-ink-muted: rgba(#fff, 0.72);
+  $app-fill: rgba(#fff, 0.08);
+  $app-fill-strong: rgba(#fff, 0.16);
+}

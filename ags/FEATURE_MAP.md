@@ -80,6 +80,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `dock.settings` | Dock settings popover (separator or empty-dock right-click) | `widget/dock/Settings.tsx`, `settingsModel.ts` |
 | `dock.drag` | Dock drag to reorder, remove (unpin) and resize | `widget/dock/drag.ts`, `reorderModel.ts`, `controller.ts` |
 | `dock.surface` | Dock layer windows (bottom/left/right, one per monitor) and static renderer | `widget/dock/Dock.tsx`, `controller.ts`, `DockStrip.ts`, `frame.ts`, `textures.ts`, `styles/_dock.scss` |
+| `settings` | Settings app (Super+comma): sidebar, live search, one page so far (Dock) | `widget/settings/Settings.tsx`, `pages.ts` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
 | `ext.hypr.desk` | The Desk (Super+D): PDF beside one browser window; PDF picker (Super+O) | `~/.config/hypr/conf/desk.lua`, `conf/desk_recent.lua` |
@@ -93,7 +94,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `core.app` — startup & IPC
 - **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Screenshot, ShotPreview, ShotMenu, Overview, Dock). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
-- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
+- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `toggle-settings`, `settings-bench [warm runs]` (`settings`; lab only), `glass …` (`bar.glass`), `glass-surface demo on|off | stats` (`core.glass-surface`), `bar-debug hover <class> on|off | caffeine on|off | popup <class> on|off|bounds | cc-page <page>` (`widget/bar/barDebug.ts`: drive bar states for captures; works with glass on or off).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland's Lua config):**
@@ -592,7 +593,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Style:** `styles/_dockpreviews.scss` (`.dock-previews`, `.dock-preview*`); `CARD`/`PANEL` in `Previews.tsx` hold its padding.
 
 ### `dock.settings` — dock settings popover
-- **Code:** `widget/dock/Settings.tsx`: `buildSettings()` builds the page from `settingsModel.ts` `ROWS` (Visibility, Position, Icon size, Magnification switch + Amount slider, Show recent, Indicators, Launch animation, Minimize into, Click focused app; "Effect" is commented out until T19) as plain Gtk widgets; every row reads `config` and writes `update(patchFor(key, value))`, following `config` only while mapped. Sliders commit on release (a capture-phase `Gtk.EventControllerLegacy` sees the button release; a click gesture never does, the range claims the sequence), after `COMMIT_IDLE` for key-driven changes, and on unmap; the Amount slider is insensitive while `magnify` is off. Shown by `Menu.tsx` `build(null)`; `ags request dock debug menu settings` opens it. Position and Visibility changes recreate the dock window (and close the popover).
+- **Code:** `widget/dock/Settings.tsx`: `buildSettings()` builds the page from `settingsModel.ts` `ROWS` (Visibility, Position, Icon size, Magnification switch + Amount slider, Show recent, Indicators, Launch animation, Minimize into, Click focused app; "Effect" is commented out until T19) as plain Gtk widgets; every row reads `config` and writes `update(patchFor(key, value))`, following `config` only while mapped. Sliders are `commitScale` (`widget/common/commitScale.ts`, shared with `settings`): they commit on release (a capture-phase `Gtk.EventControllerLegacy` sees the button release; a click gesture never does, the range claims the sequence), after `COMMIT_IDLE` for key-driven changes, and on unmap; the Amount slider is insensitive while `magnify` is off. Shown by `Menu.tsx` `build(null)`; `ags request dock debug menu settings` opens it. Position and Visibility changes recreate the dock window (and close the popover).
 - **Style:** `styles/_docksettings.scss` (`.dock-settings`, `.dock-set-row`, `.dock-set-label`, `.dock-set-val`); head, pills, switch rows and sliders are the Bloom kit's (`core.bloom`), tone slate.
 
 ### `dock.visibility` — hide modes, edge trigger, shell integration
@@ -601,6 +602,12 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `dock.store` — config store and IPC
 - **Code:** `widget/dock/store.ts` (`config` accessor, `update(patch)` normalizes and saves debounced 300ms atomic; an unreadable `dock.json` is moved to `dock.json.bak`; first run pins `yazi-files` plus the top launcher-frecency apps, written at once). `widget/dock/debug.ts` (`dockRequest`: `show`/`hide`/`toggle`/`hiding` (→ `visibilityRequest`), `minimize`/`hide-app` (focused window, its app), `restore` (newest), `state` (items carry `presence`; items still leaving appear with kind `leaving`), `stats`, `debug pointer <x> <y>|off`, `config get`, `config set <key> <json>`), routed from `app.ts` (`ags request dock …`).
 - **Hyprland:** layer rules `ags-dock-<edge>`, `ags-dock-blur`, `ags-dock-xray` and `dock-fx` in `ags-no-anim`, in `hypr/conf/shell.lua`.
+
+### `settings` — the Settings app
+- **Code:** `widget/settings/Settings.tsx`: `toggleSettings` (IPC `toggle-settings`, Super+comma: opens, focuses when open behind something, closes when focused), `build` (an ordinary `Gtk.Window`, class `ags-settings` set on `map`; built on the first open, then only hidden; pages built when first shown), `Column` (keeps the rows' width). `pages.ts`: `PAGES`, `Row` (`switch`/`segment`/`slider`, each with `value`/`set`, optional `hint` and `needs`); a new page is one more entry. `rows.ts`: `buildRow`, `buildGroup`; rows follow their state only while mapped (`follow` in `bloom.ts`), sliders are `commitScale`. The Dock page writes through `dock.store` `update`; `dock.settings` shows the same options.
+- **Pure:** `settingsModel.ts` `search`. **Test:** `settingsModel.test.ts`.
+- **Style:** `styles/_settings.scss` (`window.Settings`, `.set-*`), tokens `$app-*`. Spec: `~/Projects/shell-layout-prototype` (`settings.js`, `#set`). Opaque and unanimated through the window rule `ags-settings` in `ext.hypr.shell`.
+- **Speed:** `bench.ts` `settingsBench` (`ags request settings-bench`, in `dock.lab` only).
 
 ---
 

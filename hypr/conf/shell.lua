@@ -15,6 +15,7 @@ hl.bind(mod .. " + TAB",         ags("toggle-overview"))
 hl.bind(mod .. " + A",           ags("toggle-cc")) -- Control Center
 hl.bind(mod .. " + N",           ags("toggle-datemenu")) -- notifications and calendar
 hl.bind(mod .. " + X",           ags("toggle-power")) -- the Control Center's power page
+hl.bind(mod .. " + comma",       ags("toggle-settings"))
 hl.bind(mod .. " + H",           ags("dock minimize")) -- the window goes into the dock
 hl.bind(mod .. " + SHIFT + H",   ags("dock hide-app"))
 hl.bind("Print",                 ags("toggle-shotmenu"))
@@ -96,3 +97,12 @@ hl.layer_rule({
 })
 -- always-visible dock: nothing tiles under it, so cached wallpaper blur is free and looks the same
 hl.layer_rule({ name = "ags-dock-xray", match = { namespace = "^dock-(bottom|left|right)-solid$" }, xray = true })
+
+-- the Settings app (ags/widget/settings) is a solid window (no global active/inactive opacity)
+-- and appears at once, like the launcher
+hl.window_rule({
+    name    = "ags-settings",
+    match   = { class = "^ags-settings$" },
+    opacity = "1.0 override 1.0 override",
+    no_anim = true,
+})
