@@ -1,6 +1,18 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { clampFloat, floatsToClamp, hasReserved, monitorUsableArea, parseGapsOut, type ClientInfo, type MonitorInfo } from "./focusModeModel.ts"
+import {
+  clampFloat,
+  floatsToClamp,
+  floatsToClampPlan,
+  hasReserved,
+  monitorUsableArea,
+  parseGapsOut,
+  parseSavedFloats,
+  planRestore,
+  type ClientInfo,
+  type MonitorInfo,
+  type SavedFloats,
+} from "./focusModeModel.ts"
 
 const gaps12 = { top: 12, right: 12, bottom: 12, left: 12 }
 const edp1: MonitorInfo = {
@@ -116,4 +128,97 @@ test("hasReserved and floatsToClamp work across monitors", () => {
     gaps12,
   )
   assert.deepEqual(actions.map((a) => a.address), ["0xa"])
+})
+
+test("parseSavedFloats validates persisted JSON and drops bad entries", () => {
+  assert.deepEqual(parseSavedFloats(null), {})
+  assert.deepEqual(parseSavedFloats("{bad"), {})
+  assert.deepEqual(parseSavedFloats("[]"), {})
+  const good = {
+    monitor: 0,
+    focus: { x: 12, y: 12, w: 360, h: 560 },
+    clamped: { x: 12, y: 62, w: 360, h: 560 },
+  }
+  const parsed = parseSavedFloats(
+    JSON.stringify({
+      "0x1": good,
+      "0x2": { monitor: "0", focus: good.focus, clamped: good.clamped },
+      "0x3": { monitor: 0, focus: { x: 0, y: 0, w: 0, h: 10 }, clamped: good.clamped },
+      "0x4": null,
+    }),
+  )
+  assert.deepEqual(parsed, { "0x1": good })
+})
+
+test("floatsToClampPlan pairs clamp actions with saved focus and clamped rects", () => {
+  const plan = floatsToClampPlan([win({ address: "0xa", at: [13, 12], size: [360, 560] })], [edp1], gaps12)
+  assert.deepEqual(plan, [
+    {
+      action: { address: "0xa", x: 13, y: 62, w: 360, h: 560, move: true, resize: false },
+      saved: {
+        monitor: 0,
+        focus: { x: 13, y: 12, w: 360, h: 560 },
+        clamped: { x: 13, y: 62, w: 360, h: 560 },
+      },
+    },
+  ])
+})
+
+test("planRestore restores position and size on re-entering focus mode and consumes the entry", () => {
+  const withDock: MonitorInfo = { ...edp1, reserved: [0, 50, 0, 66] }
+  const focusClients = [win({ address: "0xa", at: [12, 12], size: [360, 696] })]
+  const clamped = floatsToClampPlan(focusClients, [withDock], gaps12)
+  const saved: SavedFloats = { "0xa": clamped[0].saved }
+
+  // simulate Hyprland snapping position by 1px on fractional scaling
+  const afterClamp = [win({ address: "0xa", at: [13, 62], size: [360, 580] })]
+  const noReserved: MonitorInfo = { ...withDock, reserved: [0, 0, 0, 0] }
+  assert.deepEqual(planRestore(saved, afterClamp, [noReserved]), {
+    actions: [{ address: "0xa", x: 12, y: 12, w: 360, h: 696, move: true, resize: true }],
+    next: {},
+  })
+})
+
+test("planRestore drops moved, resized, closed, tiled, or cross-monitor entries and keeps hidden/dockmin ones", () => {
+  const entry = (monitor = 0) => ({
+    monitor,
+    focus: { x: 12, y: 12, w: 360, h: 560 },
+    clamped: { x: 12, y: 62, w: 360, h: 560 },
+  })
+  const saved: SavedFloats = {
+    "0xmoved": entry(),
+    "0xresized": entry(),
+    "0xclosed": entry(),
+    "0xtiled": entry(),
+    "0xotherMon": entry(0),
+    "0xhid": entry(),
+    "0xmin": entry(),
+    "0xfull": entry(),
+    "0xkeep": entry(),
+  }
+  const clients: ClientInfo[] = [
+    win({ address: "0xmoved", at: [200, 62], size: [360, 560] }),
+    win({ address: "0xresized", at: [12, 62], size: [420, 560] }),
+    win({ address: "0xtiled", at: [12, 62], size: [360, 560], floating: false }),
+    win({ address: "0xotherMon", monitor: 1, at: [12, 62], size: [360, 560] }),
+    win({ address: "0xhid", at: [12, 62], size: [360, 560], hidden: true }),
+    win({ address: "0xmin", at: [12, 62], size: [360, 560], workspace: { id: -98, name: "special:dockmin" } }),
+    win({ address: "0xfull", at: [12, 62], size: [360, 560], fullscreen: 1 }),
+    win({ address: "0xkeep", at: [12, 62], size: [360, 560] }),
+  ]
+  const res = planRestore(saved, clients, [edp1, { ...edp1, id: 1, x: 1280 }])
+  assert.deepEqual(res.actions, [{ address: "0xkeep", x: 12, y: 12, w: 360, h: 560, move: true, resize: false }])
+  assert.deepEqual(Object.keys(res.next).sort(), ["0xfull", "0xhid", "0xmin"])
+})
+
+test("planRestore skips entries whose saved focus rect no longer overlaps the monitor", () => {
+  const saved: SavedFloats = {
+    "0xoff": {
+      monitor: 0,
+      focus: { x: 2000, y: 12, w: 360, h: 560 },
+      clamped: { x: 908, y: 62, w: 360, h: 560 },
+    },
+  }
+  const clients = [win({ address: "0xoff", at: [908, 62], size: [360, 560] })]
+  assert.deepEqual(planRestore(saved, clients, [edp1]), { actions: [], next: {} })
 })
