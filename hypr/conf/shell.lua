@@ -98,11 +98,11 @@ hl.layer_rule({
 -- always-visible dock: nothing tiles under it, so cached wallpaper blur is free and looks the same
 hl.layer_rule({ name = "ags-dock-xray", match = { namespace = "^dock-(bottom|left|right)-solid$" }, xray = true })
 
--- the Settings app (ags/widget/settings) is a solid window (no global active/inactive opacity)
--- and appears at once, like the launcher
+-- the Settings app (ags/widget/settings) draws its own see-through background, like kitty:
+-- the global opacity would fade its text too. It appears at once, like the launcher
 hl.window_rule({
     name    = "ags-settings",
     match   = { class = "^ags-settings$" },
-    opacity = "1.0 override 1.0 override",
+    opacity = "1.0 override 0.92 override",
     no_anim = true,
 })

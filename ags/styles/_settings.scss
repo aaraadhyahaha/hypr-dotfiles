@@ -2,7 +2,7 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// The Settings app (widget/settings): a solid window, one ink, fills for grouping. Sizes are the
+// The Settings app (widget/settings): a frosted window, one ink, fills for grouping. Sizes are the
 // prototype's (~/Projects/shell-layout-prototype, `#set`).
 
 @mixin focus-ring($offset: -2px) {
