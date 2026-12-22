@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  SURE, Top, boost, completion, firstSel, fold, keepSel, learn, remember, linesOf, moveLine, score, scoreAny, scoreFile, sections, speller, taught, withoutTypos,
+  OWN_WORD, SURE, Top, boost, codeLean, completion, fileLean, kindWords, firstSel, fold, keepSel, learn, remember, linesOf, moveLine, score, scoreAny, scoreFile, sections, speller, taught, withoutTypos,
   type Picks, type Pool,
 } from "./searchModel.ts"
 
@@ -88,7 +88,7 @@ test("learn: the pick for a query rises over a better match, and fades", () => {
   picks = learn(picks, " Fi ", "app:firefox", NOW)
   const at = (now: number) => score("fi", "firefox") + boost("app:firefox", {}, taught("fi", picks, now), now)
   assert.ok(at(NOW) > score("fi", "files"))
-  assert.ok(at(NOW + 60 * DAY) < score("fi", "files"))
+  assert.ok(at(NOW + 200 * DAY) < score("fi", "files"))
 })
 
 test("taught: a pick also counts, for less, while typing towards it or past it", () => {
@@ -104,6 +104,71 @@ test("boost: use reorders a tier but doesn't cross one", () => {
   const store = { a: { n: 500, last: NOW } }
   assert.equal(boost("a", store, new Map(), NOW), 8)
   assert.ok(score("ed", "the ed") + 8 < score("ed", "editor of long names"))
+})
+
+test("boost: heavy use still leads light use", () => {
+  const store = { daily: { n: 14, last: NOW }, twice: { n: 4, last: NOW } }
+  assert.ok(boost("daily", store, new Map(), NOW) > boost("twice", store, new Map(), NOW) + 2)
+})
+
+test("taught: a new habit takes over from an old one", () => {
+  let picks: Picks = {}
+  for (let i = 0; i < 3; i++) picks = learn(picks, "notes", "old", NOW)
+  for (let i = 0; i < 3; i++) picks = learn(picks, "notes", "new", NOW + 30 * DAY)
+  const t = taught("notes", picks, NOW + 30 * DAY)
+  assert.ok(t.get("new")! > t.get("old")! * 1.9)
+})
+
+// the top hit as the launcher picks it: an action, an app and a file against each other
+const awake = { name: "Keep awake", also: ["caffeine", "idle"] }
+const topHit = (q: string, files: string[], picks: Picks = {}, recent = 8) => {
+  const lessons = taught(q, picks, NOW)
+  const hits = files
+    .map((name) => ({ item: { name }, score: score(q, fold(name)) + codeLean(q, name) + recent + boost(name, {}, lessons, NOW), lean: fileLean(q, name) }))
+    .filter((h) => score(q, fold(h.item.name)) > 0)
+    .sort((a, b) => b.score - a.score)
+  const action = scoreAny(q, fold(awake.name), awake.also, OWN_WORD)
+  const app = scoreAny(q, "firefox", ["browser"])
+  return sections<It>([
+    pool("apps", app ? [["Firefox", app]] : []),
+    pool("actions", action ? [["Keep awake", action + boost("Keep awake", {}, lessons, NOW)]] : []),
+    { ...pool("files", []), hits, total: hits.length },
+  ])[0]?.items[0].name
+}
+
+test("top hit: an action beats a source file named like it, from the first letters on", () => {
+  for (const q of ["ca", "caf", "caff", "caffein", "caffeine"]) assert.equal(topHit(q, ["Caffeine.tsx"]), "Keep awake", q)
+  assert.equal(topHit("fire", ["fire.pdf", "fire.ts"]), "Firefox")
+  assert.equal(topHit("browser", ["browser.md"]), "Firefox")
+})
+
+test("top hit: a file when it is what was meant", () => {
+  assert.equal(topHit("caffeine.t", ["Caffeine.tsx"]), "Caffeine.tsx") // its ending
+  assert.equal(topHit("chemist", ["chemistry.ts", "Chemistry"]), "Chemistry") // nothing else fits
+  const once = learn({}, "caffeine", "Caffeine.tsx", NOW)
+  assert.equal(topHit("caffeine", ["Caffeine.tsx"], once, 0), "Keep awake") // may be a slip
+  assert.equal(topHit("caffeine", ["Caffeine.tsx"], learn(once, "caffeine", "Caffeine.tsx", NOW), 0), "Caffeine.tsx") // a habit
+})
+
+test("scoreAny: a whole word of the name beats another app's keyword", () => {
+  assert.ok(scoreAny("code", "visual studio code") > scoreAny("code", "claude", ["code"]) + 8) // however much it's used
+  assert.ok(scoreAny("network", "wi-fi", ["network"], OWN_WORD) > scoreAny("network", "advanced network configuration"))
+  assert.ok(scoreAny("code", "visual studio code") < score("code", "code"))
+  assert.ok(scoreAny("cod", "visual studio code") < score("cod", "coda"))
+})
+
+test("kindWords: an app is found by what it is", () => {
+  assert.deepEqual(kindWords(["System", "TerminalEmulator"]), ["terminal", "console", "shell"])
+  assert.deepEqual(kindWords(["GTK"]), [])
+  // before a folder called that, also while typing it
+  for (const q of ["term", "terminal"]) {
+    assert.ok(scoreAny(q, "kitty", kindWords(["TerminalEmulator"]), OWN_WORD) > score(q, q) + fileLean(q, q))
+  }
+})
+
+test("codeLean: documents before source code, unless its ending is typed", () => {
+  assert.ok(codeLean("notes", "notes.ts") < codeLean("notes", "notes.pdf"))
+  assert.equal(codeLean("notes.ts", "notes.ts"), 0)
 })
 
 test("learn: bounded, newest queries kept", () => {

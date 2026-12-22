@@ -7,12 +7,12 @@ import { timeout } from "ags/time"
 import { fileIndex, isIndexing, openPath, showInFolder } from "../files/fileList.ts"
 import { type Found } from "../files/fileIndexModel.ts"
 import { clipItems, clipsFailed } from "../clipboard/clips"
-import { liveActions, typedActions } from "./actions"
+import { liveActions, refreshActions, typedActions } from "./actions"
 import emojiTsv from "./emojiData"
 import { isPdf, kindOf, matchRecent, mergePaths, whenText, type Recent } from "./filesModel"
 import { arithmetic, looksLikeMath, parseEmojiData, rank, searchEmoji, type Emoji, type Item, type Mode } from "./model"
 import { addRecent, listRecent } from "./preview"
-import { fold, scoreAny, sections, speller, SURE, Top, withoutTypos, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
+import { fileLean, fold, kindWords, OWN_WORD, scoreAny, sections, speller, SURE, Top, withoutTypos, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
 import { booster, searches, usedScore, useStore } from "./store"
 
 // What each mode lists for a query. Everything here answers at once from memory; a sum that needs
@@ -30,7 +30,7 @@ export const copy = (text: string) => execAsync(["wl-copy", text]).catch(console
 
 // ---- apps ----
 
-type App = { item: Item; name: string; also: string[] }
+type App = { item: Item; name: string; also: string[]; kinds: string[] }
 let apps: App[] = []
 const registry = new Apps.Apps()
 
@@ -41,6 +41,7 @@ function readApps() {
       also: [a.description, a.executable?.split(" ")[0].split("/").pop(), a.entry?.replace(/\.desktop$/, ""), ...(a.keywords ?? [])]
         .filter((s): s is string => !!s)
         .map(fold),
+      kinds: kindWords(a.categories ?? []),
       item: { key: `app:${a.entry}`, name: a.name, description: a.description || "Application", iconName: a.iconName, launch: () => a.launch() },
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -71,9 +72,9 @@ export function watchApps(changed: () => void) {
   }
 }
 
-// adds an app or action by what was typed or, failing that, by what was likely meant
-function match(top: Top<Item>, item: Item, q: string, name: string, also: string[] | undefined, typo: ReturnType<typeof speller>, extra: (id: string) => number) {
-  const s = scoreAny(q, name, also)
+// adds an app or action (`own`: the words for it that we chose) by what was typed or, failing that, by what was likely meant
+function match(top: Top<Item>, item: Item, q: string, name: string, also: string[] | undefined, typo: ReturnType<typeof speller>, extra: (id: string) => number, own?: string[]) {
+  const s = Math.max(scoreAny(q, name, also), own ? scoreAny(q, name, own, OWN_WORD) : 0)
   const near = s < SURE && !top.real ? typo(name, also) : 0
   if (near) top.addNear(item, near, extra(item.key!))
   else if (s > 0) top.add(item, s, extra(item.key!))
@@ -83,7 +84,7 @@ function findApps(q: string, max: number, extra: (id: string) => number): Ranked
   const top = new Top<Item>(max)
   const query = fold(q)
   const typo = speller(query)
-  for (const a of apps) match(top, a.item, query, a.name, a.also, typo, extra)
+  for (const a of apps) match(top, a.item, query, a.name, a.also, typo, extra, a.kinds)
   return top.ranked
 }
 
@@ -234,7 +235,7 @@ function findActions(q: string, extra: (id: string) => number): Ranked<Item> {
   const query = fold(q)
   for (const a of typedActions(q)) top.add(a, 100)
   const typo = speller(query)
-  for (const a of liveActions()) match(top, a, query, fold(a.name), a.also, typo, extra)
+  for (const a of liveActions()) match(top, a, query, fold(a.name), a.also, typo, extra, a.also)
   return top.ranked
 }
 
@@ -253,11 +254,15 @@ function everything(q: string, sum: Item | null, changed: () => void): Section<I
   const meant = appHits.real || actionHits.real
   if (meant) [appHits, actionHits] = [withoutTypos(appHits), withoutTypos(actionHits)]
   const files = meant ? withoutTypos(guessed) : guessed
+  const fileHits = files.hits.map((h): Hit<Item> => {
+    const item = fileItem(h.item.path, h.item.dir)
+    return { score: h.score, item, lean: fileLean(fold(q), item.name) }
+  })
   const clips = clipItems(q, 2, changed)
   return sections<Item>([
-    pool("apps", "Apps", appHits, 3, { lean: 2 }),
+    pool("apps", "Apps", appHits, 3),
     pool("actions", "Actions", actionHits, 3),
-    pool("files", "Files", { total: files.total, hits: files.hits.map((h): Hit<Item> => ({ score: h.score, item: fileItem(h.item.path, h.item.dir) })) }, 3, { lean: -6 }),
+    pool("files", "Files", { total: files.total, hits: fileHits }, 3),
     pool("clips", "Clipboard", { total: clips.total, hits: clips.items.map((item) => ({ item, score: 1 })) }, 2, { noTop: true }),
   ], sum)
 }
@@ -318,6 +323,7 @@ export function emptyText(mode: Mode, q: string): [string, string, string] | nul
 /** at startup, while the shell is idle: what the first search would otherwise read */
 export function warmSources() {
   recents()
+  refreshActions() // some actions are only listed once their state is known
   // first pages of PDFs not looked at for a month
   execAsync(["find", `${GLib.get_user_cache_dir()}/ags-pdf`, "-name", "*.png", "-mtime", "+30", "-delete"]).catch(() => {})
 }

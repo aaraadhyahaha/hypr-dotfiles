@@ -174,13 +174,13 @@ export type Frecency = Record<string, { n: number; last: number }>
 const HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000
 
 export function bump(store: Frecency, key: string, now: number): Frecency {
-  const prev = store[key]
-  return { ...store, [key]: { n: (prev?.n ?? 0) + 1, last: now } }
+  // the old count fades first: one use after a year away doesn't bring all of it back
+  return { ...store, [key]: { n: frecencyScore(store[key], now) + 1, last: now } }
 }
 
-export function frecencyScore(entry: { n: number; last: number } | undefined, now: number): number {
+export function frecencyScore(entry: { n: number; last: number } | undefined, now: number, halfLife = HALF_LIFE_MS): number {
   if (!entry) return 0
-  return entry.n * Math.pow(0.5, Math.max(0, now - entry.last) / HALF_LIFE_MS)
+  return entry.n * Math.pow(0.5, Math.max(0, now - entry.last) / halfLife)
 }
 
 // Stable sort by frecency; ties keep the incoming order. Only the first

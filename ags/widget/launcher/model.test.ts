@@ -105,13 +105,18 @@ test("frecency halves every three days", () => {
   assert.equal(frecencyScore(undefined, now), 0)
 })
 
+test("bump: an old count fades before the new use is added", () => {
+  const s = bump({ x: { n: 100, last: 0 } }, "x", 30 * DAY)
+  assert.ok(s.x.n < 1.2)
+})
+
 test("bump counts and does not mutate", () => {
   const a = {}
   const b = bump(a, "app:x", 5)
-  const c = bump(b, "app:x", 9)
+  const c = bump(b, "app:x", 5)
   assert.deepEqual(a, {})
   assert.deepEqual(b, { "app:x": { n: 1, last: 5 } })
-  assert.deepEqual(c, { "app:x": { n: 2, last: 9 } })
+  assert.deepEqual(c, { "app:x": { n: 2, last: 5 } })
 })
 
 test("rank keeps base order on ties and promotes used items", () => {

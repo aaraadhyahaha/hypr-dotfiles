@@ -26,7 +26,9 @@ function wordAt(n: string, q: string): number {
 // Tiers, best first. A name never leaves its tier for being long or matching late in the name.
 const EXACT = 110
 const PREFIX = 100
-const ALIAS = 96 // a whole other word for it ("reboot" for Restart)
+const NAMED = 93 // a whole word of an app's or action's name, wherever it is
+const ALIAS = 96 // a whole other word for it that we chose ("reboot" for Restart)
+const CLAIMED = 82 // one the app lists itself: they list many, so even much use keeps it under NAMED
 const WORD = 80
 const WORDS = 72 // every typed word starts a word, in any order
 const JOINED = 88 // the same letters with other spaces: "wifi" → Wi-Fi, "fire fox" → Firefox
@@ -36,6 +38,8 @@ const INSIDE = 56 // inside a word: four letters or more, or up to the word's en
 const CHANCE = 45 // two or three letters in the middle of a word, most likely by chance
 const LOOSE = 30 // the letters in order with small gaps
 const KEYWORD = 0.65 // what a match on another word for it is worth
+/** the same for the words we gave our own actions: "caff" means Keep awake as much as "keep" does */
+export const OWN_WORD = 0.9
 // matches under this are guesses: they only count where a source has nothing better (Top)
 export const SURE = 40
 // matches from here up are what was typed: corrected typos (`speller`) don't show beside them
@@ -118,14 +122,24 @@ function startsInitials(q: string, n: string): boolean {
   return k === q.length
 }
 
+const wholeWord = (q: string, n: string) => {
+  for (let i = wordAt(n, q); i >= 0; i = n.indexOf(q, i + 1)) {
+    const end = i + q.length
+    if (atWord(n, i) && (end === n.length || isSep(n, end))) return true
+  }
+  return false
+}
+
 // a name, or one of the other words it goes by (an app's keywords, "reboot" for Restart), which
 // never beat a name that fits as well
-export function scoreAny(q: string, name: string, also: readonly string[] = []): number {
+export function scoreAny(q: string, name: string, also: readonly string[] = [], worth = KEYWORD): number {
   let best = score(q, name)
+  // a whole word of its name: "code" is Visual Studio Code before an app with that keyword
+  if (best >= WORDS && best < NAMED && q.length > 2 && wholeWord(q, name)) best = NAMED
   for (const a of also) {
-    if (best >= WORD) break
+    if (best >= ALIAS) break
     const s = score(q, a)
-    if (s >= SURE) best = Math.max(best, s === EXACT ? ALIAS : s * KEYWORD)
+    if (s >= SURE) best = Math.max(best, s !== EXACT ? s * worth : worth === OWN_WORD ? ALIAS : CLAIMED)
   }
   return best
 }
@@ -138,6 +152,41 @@ export function scoreFile(q: string, name: string, path: string, paths: boolean)
   if (!words.every((w) => path.includes(w))) return s
   return REAL + (name.includes(words[words.length - 1]) ? 8 : 2)
 }
+
+// ---- what kind of thing it is ----
+
+// The launcher is for doing and opening things. Among thousands of files one is always called what
+// was typed, so a name alone says less about a file than about an app or an action.
+const FILE = -28 // a fitting file is behind an app or action that fits at all well
+const CODE = -8 // and source code behind documents, also among files
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|s?css|less|html?|py|pyc|rs|go|c|h|cc|cpp|hpp|java|kt|swift|rb|php|lua|sh|fish|zsh|bash|qml|vala|blp|ui|json[c5]?|ya?ml|toml|ini|conf|cfg|lock|xml|svg|map|sql|patch|diff|o|so|d|log|br|gz|wasm)$/i
+
+// an ending was typed ("caffeine.tsx", "notes.p"): that can only mean a file
+const typesEnding = (q: string, name: string) => /[^\s.]\.[a-z]\w*$/.test(q) && fold(name).includes(q)
+
+// What people call an app of a kind, whatever its own name and keywords say (desktop entry categories)
+const KINDS: Record<string, string[]> = {
+  TerminalEmulator: ["terminal", "console", "shell"],
+  WebBrowser: ["browser", "internet", "web"],
+  TextEditor: ["editor", "text editor"],
+  IDE: ["ide", "editor"],
+  FileManager: ["file manager", "folders"],
+  Calculator: ["calculator"],
+  Calendar: ["calendar"],
+  Email: ["email", "mail"],
+  InstantMessaging: ["chat", "messages"],
+  Music: ["music"],
+  Player: ["player"],
+  Monitor: ["task manager", "system monitor"],
+  Photography: ["photos"],
+}
+export const kindWords = (categories: readonly string[]): string[] => [...new Set(categories.flatMap((c) => KINDS[c] ?? []))]
+
+/** what being source code takes off a file's score, among files too; nothing when its ending was typed */
+export const codeLean = (q: string, name: string): number => (CODE_FILE.test(name) && !typesEnding(q, name) ? CODE : 0)
+
+/** what a file has to make up for to be the top hit (`codeLean` is already in its score) */
+export const fileLean = (q: string, name: string): number => (typesEnding(q, name) ? 0 : FILE)
 
 // ---- typos ----
 
@@ -346,44 +395,53 @@ export function pathSpeller(q: string): (name: string, dir: string, has: number)
 export type Picks = Record<string, Frecency>
 const PICK_QUERIES = 200
 const PICK_KEYS = 4
+// a search made once a week is still a habit, so picks fade slower than use does
+const PICK_HALF_LIFE = 30 * 24 * 60 * 60 * 1000
+const PICKED = 36 // the most a pick adds
+const ENOUGH = 1.5 // picks that count in full: one may be a slip, two are a habit
 
 export function learn(picks: Picks, q: string, key: string, now: number): Picks {
   const query = fold(q.trim())
   if (!query) return picks
   const was = picks[query] ?? {}
-  const keys = { ...was, [key]: { n: (was[key]?.n ?? 0) + 1, last: now } }
+  const keys = { ...was, [key]: { n: frecencyScore(was[key], now, PICK_HALF_LIFE) + 1, last: now } }
   const kept = Object.entries(keys).sort((a, b) => b[1].last - a[1].last).slice(0, PICK_KEYS)
   const { [query]: _, ...rest } = picks
   // the newest query goes last; the oldest fall off the front
   return Object.fromEntries([...Object.entries(rest).slice(-(PICK_QUERIES - 1)), [query, Object.fromEntries(kept)]])
 }
 
-// What picks add for a query, by key: up to 24 when picked for this very query (climbs one tier,
-// never from a guess to the top). A pick for a longer or shorter form of it ("fire" while at "fi")
-// counts up to half, the more the closer the two are.
+// What picks add for a query, by key: up to PICKED when picked for this very query. It is shared
+// out: picking one thing takes from the others picked for the same words, so a changed habit wins
+// quickly. A pick for a longer query counts more the more of it is typed ("fire" while at "fir");
+// one for a shorter query, at most half.
 export function taught(q: string, picks: Picks, now: number): Map<string, number> {
   const out = new Map<string, number>()
   if (!q) return out
   for (const [query, keys] of Object.entries(picks)) {
-    if (!query.startsWith(q) && !q.startsWith(query)) continue
-    const alike = query === q ? 1 : (0.5 * Math.min(q.length, query.length)) / Math.max(q.length, query.length)
-    for (const [key, use] of Object.entries(keys)) {
-      const picked = frecencyScore(use, now)
-      if (picked <= 0.05) continue
-      out.set(key, Math.max(out.get(key) ?? 0, alike * (12 + 12 * Math.min(1, picked / 3))))
+    const towards = query.startsWith(q)
+    if (!towards && !q.startsWith(query)) continue
+    const alike = query === q ? 1 : towards ? 0.35 + (0.5 * q.length) / query.length : (0.5 * query.length) / q.length
+    const weights = Object.entries(keys).map(([key, use]) => [key, frecencyScore(use, now, PICK_HALF_LIFE)] as const)
+    const all = weights.reduce((sum, [, w]) => sum + w, 0)
+    for (const [key, w] of weights) {
+      if (w <= 0.05) continue
+      out.set(key, Math.max(out.get(key) ?? 0, alike * PICKED * (w / all) * Math.min(1, w / ENOUGH)))
     }
   }
   return out
 }
 
-// What use adds to a match: what picks taught, and up to 8 for being used a lot (reorders a tier)
+// What use adds to a match: what picks taught, and up to 8 for being used a lot (reorders a tier).
+// Logarithmic, so an app used all day still leads one used twice.
 export const boost = (key: string, store: Frecency, lessons: Map<string, number>, now: number): number =>
-  Math.min(8, frecencyScore(store[key], now) * 2) + (lessons.get(key) ?? 0)
+  Math.min(8, 2 * Math.log2(1 + frecencyScore(store[key], now))) + (lessons.get(key) ?? 0)
 
 // ---- ranking ----
 
 // `near`: only with a typo corrected
-export type Hit<T> = { item: T; score: number; near?: boolean }
+// `lean`: added to its score when competing for the top hit
+export type Hit<T> = { item: T; score: number; near?: boolean; lean?: number }
 
 // the best `max` of a source, and how many matched in all. `sure`: they are matches, not guesses;
 // `real`: at least one is what was typed, not a typo or a chance; `near`: how many of `total` are typos
@@ -472,9 +530,10 @@ export function sections<T extends { risky?: boolean }>(pools: Pool<T>[], lead: 
     let best = 0
     for (const p of pools) {
       if (p.noTop) continue
-      const h = p.hits.find((x) => !x.item.risky)
-      if (h && h.score + (p.lean ?? 0) > best) {
-        best = h.score + (p.lean ?? 0)
+      for (const h of p.hits) {
+        const s = h.score + (p.lean ?? 0) + (h.lean ?? 0)
+        if (h.item.risky || s <= best) continue
+        best = s
         top = h.item
       }
     }

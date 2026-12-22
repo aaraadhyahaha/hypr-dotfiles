@@ -1,6 +1,6 @@
 // The file list in memory: what `fd` found under the home folder, searched on every keystroke.
 // Pure (no GTK) so it can be unit tested; fileList.ts loads it.
-import { Top, fold, letters, pathSpeller, scoreFile, speller, SURE, type Ranked } from "../launcher/searchModel.ts"
+import { Top, codeLean, fold, letters, pathSpeller, scoreFile, speller, SURE, type Ranked } from "../launcher/searchModel.ts"
 
 export type Found = { path: string; dir: boolean }
 
@@ -66,7 +66,7 @@ export class FileIndex {
     for (let i = 0; i < names.length; i++) {
       if (only && !names[i].endsWith(only)) continue
       const s = scoreFile(q, names[i], rel[i], inPaths)
-      if (s > 0) top.add(i, s, recent?.get(paths[i]) ?? 0)
+      if (s > 0) top.add(i, s, (recent?.get(paths[i]) ?? 0) + codeLean(q, names[i]))
     }
     // nothing is called that: look again for what was likely meant
     if (!top.real && q.length >= TYPO_MIN) {
@@ -75,7 +75,7 @@ export class FileIndex {
       for (let i = 0; i < names.length; i++) {
         if (only && !names[i].endsWith(only)) continue
         const s = inPath ? inPath(names[i], this.folders[i], this.has[i]) : inName(names[i])
-        if (s > SURE && scoreFile(q, names[i], rel[i], inPaths) < SURE) top.addNear(i, s, recent?.get(paths[i]) ?? 0)
+        if (s > SURE && scoreFile(q, names[i], rel[i], inPaths) < SURE) top.addNear(i, s, (recent?.get(paths[i]) ?? 0) + codeLean(q, names[i]))
       }
     }
     const { hits, ...rest } = top.ranked
