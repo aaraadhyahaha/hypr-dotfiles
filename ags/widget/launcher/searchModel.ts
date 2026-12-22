@@ -12,7 +12,10 @@ export function fold(s: string): string {
 }
 
 const SEPARATORS = " -_.,()[]/+&:"
-const atWord = (n: string, i: number) => i === 0 || SEPARATORS.includes(n[i - 1])
+const separates = new Uint8Array(128)
+for (const c of SEPARATORS) separates[c.charCodeAt(0)] = 1
+const isSep = (n: string, i: number) => separates[n.charCodeAt(i)] === 1
+const atWord = (n: string, i: number) => i === 0 || isSep(n, i - 1)
 
 // where `q` starts a word in `n`, or -1
 function wordAt(n: string, q: string): number {
@@ -26,11 +29,17 @@ const PREFIX = 100
 const ALIAS = 96 // a whole other word for it ("reboot" for Restart)
 const WORD = 80
 const WORDS = 72 // every typed word starts a word, in any order
-const INITIALS = 68 // "gc" → Google Chrome
-const INSIDE = 60
+const JOINED = 88 // the same letters with other spaces: "wifi" → Wi-Fi, "fire fox" → Firefox
+const JOINED_LATE = 74 // the same, from a later word
+const INITIALS = 68 // "gc" → Google Chrome, "vscode" → Visual Studio Code
+const INSIDE = 56 // inside a word: four letters or more, or up to the word's end ("fox")
+const CHANCE = 45 // two or three letters in the middle of a word, most likely by chance
 const LOOSE = 30 // the letters in order with small gaps
-// matches under this are guesses: they only count where a source has nothing better (rankHits)
+const KEYWORD = 0.65 // what a match on another word for it is worth
+// matches under this are guesses: they only count where a source has nothing better (Top)
 export const SURE = 40
+// matches from here up are what was typed: corrected typos (`speller`) don't show beside them
+const REAL = 46
 
 const late = (n: number) => Math.min(n, 90) / 10
 
@@ -48,9 +57,15 @@ export function score(q: string, n: string): number {
   if (q.includes(" ")) {
     const words = q.split(/\s+/).filter(Boolean)
     if (words.every((w) => wordAt(n, w) >= 0)) return WORDS
+    const j = joined(q, n)
+    if (j) return j
     if (at < 0 && words.every((w) => n.includes(w))) return INSIDE - 5
-  } else if (n[0] === q[0] && startsInitials(q, n)) return INITIALS
-  if (at > 0) return INSIDE - Math.min(late(at), 5)
+  } else {
+    const j = joined(q, n)
+    if (j) return j
+    if (n[0] === q[0] && startsInitials(q, n)) return INITIALS
+  }
+  if (at > 0) return (q.length > 3 || endsWord(n, q) ? INSIDE : CHANCE) - Math.min(late(at), 4)
   if (q.length < 3) return 0
   let i = -1
   let gaps = 0
@@ -65,10 +80,38 @@ export function score(q: string, n: string): number {
   return LOOSE - Math.min(gaps, LOOSE - 1)
 }
 
+const endsWord = (n: string, q: string) => {
+  for (let i = n.indexOf(q); i >= 0; i = n.indexOf(q, i + 1)) {
+    const end = i + q.length
+    if (end === n.length || isSep(n, end)) return true
+  }
+  return false
+}
+
+// the query from the start of a word on, whatever the spaces and dashes in either; 0 = no
+function joined(q: string, n: string): number {
+  for (let start = n.indexOf(q[0]); start >= 0; start = n.indexOf(q[0], start + 1)) {
+    if (!atWord(n, start)) continue
+    let i = 0
+    let j = start
+    for (;;) {
+      while (i < q.length && isSep(q, i)) i++
+      if (i === q.length) return start ? JOINED_LATE : JOINED - Math.min(late(n.length), 5)
+      while (j < n.length && isSep(n, j)) j++
+      if (j === n.length || n.charCodeAt(j) !== q.charCodeAt(i)) break
+      i++
+      j++
+    }
+  }
+  return 0
+}
+
+// one letter per word from the first word on; the last word may be typed further ("vscode")
 function startsInitials(q: string, n: string): boolean {
   let k = 0
   for (let i = 0; i < n.length && k < q.length; i++)
-    if (atWord(n, i) && !SEPARATORS.includes(n[i])) {
+    if (atWord(n, i) && !isSep(n, i)) {
+      if (k > 0 && q.length - k >= 3 && n.startsWith(q.slice(k), i)) return true
       if (n[i] !== q[k]) return false
       k++
     }
@@ -82,7 +125,7 @@ export function scoreAny(q: string, name: string, also: readonly string[] = []):
   for (const a of also) {
     if (best >= WORD) break
     const s = score(q, a)
-    if (s >= SURE) best = Math.max(best, s === EXACT ? ALIAS : s * 0.6)
+    if (s >= SURE) best = Math.max(best, s === EXACT ? ALIAS : s * KEYWORD)
   }
   return best
 }
@@ -93,7 +136,208 @@ export function scoreFile(q: string, name: string, path: string, paths: boolean)
   if (s >= SURE || !paths || q.length < 2) return s
   const words = q.split(" ").filter(Boolean)
   if (!words.every((w) => path.includes(w))) return s
-  return SURE + (name.includes(words[words.length - 1]) ? 12 : 2)
+  return REAL + (name.includes(words[words.length - 1]) ? 8 : 2)
+}
+
+// ---- typos ----
+
+// What each slip costs, in letters. Common slips cost less than a wrong letter, so "zne" is nearer
+// to "zen" than to "zebra".
+const SWAPPED = 0.6 // two letters in the wrong order
+const DOUBLED = 0.5 // a double letter typed once, or a single one twice
+const MISSED = 0.8
+const EXTRA = 0.9
+const NEIGHBOUR = 0.7 // the key next to it, or a letter that sounds alike
+const WRONG = 1
+const FIRST = 0.25 // on top: people rarely get the first letter wrong
+
+// how much may be wrong in a word; one or two letters are too few to guess from
+const allowed = (letters: number) => (letters < 3 ? 0 : letters < 4 ? 0.95 : letters < 5 ? 1.05 : letters < 8 ? 1.8 : 2.6)
+
+const NEAR = 60
+const LONGEST = 32 // longer words are not corrected
+const SPARE = 3 // letters a word may be longer than what was typed of it
+const KEYWORD_LEN = 24 // a longer "other word" is a sentence: anything is close to some part of it
+
+const mixups = new Uint8Array(128 * 128) // [a * 128 + b]: easily typed for each other
+{
+  const both = (a: string, b: string) => {
+    const [x, y] = [a.charCodeAt(0), b.charCodeAt(0)]
+    mixups[x * 128 + y] = mixups[y * 128 + x] = 1
+  }
+  // each row sits half a key right of the one above it
+  const keys = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+  keys.forEach((row, r) => {
+    for (let i = 0; i < row.length; i++) {
+      if (row[i + 1]) both(row[i], row[i + 1])
+      const under = keys[r + 1]
+      if (under?.[i]) both(row[i], under[i])
+      if (i && under?.[i - 1]) both(row[i], under[i - 1])
+    }
+  })
+  for (const p of ["ae", "ei", "ao", "ou", "iy", "ck", "sz", "cs", "gj", "vw", "kq"]) both(p[0], p[1])
+}
+
+const bit = (c: number) => (c >= 97 && c <= 122 ? 1 << (c - 97) : 0)
+/** which letters are in a folded name, a bit each: rules most names out at a glance */
+export function letters(s: string): number {
+  let m = 0
+  for (let i = 0; i < s.length; i++) m |= bit(s.charCodeAt(i))
+  return m
+}
+function countBits(m: number): number {
+  let n = 0
+  for (; m; m &= m - 1) n++
+  return n
+}
+
+// one table for every comparison: this runs over thousands of names per key
+const COLS = LONGEST + SPARE + 1
+const table = new Float64Array((LONGEST + 1) * COLS)
+const typed = new Uint16Array(LONGEST)
+const word = new Uint16Array(LONGEST + SPARE)
+
+// How near `w` comes to the start of a word of `n` (a weighted edit distance with swaps). The end of
+// the word may still be missing. `cost`: what's wrong; `whole`: the word was typed to its end.
+type Close = { cost: number; whole: boolean; at: number }
+function closest(w: string, n: string, inName: number): Close | null {
+  const m = w.length
+  const limit = allowed(m) + 1e-9
+  if (limit < 0.1) return null
+  const mask = letters(w)
+  // a letter that isn't there at all costs at least NEIGHBOUR
+  if (countBits(mask & ~inName) * NEIGHBOUR > limit) return null
+  for (let i = 0; i < m; i++) typed[i] = w.charCodeAt(i)
+  let best: Close | null = null
+  let bestScore = -Infinity
+  for (let start = 0; start < n.length; start++) {
+    if (!atWord(n, start) || isSep(n, start)) continue
+    // the letters from here on, over spaces: "googelchrome"
+    let len = 0
+    let has = 0
+    for (let i = start; i < n.length && len < m + SPARE; i++) {
+      if (isSep(n, i)) continue
+      const c = n.charCodeAt(i)
+      word[len++] = c
+      has |= bit(c)
+    }
+    // one of the first two letters is there, or it's another word
+    const [a, b] = [word[0], len > 1 ? word[1] : word[0]]
+    if (typed[0] !== a && typed[0] !== b && typed[1] !== a && typed[1] !== b) continue
+    // the same check for this word
+    if (countBits(mask & ~has) * NEIGHBOUR > limit) continue
+    const first = word[0] === typed[0] ? 0 : FIRST
+    if (!fillTable(m, len, limit - first)) continue
+    for (let j = 1; j <= len; j++) {
+      const cost = table[m * COLS + j] + first
+      if (cost > limit) continue
+      const whole = endsAfter(n, start, j)
+      const s = nearScore(cost, m, whole, start)
+      if (s > bestScore) {
+        bestScore = s
+        best = { cost, whole, at: start }
+      }
+    }
+  }
+  return best
+}
+
+// does a word end after `count` letters from `start`?
+function endsAfter(n: string, start: number, count: number): boolean {
+  let i = start
+  for (; count; i++) if (!isSep(n, i)) count--
+  return i === n.length || isSep(n, i)
+}
+
+// the distances between the first `m` letters of `typed` and `len` of `word`; false once all are over `limit`
+function fillTable(m: number, len: number, limit: number): boolean {
+  for (let j = 0; j <= len; j++) table[j] = j * MISSED
+  let leastBefore = 0
+  for (let i = 1; i <= m; i++) {
+    const row = i * COLS
+    const up = row - COLS
+    const c = typed[i - 1]
+    const extra = i > 1 && c === typed[i - 2] ? DOUBLED : EXTRA
+    let least = (table[row] = table[up] + extra)
+    for (let j = 1; j <= len; j++) {
+      const d = word[j - 1]
+      let v = table[up + j - 1]
+      if (c !== d) v += c < 128 && d < 128 && mixups[c * 128 + d] ? NEIGHBOUR : WRONG
+      const more = table[up + j] + extra
+      if (more < v) v = more
+      const less = table[row + j - 1] + (j > 1 && d === word[j - 2] ? DOUBLED : MISSED)
+      if (less < v) v = less
+      if (i > 1 && j > 1 && c !== d && c === word[j - 2] && typed[i - 2] === d) {
+        const swap = table[up - COLS + j - 2] + SWAPPED
+        if (swap < v) v = swap
+      }
+      table[row + j] = v
+      if (v < least) least = v
+    }
+    // a swap reaches the next row from the one before
+    if (least > limit && leastBefore + SWAPPED > limit) return false
+    leastBefore = least
+  }
+  return true
+}
+
+const nearScore = (cost: number, typed: number, whole: boolean, at: number) =>
+  NEAR - (40 * cost) / typed + (whole ? 3 : 0) - (at ? 3 : 0)
+
+/** Reads a folded query as one with typos: a function that says how well it fits a folded name (and
+ * the other words for it) then, 0 = not at all. Always over SURE. Made once per search. */
+export function speller(q: string): (name: string, also?: readonly string[]) => number {
+  const words = q.split(/\s+/).filter(Boolean)
+  const all = words.join("")
+  if (all.length < 3 || all.length > LONGEST) return () => 0
+  const fit = (n: string): number => {
+    const has = letters(n)
+    const one = closest(all, n, has)
+    let best = one ? nearScore(one.cost, all.length, one.whole, one.at) : 0
+    if (words.length > 1) {
+      let cost = 0
+      let whole = true
+      let at = n.length
+      for (const w of words) {
+        const c: Close | null = wordAt(n, w) >= 0 ? { cost: 0, whole: true, at: wordAt(n, w) } : closest(w, n, has)
+        if (!c) return best
+        cost += c.cost
+        whole &&= c.whole
+        at = Math.min(at, c.at)
+      }
+      best = Math.max(best, nearScore(cost, all.length, whole, at))
+    }
+    return best
+  }
+
+  return (name, also = []) => {
+    let best = fit(name)
+    for (const a of also) if (a.length <= KEYWORD_LEN) best = Math.max(best, fit(a) - 8)
+    return best > SURE ? best : 0
+  }
+}
+
+/** The same for a file: each word is in its name or, for a little less, in the folders it's in. `dir`
+ * is the same string for all files of a folder, which is then looked at once; `has`: the name's `letters`. */
+export function pathSpeller(q: string): (name: string, dir: string, has: number) => number {
+  const words = q.split(" ").filter(Boolean)
+  const all = words.reduce((sum, w) => sum + w.length, 0)
+  if (all < 3 || words.some((w) => w.length > LONGEST)) return () => 0
+  const costOf = (w: string, s: string, has: number) => (s.includes(w) ? 0 : (closest(w, s, has)?.cost ?? Infinity))
+  const dirs = new Map<string, number[]>()
+  return (name, dir, has) => {
+    let inDir = dirs.get(dir)
+    if (!inDir) dirs.set(dir, (inDir = words.map((w) => costOf(w, dir, letters(dir)))))
+    let cost = 0
+    let less = 0
+    for (let i = 0; i < words.length; i++) {
+      const own = costOf(words[i], name, has)
+      if (own > inDir[i]) less = 10
+      cost += Math.min(own, inDir[i])
+      if (cost === Infinity) return 0
+    }
+    return Math.max(0, nearScore(cost, all, false, 0) - less)
+  }
 }
 
 // ---- what past picks teach ----
@@ -114,29 +358,50 @@ export function learn(picks: Picks, q: string, key: string, now: number): Picks 
   return Object.fromEntries([...Object.entries(rest).slice(-(PICK_QUERIES - 1)), [query, Object.fromEntries(kept)]])
 }
 
-// What use adds to a match: up to 8 for being used a lot (reorders a tier), up to 24 for having
-// been picked for this very query (climbs one tier, never from a guess to the top).
-export function boost(key: string, q: string, store: Frecency, picks: Picks, now: number): number {
-  const often = Math.min(8, frecencyScore(store[key], now) * 2)
-  const picked = frecencyScore(picks[q]?.[key], now)
-  return often + (picked > 0.05 ? 12 + 12 * Math.min(1, picked / 3) : 0)
+// What picks add for a query, by key: up to 24 when picked for this very query (climbs one tier,
+// never from a guess to the top). A pick for a longer or shorter form of it ("fire" while at "fi")
+// counts up to half, the more the closer the two are.
+export function taught(q: string, picks: Picks, now: number): Map<string, number> {
+  const out = new Map<string, number>()
+  if (!q) return out
+  for (const [query, keys] of Object.entries(picks)) {
+    if (!query.startsWith(q) && !q.startsWith(query)) continue
+    const alike = query === q ? 1 : (0.5 * Math.min(q.length, query.length)) / Math.max(q.length, query.length)
+    for (const [key, use] of Object.entries(keys)) {
+      const picked = frecencyScore(use, now)
+      if (picked <= 0.05) continue
+      out.set(key, Math.max(out.get(key) ?? 0, alike * (12 + 12 * Math.min(1, picked / 3))))
+    }
+  }
+  return out
 }
+
+// What use adds to a match: what picks taught, and up to 8 for being used a lot (reorders a tier)
+export const boost = (key: string, store: Frecency, lessons: Map<string, number>, now: number): number =>
+  Math.min(8, frecencyScore(store[key], now) * 2) + (lessons.get(key) ?? 0)
 
 // ---- ranking ----
 
-export type Hit<T> = { item: T; score: number }
+// `near`: only with a typo corrected
+export type Hit<T> = { item: T; score: number; near?: boolean }
 
-// the best `max` of a source, and how many matched in all. `sure`: they are matches, not guesses
-export type Ranked<T> = { hits: Hit<T>[]; total: number; sure?: boolean }
+// the best `max` of a source, and how many matched in all. `sure`: they are matches, not guesses;
+// `real`: at least one is what was typed, not a typo or a chance; `near`: how many of `total` are typos
+export type Ranked<T> = { hits: Hit<T>[]; total: number; sure?: boolean; real?: boolean; near?: number }
 
 // Keeps the best `max` as it goes, so 10,000 files are never sorted. Equal scores keep the
-// incoming order. Guesses (under SURE) are dropped once anything sure matches.
+// incoming order. Corrected typos are dropped once anything real matches, guesses (under SURE)
+// once anything sure or corrected does.
 export class Top<T> {
   private sure: Hit<T>[] = []
+  private near: Hit<T>[] = []
   private loose: Hit<T>[] = []
   private nSure = 0
+  private nNear = 0
   private nLoose = 0
   private readonly max: number
+  /** something is what was typed: there is no need to look for typos */
+  real = false
   constructor(max: number) {
     this.max = max
   }
@@ -145,22 +410,38 @@ export class Top<T> {
     if (base <= 0) return
     if (base >= SURE) {
       this.nSure++
-      this.put(this.sure, item, base + extra)
+      if (base >= REAL) this.real = true
+      this.put(this.sure, { item, score: base + extra })
     } else {
       this.nLoose++
-      if (!this.nSure) this.put(this.loose, item, base + extra)
+      if (!this.nSure) this.put(this.loose, { item, score: base + extra })
     }
   }
-  private put(list: Hit<T>[], item: T, s: number) {
-    if (list.length === this.max && s <= list[list.length - 1].score) return
+  /** a match with a typo corrected (`speller`); one item is added here or with `add`, or as a guess and here */
+  addNear(item: T, base: number, extra = 0) {
+    if (base <= 0 || this.real) return
+    this.nNear++
+    this.put(this.near, { item, score: base + extra, near: true })
+  }
+  private put(list: Hit<T>[], hit: Hit<T>) {
+    if (list.length === this.max && hit.score <= list[list.length - 1].score) return
     let i = list.length
-    while (i > 0 && list[i - 1].score < s) i--
-    list.splice(i, 0, { item, score: s })
+    while (i > 0 && list[i - 1].score < hit.score) i--
+    list.splice(i, 0, hit)
     if (list.length > this.max) list.pop()
   }
   get ranked(): Ranked<T> {
-    return this.nSure ? { hits: this.sure, total: this.nSure, sure: true } : { hits: this.loose, total: this.nLoose, sure: false }
+    const { real, nSure, nNear } = this
+    if (real || (nSure && !nNear)) return { hits: this.sure, total: nSure, sure: true, real, near: 0 }
+    if (!nNear) return { hits: this.loose, total: this.nLoose, sure: false, real, near: 0 }
+    const hits = [...this.sure, ...this.near].sort((a, b) => b.score - a.score).slice(0, this.max)
+    return { hits, total: nSure + nNear, sure: nSure > 0, real, near: nNear }
   }
+}
+
+/** without its corrected typos, for when another source has what was typed */
+export function withoutTypos<T>(r: Ranked<T>): Ranked<T> {
+  return r.near ? { ...r, hits: r.hits.filter((h) => !h.near), total: r.total - r.near, near: 0 } : r
 }
 
 // ---- sections ----

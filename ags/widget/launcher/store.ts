@@ -1,7 +1,7 @@
 import GLib from "gi://GLib"
 import { debounced, readText, saveText } from "../../service/stateFile"
 import { bump, frecencyScore, type Frecency } from "./model"
-import { boost, fold, learn, remember, type Picks } from "./searchModel"
+import { boost, fold, learn, remember, taught, type Picks } from "./searchModel"
 
 // What the launcher remembers: how often things are opened, and what was picked for which search.
 // Read once at startup, then kept in memory.
@@ -47,15 +47,13 @@ export function searched(q: string) {
 }
 export const searches = (): string[] => recall.history
 
-/** what past use adds to a match for `q`; one function per search, so it reads the clock once */
-export function booster(q: string): (id: string) => number {
+/** what past use adds to a match for `q`; one per search, so it reads the clock and the picks once.
+ * `known`: the keys picks for `q`, or for a longer or shorter form of it, say something about */
+export function booster(q: string): { of: (id: string) => number; known: Iterable<string> } {
   const now = Date.now()
-  const query = fold(q.trim())
-  return (id) => boost(id, query, use, recall.picks, now)
+  const lessons = taught(fold(q.trim()), recall.picks, now)
+  return { of: (id) => boost(id, use, lessons, now), known: lessons.keys() }
 }
-
-/** the files picked for `q` before */
-export const pickedFor = (q: string): Record<string, unknown> => recall.picks[fold(q.trim())] ?? {}
 
 export const usedScore = (key: string, now = Date.now()) => frecencyScore(use[key], now)
 export const useStore = () => use

@@ -47,3 +47,13 @@ test("search: recent use lifts a file, and the total counts past the limit", () 
   const r = ix.search("fi", 1)
   assert.deepEqual([r.hits.length, r.total], [1, 2])
 })
+
+test("search: typos, in names and folders, only when nothing is called that", () => {
+  assert.deepEqual(names("frewood"), ["firewood.ods"])
+  assert.deepEqual(names("feild ntoes"), ["Field notes.pdf"])
+  assert.deepEqual(names("tirps ntoes"), [])
+  assert.deepEqual(names("tirps ntoes", { inPaths: true }), ["Field notes.pdf"])
+  assert.deepEqual(names("feild", { only: ".ods" }), [])
+  assert.equal(ix.search("feild", 5).near, 1)
+  assert.equal(ix.search("field", 5).near, 0)
+})

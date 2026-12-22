@@ -12,8 +12,8 @@ import emojiTsv from "./emojiData"
 import { isPdf, kindOf, matchRecent, mergePaths, whenText, type Recent } from "./filesModel"
 import { arithmetic, looksLikeMath, parseEmojiData, rank, searchEmoji, type Emoji, type Item, type Mode } from "./model"
 import { addRecent, listRecent } from "./preview"
-import { fold, scoreAny, sections, Top, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
-import { booster, pickedFor, searches, usedScore, useStore } from "./store"
+import { fold, scoreAny, sections, speller, SURE, Top, withoutTypos, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
+import { booster, searches, usedScore, useStore } from "./store"
 
 // What each mode lists for a query. Everything here answers at once from memory; a sum that needs
 // qalc is the one late answer (Launcher.tsx › calc).
@@ -71,19 +71,25 @@ export function watchApps(changed: () => void) {
   }
 }
 
+// adds an app or action by what was typed or, failing that, by what was likely meant
+function match(top: Top<Item>, item: Item, q: string, name: string, also: string[] | undefined, typo: ReturnType<typeof speller>, extra: (id: string) => number) {
+  const s = scoreAny(q, name, also)
+  const near = s < SURE && !top.real ? typo(name, also) : 0
+  if (near) top.addNear(item, near, extra(item.key!))
+  else if (s > 0) top.add(item, s, extra(item.key!))
+}
+
 function findApps(q: string, max: number, extra: (id: string) => number): Ranked<Item> {
   const top = new Top<Item>(max)
   const query = fold(q)
-  for (const a of apps) {
-    const s = scoreAny(query, a.name, a.also)
-    if (s > 0) top.add(a.item, s, extra(a.item.key!))
-  }
+  const typo = speller(query)
+  for (const a of apps) match(top, a.item, query, a.name, a.also, typo, extra)
   return top.ranked
 }
 
 function appGrid(q: string): Section<Item>[] {
   if (q) {
-    const items = findApps(q, apps.length, booster(q)).hits.map((h) => h.item)
+    const items = findApps(q, apps.length, booster(q).of).hits.map((h) => h.item)
     return items.length ? [{ head: "Apps", items, grid: true }] : []
   }
   const now = Date.now()
@@ -158,8 +164,8 @@ function findFiles(q: string, max: number, opts: { inPaths?: boolean; only?: str
   recents()
   // only files picked for this very query or opened lately gain anything, so look those up first
   const extra = new Map(lift)
-  const boostOf = booster(q)
-  for (const path of Object.keys(pickedFor(q))) extra.set(path, (lift.get(path) ?? 0) + boostOf(path))
+  const { of, known } = booster(q)
+  for (const path of known) extra.set(path, (lift.get(path) ?? 0) + of(path))
   return fileIndex().search(fold(q), max, { ...opts, recent: extra })
 }
 
@@ -198,6 +204,13 @@ const emojiItem = (e: Emoji): Item => ({
   launch: () => copy(e.glyph),
 })
 
+function nearEmoji(q: string): Emoji[] {
+  const top = new Top<Emoji>(MAX)
+  const typo = speller(fold(q))
+  for (const e of EMOJI) top.addNear(e, typo(fold(e.name)))
+  return top.ranked.hits.map((h) => h.item)
+}
+
 // setsid -f detaches the command so it outlives the launcher and execAsync returns at once
 const runDetached = (cmd: string) =>
   execAsync(["setsid", "-f", "sh", "-c", cmd]).catch(console.error)
@@ -220,25 +233,30 @@ function findActions(q: string, extra: (id: string) => number): Ranked<Item> {
   const top = new Top<Item>(MAX)
   const query = fold(q)
   for (const a of typedActions(q)) top.add(a, 100)
-  for (const a of liveActions()) {
-    const s = scoreAny(query, fold(a.name), a.also)
-    if (s > 0) top.add(a, s, extra(a.key!))
-  }
+  const typo = speller(query)
+  for (const a of liveActions()) match(top, a, query, fold(a.name), a.also, typo, extra)
   return top.ranked
 }
 
 function everything(q: string, sum: Item | null, changed: () => void): Section<Item>[] {
   if (!q) return []
-  const extra = booster(q)
+  const extra = booster(q).of
   const pool = (mode: Mode | string, head: string, r: Ranked<Item>, show: number, rest: Partial<Pool<Item>> = {}): Pool<Item> =>
     ({ mode, head, show, ...r, ...rest })
   // among 10,000 names some always have the letters in order: such guesses are only for files mode
   const found = findFiles(q, 4)
-  const files = found.sure ? found : { hits: [], total: 0 }
+  const guessed: Ranked<Found> = found.sure || found.near ? found : { hits: [], total: 0 }
+  // an app or action by what was typed: nobody meant a typo then. A file isn't enough to say so:
+  // among so many, one is likely called "zne" something
+  let appHits = findApps(q, 4, extra)
+  let actionHits = findActions(q, extra)
+  const meant = appHits.real || actionHits.real
+  if (meant) [appHits, actionHits] = [withoutTypos(appHits), withoutTypos(actionHits)]
+  const files = meant ? withoutTypos(guessed) : guessed
   const clips = clipItems(q, 2, changed)
   return sections<Item>([
-    pool("apps", "Apps", findApps(q, 4, extra), 3, { lean: 2 }),
-    pool("actions", "Actions", findActions(q, extra), 3),
+    pool("apps", "Apps", appHits, 3, { lean: 2 }),
+    pool("actions", "Actions", actionHits, 3),
     pool("files", "Files", { total: files.total, hits: files.hits.map((h): Hit<Item> => ({ score: h.score, item: fileItem(h.item.path, h.item.dir) })) }, 3, { lean: -6 }),
     pool("clips", "Clipboard", { total: clips.total, hits: clips.items.map((item) => ({ item, score: 1 })) }, 2, { noTop: true }),
   ], sum)
@@ -265,7 +283,7 @@ export function resultsFor(mode: Mode, q: string, sum: Item | null, changed: () 
     case "files": return fileList(q, false)
     case "pdfs": return fileList(q, true)
     case "actions": {
-      const items = q ? findActions(q, booster(q)).hits.map((h) => h.item) : liveActions()
+      const items = q ? findActions(q, booster(q).of).hits.map((h) => h.item) : liveActions()
       return items.length ? [{ head: "Actions", items }] : []
     }
     case "clips": {
@@ -277,7 +295,8 @@ export function resultsFor(mode: Mode, q: string, sum: Item | null, changed: () 
     case "shell": return q ? [{ items: [shellItem(q)], big: true }] : []
     case "emoji": {
       // with no query, the most used first; otherwise the match tiers stay
-      const hits = searchEmoji(EMOJI, q, MAX).map(emojiItem)
+      const found = searchEmoji(EMOJI, q, MAX)
+      const hits = (found.length ? found : nearEmoji(q)).map(emojiItem)
       const items = rank(hits, useStore(), Date.now(), (i) => i.key!, q ? 0 : hits.length)
       return items.length ? [{ head: "Emoji", items }] : []
     }
