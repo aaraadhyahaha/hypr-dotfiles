@@ -1,6 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
-import { createRoot } from "ags"
+import { createComputed, createRoot } from "ags"
 import GObject from "gi://GObject"
 import GLib from "gi://GLib"
 import AstalHyprland from "gi://AstalHyprland"
@@ -18,6 +18,7 @@ import { Gallery, PREVIEW_SCALE } from "./Gallery"
 import { editing, setEditing } from "./state"
 import * as store from "./store"
 import { focusMode } from "../../service/focusMode"
+import { barReady } from "../bar/barReady"
 
 // The desktop: one full-screen layer under the windows (layer BOTTOM, inside the bar's exclusive
 // zone) holding every widget on a snapping grid. Edit mode lifts it above the windows (TOP),
@@ -25,25 +26,45 @@ import { focusMode } from "../../service/focusMode"
 
 export const toggleEditWidgets = () => setEditing(!editing.get())
 
-// tells the store the real grid once the surface is allocated (and whenever it changes).
-// Checked at snapshot: GTK never calls size_allocate on a widget with a layout manager, as Fixed has.
-const DesktopFixed = GObject.registerClass(
-  { GTypeName: "AgsDesktopFixed" },
-  class DesktopFixed extends Gtk.Fixed {
+// Holds the Gtk.Fixed and tells the store the real grid whenever the surface is given a new size.
+// It asks for no size of its own: a Fixed asks for room for all its children, so cards placed for a
+// wider grid (another scale) would stretch the surface, and the grid would be measured from that.
+const DesktopArea = GObject.registerClass(
+  { GTypeName: "AgsDesktopArea" },
+  class DesktopArea extends Gtk.Widget {
+    declare _child: Gtk.Widget
+    declare _onSize: (w: number, h: number) => void
     declare _w: number
     declare _h: number
-    vfunc_snapshot(snapshot: Gtk.Snapshot) {
-      super.vfunc_snapshot(snapshot)
-      const w = this.get_width()
-      const h = this.get_height()
+
+    constructor(child: Gtk.Widget, onSize: (w: number, h: number) => void) {
+      super({ overflow: Gtk.Overflow.HIDDEN })
+      this._child = child
+      this._onSize = onSize
+      child.set_parent(this)
+    }
+
+    vfunc_measure(_o: Gtk.Orientation, _for: number): [number, number, number, number] {
+      return [0, 0, -1, -1]
+    }
+
+    vfunc_size_allocate(w: number, h: number, _b: number) {
+      const [minW] = this._child.measure(Gtk.Orientation.HORIZONTAL, -1)
+      const [minH] = this._child.measure(Gtk.Orientation.VERTICAL, -1)
+      this._child.allocate(Math.max(w, minW), Math.max(h, minH), -1, null)
       if (w === this._w && h === this._h) return
       this._w = w
       this._h = h
-      // never change children from inside a snapshot
+      // never change children from inside an allocation
       GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-        store.setGrid(gridFor(w, h))
+        if (w === this._w && h === this._h) this._onSize(w, h)
         return GLib.SOURCE_REMOVE
       })
+    }
+
+    vfunc_dispose() {
+      this._child?.unparent()
+      super.vfunc_dispose()
     }
   },
 )
@@ -139,7 +160,7 @@ function desktopRows(fixed: Gtk.Fixed, choose: (act: () => void) => void) {
 
 export default function Desktop() {
   const { TOP, LEFT, RIGHT, BOTTOM } = Astal.WindowAnchor
-  const fixed = new DesktopFixed()
+  const fixed = new Gtk.Fixed()
   fixed.add_css_class("dw-desktop")
   const ghost = createGhost(fixed)
   const menu = createDeskMenu(fixed)
@@ -154,7 +175,10 @@ export default function Desktop() {
 
   const frames = new Map<string, { frame: Frame; dispose: () => void }>()
   let first = true
+  // no cards until the surface is measured: built on a guessed grid, they would jump to the real one
+  let measured = false
   const sync = () => {
+    if (!measured) return
     const list = store.items.get()
     const seen = new Set<string>()
     for (const it of list) {
@@ -178,7 +202,12 @@ export default function Desktop() {
     first = false
   }
   store.items.subscribe(sync)
-  sync()
+  const area = new DesktopArea(fixed, (w: number, h: number) => {
+    store.setGrid(gridFor(w, h))
+    if (measured) return
+    measured = true
+    sync()
+  })
 
   // clicks that land on the desktop itself, not on a widget
   const onEmpty = (x: number, y: number) => {
@@ -271,9 +300,12 @@ export default function Desktop() {
     },
   })
 
-  const overlay = new Gtk.Overlay({ child: fixed })
+  const overlay = new Gtk.Overlay({ child: area })
   overlay.add_overlay(gallery.widget)
   editing.subscribe(() => (editing.get() ? gallery.open() : gallery.close()))
+
+  // after the bar, so the first size it gets is already clear of the bar's strip
+  const shown = createComputed(() => barReady() && !focusMode())
 
   return (
     <window
@@ -322,7 +354,7 @@ export default function Desktop() {
       keymode={Astal.Keymode.ON_DEMAND}
       application={app}
       // last: the surface maps with every layer-shell property already set
-      visible={focusMode.as((on) => !on)}
+      visible={shown}
     >
       {overlay}
     </window>

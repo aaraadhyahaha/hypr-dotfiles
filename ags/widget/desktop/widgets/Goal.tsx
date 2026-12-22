@@ -56,6 +56,8 @@ export default function Goal(p: WidgetProps) {
   const scrim = box("dw-goal-scrim", true, 2, [title, caption], { valign: Gtk.Align.END, hexpand: true })
 
   const stack = new Gtk.Stack({ transitionType: Gtk.StackTransitionType.CROSSFADE, transitionDuration: 300, hexpand: true, vexpand: true })
+  // first, so shown until sync() decides: a picture still decoding is not a missing one
+  stack.add_named(new Gtk.Box(), "loading")
   stack.add_named(empty, "empty")
   stack.add_named(pic, "pic")
 

@@ -21,6 +21,7 @@ import { onDesk } from "../../service/desk"
 import { focusMode } from "../../service/focusMode"
 import Icon from "../common/Icon"
 import { BarLayout } from "./BarLayout"
+import { reportBar } from "./barReady"
 import { GLASS } from "./glass/config"
 import { BarGlass, glassAvailable, glasses } from "./glass/glass"
 
@@ -76,7 +77,10 @@ function ClassicBar(gdkmonitor: Gdk.Monitor) {
       name="bar"
       namespace="bar"
       class={editing.as((on) => (on ? "Bar editing" : "Bar"))}
-      $={(self) => closeOnFocus(self as Gtk.Window)}
+      $={(self) => {
+        closeOnFocus(self as Gtk.Window)
+        reportBar(self as Gtk.Window)
+      }}
       gdkmonitor={gdkmonitor}
       layer={barLayer()}
       exclusivity={Astal.Exclusivity.EXCLUSIVE}
@@ -131,6 +135,7 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
       $={(self) => {
         glass.attach(self as Gtk.Window)
         closeOnFocus(self as Gtk.Window)
+        reportBar(self as Gtk.Window)
       }}
     >
       <overlay>

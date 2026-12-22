@@ -204,6 +204,7 @@ Text entries use `@include field`: a translucent `rgba($surface, .5)` fill, so t
 - **Idle cost:** ticking (the clock's sweep) and polling (System) run only while `live` is true, meaning in edit mode or when no tiled or fullscreen window covers the workspace.
 - **Data:** the Motion widget only sends GET requests to Motion (session id in the keyring, never a file) and refreshes every 5 minutes, only while `live`.
 - **Gotchas:**
+  - The desktop surface must never take its size from the cards (`DesktopArea` measures 0). A `Gtk.Fixed` asks for room for all its children: at scale 1.5 that stretched the surface, the grid was measured from the stretched width, and the widgets crept back in a dozen visible steps on every start.
   - No infinite CSS `animation` on the desktop layer; it ignores `live`. Hyprland then re-blurs every translucent window above the desktop on every frame. The `.dw-live-dot` pulse kept the iGPU about 70% busy while idle (about 15% without it).
   - Put `visible` last on a layer window. Set before `layer`, the surface maps on Astal's default layer (TOP) first.
   - Hidden buttons must not be focusable. An invisible remove badge that has focus will take a stray Space.
