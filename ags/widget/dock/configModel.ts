@@ -20,6 +20,8 @@ export const TIMING = {
   launch: 8000, // give up waiting for a launched app's window
   typeahead: 800, // the dock's type-to-jump: keys closer together than this spell one name
   scrollIdle: 500, // a scroll burst is over: forget its remainder and the window it was cycling to
+  audioShow: 500, // sound must last this long before an icon says so: a notification's blip doesn't
+  audioHide: 1000, // and the sign stays this long after it stops: a track change doesn't blink it
 }
 
 export type Stack = { path: string; view: "grid" | "fan" | "list"; sort: "name" | "modified" }

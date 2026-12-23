@@ -38,6 +38,7 @@ window.dock-edge,
 .dock-c-badge { color: $on-surface; }
 .dock-c-badge-ink { color: $surface; }
 .dock-c-badge-ring { color: $surface; } // the body's colour, opaque: it has to cut the icon off
+.dock-c-audio-ink { color: $on-surface-variant; } // the playing disc's glyph: quieter than a count
 .dock-c-label { color: $panel-bg; }
 .dock-c-label-ink { color: $on-surface; }
 .dock-c-sep { color: $outline-variant; }

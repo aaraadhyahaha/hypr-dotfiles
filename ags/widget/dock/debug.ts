@@ -1,6 +1,7 @@
 import { config, update } from "./store.ts"
 import { activeAddress, hideApp, items, minimize, restoreNewest } from "./service.ts"
 import { dockActivate, dockCount, dockFocus, dockMenu, dockSnapshot, dockStats, dockPointer, dockPreviews, dockStack } from "./Dock"
+import { audio } from "./audio.ts"
 import { visibilityRequest } from "./visibility.ts"
 import { trashCount } from "./trash.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
@@ -51,6 +52,7 @@ export function dockRequest(args: string[]): string {
           presence: icon?.presence ?? (r ? 1 : 0),
           badge: icon?.badge ?? null,
           progress: icon?.progress ?? null,
+          audio: audio.get()[i.key] ?? null,
         }
       }),
     })

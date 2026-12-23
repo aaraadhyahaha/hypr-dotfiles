@@ -13,6 +13,7 @@ import { ASSIGNABLE, assignedTo, withAssign } from "./assignModel.ts"
 import { menuPoint } from "./menuModel.ts"
 import { StackPage } from "./Stack.tsx"
 import { patchStack, removeStack, stackAt } from "./stackModel.ts"
+import { streamsOf, toggleMute } from "./audio.ts"
 import { countTrash, emptyTrash, trashCount } from "./trash.ts"
 import { emptyQuestion, itemsText } from "./trashModel.ts"
 import type { Stack } from "./configModel.ts"
@@ -293,8 +294,11 @@ export class DockMenu {
     login.set_sensitive(!app.key.startsWith("class:"))
     rows.push(login, menuSep(), ...this.workspaceRows(app.key))
 
+    const sound = streamsOf(app.key)
+    if (n || sound) rows.push(menuSep())
+    if (sound)
+      rows.push(this.row({ text: sound.muted ? "Unmute" : "Mute", icon: sound.muted ? "volume_up" : "volume_off", onClick: () => toggleMute(app.key) }))
     if (n) {
-      rows.push(menuSep())
       rows.push(this.row({ text: "Show All Windows", icon: "grid_view", onClick: () => this.o.onShowAll(app.key) }))
       if (focused && app.windows.some((w) => w.address === focused))
         rows.push(this.row({ text: "Minimize", icon: "remove", onClick: () => minimize(focused).catch(console.error) }))

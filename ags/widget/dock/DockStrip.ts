@@ -3,17 +3,19 @@ import Graphene from "gi://Graphene"
 import Gsk from "gi://Gsk"
 import Pango from "gi://Pango"
 import { Gdk, Gtk } from "ags/gtk4"
-import type { DockFrame } from "./frame.ts"
+import type { DockFrame, DrawIcon } from "./frame.ts"
 import type { Rect } from "./types.ts"
 import { thumbRects } from "./minimizeModel.ts"
 import { badgeMetrics, barInset, barRect, fillRect } from "./badgeModel.ts"
+import { discRect, glyphPx } from "./audioModel.ts"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
-export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "badge-ring", "label", "label-ink", "sep", "plate", "track", "track-edge", "progress", "thumb-edge"] as const
+export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "badge-ring", "audio-ink", "label", "label-ink", "sep", "plate", "track", "track-edge", "progress", "thumb-edge"] as const
 type Probe = (typeof PROBES)[number]
 
 const DOT = 4
+const GLYPH_REF = 32 // px the speaker glyphs are measured at
 const THUMB_RADIUS = 8
 // the Trash's lid, in the icon's own 128 units: it hinges at its right end
 const LID = { x: 106 / 128, y: 33 / 128, lift: 5 / 128, angle: 26 }
@@ -145,10 +147,9 @@ export const DockStrip = GObject.registerClass(
 
       // after all the icons, so a neighbour never covers a badge
       for (const i of f.icons) {
-        if (i.progress === null && i.badge === null) continue
+        if (i.progress === null && i.badge === null && i.audio === null) continue
         const z = i.rect.w / f.size
-        // at rest the marks go on whole physical pixels; while the zoom or a hop moves them they don't
-        const crisp = i.exact !== null && Math.abs(z - 1) < 0.001
+        const crisp = this.crisp(i, f.size)
         if (i.progress !== null) {
           s.push_opacity(i.opacity * i.progressAlpha)
           this.progress(s, i.rect, i.progress, f.size, dpr, crisp, c)
@@ -157,6 +158,11 @@ export const DockStrip = GObject.registerClass(
         if (i.badge !== null) {
           s.push_opacity(i.opacity * i.badgeAlpha)
           this.badge(s, i.rect, i.badge, f.size, crisp ? dpr : 0, c)
+          s.pop()
+        }
+        if (i.audio !== null) {
+          s.push_opacity(i.opacity * i.audioAlpha)
+          this.speaker(s, i, f.size, z, crisp ? dpr : 0, c)
           s.pop()
         }
       }
@@ -243,8 +249,16 @@ export const DockStrip = GObject.registerClass(
       if (fill.w > 0) this.pill(s, { ...fill, w: snapped(fill.w) }, c("progress"))
     }
 
-    /** a capsule over the icon's top right corner, at least a circle. `dpr` 0: don't snap */
-    private badge(s: Gtk.Snapshot, icon: Rect, text: string, size: number, dpr: number, c: (k: Probe) => Gdk.RGBA) {
+    // at rest the marks go on whole physical pixels; while the zoom or a hop moves them they don't
+    private crisp(i: DrawIcon, size: number) {
+      return i.exact !== null && Math.abs(i.rect.w / size - 1) < 0.001
+    }
+
+    /**
+     * A corner mark's capsule, `over` the icon's edges with a `ring` round it: the badge around `text`,
+     * or with "0" the disc that matches it. `dpr` 0: don't snap
+     */
+    private capsule(icon: Rect, text: string, size: number, dpr: number) {
       const m = badgeMetrics(size)
       const layout = this.layoutFor(text, m.px, true)
       const ink = this.inkOf(layout)
@@ -268,20 +282,73 @@ export const DockStrip = GObject.registerClass(
         top = whole(top)
         ring = Math.max(1, Math.round(ring * dpr)) / dpr
       }
-      const b: Rect = { x: right - w, y: top, w, h }
-      this.pill(s, grown(b, ring), c("badge-ring"))
-      this.pill(s, b, c("badge"))
-      let x = b.x + w / 2 - (ink.x + ink.w / 2) * z
-      let y = b.y + h / 2 - (ink.y + ink.h / 2) * z
+      return { b: { x: right - w, y: top, w, h }, ring, layout, ink, z }
+    }
+
+    private inked(s: Gtk.Snapshot, layout: Pango.Layout, ink: Rect, b: Rect, z: number, dpr: number, color: Gdk.RGBA) {
+      let x = b.x + b.w / 2 - (ink.x + ink.w / 2) * z
+      let y = b.y + b.h / 2 - (ink.y + ink.h / 2) * z
       if (dpr) {
         x = Math.round(x * dpr) / dpr
         y = Math.round(y * dpr) / dpr
       }
       s.save()
       s.translate(P.init(x, y))
-      s.scale(z, z) // one layout per size and number, however far it is magnified
-      s.append_layout(layout, c("badge-ink"))
+      s.scale(z, z) // one layout per size and text, however far it is magnified
+      s.append_layout(layout, color)
       s.restore()
+    }
+
+    /** a capsule over the icon's top right corner, at least a circle. `dpr` 0: don't snap */
+    private badge(s: Gtk.Snapshot, icon: Rect, text: string, size: number, dpr: number, c: (k: Probe) => Gdk.RGBA) {
+      const { b, ring, layout, ink, z } = this.capsule(icon, text, size, dpr)
+      this.pill(s, grown(b, ring), c("badge-ring"))
+      this.pill(s, b, c("badge"))
+      this.inked(s, layout, ink, b, z, dpr, c("badge-ink"))
+    }
+
+    /** where an icon's speaker disc is drawn; the controller hit-tests the same rect */
+    disc(i: DrawIcon, size: number, dpr = this.crisp(i, size) ? this.dpr() : 0): Rect {
+      const twin = this.capsule(i.rect, "0", size, dpr)
+      const badge = i.badge === null ? null : this.capsule(i.rect, i.badge, size, dpr)
+      // both rings and a pixel of the icon between them
+      return discRect(i.rect, twin.b.h, i.rect.y - twin.b.y, badge && badge.b.x, 2 * twin.ring + 1)
+    }
+
+    private dpr() {
+      return this.get_native()?.get_surface()?.get_scale() ?? 1
+    }
+
+    private glyph(name: string, px: number) {
+      const k = `glyph|${px}|${name}`
+      let layout = this._layouts.get(k)
+      if (!layout) {
+        layout = this.create_pango_layout(name)
+        const d = this._probes.get("audio-ink")!.get_pango_context().get_font_description()!.copy()!
+        d.set_absolute_size(px * Pango.SCALE)
+        layout.set_font_description(d)
+        this._layouts.set(k, layout)
+      }
+      return layout
+    }
+
+    /** the badge's twin on the top left: dark with a pale speaker while playing, inverted when muted */
+    private speaker(s: Gtk.Snapshot, i: DrawIcon, size: number, z: number, dpr: number, c: (k: Probe) => Gdk.RGBA) {
+      const muted = i.audio === "muted"
+      const b = this.disc(i, size, dpr)
+      const { ring } = this.capsule(i.rect, "0", size, dpr)
+      this.pill(s, grown(b, ring), c("badge-ring"))
+      this.pill(s, b, c(muted ? "badge" : "badge-ring"))
+      if (!muted) {
+        // without an edge the dark disc melts into a dark icon
+        const line = 1 / this.dpr()
+        const edge = c("track-edge")
+        s.append_border(RR.init_from_rect(rect(b), b.h / 2), [line, line, line, line], [edge, edge, edge, edge])
+      }
+      const name = muted ? "volume_off" : "volume_up"
+      const ref = this.inkOf(this.glyph(name, GLYPH_REF))
+      const layout = this.glyph(name, glyphPx(badgeMetrics(size).h, ref, GLYPH_REF))
+      this.inked(s, layout, this.inkOf(layout), b, z, dpr, c(muted ? "badge-ink" : "audio-ink"))
     }
 
     private label(s: Gtk.Snapshot, f: DockFrame, fill: Gdk.RGBA, ink: Gdk.RGBA) {

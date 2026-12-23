@@ -9,7 +9,7 @@ import { acceptsFiles, activeAddress, focusWindow, isInstalled, launch, onLaunch
 import { cycle, decide } from "./clickModel.ts"
 import type { Click } from "./clickModel.ts"
 import { guardLaunch } from "./launchModel.ts"
-import { pressKind } from "./pressModel.ts"
+import { inside, pressKind } from "./pressModel.ts"
 import { FRESH_SCROLL, scrollBurst } from "./scrollModel.ts"
 import { TIMING } from "./configModel.ts"
 import { bounce, bounceDone, bounceHeight, bounceStop, done, retarget, still, valueAt } from "./rampModel.ts"
@@ -32,6 +32,10 @@ import { hasLid, iconFor, iconTexture, iconTextureCached, iconTextureNow, themed
 import { trashFiles } from "./trash.ts"
 import { badges, watchBadges } from "./badges.ts"
 import type { Badge } from "./badgeModel.ts"
+import { audio, streamsOf, toggleMute, watchAudio } from "./audio.ts"
+import { hitRect } from "./audioModel.ts"
+import type { Sound } from "./audioModel.ts"
+import { badgeMetrics } from "./badgeModel.ts"
 import { openTrash } from "../files/fileList.ts"
 import { fileIcon } from "../launcher/preview"
 import { readDropText } from "./dragRead.ts"
@@ -84,7 +88,7 @@ const HOP_PERIOD = MOTION.slide * 2
 const HOP_HEIGHT = 0.45 // of the icon size
 
 // an icon that is only passing through: no dots, badge or picture
-const PLAIN = { exact: null, hi: null, thumb: null, thumbRest: null, presence: 1, dots: { n: 0, here: false, urgent: false }, badge: null, badgeAlpha: 0, progress: null, progressAlpha: 0, lid: null }
+const PLAIN = { exact: null, hi: null, thumb: null, thumbRest: null, presence: 1, dots: { n: 0, here: false, urgent: false }, badge: null, badgeAlpha: 0, progress: null, progressAlpha: 0, audio: null, audioAlpha: 0, lid: null }
 
 class Ring {
   private v: number[] = []
@@ -117,6 +121,8 @@ export class DockController {
   private launching = new Map<string, { n: number; timer: number }>()
   private urgentNow = new Set<string>()
   private marks = new Map<string, Mark>()
+  private sounds = new Map<string, { state: Sound; fade: Ramp }>() // the last state stays while it fades out
+  private muting: string | null = null // the button went down on this app's speaker disc
   private asking = new Set<string>() // apps whose LauncherEntry says urgent
   private pointer: { x: number; y: number } | null = null
   private pressed: { key: string; x: number; y: number } | null = null
@@ -219,6 +225,16 @@ export class DockController {
     const click = new Gtk.GestureClick({ button: 0 })
     click.connect("pressed", (g: Gtk.GestureClick, _n: number, x: number, y: number) => {
       this.onPress?.()
+      // the speaker disc is its own button: no activation, hold, drag or preview
+      this.muting = g.get_current_button() === 1 ? (this.glyphAt(x, y)?.item.key ?? null) : null
+      if (this.muting) {
+        this.stopHold()
+        this.pressed = null
+        this.held = false
+        this.onHoverEnd?.(this.muting)
+        this.schedule()
+        return
+      }
       const hit = this.hitAt(x, y)
       this.held = false
       this.stopHold()
@@ -245,6 +261,11 @@ export class DockController {
       this.schedule()
     })
     click.connect("released", (g: Gtk.GestureClick, _n: number, x: number, y: number) => {
+      if (this.muting) {
+        if (this.glyphAt(x, y)?.item.key === this.muting) toggleMute(this.muting)
+        this.muting = null
+        return
+      }
       const p = this.pressed
       const held = this.held
       this.stopHold()
@@ -267,7 +288,7 @@ export class DockController {
     // a press that moves DRAG_SLOP becomes a drag of an app icon (reorder, remove) or a separator (resize)
     const drag = new Gtk.GestureDrag({ button: Gdk.BUTTON_PRIMARY })
     drag.connect("drag-begin", (_g: Gtk.GestureDrag, x: number, y: number) => {
-      this.press = this.menuOpen || this.drag.active ? null : { x, y, hit: this.hitAt(x, y) }
+      this.press = this.menuOpen || this.drag.active || this.glyphAt(x, y) ? null : { x, y, hit: this.hitAt(x, y) }
     })
     drag.connect("drag-update", (g: Gtk.GestureDrag, dx: number, dy: number) => {
       const press = this.press
@@ -321,6 +342,9 @@ export class DockController {
     watchBadges()
     this.setBadges(badges.get(), false)
     this.cleanup.push(badges.subscribe(() => this.setBadges(badges.get(), true)))
+    watchAudio()
+    this.setAudio(audio.get(), false)
+    this.cleanup.push(audio.subscribe(() => this.setAudio(audio.get(), true)))
 
     strip.onResize = () => this.schedule()
     const map = strip.connect("map", () => {
@@ -484,9 +508,36 @@ export class DockController {
     this.schedule()
   }
 
+  // only opacity moves: playing and muted swap at once
+  private setAudio(all: Record<string, Sound>, animate: boolean) {
+    const now = nowMs()
+    const duration = animate ? ms(MOTION.fast) : 0
+    for (const key of new Set([...this.sounds.keys(), ...Object.keys(all)])) {
+      const was = this.sounds.get(key)
+      const state = all[key]
+      this.sounds.set(key, { state: state ?? was!.state, fade: retarget(was?.fade ?? still(0), state ? 1 : 0, now, duration, EASE.out) })
+    }
+    this.region = ""
+    this.schedule()
+  }
+
+  /** the app whose speaker disc is under (x, y): a little larger than the disc, and only while it shows */
+  private glyphAt(x: number, y: number): { item: Item; rect: Rect } | null {
+    const f = this.current
+    if (!f) return null
+    // the last drawn lies on top
+    for (let n = f.icons.length - 1; n >= 0; n--) {
+      const i = f.icons[n]
+      if (!i.audio || this.sounds.get(i.key)?.fade.to !== 1 || !inside(hitRect(this.strip.disc(i, f.size)), x, y)) continue
+      return this.entries.find((e) => e.item.key === i.key) ?? null
+    }
+    return null
+  }
+
   /** badges still fading. Apart from `animating`: a fade must not unsnap the icons */
   private fading(now: number) {
     for (const m of this.marks.values()) if (!done(m.badge, now) || !done(m.bar, now)) return true
+    for (const a of this.sounds.values()) if (!done(a.fade, now)) return true
     return false
   }
 
@@ -1250,6 +1301,8 @@ export class DockController {
       const mark = item.kind === "app" ? this.marks.get(item.key) : undefined
       const badgeAlpha = mark ? valueAt(mark.badge, now, EASE.out) : 0
       const progressAlpha = mark ? valueAt(mark.bar, now, EASE.out) : 0
+      const sound = item.kind === "app" ? this.sounds.get(item.key) : undefined
+      const audioAlpha = sound ? valueAt(sound.fade, now, EASE.out) : 0
       const resting = Math.abs(p.scale - 1) < 0.001 && p.presence >= 1
       const hop = this.hops.get(item.key)
       const lift = hop ? bounceHeight(hop, now) * size * HOP_HEIGHT : 0
@@ -1284,6 +1337,8 @@ export class DockController {
         badgeAlpha,
         progress: progressAlpha > 0 ? mark!.value : null,
         progressAlpha,
+        audio: audioAlpha > 0 ? sound!.state : null,
+        audioAlpha,
         lid: art && { ...art, open },
       })
     })
@@ -1306,18 +1361,25 @@ export class DockController {
     this.entries = entries
 
     const chosen = kbd && !this.menuOpen ? (entries.find((e) => e.item.key === kbd.key) ?? null) : null
-    const over = kbd ? chosen : this.pointer && !this.menuOpen && !drag.active ? this.hitAt(this.pointer.x, this.pointer.y) : null
+    const pointing = !kbd && this.pointer && !this.menuOpen && !drag.active ? this.pointer : null
+    // hit against the discs of the frame being built
+    this.current = { position, body, radius: m.radius, pad: m.pad, size, icons, plate: null, separators, label: null }
+    const glyph = pointing ? this.glyphAt(pointing.x, pointing.y) : null
+    const over = kbd ? chosen : (glyph ?? (pointing ? this.hitAt(pointing.x, pointing.y) : null))
     if (this.kbd && !kbd && over && over.item.kind !== "separator") this.kbd.key = over.item.key
     // not while the icons still glide under the pointer: it would name the ones passing by
-    if (!kbd && done(this.catchUp, now) && (over?.item.key ?? null) !== this.hovered) {
-      this.hovered = over?.item.key ?? null
-      this.onHover?.(over?.item ?? null, this.outward)
+    // resting on the speaker disc is not resting on the app: previews don't open for it, and open ones close
+    const hover = glyph ? null : over
+    if (!kbd && done(this.catchUp, now) && (hover?.item.key ?? null) !== this.hovered) {
+      this.hovered = hover?.item.key ?? null
+      this.onHover?.(hover?.item ?? null, this.outward)
     }
     const previewed = this.previewing && entries.find((e) => e.item.key === this.previewing)
     if (previewed) this.onFollow?.(previewed.rect)
     const drop = fx.labelAt(now)
     const dropAt = drop && entries.find((e) => e.item.key === drop.target.key)?.rect
-    const text = drag.removes ? "Remove" : over && !fx.falling && over.item.key !== this.previewing ? nameOf(over.item) : null
+    const mutes = glyph && `${streamsOf(glyph.item.key)?.muted ? "Unmute" : "Mute"} ${nameOf(glyph.item)}`
+    const text = drag.removes ? "Remove" : mutes && !fx.falling ? mutes : over && !fx.falling && over.item.key !== this.previewing ? nameOf(over.item) : null
     const anchor = drag.removes ? ghost?.rect : over?.rect
     const label =
       drop && dropAt
@@ -1359,7 +1421,14 @@ export class DockController {
     const a = Math.max(0, f.rest.start - grow)
     const b = Math.min(f.length, f.rest.end + grow)
     const tall = Math.max(hover ? f.mag : 1, this.fx.swollen ? SWELL : 1)
-    const across = Math.max(m.edge + th, m.edge + m.pad + f.size * tall)
+    // a speaker disc reaches past its icon's top: its whole hit area must take the pointer
+    let past = 0
+    if ([...this.sounds.values()].some((a) => a.fade.to === 1)) {
+      const d = badgeMetrics(f.size)
+      const hit = hitRect({ x: 0, y: -d.over, w: d.h, h: d.h })
+      past = -hit.y * tall
+    }
+    const across = Math.max(m.edge + th, m.edge + m.pad + f.size * tall + past)
     return toRect(this.position, W, H, a, 0, b - a, across)
   }
 

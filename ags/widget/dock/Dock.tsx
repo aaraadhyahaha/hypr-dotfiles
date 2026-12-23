@@ -106,6 +106,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
   for (const k of PROBES) {
     const l = new Gtk.Label({ label: "" })
     l.add_css_class(`dock-c-${k}`)
+    if (k === "audio-ink") l.add_css_class("icon") // the disc's glyph takes its font from here
     l.set_can_target(false)
     probes.set(k, l)
     probeBox.append(l)
