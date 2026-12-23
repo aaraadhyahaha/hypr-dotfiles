@@ -9,8 +9,10 @@ end
 -- load the module against a fake Hyprland and state file
 local function load(tsv, windows)
     local moves, open = {}, nil
+    local rules = {}
     _G.hl = {
         on = function(_, fn) open = fn end,
+        window_rule = function(r) rules[#rules + 1] = r end,
         dispatch = function(m) moves[#moves + 1] = m end,
         get_windows = function() return windows or {} end,
         dsp = { window = { move = function(a) return a end } },
@@ -21,8 +23,15 @@ local function load(tsv, windows)
         return { read = function() return tsv end, close = function() end }
     end
     local dock = dofile("conf/dock.lua")
-    return dock, function(win) open(win) end, moves, function() io.open = real; _G.hl = nil end
+    return dock, function(win) open(win) end, moves, function() io.open = real; _G.hl = nil end, rules
 end
+
+test("a window the minimize effect tags is invisible", function()
+    local _, _, _, done, rules = load("")
+    done()
+    assert(#rules == 1 and rules[1].match.tag == "dock-unseen", "no rule")
+    assert(rules[1].opacity == "0.0 override 0.0 override", "not invisible")
+end)
 
 test("parse reads class and workspace, lowercased", function()
     local dock, _, _, done = load("")

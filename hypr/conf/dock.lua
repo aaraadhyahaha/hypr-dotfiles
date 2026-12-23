@@ -39,6 +39,9 @@ local function place(win)
 end
 
 if hl then
+    -- the minimize effect (ags/widget/dock/Effect.ts) tags a window it is still drawing on its way back:
+    -- invisible, so it can be placed first. Required last, so this wins over the other opacity rules
+    hl.window_rule({ name = "ags-dock-unseen", match = { tag = "dock-unseen" }, opacity = "0.0 override 0.0 override" })
     hl.on("window.open", function(win)
         local ok, err = pcall(place, win)
         if not ok then print("dock assign: " .. tostring(err)) end

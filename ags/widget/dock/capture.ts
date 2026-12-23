@@ -16,8 +16,8 @@ export const rm = (path: string) => {
 
 // Starting a process from the shell blocks it for 9 to 20ms, a dropped frame per window. So one small `sh` is
 // kept and starts grim itself, all captures at once; it ends with the shell, when its stdin closes.
-const HELPER = `while read -r n id path; do
-  { grim -T "$id" -t ppm "$path" && echo "$n ok" || echo "$n failed"; } </dev/null &
+const HELPER = `while read -r n id type path; do
+  { case $type in png) grim -T "$id" -t png -l 0 "$path" ;; *) grim -T "$id" -t ppm "$path" ;; esac && echo "$n ok" || echo "$n failed"; } </dev/null &
 done`
 let helper: { stdin: Gio.OutputStream; jobs: Map<number, (ok: boolean) => void> } | null = null
 let asked = 0
@@ -51,8 +51,11 @@ function start() {
   return h
 }
 
-/** Full size and uncompressed: ~25ms, against ~115ms when grim scales it. Resolves false when it fails. */
-export const shoot = (stableId: string, path: string): Promise<boolean> =>
+/**
+ * Full size and uncompressed: ~25ms, against ~115ms when grim scales it. PPM has no alpha; the effects
+ * ask for PNG where a window needs its own. Resolves false when it fails.
+ */
+export const shoot = (stableId: string, path: string, type: "ppm" | "png" = "ppm"): Promise<boolean> =>
   new Promise((resolve) => {
     const n = ++asked
     try {
@@ -61,7 +64,7 @@ export const shoot = (stableId: string, path: string): Promise<boolean> =>
         if (!ok) console.error(`dock: capture of ${stableId} failed`)
         resolve(ok)
       })
-      helper.stdin.write_all(new TextEncoder().encode(`${n} ${stableId} ${path}\n`), null)
+      helper.stdin.write_all(new TextEncoder().encode(`${n} ${stableId} ${type} ${path}\n`), null)
     } catch (e) {
       console.error("dock: capture failed", e)
       helper?.jobs.delete(n)

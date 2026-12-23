@@ -31,6 +31,14 @@ test("a slider's range ends survive normalize, and a gated slider names a real s
   }
 })
 
+test("the minimize effect is offered, between where a window goes and the click", () => {
+  const i = ROWS.findIndex((r) => r.key === "minimizeEffect")
+  assert.equal(ROWS[i - 1].key, "minimizeInto")
+  assert.equal(ROWS[i + 1].key, "clickFocused")
+  const row = ROWS[i]
+  assert.deepEqual(row.kind === "segment" && row.choices.map((c) => c.value), ["genie", "scale", "none"])
+})
+
 test("slider positions snap: icon sizes to even px, magnification to 0.05, both clamped", () => {
   assert.equal(sliderValue("iconSize", 47.2), 48)
   assert.equal(sliderValue("iconSize", 5), 32)

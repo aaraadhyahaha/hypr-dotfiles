@@ -119,55 +119,66 @@ export const DockStrip = GObject.registerClass(
 
       const dpr = this.get_native()?.get_surface()?.get_scale() ?? 1
 
+      for (const i of f.icons) this.picture(s, i, dpr, c)
+      // after all the icons, so a neighbour never covers a badge
+      for (const i of f.icons) this.marks(s, i, f.size, dpr, c)
+
+      if (f.label) this.label(s, f, c("label"), c("label-ink"))
+    }
+
+    /** one icon as the dock draws it, for the minimize effect to hand over to (Effect.ts) */
+    paintIcon(s: Gtk.Snapshot, i: DrawIcon, size: number, dpr: number) {
+      if (!this._colors.size) this.readColors()
+      const c = (k: Probe) => this._colors.get(k)!
+      this.picture(s, i, dpr, c)
+      this.marks(s, i, size, dpr, c)
+    }
+
+    private picture(s: Gtk.Snapshot, i: DrawIcon, dpr: number, c: (k: Probe) => Gdk.RGBA) {
       // LINEAR: the textures are at most twice the drawn size, and mipmaps (TRILINEAR) would mix in a
       // half-size copy, which blurs. Only an icon shrunk further (appearing, leaving) needs them.
       const filtered = (t: Gdk.Texture, r: Rect) =>
         s.append_scaled_texture(t, r.w * dpr * 2 < t.get_width() ? Gsk.ScalingFilter.TRILINEAR : Gsk.ScalingFilter.LINEAR, rect(r))
+      const tex = i.exact ?? (i.scale === 1 ? i.rest : (i.hi ?? i.rest))
+      if (!tex && !i.thumb) return
+      if (i.opacity < 1) s.push_opacity(i.opacity)
+      if (i.thumb) {
+        const t = thumbRects(i.rect, i.scale, dpr)
+        s.push_rounded_clip(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale))
+        if (i.scale === 1 && i.thumbRest) s.append_texture(i.thumbRest, rect(t.picture))
+        else s.append_scaled_texture(i.thumb, Gsk.ScalingFilter.TRILINEAR, rect(t.picture))
+        s.pop()
+        // without an edge a dark window melts into the dock
+        const edge = c("thumb-edge")
+        s.append_border(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale), [1, 1, 1, 1], [edge, edge, edge, edge])
+        if (tex && i.scale === 1) s.append_texture(tex, rect(t.corner))
+        else if (tex) filtered(tex, t.corner)
+      } else if (i.lid) this.lidded(s, i.rect, i.lid)
+      else if (i.exact) s.append_texture(i.exact, rect(i.rect))
+      else filtered(tex!, i.rect)
+      if (i.opacity < 1) s.pop()
+    }
 
-      for (const i of f.icons) {
-        const tex = i.exact ?? (i.scale === 1 ? i.rest : (i.hi ?? i.rest))
-        if (!tex && !i.thumb) continue
-        if (i.opacity < 1) s.push_opacity(i.opacity)
-        if (i.thumb) {
-          const t = thumbRects(i.rect, i.scale, dpr)
-          s.push_rounded_clip(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale))
-          if (i.scale === 1 && i.thumbRest) s.append_texture(i.thumbRest, rect(t.picture))
-          else s.append_scaled_texture(i.thumb, Gsk.ScalingFilter.TRILINEAR, rect(t.picture))
-          s.pop()
-          // without an edge a dark window melts into the dock
-          const edge = c("thumb-edge")
-          s.append_border(RR.init_from_rect(rect(t.picture), THUMB_RADIUS * i.scale), [1, 1, 1, 1], [edge, edge, edge, edge])
-          if (tex && i.scale === 1) s.append_texture(tex, rect(t.corner))
-          else if (tex) filtered(tex, t.corner)
-        } else if (i.lid) this.lidded(s, i.rect, i.lid)
-        else if (i.exact) s.append_texture(i.exact, rect(i.rect))
-        else filtered(tex!, i.rect)
-        if (i.opacity < 1) s.pop()
+    /** progress, badge and speaker disc */
+    private marks(s: Gtk.Snapshot, i: DrawIcon, size: number, dpr: number, c: (k: Probe) => Gdk.RGBA) {
+      if (i.progress === null && i.badge === null && i.audio === null) return
+      const z = i.rect.w / size
+      const crisp = this.crisp(i, size)
+      if (i.progress !== null) {
+        s.push_opacity(i.opacity * i.progressAlpha)
+        this.progress(s, i.rect, i.progress, size, dpr, crisp, c)
+        s.pop()
       }
-
-      // after all the icons, so a neighbour never covers a badge
-      for (const i of f.icons) {
-        if (i.progress === null && i.badge === null && i.audio === null) continue
-        const z = i.rect.w / f.size
-        const crisp = this.crisp(i, f.size)
-        if (i.progress !== null) {
-          s.push_opacity(i.opacity * i.progressAlpha)
-          this.progress(s, i.rect, i.progress, f.size, dpr, crisp, c)
-          s.pop()
-        }
-        if (i.badge !== null) {
-          s.push_opacity(i.opacity * i.badgeAlpha)
-          this.badge(s, i.rect, i.badge, f.size, crisp ? dpr : 0, c)
-          s.pop()
-        }
-        if (i.audio !== null) {
-          s.push_opacity(i.opacity * i.audioAlpha)
-          this.speaker(s, i, f.size, z, crisp ? dpr : 0, c)
-          s.pop()
-        }
+      if (i.badge !== null) {
+        s.push_opacity(i.opacity * i.badgeAlpha)
+        this.badge(s, i.rect, i.badge, size, crisp ? dpr : 0, c)
+        s.pop()
       }
-
-      if (f.label) this.label(s, f, c("label"), c("label-ink"))
+      if (i.audio !== null) {
+        s.push_opacity(i.opacity * i.audioAlpha)
+        this.speaker(s, i, size, z, crisp ? dpr : 0, c)
+        s.pop()
+      }
     }
 
     // `digits`: a badge's figures, semibold and all one width

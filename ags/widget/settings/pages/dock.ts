@@ -62,6 +62,7 @@ export const dock: Page = {
     ],
     [
       dockSegment("minimizeInto", "Minimize into", [["dock", "Dock"], ["app", "App"]]),
+      dockSegment("minimizeEffect", "Effect", [["genie", "Genie"], ["scale", "Scale"], ["none", "None"]]),
       dockSegment("clickFocused", "Click focused app", [["cycle", "Cycle"], ["minimize", "Minimize"], ["none", "Nothing"]]),
     ],
   ],

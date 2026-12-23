@@ -32,8 +32,7 @@ export const ROWS: Row[] = [
   { kind: "switch", key: "indicators", label: "Indicators" },
   { kind: "switch", key: "bounce", label: "Launch animation" },
   seg("minimizeInto", "Minimize into", [["dock", "Dock"], ["app", "App"]]),
-  // hidden until T19 makes it do something
-  // seg("minimizeEffect", "Effect", [["genie", "Genie"], ["scale", "Scale"], ["none", "None"]]),
+  seg("minimizeEffect", "Effect", [["genie", "Genie"], ["scale", "Scale"], ["none", "None"]]),
   seg("clickFocused", "Click focused app", [["cycle", "Cycle"], ["minimize", "Minimize"], ["none", "Nothing"]]),
 ]
 

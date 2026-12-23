@@ -4,9 +4,10 @@ import { dockActivate, dockCount, dockFocus, dockMenu, dockSnapshot, dockStats, 
 import { audio } from "./audio.ts"
 import { visibilityRequest } from "./visibility.ts"
 import { trashCount } from "./trash.ts"
+import { effectStats, holdEffect } from "./Effect.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | focus | activate <n> | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key> | debug stack <path>"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | focus | activate <n> | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key> | debug stack <path> | debug effect <t>|off"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -69,7 +70,7 @@ export function dockRequest(args: string[]): string {
     return "ok"
   }
   if (cmd === "restore") return restoreNewest() ? "ok" : "error: nothing is minimized"
-  if (cmd === "stats") return JSON.stringify(dockStats())
+  if (cmd === "stats") return JSON.stringify({ ...dockStats(), effect: effectStats() })
   if (cmd === "debug" && sub === "pointer") {
     const at = key === "off" ? null : { x: Number(key), y: Number(rest[0]) }
     if (at && (!Number.isFinite(at.x) || !Number.isFinite(at.y))) return `error: ${USAGE}`
@@ -86,6 +87,12 @@ export function dockRequest(args: string[]): string {
   if (cmd === "debug" && sub === "stack") {
     if (!key) return `error: ${USAGE}`
     return dockStack([key, ...rest].join(" ")) ? "ok" : "error: no such stack on screen"
+  }
+  if (cmd === "debug" && sub === "effect") {
+    const t = key === "off" ? null : Number(key)
+    if (t !== null && !(key && t >= 0 && t <= 1)) return `error: ${USAGE}`
+    holdEffect(t)
+    return "ok"
   }
   if (cmd === "config" && sub === "get") return JSON.stringify(c)
   if (cmd === "config" && sub === "set") {

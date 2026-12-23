@@ -100,6 +100,12 @@ hl.layer_rule({
 -- always-visible dock: nothing tiles under it, so cached wallpaper blur is free and looks the same
 hl.layer_rule({ name = "ags-dock-xray", match = { namespace = "^dock-(bottom|left|right)-solid$" }, xray = true })
 
+-- the minimize effect's overlay draws a window over its own place: the cached wallpaper blur is what
+-- the window itself shows there, so nothing changes when it takes over. No fade (ags-no-anim above).
+-- Below ignore_alpha are only anti-aliased edge px, which must mix with what is really under them; a
+-- translucent window (kitty, unfocused: 0.8 * 0.92) is above it
+hl.layer_rule({ name = "ags-dock-fx", match = { namespace = "^dock-fx$" }, blur = true, xray = true, ignore_alpha = 0.6 })
+
 -- the dock's click catcher (mapped only in keyboard mode) lies under the shell's other top layers,
 -- the dock included: a higher order is nearer the bottom
 hl.layer_rule({ name = "ags-dock-catch", match = { namespace = "^dock-catch$" }, order = 1, no_anim = true })

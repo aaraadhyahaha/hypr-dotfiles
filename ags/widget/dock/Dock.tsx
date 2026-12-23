@@ -17,6 +17,7 @@ import { DockMenu } from "./Menu.tsx"
 import { DockPreviews, hasPreviews } from "./Previews.tsx"
 import { DockKeyboard } from "./keyboard.ts"
 import { nthApp } from "./keyboardModel.ts"
+import { addDockSite } from "./Effect.ts"
 
 // The dock's layer window on each monitor it is shown on (the primary one, or all). Input and frames live in controller.ts.
 
@@ -278,6 +279,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
 
     vis = new Visibility({ win: w, edge, monitorName: monitor.get_connector() ?? "", controller, position })
     const removeVis = addVisibility(vis)
+    const removeSite = addDockSite({ monitor, position, controller, strip, vis })
     keyboard = new DockKeyboard({ win: w as Astal.Window, catcher, controller, vis, position })
     edge && (edge.visible = true)
 
@@ -316,6 +318,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       keyboard?.dispose()
       menu?.dispose()
       previews?.dispose()
+      removeSite()
       vis.dispose()
       removeVis()
       edge?.destroy()

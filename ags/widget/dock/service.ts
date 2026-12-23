@@ -12,6 +12,7 @@ import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import { activeFromEvent, focusedAddress } from "./activeModel.ts"
 import type { Action } from "./clickModel.ts"
 import { ordered, restoreSet } from "./minimizeModel.ts"
+import { beginEffect } from "./Effect.ts"
 import { batchStill, capture, dropRecord, minState, moveQuietly, putRecord, syncRecords } from "./minimize.ts"
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
@@ -425,18 +426,37 @@ async function park(addresses: string[], hidden: boolean): Promise<boolean> {
   const list = raw.filter((w) => addresses.includes(w.address) && !w.minimized && !busy.has(w.address) && grouped.has(w.address))
   if (!list.length) return false
   list.forEach((w) => busy.add(w.address))
+  // one window only: several would need as many overlays
+  const fx = list.length === 1 ? effectFor("minimize", list[0].address, hidden) : null
   try {
-    const thumbs = hidden ? [] : await Promise.all(list.map((w) => capture(w.address, w.stableId)))
+    const shots = hidden ? [] : await Promise.all(list.map((w) => capture(w.address, w.stableId)))
+    await fx?.cover(shots[0] ?? null)
     // the record is saved before the window goes, so a crash in between loses nothing
     for (const w of list) putRecord(w.address, w.workspaceId, hidden)
-    thumbs.forEach((make) => make())
+    shots.forEach((s) => s.make())
     await moveQuietly(list, MIN_WORKSPACE)
     await refresh()
     for (const w of list) if (!raw.some((r) => r.address === w.address && r.minimized)) dropRecord(w.address)
-    return raw.some((r) => r.minimized && list.some((w) => w.address === r.address))
+    const gone = raw.some((r) => r.minimized && list.some((w) => w.address === r.address))
+    if (gone) fx?.pourAway()
+    else fx?.cancel()
+    return gone
+  } catch (e) {
+    fx?.cancel()
+    throw e
   } finally {
     list.forEach((w) => busy.delete(w.address))
   }
+}
+
+/** the genie or scale effect for one window's way into the dock or out of it, if there is to be one */
+function effectFor(dir: "minimize" | "restore", address: string, hidden: boolean, workspace?: string) {
+  const window = raw.find((w) => w.address === address)
+  const app = items.get().find((i) => i.kind === "app" && i.app.windows.some((w) => w.address === address))
+  if (!window || !app) return null
+  // a hidden app's windows have no thumbnail of their own: they go into the app's icon
+  const veil = !hidden && config.get().minimizeInto === "dock"
+  return beginEffect(dir, { address, stableId: window.stableId, key: veil ? `min:${address}` : app.key, veil }, workspace)
 }
 
 export const minimize = (address: string) => park([addr(address)], false)
@@ -444,7 +464,10 @@ export const minimize = (address: string) => park([addr(address)], false)
 export const hideApp = (key: string) => park((group(key)?.windows ?? []).map((w) => w.address), true)
 
 /** bring windows back; the first one takes focus (`still`: without the cursor warping to it) */
-export async function restore(addresses: string[], opts: { to?: "current" | "origin"; focus?: boolean; still?: boolean } = {}) {
+export async function restore(
+  addresses: string[],
+  opts: { to?: "current" | "origin"; focus?: boolean; still?: boolean; effect?: boolean } = {},
+) {
   const list = addresses.map(addr).filter((a) => !busy.has(a) && raw.some((w) => w.address === a && w.minimized))
   if (!list.length) return
   const here = hypr.focusedWorkspace
@@ -457,14 +480,22 @@ export async function restore(addresses: string[], opts: { to?: "current" | "ori
     targets.set(ws, [...(targets.get(ws) ?? []), a])
   }
   list.forEach((a) => busy.add(a))
+  // the window that takes focus goes last, so its workspace is the one left on screen
+  const first = opts.focus === false ? undefined : list[0]
+  const [ws] = targets.keys()
+  const fx = list.length === 1 && first && opts.effect !== false ? effectFor("restore", first, !!minState()[first]?.hidden, ws) : null
   try {
-    // the window that takes focus goes last, so its workspace is the one left on screen
-    const first = opts.focus === false ? undefined : list[0]
+    await fx?.cover(null)
     const moves = [...targets].sort(([, a]) => (first && a.includes(first) ? 1 : -1))
     for (const [ws, group] of moves)
-      await moveQuietly(group.map((address) => ({ address })), ws, first && group.includes(first) ? first : undefined, opts.still)
+      await moveQuietly(group.map((address) => ({ address })), ws, first && group.includes(first) ? first : undefined, opts.still, fx?.hide())
+    fx?.pourOut().catch(console.error) // it looks for the window itself: the re-query needn't delay it
     await refresh()
     for (const a of list) if (!raw.some((w) => w.address === a && w.minimized)) dropRecord(a)
+    if (raw.some((w) => w.address === first && w.minimized)) fx?.cancel()
+  } catch (e) {
+    fx?.cancel()
+    throw e
   } finally {
     list.forEach((a) => busy.delete(a))
   }
@@ -493,7 +524,7 @@ function afterQuery() {
 async function putAway() {
   await refresh()
   if (!surfaced || busy.size) return // a restore under way ends with the workspace hidden
-  await restore([lastActive])
+  await restore([lastActive], { effect: false }) // it is on screen already
   if (surfaced) await hyprDispatch('hl.dsp.workspace.toggle_special("dockmin")', ["togglespecialworkspace", "dockmin"])
 }
 

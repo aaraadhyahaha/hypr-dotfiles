@@ -161,6 +161,7 @@ export class DockController {
   /** where the icon whose previews are open is now: magnification moves it under the pointer */
   onFollow: ((rect: Rect) => void) | null = null
   private previewing: string | null = null // this icon's previews are open: they stand in for its name
+  private veiled: string | null = null // the minimize effect is drawing this icon: its slot stays empty
   private catchUp: Ramp = still(0) // px the magnification still trails a pointer that came back from the previews
   private hovered: string | null = null // last reported to onHover
   private outward = false
@@ -1057,6 +1058,54 @@ export class DockController {
     return this.entries.find((e) => e.item === item) ?? null
   }
 
+  /** keep `key`'s slot but draw nothing in it (null: nothing) */
+  veil(key: string | null) {
+    if (key === this.veiled) return
+    this.veiled = key
+    this.schedule()
+  }
+
+  /**
+   * What the dock draws for `key` once everything is at rest, and the surface's origin it is relative to
+   * (global logical px): where the minimize effect pours to and hands over. Under a resting pointer it
+   * is where the icon is now, magnified.
+   */
+  landing(key: string): { icon: DrawIcon; size: number; origin: { x: number; y: number } } | null {
+    const box = this.surfaceBox()
+    const f = this.fixedFor(box.w, box.h)
+    const n = f.slots.findIndex((s) => s.key === key)
+    const item = this.shown.find((i) => i.key === key)
+    if (n < 0 || !item) return null
+    const scale = this.surfaceScale()
+    const tex = this.assetFor(item, f.size, f.mag, scale)
+    const m = metricsFor(f.size)
+    const slot = f.rest.items[n]
+    const resting = toRect(this.position, box.w, box.h, snap(slot.start, scale), m.edge + m.pad, slot.size, slot.size)
+    const live = this.strength.to > 0 ? this.entries.find((e) => e.item.key === key)?.rect : undefined
+    const crisp = live || tex.thumb ? null : pixelRect(this.position, resting, scale)
+    const rect = live ?? crisp?.rect ?? resting
+    // the textures the resting dock ends up with, decoded now: one still queued would stand in at another size
+    const px = Math.round((tex.thumb ? cornerSize(f.size) : f.size) * scale)
+    const mark = item.kind === "app" ? this.marks.get(key) : undefined
+    const icon: DrawIcon = {
+      ...PLAIN,
+      key,
+      rect,
+      exact: crisp && tex.icon ? iconTextureNow(tex.icon, crisp.px) : null,
+      rest: tex.icon ? iconTextureNow(tex.icon, px) : null,
+      hi: tex.hi,
+      thumb: tex.thumb,
+      thumbRest: tex.thumbRest,
+      scale: live ? rect.w / f.size : 1,
+      opacity: 1,
+      badge: mark?.badge.to ? mark.text : null,
+      badgeAlpha: 1,
+      progress: mark?.bar.to ? mark.value : null,
+      progressAlpha: 1,
+    }
+    return { icon, size: f.size, origin: { x: box.x, y: box.y } }
+  }
+
   rects() {
     return this.entries.map((e) => ({ key: e.item.key, kind: e.item.kind, rect: e.rect }))
   }
@@ -1295,6 +1344,7 @@ export class DockController {
         return
       }
       if (drag.hides(item.key)) return // the ghost is settling into this slot
+      if (item.key === this.veiled) return void entries.push({ item, rect: toRect(position, W, H, main, m.edge + m.pad, p.size, p.size) })
       const tex = this.assetFor(item, f.size, mag, scale)
       if (!tex.icon) return
       const wins = item.kind === "app" ? item.app.windows : []
