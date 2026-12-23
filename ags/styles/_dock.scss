@@ -41,6 +41,7 @@ window.dock-edge,
 .dock-c-label { color: $panel-bg; }
 .dock-c-label-ink { color: $on-surface; }
 .dock-c-sep { color: $outline-variant; }
+.dock-c-plate { color: rgba($on-surface, $menu-select); } // the keyboard's selection, as a menu row's
 // the progress capsule is dark in both modes, so its hairline and fill take the mode's pale tone
 $bar-pale: $on-surface;
 @if not $is-dark {

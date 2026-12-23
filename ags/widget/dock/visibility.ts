@@ -2,7 +2,8 @@ import GLib from "gi://GLib"
 import { Gtk } from "ags/gtk4"
 import { createState } from "ags"
 import { config, update } from "./store.ts"
-import { coverage } from "./service.ts"
+import AstalHyprland from "gi://AstalHyprland"
+import { coverage, windows } from "./service.ts"
 import { fire, step, type HideState } from "./hideModel.ts"
 import { metricsFor, thickness } from "./layoutModel.ts"
 import { overlapped } from "./overlapModel.ts"
@@ -40,6 +41,8 @@ export class Visibility {
   private holds = new Set<string>()
   private forcedHide = false
   private disposed = false
+  /** keyboard mode may not go on: the dock is, or is about to be, off screen */
+  onBlocked: (() => void) | null = null
   private mode: Mode
   private unsub: (() => void)[] = []
 
@@ -72,7 +75,7 @@ export class Visibility {
       o.edge.add_controller(drop)
     }
 
-    this.unsub.push(coverage.subscribe(() => this.refresh()), config.subscribe(() => this.refresh()), editing.subscribe(() => this.refresh()), onDesk.subscribe(() => this.refresh()), focusMode.subscribe(() => this.refresh()))
+    this.unsub.push(coverage.subscribe(() => this.refresh()), config.subscribe(() => this.refresh()), editing.subscribe(() => this.refresh()), onDesk.subscribe(() => this.refresh()), focusMode.subscribe(() => this.refresh()), windows.subscribe(() => this.holds.has("keyboard") && this.refresh()))
   }
 
   get visible() {
@@ -107,6 +110,7 @@ export class Visibility {
       this.forcedHide = false
       this.holds.delete("ipc")
     }
+    if (this.holds.has("keyboard") && !this.canFocus()) this.onBlocked?.()
     const r = step(this.state, this.ctx())
     if (r.timer !== "keep") this.clear()
     if (typeof r.timer === "number") {
@@ -166,6 +170,23 @@ export class Visibility {
   hold(reason: string, on: boolean) {
     on ? this.holds.add(reason) : this.holds.delete(reason)
     this.refresh()
+  }
+
+  /** false on the Desk, in edit or focus mode and under a fullscreen window: nobody would see the selection */
+  private canFocus(): boolean {
+    if (this.forcedHide || editing.get() || onDesk.get() || focusMode.get()) return false
+    const m = AstalHyprland.get_default().get_monitors().find((m) => m.name === this.o.monitorName)
+    const shown = [m?.activeWorkspace?.id, m?.specialWorkspace?.id]
+    return !windows.get().some((w) => w.covering && shown.includes(w.workspaceId))
+  }
+
+  /** keep the dock up for keyboard mode; asked for, so it undoes `dock hide`. False: it can't be up */
+  holdKeyboard(): boolean {
+    this.forcedHide = false
+    if (!this.canFocus()) return false
+    this.hold("keyboard", true)
+    if (!this.state.visible) this.hold("keyboard", false)
+    return this.state.visible
   }
 
   show() {

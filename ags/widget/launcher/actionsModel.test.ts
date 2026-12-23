@@ -113,3 +113,12 @@ test("parseAction prefixes need three characters, bt and dnd are exact", () => {
   assert.deepEqual(parseAction("blu on"), { kind: "toggle", target: "bt", state: true })
   assert.equal(parseAction("dn"), null)
 })
+
+test("parseAction dock commands need the whole phrase", () => {
+  for (const op of ["show", "hide", "left", "right", "bottom"]) assert.deepEqual(parseAction(`dock ${op}`), { kind: "dock", op })
+  assert.deepEqual(parseAction("Dock Magnify OFF"), { kind: "dock", op: "magnify", state: false })
+  assert.deepEqual(parseAction("dock magnify on"), { kind: "dock", op: "magnify", state: true })
+  // none of these may take the top hit from an app or another action
+  for (const q of ["dock", "doc", "docker", "hide", "left", "right", "dock le", "dock magnify", "dock magnify maybe", "dock left now"])
+    assert.equal(parseAction(q), null, q)
+})

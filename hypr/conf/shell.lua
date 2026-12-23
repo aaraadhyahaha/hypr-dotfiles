@@ -18,6 +18,8 @@ hl.bind(mod .. " + X",           ags("toggle-power")) -- the Control Center's po
 hl.bind(mod .. " + comma",       ags("toggle-settings"))
 hl.bind(mod .. " + H",           ags("dock minimize")) -- the window goes into the dock
 hl.bind(mod .. " + SHIFT + H",   ags("dock hide-app"))
+hl.bind(mod .. " + SHIFT + D",   ags("dock focus")) -- the arrows drive the dock
+hl.bind(mod .. " + ALT + D",     ags("dock hiding")) -- autohide on or off
 hl.bind("Print",                 ags("toggle-shotmenu"))
 hl.bind("SHIFT + Print",         ags("screenshot-full"))
 hl.bind(mod .. " + SHIFT + R",   hl.dsp.exec_cmd("sh -c 'ags quit; sleep 0.3; setsid ~/.config/hypr/scripts/ags-run.sh'"))
@@ -97,6 +99,10 @@ hl.layer_rule({
 })
 -- always-visible dock: nothing tiles under it, so cached wallpaper blur is free and looks the same
 hl.layer_rule({ name = "ags-dock-xray", match = { namespace = "^dock-(bottom|left|right)-solid$" }, xray = true })
+
+-- the dock's click catcher (mapped only in keyboard mode) lies under the shell's other top layers,
+-- the dock included: a higher order is nearer the bottom
+hl.layer_rule({ name = "ags-dock-catch", match = { namespace = "^dock-catch$" }, order = 1, no_anim = true })
 
 -- the Settings app (ags/widget/settings) draws its own see-through background, like kitty:
 -- the global opacity would fade its text too. It appears at once, like the launcher

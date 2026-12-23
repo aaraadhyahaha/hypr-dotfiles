@@ -18,6 +18,7 @@ import type { AppGroup, Item, Win } from "./types.ts"
 import { trashCount, watchTrash } from "./trash.ts"
 import { hyprDispatch } from "../../service/hypr"
 import { readText, saveText } from "../../service/stateFile"
+import { assignTsv, classKeys, loginTargets } from "./assignModel.ts"
 
 // Windows, installed apps and actions → the dock's item list. No UI.
 
@@ -27,7 +28,8 @@ export type WindowInfo = Win & {
   w: number
   h: number
   floating: boolean
-  fullscreen: boolean
+  fullscreen: boolean // maximized too
+  covering: boolean // real fullscreen: nothing of the shell shows above it
   stableId: string
   pid: number
   class: string
@@ -213,6 +215,7 @@ function parse(text: string): { list: WindowInfo[]; boxes: Box[] } {
       h: c.size?.[1] ?? 0,
       floating: !!c.floating,
       fullscreen: !!c.fullscreen,
+      covering: (c.fullscreen ?? 0) >= 2,
       stableId: c.stableId ?? "",
       pid: c.pid ?? 0,
       class: c.class || c.initialClass || "",
@@ -539,3 +542,34 @@ export function run(action: Action, app: AppGroup) {
   else if (action.type === "restore")
     restore(restoreSet(minState(), app.windows.map((w) => w.address), action.address), { still: true }).catch(console.error)
 }
+
+// ---------- workspace assignment and login items ----------
+
+const ASSIGN = `${GLib.get_user_state_dir()}/ags/dock-assign.tsv`
+let assignText = readText(ASSIGN) ?? ""
+
+// hypr/conf/dock.lua reads the file as each window opens
+function saveAssign() {
+  const text = assignTsv(config.get().assign)
+  if (text !== assignText && saveText(ASSIGN, text, "dock: assign")) assignText = text
+}
+config.subscribe(saveAssign)
+saveAssign()
+
+/** the window classes "Assign to Workspace" sets for `key` */
+export function classesOf(key: string): string[] {
+  const own = new Set(group(key)?.windows.map((w) => w.address))
+  const wmClass = installed().find((a) => appId(a.id) === key)?.wmClass ?? null
+  return classKeys(key, windows.get().filter((w) => own.has(w.address)).map((w) => w.class), wmClass)
+}
+
+// once per session, not per shell start: the marker goes in first, so a restart can't launch twice
+function openLoginItems() {
+  const marker = `${GLib.get_user_runtime_dir()}/ags-dock-login`
+  if (GLib.file_test(marker, GLib.FileTest.EXISTS) || !saveText(marker, "", "dock: login")) return
+  refresh().then(() => {
+    const running = new Set(items.get().flatMap((i) => (i.kind === "app" && i.app.windows.length ? [i.key] : [])))
+    for (const key of loginTargets(config.get().openAtLogin, running, isInstalled)) launch(key)
+  })
+}
+openLoginItems()

@@ -13,3 +13,4 @@ require("conf.binds")
 require("conf.shell") -- AGS IPC binds + layer rules
 require("conf.rules")
 require("conf.desk") -- the Desk (mod+D)
+require("conf.dock") -- windows the dock assigned to a workspace

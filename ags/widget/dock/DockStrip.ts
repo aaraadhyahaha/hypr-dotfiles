@@ -10,7 +10,7 @@ import { badgeMetrics, barInset, barRect, fillRect } from "./badgeModel.ts"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
-export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "badge-ring", "label", "label-ink", "sep", "track", "track-edge", "progress", "thumb-edge"] as const
+export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "badge-ring", "label", "label-ink", "sep", "plate", "track", "track-edge", "progress", "thumb-edge"] as const
 type Probe = (typeof PROBES)[number]
 
 const DOT = 4
@@ -88,6 +88,12 @@ export const DockStrip = GObject.registerClass(
       s.push_rounded_clip(RR.init_from_rect(rect(f.body), f.radius))
       s.append_color(c("body"), rect(f.body))
       s.pop()
+
+      if (f.plate) {
+        s.push_rounded_clip(RR.init_from_rect(rect(f.plate.rect), f.plate.radius))
+        s.append_color(c("plate"), rect(f.plate.rect))
+        s.pop()
+      }
 
       for (const sep of f.separators) s.append_color(c("sep"), rect(sep))
 

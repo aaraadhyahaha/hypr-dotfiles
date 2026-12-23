@@ -6,9 +6,10 @@ import { bloomBadge, bloomHead, bloomPills, bloomRow, bloomSwitchRow, setTone, t
 import { glassMenu, menuSep, type GlassMenu } from "../common/glassMenu"
 import { openPath, openTrash } from "../files/fileList.ts"
 import { config, update } from "./store.ts"
-import { actionsOf, activeAddress, closeApp, focusWindow, gatherApp, hideApp, items, killApp, launchAction, minimize, refresh } from "./service.ts"
+import { actionsOf, activeAddress, classesOf, closeApp, focusWindow, gatherApp, hideApp, items, killApp, launchAction, minimize, refresh } from "./service.ts"
 import { buildSettings } from "./Settings.tsx"
 import { iconFor } from "./textures.ts"
+import { ASSIGNABLE, assignedTo, withAssign } from "./assignModel.ts"
 import { menuPoint } from "./menuModel.ts"
 import { StackPage } from "./Stack.tsx"
 import { patchStack, removeStack, stackAt } from "./stackModel.ts"
@@ -278,6 +279,20 @@ export class DockMenu {
     keep.set_sensitive(!app.key.startsWith("class:"))
     rows.push(keep)
 
+    const [atLogin, setAtLogin] = createState(config.get().openAtLogin.includes(app.key))
+    const login = bloomSwitchRow({
+      text: "Open at Login",
+      icon: "play_arrow",
+      on: atLogin,
+      onToggle: (next) => {
+        const others = config.get().openAtLogin.filter((k) => k !== app.key)
+        update({ openAtLogin: next ? [...others, app.key] : others })
+        setAtLogin(next)
+      },
+    })
+    login.set_sensitive(!app.key.startsWith("class:"))
+    rows.push(login, menuSep(), ...this.workspaceRows(app.key))
+
     if (n) {
       rows.push(menuSep())
       rows.push(this.row({ text: "Show All Windows", icon: "grid_view", onClick: () => this.o.onShowAll(app.key) }))
@@ -298,6 +313,26 @@ export class DockMenu {
 
     this.fill(rows)
     bloomBadge(this.over, this.panel, new Gtk.Image({ gicon, pixelSize: 68 }))
+  }
+
+  /** "Assign to Workspace": None and 1 to 9 as two rows of pills */
+  private workspaceRows(key: string): Gtk.Widget[] {
+    const classes = classesOf(key)
+    const title = new Gtk.Label({ label: "Assign to Workspace", xalign: 0 })
+    title.add_css_class("dock-menu-caption")
+    title.add_css_class("bloom-muted")
+    const value = config.as((c) => String(assignedTo(c.assign, classes) ?? 0))
+    const all = [{ value: "0", text: "None" }, ...ASSIGNABLE.map((n) => ({ value: String(n), text: String(n) }))]
+    const pills = (items: typeof all) => {
+      const box = bloomPills({
+        items,
+        value,
+        onPick: (v) => update({ assign: withAssign(config.get().assign, classes, Number(v) || null) }),
+      })
+      box.add_css_class("dock-menu-ws")
+      return box
+    }
+    return [title, pills(all.slice(0, 5)), pills(all.slice(5))]
   }
 
   private buildTrash() {

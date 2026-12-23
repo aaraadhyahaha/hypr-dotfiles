@@ -29,6 +29,7 @@ export type DockFrame = {
   pad: number // body padding: the dots sit centred in it
   size: number // an icon's resting size; badges and progress are measured from it
   icons: DrawIcon[]
+  plate: { rect: Rect; radius: number } | null // behind the keyboard's selection when nothing magnifies
   separators: Rect[]
   label: { text: string; anchor: Rect; opacity: number } | null
 }

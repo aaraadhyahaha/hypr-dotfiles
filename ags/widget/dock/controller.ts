@@ -158,7 +158,17 @@ export class DockController {
   private catchUp: Ramp = still(0) // px the magnification still trails a pointer that came back from the previews
   private hovered: string | null = null // last reported to onHover
   private outward = false
-  private frozen = false // a menu is open: the magnification stays where it was
+  private menuOpen = false // a menu is open: the magnification stays where it was
+  // keyboard mode's selection (keyboard.ts). `shown`: it drives the magnification like a pointer at the
+  // item's centre; false while the real pointer has taken over, and then the hovered item is selected.
+  private kbd: { key: string; at: Ramp | null; shown: boolean } | null = null
+  private seen: { x: number; y: number } | null = null // where real motion was last reported
+  /** a mouse button went down on the dock */
+  onPress: (() => void) | null = null
+  /** the real pointer took the selection over, and has now left the dock */
+  onPointerAway: (() => void) | null = null
+  /** the item list changed */
+  onItems: (() => void) | null = null
   private scroll = FRESH_SCROLL // touchpad remainder, see scrollModel.ts
   private cycling: { key: string; address: string; timer: number } | null = null
   private drag = new DockDrag(ms)
@@ -183,12 +193,19 @@ export class DockController {
     const motion = new Gtk.EventControllerMotion()
     motion.connect("motion", (_c, x: number, y: number) => {
       if (this.pressed && !this.held && Math.hypot(x - this.pressed.x, y - this.pressed.y) > HOLD_SLOP) this.stopHold()
+      this.realMotion(x, y)
       this.setPointer({ x, y })
     })
-    motion.connect("enter", (_c, x: number, y: number) => this.setPointer({ x, y }))
+    // entering alone takes nothing over: the dock also appears under a pointer that rests there
+    motion.connect("enter", (_c, x: number, y: number) => {
+      this.seen = { x, y }
+      this.setPointer({ x, y })
+    })
     motion.connect("leave", () => {
       this.stopHold()
+      this.seen = null
       this.setPointer(null)
+      if (this.kbd && !this.kbd.shown && !this.menuOpen) this.onPointerAway?.()
     })
     strip.add_controller(motion)
 
@@ -201,6 +218,7 @@ export class DockController {
 
     const click = new Gtk.GestureClick({ button: 0 })
     click.connect("pressed", (g: Gtk.GestureClick, _n: number, x: number, y: number) => {
+      this.onPress?.()
       const hit = this.hitAt(x, y)
       this.held = false
       this.stopHold()
@@ -210,7 +228,7 @@ export class DockController {
         const kind = pressKind(false, g.get_current_button(), this.current?.body ?? null, x, y)
         if (kind === "none") g.set_state(Gtk.EventSequenceState.DENIED)
         // the empty dock: the placeholder menu
-        else if (!this.frozen) this.onMenu?.(null, this.menuAnchor(x, y), false)
+        else if (!this.menuOpen) this.onMenu?.(null, this.menuAnchor(x, y), false)
         return
       }
       this.pressed = { key: hit.item.key, x, y }
@@ -249,14 +267,14 @@ export class DockController {
     // a press that moves DRAG_SLOP becomes a drag of an app icon (reorder, remove) or a separator (resize)
     const drag = new Gtk.GestureDrag({ button: Gdk.BUTTON_PRIMARY })
     drag.connect("drag-begin", (_g: Gtk.GestureDrag, x: number, y: number) => {
-      this.press = this.frozen || this.drag.active ? null : { x, y, hit: this.hitAt(x, y) }
+      this.press = this.menuOpen || this.drag.active ? null : { x, y, hit: this.hitAt(x, y) }
     })
     drag.connect("drag-update", (g: Gtk.GestureDrag, dx: number, dy: number) => {
       const press = this.press
       if (!press) return
       const at = { x: press.x + dx, y: press.y + dy }
       if (!this.drag.active) {
-        if (Math.hypot(dx, dy) < DRAG_SLOP || this.held || this.frozen) return
+        if (Math.hypot(dx, dy) < DRAG_SLOP || this.held || this.menuOpen) return
         if (!this.beginDrag(press, at)) {
           this.press = null // not draggable: it stays a click
           return
@@ -378,6 +396,60 @@ export class DockController {
     this.fixed = null
     this.assets.clear()
     this.schedule()
+    this.onItems?.()
+  }
+
+  // ── keyboard mode ─────────────────────────────────────────────────────────
+
+  private realMotion(x: number, y: number) {
+    const moved = this.seen && (this.seen.x !== x || this.seen.y !== y)
+    this.seen = { x, y }
+    const k = this.kbd
+    if (!moved || !k?.shown || this.menuOpen) return
+    // the pointer arrives as it does from the previews: the zoom glides over from the selection
+    if (k.at) this.lastMain = valueAt(k.at, nowMs(), EASE.out)
+    k.shown = false
+    this.pointer = null
+    this.hovering = true
+  }
+
+  /** what the keyboard can select: every item but the separators, in order */
+  selectable(): { key: string; name: string; item: Item }[] {
+    return this.list.filter((i) => i.kind !== "separator").map((i) => ({ key: i.key, name: nameOf(i) ?? "", item: i }))
+  }
+
+  get selected() {
+    return this.kbd?.key ?? null
+  }
+
+  /** select `key` and magnify it as a pointer at its centre would; null: give the dock back to the pointer */
+  select(key: string | null) {
+    const k = this.kbd
+    if (key === null) {
+      if (!k) return
+      if (k.shown && k.at) this.lastMain = valueAt(k.at, nowMs(), EASE.out)
+      this.kbd = null
+    } else {
+      // previews and the name under a resting pointer give way
+      if (!k?.shown) this.onHoverEnd?.(null)
+      // from where the zoom is now, else it grows on the item itself
+      const at = k?.shown ? k.at : this.hovering && this.lastMain !== null ? still(this.lastMain) : null
+      this.kbd = { key, at, shown: true }
+      this.hovered = null
+      this.catchUp = still(0)
+    }
+    this.moved = true
+    this.schedule()
+  }
+
+  /** the item went: keep the selection on `key` without taking it from the pointer */
+  keepSelected(key: string) {
+    if (this.kbd?.shown === false) this.kbd.key = key
+    else if (this.kbd?.key !== key) this.select(key)
+  }
+
+  get frozen() {
+    return this.menuOpen
   }
 
   /** three hops for an app that has just started asking for attention */
@@ -440,7 +512,7 @@ export class DockController {
   // hovering; the region then grows to the envelope, and only leaving it (null) stops hovering.
   setPointer(at: { x: number; y: number } | null) {
     if (!at) this.scroll = FRESH_SCROLL // a half-finished touchpad swipe doesn't outlive the pointer
-    if (this.frozen) return
+    if (this.menuOpen) return
     if (this.drag.active) {
       this.pointer = at // the drag follows the gesture's own coordinates; hover resumes when it ends
       return
@@ -480,20 +552,21 @@ export class DockController {
   /** this icon's previews are open (null: closed). The dock keeps its shape while the pointer is in them. */
   preview(key: string | null) {
     this.previewing = key
-    if (!key && !this.pointer && !this.frozen) this.setPointer(null) // nothing holds the shape any more
+    if (!key && !this.pointer && !this.menuOpen) this.setPointer(null) // nothing holds the shape any more
     this.schedule()
   }
 
   /** a menu is open (or closed again): keep the magnification as it was, then let the pointer decide */
   freeze(on: boolean) {
-    if (this.frozen === on) return
+    if (this.menuOpen === on) return
     this.pressed = null
     this.held = false
     this.stopHold()
     if (on) {
-      this.frozen = true
+      this.menuOpen = true
     } else {
-      this.frozen = false
+      this.menuOpen = false
+      this.select(null) // a menu opened from the keyboard held the selection's shape
       this.setPointer(null) // the next motion over the dock hovers again
     }
     this.schedule()
@@ -834,7 +907,7 @@ export class DockController {
   }
 
   private scrolled(dy: number, unit: "wheel" | "surface") {
-    if (this.frozen || !this.pointer) return
+    if (this.menuOpen || !this.pointer) return
     const hit = this.hitAt(this.pointer.x, this.pointer.y)
     if (!hit || hit.item.kind !== "app") return
     const r = scrollBurst(this.scroll, hit.item.key, dy, unit, nowMs(), TIMING.scrollIdle)
@@ -977,7 +1050,7 @@ export class DockController {
       this.moved = false
       this.lastMoveAt = now
     }
-    this.strength = retarget(this.strength, this.hovering ? 1 : 0, now, ms(MOTION.base), EASE.out)
+    this.strength = retarget(this.strength, this.hovering || this.kbd?.shown ? 1 : 0, now, ms(MOTION.base), EASE.out)
     this.build(now)
     this.ticks++
     this.tickUs.push(GLib.get_monotonic_time() - t0)
@@ -996,6 +1069,7 @@ export class DockController {
   /** presence ramps or hops still running (build() has already dropped the finished ones) */
   private animating(now: number) {
     if (this.hops.size || this.drag.busy(now) || this.fx.busy(now) || !done(this.catchUp, now)) return true
+    if (this.kbd?.shown && this.kbd.at && !done(this.kbd.at, now)) return true
     for (const r of this.presence.values()) if (!done(r, now)) return true
     return false
   }
@@ -1017,7 +1091,8 @@ export class DockController {
     this.holdTimer = 0
   }
 
-  private activate(key: string, click: Click, alt = false) {
+  /** what a click on `key` does */
+  activate(key: string, click: Click, alt = false) {
     const item = this.list.find((i) => i.key === key)
     if (!item) return
     const rect = this.entries.find((e) => e.item.key === key)?.rect
@@ -1110,7 +1185,17 @@ export class DockController {
     const size = drag.resizing ? fitIconSize(f.slots, drag.want, f.length, mag) : f.size
     const k = size / f.size
     const strength = valueAt(this.strength, now, EASE.out)
-    const at = strength > 0 && this.lastMain !== null ? this.lastMain + valueAt(this.catchUp, now, EASE.out) : null
+    const kbd = this.kbd?.shown ? this.kbd : null
+    if (kbd) {
+      const n = f.slots.findIndex((s) => s.key === kbd.key)
+      if (n >= 0) {
+        const centre = f.rest.items[n].start + f.rest.items[n].size / 2
+        kbd.at = kbd.at ? retarget(kbd.at, centre, now, ms(MOTION.fast), EASE.out) : still(centre)
+      }
+      if (kbd.at && !done(kbd.at, now)) this.lastMoveAt = now // sharpen only once it has arrived
+    }
+    const main = kbd?.at ? valueAt(kbd.at, now, EASE.out) : this.lastMain !== null ? this.lastMain + valueAt(this.catchUp, now, EASE.out) : null
+    const at = strength > 0 ? main : null
     let busy = false
     for (const r of this.presence.values()) if (!done(r, now)) busy = true
     let slots = busy
@@ -1133,7 +1218,7 @@ export class DockController {
     const l = at === null && !busy && !drag.arranging && !fx.swollen && size === f.size ? f.rest : layout(slots, size, f.length, at, strength, mag)
     const settled = strength === 0 && !busy && !drag.busy(now) && !fx.swollen
     // nothing moves (at rest, or magnified under a pointer that stopped): icons go on whole pixels
-    const still = settled ? !this.hops.size : !busy && !drag.busy(now) && done(this.strength, now) && now - this.lastMoveAt >= TIMING.sharpen && !this.animating(now)
+    const calm = settled ? !this.hops.size : !busy && !drag.busy(now) && done(this.strength, now) && now - this.lastMoveAt >= TIMING.sharpen && !this.animating(now)
     // the zoom follows the pointer: whole pixels too, with the sizes warmIcon prepared, or it all looks blurry.
     // Not while icons hop, appear, swell or are dragged, where rounding would make them jitter.
     const zooming = !settled && !busy && !this.hops.size && !drag.busy(now) && !drag.arranging && !drag.resizing && !fx.swollen
@@ -1177,12 +1262,12 @@ export class DockController {
         const fall = fx.fallen(swollen(position, rect, size * SWELL), now)!
         icons.push({ ...PLAIN, key: "dropped", rect: fall.rect, rest: iconTexture(fx.falling.icon, this.filePx(W, H)), scale: fall.rect.w / size, opacity: fall.opacity })
       }
-      const crisp = (still || zooming) && !tex.thumb ? pixelRect(position, rect, scale) : null // thumbRects places thumbnails
+      const crisp = (calm || zooming) && !tex.thumb ? pixelRect(position, rect, scale) : null // thumbRects places thumbnails
       icons.push({
         key: item.key,
         rect: crisp?.rect ?? rect,
         // magnified sizes are rarely cached: queued one by one they would sharpen visibly late
-        exact: crisp && (settled ? iconTexture : still ? iconTextureNow : iconTextureCached)(tex.icon, crisp.px),
+        exact: crisp && (settled ? iconTexture : calm ? iconTextureNow : iconTextureCached)(tex.icon, crisp.px),
         rest: tex.rest,
         hi: tex.hi,
         thumb: tex.thumb,
@@ -1220,9 +1305,11 @@ export class DockController {
     this.cells = cells
     this.entries = entries
 
-    const over = this.pointer && !this.frozen && !drag.active ? this.hitAt(this.pointer.x, this.pointer.y) : null
+    const chosen = kbd && !this.menuOpen ? (entries.find((e) => e.item.key === kbd.key) ?? null) : null
+    const over = kbd ? chosen : this.pointer && !this.menuOpen && !drag.active ? this.hitAt(this.pointer.x, this.pointer.y) : null
+    if (this.kbd && !kbd && over && over.item.kind !== "separator") this.kbd.key = over.item.key
     // not while the icons still glide under the pointer: it would name the ones passing by
-    if (done(this.catchUp, now) && (over?.item.key ?? null) !== this.hovered) {
+    if (!kbd && done(this.catchUp, now) && (over?.item.key ?? null) !== this.hovered) {
       this.hovered = over?.item.key ?? null
       this.onHover?.(over?.item ?? null, this.outward)
     }
@@ -1245,7 +1332,14 @@ export class DockController {
     this.setCursor(drag.resizing || over?.item.kind === "separator" ? RESIZE_CURSOR[position] : null)
 
 
-    this.current = { position, body, radius: m.radius, pad: m.pad, size, icons, separators, label }
+    // with nothing magnified, a plate says which one: 1px in from the body's edge, so the running dot
+    // lies on it, with corners concentric with the body's
+    const grow = m.pad - 1
+    const plate =
+      chosen && mag <= 1
+        ? { rect: { x: chosen.rect.x - grow, y: chosen.rect.y - grow, w: chosen.rect.w + 2 * grow, h: chosen.rect.h + 2 * grow }, radius: m.radius - 1 }
+        : null
+    this.current = { position, body, radius: m.radius, pad: m.pad, size, icons, plate, separators, label }
     this.strip.setFrame(this.current)
     // not from inside the frame: letting go of the dock may hide it
     if (this.dropHeld && !this.dropIn && !fx.finishing(now)) GLib.idle_add(GLib.PRIORITY_DEFAULT, () => (this.syncHold(), GLib.SOURCE_REMOVE))

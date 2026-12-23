@@ -18,6 +18,7 @@ export const TIMING = {
   previewClose: 180, // pointer left the icon and the previews
   previewShrunk: 1200, // the same, when closing a card moved the previews from under the pointer
   launch: 8000, // give up waiting for a launched app's window
+  typeahead: 800, // the dock's type-to-jump: keys closer together than this spell one name
   scrollIdle: 500, // a scroll burst is over: forget its remainder and the window it was cycling to
 }
 

@@ -31,6 +31,7 @@ export function parseDuration(s: string): number | null {
 export type ToggleTarget = "wifi" | "bt" | "dnd" | "nightlight" | "airplane" | "caffeine"
 export type PowerOp = "lock" | "suspend" | "logout" | "reboot" | "shutdown"
 export type MediaOp = "play" | "pause" | "next" | "prev"
+export type DockOp = "show" | "hide" | "left" | "right" | "bottom"
 
 export type Intent =
   | { kind: "timer"; secs: number; label: string }
@@ -42,12 +43,14 @@ export type Intent =
   | { kind: "theme"; mode: "dark" | "light" }
   | { kind: "power"; op: PowerOp }
   | { kind: "media"; op: MediaOp }
+  | { kind: "dock"; op: DockOp }
+  | { kind: "dock"; op: "magnify"; state: boolean }
   | { kind: "screenshot" }
   | { kind: "record" }
   | { kind: "pomo"; op: "start" | "pause" | "toggle"; mins?: number; task?: string }
 
 type Cmd = "timer" | "volume" | "brightness" | "mute" | "unmute" | "mic" | "theme" | "dark" | "light" | "pomo"
-  | "screenshot" | "record" | "caffeine" | "night" | "airplane" | "wifi" | "bt" | "dnd"
+  | "screenshot" | "record" | "caffeine" | "night" | "airplane" | "wifi" | "bt" | "dnd" | "dock"
   | PowerOp | MediaOp
 
 // Order breaks prefix ties (first match wins). Prefixes need 3+ characters so
@@ -58,11 +61,11 @@ const COMMANDS: [string, Cmd][] = [
   ["pomo", "pomo"], ["pomodoro", "pomo"], ["focus", "pomo"],
   ["screenshot", "screenshot"], ["record", "record"], ["caffeine", "caffeine"], ["night", "night"],
   ["nightlight", "night"], ["airplane", "airplane"], ["wifi", "wifi"], ["bluetooth", "bt"], ["bt", "bt"],
-  ["dnd", "dnd"], ["lock", "lock"], ["suspend", "suspend"], ["sleep", "suspend"], ["logout", "logout"],
+  ["dnd", "dnd"], ["dock", "dock"], ["lock", "lock"], ["suspend", "suspend"], ["sleep", "suspend"], ["logout", "logout"],
   ["reboot", "reboot"], ["shutdown", "shutdown"], ["poweroff", "shutdown"],
   ["play", "play"], ["pause", "pause"], ["next", "next"], ["previous", "prev"], ["prev", "prev"],
 ]
-const EXACT_ONLY = new Set(["bt", "dnd"])
+const EXACT_ONLY = new Set(["bt", "dnd", "dock"])
 
 function resolve(word: string): Cmd | null {
   const w = word.toLowerCase()
@@ -151,6 +154,15 @@ export function parseAction(q: string): Intent | null {
       const args = cmd === "night" && rest[0]?.toLowerCase() === "light" ? rest.slice(1) : rest
       const state = parseState(args.join(" "))
       return state === null ? null : state === undefined ? { kind: "toggle", target } : { kind: "toggle", target, state }
+    }
+    // the whole phrase: "dock" alone, or half an argument, is still an app search
+    case "dock": {
+      const [op, value] = rest.map((w) => w.toLowerCase())
+      if (op === "magnify") {
+        const state = rest.length === 2 ? parseState(value) : null
+        return typeof state === "boolean" ? { kind: "dock", op, state } : null
+      }
+      return rest.length === 1 && ["show", "hide", "left", "right", "bottom"].includes(op) ? { kind: "dock", op: op as DockOp } : null
     }
     case "screenshot":
     case "record":

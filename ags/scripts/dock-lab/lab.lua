@@ -8,6 +8,7 @@ hl.monitor({ output = "", mode = mode, position = "auto", scale = os.getenv("DOC
 require("conf.look")
 require("conf.animations")
 require("conf.shell")
+require("conf.dock")
 -- the lab runs Hyprland directly on purpose; keep its warning bar out of captures
 hl.config({ misc = { disable_watchdog_warning = true } })
 

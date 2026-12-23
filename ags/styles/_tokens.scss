@@ -62,6 +62,7 @@ $font-size-pomo: 46px; // a glass card's large reading (.cc-big)
 $state-hover: 0.08;
 $state-pressed: 0.12;
 $state-selected: 0.16;
+$menu-select: 0.24; // ink alpha of a selected menu row (and the dock's keyboard plate): $state-selected was too faint without a tween to catch the eye
 
 // semantic surfaces
 $bar-bg: rgba($surface, 0.5);

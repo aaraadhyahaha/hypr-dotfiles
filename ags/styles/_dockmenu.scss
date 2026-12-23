@@ -31,3 +31,14 @@ popover.dock-menu-pop {
 .glass-surface.live .glass-shape.menu-card.ink-dark button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
   color: $glass-alert-dark;
 }
+
+// "Assign to Workspace": ten numbers in two rows of five, the card's width unchanged
+.dock-menu label.dock-menu-caption {
+  @include text-size($font-size-base);
+  padding: $spacing-1 $spacing-3;
+}
+
+.dock-menu .dock-menu-ws button.bloom-pill {
+  padding: 0;
+  min-width: 0;
+}

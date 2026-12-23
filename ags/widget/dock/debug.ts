@@ -1,11 +1,11 @@
 import { config, update } from "./store.ts"
 import { activeAddress, hideApp, items, minimize, restoreNewest } from "./service.ts"
-import { dockCount, dockMenu, dockSnapshot, dockStats, dockPointer, dockPreviews, dockStack } from "./Dock"
+import { dockActivate, dockCount, dockFocus, dockMenu, dockSnapshot, dockStats, dockPointer, dockPreviews, dockStack } from "./Dock"
 import { visibilityRequest } from "./visibility.ts"
 import { trashCount } from "./trash.ts"
 import { DEFAULTS, type DockConfig } from "./configModel.ts"
 
-const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key> | debug stack <path>"
+const USAGE = "usage: dock state | config get | config set <key> <json> | stats | show | hide | toggle | hiding | focus | activate <n> | minimize | restore | hide-app | debug pointer <x> <y>|off | debug menu <key>|settings | debug previews <key> | debug stack <path>"
 
 // `ags request dock <args>`
 export function dockRequest(args: string[]): string {
@@ -56,6 +56,8 @@ export function dockRequest(args: string[]): string {
     })
   }
   if (cmd === "show" || cmd === "hide" || cmd === "toggle" || cmd === "hiding") return visibilityRequest(cmd)
+  if (cmd === "focus") return dockFocus()
+  if (cmd === "activate") return dockActivate(sub ?? "") ? "ok" : "error: no such app"
   if (cmd === "minimize" || cmd === "hide-app") {
     const a = activeAddress.get()
     const app = items.get().flatMap((i) => (i.kind === "app" && i.app.windows.some((w) => w.address === a) ? [i.app] : []))[0]

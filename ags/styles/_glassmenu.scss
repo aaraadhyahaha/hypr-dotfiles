@@ -9,7 +9,6 @@
 
 $menu-pad: $spacing-1 + 2px;
 $menu-row-h: 28px;
-$menu-select: 0.24; // ink alpha of the selected row: $state-selected was too faint without a tween to catch the eye
 $menu-row-radius: $radius-sm; // ROW_RADIUS in glassMenu.ts
 $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the rows
 

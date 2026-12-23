@@ -5,7 +5,7 @@ import AstalBluetooth from "gi://AstalBluetooth?version=0.1"
 import AstalNotifd from "gi://AstalNotifd?version=0.1"
 import AstalMpris from "gi://AstalMpris"
 import { timeout } from "ags/time"
-import { parseAction, type Intent, type ToggleTarget } from "./actionsModel"
+import { parseAction, type DockOp, type Intent, type ToggleTarget } from "./actionsModel"
 import { type Item } from "./model"
 import { pickPlayer } from "../media/model"
 import { LAYER_GONE } from "../common/motion"
@@ -22,6 +22,8 @@ import { caffeineOn, setCaffeine } from "../../service/caffeine"
 import { POWER, runPower } from "../../service/power"
 import { showBrightness } from "../osd/Osd"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
+import { config, update } from "../dock/store.ts"
+import { visibilityRequest } from "../dock/visibility.ts"
 import { toggleShotMenu } from "../screenshot/ShotMenu"
 import { screenshotRegion } from "../screenshot/Screenshot"
 
@@ -199,6 +201,41 @@ function mediaItems(op: keyof typeof MEDIA): Item[] {
     symbol: m.symbol,
     hint: m.name,
     launch: () => m.run(player),
+  }]
+}
+
+// the same calls as `ags request dock show|hide` and `config set`
+function dockItems(intent: Extract<Intent, { kind: "dock" }>): Item[] {
+  const c = config.get()
+  if (!c.enabled) return []
+  if (intent.op === "magnify") {
+    const on = intent.state
+    return [{
+      name: `Turn Dock magnification ${onOff(on)}`,
+      description: c.magnify === on ? `Already ${onOff(on)}` : `Magnification is ${onOff(c.magnify)}`,
+      symbol: "search",
+      hint: `Turn ${onOff(on)}`,
+      launch: () => update({ magnify: on }),
+    }]
+  }
+  if (intent.op === "show" || intent.op === "hide") {
+    const op: DockOp = intent.op
+    return [{
+      name: op === "show" ? "Show the Dock" : "Hide the Dock",
+      description:
+        op === "show" ? "Stays up until you hide it" : c.mode === "always" ? "Switches it to autohide" : "Until you reach for its edge",
+      symbol: "visibility",
+      hint: op === "show" ? "Show" : "Hide",
+      launch: () => visibilityRequest(op),
+    }]
+  }
+  const side = intent.op
+  return [{
+    name: `Move the Dock to the ${side}`,
+    description: c.position === side ? "Already there" : `Now at the ${c.position}`,
+    symbol: "desktop_windows",
+    hint: "Move",
+    launch: () => update({ position: side }),
   }]
 }
 
@@ -383,6 +420,8 @@ export function actionItems(intent: Intent): Item[] {
       return powerItems(intent.op)
     case "media":
       return mediaItems(intent.op)
+    case "dock":
+      return dockItems(intent)
     case "screenshot":
       return [{
         name: "Screenshot",

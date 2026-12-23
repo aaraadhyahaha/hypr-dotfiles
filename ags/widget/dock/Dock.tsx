@@ -2,6 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { createRoot } from "ags"
 import GLib from "gi://GLib"
+import AstalHyprland from "gi://AstalHyprland"
 import Gtk4LayerShell from "gi://Gtk4LayerShell"
 import { config } from "./store.ts"
 import { items } from "./service.ts"
@@ -14,12 +15,14 @@ import { onTexture, useRenderer, watchTheme } from "./textures.ts"
 import { Visibility, addVisibility } from "./visibility.ts"
 import { DockMenu } from "./Menu.tsx"
 import { DockPreviews, hasPreviews } from "./Previews.tsx"
+import { DockKeyboard } from "./keyboard.ts"
+import { nthApp } from "./keyboardModel.ts"
 
 // The dock's layer window on each monitor it is shown on (the primary one, or all). Input and frames live in controller.ts.
 
 const SIDE_LABEL = 220
 
-type Live = { win: Gtk.Window; controller: DockController; previews: () => DockPreviews | null; origin: () => { x: number; y: number } }
+type Live = { win: Gtk.Window; controller: DockController; keyboard: () => DockKeyboard | null; monitor: Gdk.Monitor; previews: () => DockPreviews | null; origin: () => { x: number; y: number } }
 // every dock window that exists; the first is the primary monitor's, which the debug commands drive
 const lives: Live[] = []
 const primary = () => lives[0] ?? null
@@ -59,6 +62,29 @@ export function dockPreviews(key: string): boolean {
   const item = items.get().find((i) => i.key === key)
   if (!live || !live.controller.rectOf(key) || !item || !hasPreviews(item)) return false
   live.previews()?.show(key)
+  return true
+}
+
+/** `ags request dock focus`: into keyboard mode on the focused monitor's dock, or out of it */
+export function dockFocus(): string {
+  const on = lives.find((l) => l.keyboard()?.active)
+  if (on) {
+    on.keyboard()!.leave()
+    return "ok"
+  }
+  const name = AstalHyprland.get_default().focusedMonitor?.name
+  const live = lives.find((l) => l.monitor.get_connector() === name) ?? primary()
+  if (!live) return "error: no dock"
+  return live.keyboard()?.enter() ? "ok" : "error: the dock can't be shown here"
+}
+
+/** `ags request dock activate <n>`: a click on the n-th app */
+export function dockActivate(n: string): boolean {
+  const live = primary()
+  const key = live && nthApp(items.get(), n)
+  if (!key) return false
+  live.keyboard()?.leave()
+  live.controller.activate(key, { button: "left", shift: false, ctrl: false })
   return true
 }
 
@@ -112,6 +138,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
   let menu: DockMenu | null = null
   let previews: DockPreviews | null = null
   let vis!: Visibility // this dock's own: a menu or drag here holds this dock only
+  let keyboard: DockKeyboard | null = null
   controller.setItems(items.get())
   const zone = () => metricsFor(controller.restSize()).edge + thickness(controller.restSize())
 
@@ -158,6 +185,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
               position,
               extent: () => controller.menuExtent(),
               onOpen: () => {
+                keyboard?.leave(true)
                 vis.hold("menu", true)
                 controller.freeze(true)
                 ;(overlay.get_root() as Astal.Window).keymode = Astal.Keymode.ON_DEMAND
@@ -175,6 +203,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
             controller.onStack = (path, rect) => (previews?.dismiss(), menu?.openStack(path, rect).catch(console.error))
             controller.onMenu = (key, rect, alt) => (previews?.dismiss(), menu?.open(key, rect, alt))
             const grab = (on: boolean) => {
+              if (on) keyboard?.leave()
               controller.freeze(on)
               ;(overlay.get_root() as Astal.Window).keymode = on ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE
             }
@@ -228,8 +257,27 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       </window>
     ) as Gtk.Window | null
 
+    // keyboard mode takes no click from the compositor: a click beside the dock lands here and ends it
+    const catcher = (
+      <window
+        name="dock-catch"
+        namespace="dock-catch"
+        class="Dock"
+        gdkmonitor={monitor}
+        layer={Astal.Layer.TOP}
+        anchor={TOP | BOTTOM | LEFT | RIGHT}
+        exclusivity={Astal.Exclusivity.IGNORE}
+        keymode={Astal.Keymode.NONE}
+        application={app}
+        visible={false}
+      >
+        <box class="dock-edge" />
+      </window>
+    ) as Gtk.Window
+
     vis = new Visibility({ win: w, edge, monitorName: monitor.get_connector() ?? "", controller, position })
     const removeVis = addVisibility(vis)
+    keyboard = new DockKeyboard({ win: w as Astal.Window, catcher, controller, vis, position })
     edge && (edge.visible = true)
 
     // the exclusive zone follows the icon size, and only when it is committed (config changes after the
@@ -245,6 +293,7 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
       if (solid && zone() !== zoneNow) Gtk4LayerShell.set_exclusive_zone(w, (zoneNow = zone()))
     }
     controller.onDrag = (on) => {
+      if (on) keyboard?.leave()
       vis.hold("drag", on)
       ;(w as Astal.Window).keymode = on ? Astal.Keymode.ON_DEMAND : Astal.Keymode.NONE // Escape cancels
     }
@@ -259,15 +308,17 @@ function createDock(c: DockConfig, monitor: Gdk.Monitor) {
     w.add_controller(keys)
 
     const unsub = [items.subscribe(() => (controller.setItems(items.get()), vis.refresh())), config.subscribe(() => (fit(), controller.schedule())), onTexture(() => controller.invalidate())]
-    const entry: Live = { win: w, controller, previews: () => previews, origin }
+    const entry: Live = { win: w, controller, keyboard: () => keyboard, monitor, previews: () => previews, origin }
     lives.push(entry)
     return () => {
       unsub.forEach((u) => u())
+      keyboard?.dispose()
       menu?.dispose()
       previews?.dispose()
       vis.dispose()
       removeVis()
       edge?.destroy()
+      catcher.destroy()
       controller.dispose()
       lives.splice(lives.indexOf(entry), 1)
       dispose()
