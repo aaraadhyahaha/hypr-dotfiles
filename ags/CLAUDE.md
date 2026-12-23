@@ -30,7 +30,8 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 ## Rules
 - Pure logic lives in a `*Model.ts` next to its widget/service; change it → run its test.
 - Never hardcode hex or `rgba(<number>…)`; use tokens. Never hardcode durations; use `MOTION.*`/`ENTER.*`.
-- Delegate test runs, log reading and doc lookups to the `runner` subagent.
+- Run tests and look things up directly. Use the `runner` subagent only when the output would be large:
+  long logs, noisy builds, wide doc searches.
 - Small changes, test after each.
 - A commit that adds, moves, renames or removes a feature (or a symbol, selector or file the map names)
   updates its `FEATURE_MAP.md` entry in the same commit. Anchor by name, never by line number.
