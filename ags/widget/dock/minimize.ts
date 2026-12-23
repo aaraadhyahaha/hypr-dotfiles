@@ -81,9 +81,16 @@ async function shrink(address: string, full: string) {
   }
 }
 
+/** the thumbnail from an effect that has the window's picture already (Effect.ts `thumbnail`) */
+export async function keepThumb(address: string, save: (path: string, max: number) => Promise<boolean>) {
+  GLib.mkdir_with_parents(THUMBS, 0o700)
+  if ((await save(thumbPath(address), THUMB_PX)) && state[address]) setThumb(address, thumbPath(address))
+  else rm(thumbPath(address))
+}
+
 /**
  * Capture a window. Resolves with `make`, the step that turns the capture into its thumbnail, to run once
- * the window has its record, and the capture's file, which `make` deletes.
+ * the window has its record.
  * Without a capture the dock shows the app's icon.
  */
 export async function capture(address: string, stableId: string) {
@@ -91,7 +98,7 @@ export async function capture(address: string, stableId: string) {
   GLib.mkdir_with_parents(THUMBS, 0o700)
   const shot = shoot(stableId, full)
   await Promise.race([shot, after(CAPTURE_LIMIT)])
-  return { path: full, shot, make: () => void shot.then((ok) => (ok ? shrink(address, full) : rm(full))) }
+  return () => void shot.then((ok) => (ok ? shrink(address, full) : rm(full)))
 }
 
 // ---------- the move ----------

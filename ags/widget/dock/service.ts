@@ -13,7 +13,7 @@ import { activeFromEvent, focusedAddress } from "./activeModel.ts"
 import type { Action } from "./clickModel.ts"
 import { ordered, restoreSet } from "./minimizeModel.ts"
 import { beginEffect } from "./Effect.ts"
-import { batchStill, capture, dropRecord, minState, moveQuietly, putRecord, syncRecords } from "./minimize.ts"
+import { batchStill, capture, dropRecord, keepThumb, minState, moveQuietly, putRecord, syncRecords } from "./minimize.ts"
 import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapModel.ts"
 import type { AppGroup, Item, Win } from "./types.ts"
 import { trashCount, watchTrash } from "./trash.ts"
@@ -429,11 +429,13 @@ async function park(addresses: string[], hidden: boolean): Promise<boolean> {
   // one window only: several would need as many overlays
   const fx = list.length === 1 ? effectFor("minimize", list[0].address, hidden) : null
   try {
-    const shots = hidden ? [] : await Promise.all(list.map((w) => capture(w.address, w.stableId)))
-    await fx?.cover(shots[0] ?? null)
+    // an effect has the window's picture already
+    const drawn = !!(await fx?.cover())
+    const shots = hidden || drawn ? [] : await Promise.all(list.map((w) => capture(w.address, w.stableId)))
     // the record is saved before the window goes, so a crash in between loses nothing
     for (const w of list) putRecord(w.address, w.workspaceId, hidden)
-    shots.forEach((s) => s.make())
+    shots.forEach((make) => make())
+    if (drawn && !hidden) keepThumb(list[0].address, (path, max) => fx!.thumbnail(path, max)).catch(console.error)
     await moveQuietly(list, MIN_WORKSPACE)
     await refresh()
     for (const w of list) if (!raw.some((r) => r.address === w.address && r.minimized)) dropRecord(w.address)
@@ -485,7 +487,7 @@ export async function restore(
   const [ws] = targets.keys()
   const fx = list.length === 1 && first && opts.effect !== false ? effectFor("restore", first, !!minState()[first]?.hidden, ws) : null
   try {
-    await fx?.cover(null)
+    await fx?.cover()
     const moves = [...targets].sort(([, a]) => (first && a.includes(first) ? 1 : -1))
     for (const [ws, group] of moves)
       await moveQuietly(group.map((address) => ({ address })), ws, first && group.includes(first) ? first : undefined, opts.still, fx?.hide())
