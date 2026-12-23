@@ -16,7 +16,9 @@ export type DrawIcon = {
   opacity: number // includes presence
   dots: { n: number; here: boolean; urgent: boolean }
   badge: string | null
+  badgeAlpha: number // the badge's own fade, on top of `opacity`
   progress: number | null // 0..1
+  progressAlpha: number
   lid: { can: Gdk.Texture; lid: Gdk.Texture; open: number } | null // the Trash with its lid tipped (open 0..1), instead of the textures above
 }
 
@@ -25,6 +27,7 @@ export type DockFrame = {
   body: Rect
   radius: number
   pad: number // body padding: the dots sit centred in it
+  size: number // an icon's resting size; badges and progress are measured from it
   icons: DrawIcon[]
   separators: Rect[]
   label: { text: string; anchor: Rect; opacity: number } | null

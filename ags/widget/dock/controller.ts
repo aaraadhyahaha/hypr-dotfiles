@@ -30,6 +30,8 @@ import type { Item, Position, Rect } from "./types.ts"
 import type { DockStrip } from "./DockStrip.ts"
 import { hasLid, iconFor, iconTexture, iconTextureCached, iconTextureNow, themed, thumbAt, thumbOf, warmIcon } from "./textures.ts"
 import { trashFiles } from "./trash.ts"
+import { badges, watchBadges } from "./badges.ts"
+import type { Badge } from "./badgeModel.ts"
 import { openTrash } from "../files/fileList.ts"
 import { fileIcon } from "../launcher/preview"
 import { readDropText } from "./dragRead.ts"
@@ -69,6 +71,9 @@ type Asset = { icon: Gio.Icon | null; sig: string; rest: Gdk.Texture | null; hi:
 // what depends only on the item list, config and surface, not on the pointer
 type Fixed = { sig: string; slots: Slot[]; size: number; length: number; mag: number; rest: Layout }
 
+// an app's badge and progress; the last text and value stay while they fade out
+type Mark = { text: string; value: number; badge: Ramp; bar: Ramp }
+
 const SAMPLES = 600
 /** a duration in ms, or 0 when GTK animations are off */
 const ms = (d: number) => (animationsOn() ? d : 0)
@@ -79,7 +84,7 @@ const HOP_PERIOD = MOTION.slide * 2
 const HOP_HEIGHT = 0.45 // of the icon size
 
 // an icon that is only passing through: no dots, badge or picture
-const PLAIN = { exact: null, hi: null, thumb: null, thumbRest: null, presence: 1, dots: { n: 0, here: false, urgent: false }, badge: null, progress: null, lid: null }
+const PLAIN = { exact: null, hi: null, thumb: null, thumbRest: null, presence: 1, dots: { n: 0, here: false, urgent: false }, badge: null, badgeAlpha: 0, progress: null, progressAlpha: 0, lid: null }
 
 class Ring {
   private v: number[] = []
@@ -111,6 +116,8 @@ export class DockController {
   private hops = new Map<string, Bounce>()
   private launching = new Map<string, { n: number; timer: number }>()
   private urgentNow = new Set<string>()
+  private marks = new Map<string, Mark>()
+  private asking = new Set<string>() // apps whose LauncherEntry says urgent
   private pointer: { x: number; y: number } | null = null
   private pressed: { key: string; x: number; y: number } | null = null
   private held = false
@@ -293,6 +300,10 @@ export class DockController {
     })
     strip.add_controller(apps)
 
+    watchBadges()
+    this.setBadges(badges.get(), false)
+    this.cleanup.push(badges.subscribe(() => this.setBadges(badges.get(), true)))
+
     strip.onResize = () => this.schedule()
     const map = strip.connect("map", () => {
       this.region = ""
@@ -354,16 +365,12 @@ export class DockController {
     }
     this.setShown(all.filter((k) => this.presence.has(k)))
 
-    const urgent = new Set<string>()
     for (const i of items) {
       if (i.kind !== "app") continue
       const l = this.launching.get(i.key)
       if (l && i.app.windows.length > l.n) this.finishLaunch(i.key, now)
-      if (!i.app.windows.some((w) => w.urgent)) continue
-      urgent.add(i.key)
-      if (hop && !this.urgentNow.has(i.key)) this.hops.set(i.key, bounce(now, HOP_PERIOD, 3))
     }
-    this.urgentNow = urgent
+    this.hopUrgent(items, now, hop)
 
     this.primed = true
     this.list = items
@@ -371,6 +378,44 @@ export class DockController {
     this.fixed = null
     this.assets.clear()
     this.schedule()
+  }
+
+  /** three hops for an app that has just started asking for attention */
+  private hopUrgent(items: Item[], now: number, hop: boolean) {
+    const urgent = new Set<string>()
+    for (const i of items) {
+      if (i.kind !== "app" || !(this.asking.has(i.key) || i.app.windows.some((w) => w.urgent))) continue
+      urgent.add(i.key)
+      if (hop && !this.urgentNow.has(i.key)) this.hops.set(i.key, bounce(now, HOP_PERIOD, 3))
+    }
+    this.urgentNow = urgent
+  }
+
+  // only opacity moves: a changed number or value just shows
+  private setBadges(all: Record<string, Badge>, animate: boolean) {
+    const now = nowMs()
+    const duration = animate ? ms(MOTION.fast) : 0
+    for (const key of new Set([...this.marks.keys(), ...Object.keys(all)])) {
+      const b = all[key]
+      const m = this.marks.get(key) ?? { text: "", value: 0, badge: still(0), bar: still(0) }
+      const text = b?.text ?? null
+      const value = b?.progress ?? null
+      this.marks.set(key, {
+        text: text ?? m.text,
+        value: value ?? m.value,
+        badge: retarget(m.badge, text === null ? 0 : 1, now, duration, EASE.out),
+        bar: retarget(m.bar, value === null ? 0 : 1, now, duration, EASE.out),
+      })
+    }
+    this.asking = new Set(Object.keys(all).filter((k) => all[k].urgent))
+    this.hopUrgent(this.list, now, animate && animationsOn() && config.get().bounce)
+    this.schedule()
+  }
+
+  /** badges still fading. Apart from `animating`: a fade must not unsnap the icons */
+  private fading(now: number) {
+    for (const m of this.marks.values()) if (!done(m.badge, now) || !done(m.bar, now)) return true
+    return false
   }
 
   private forget(key: string) {
@@ -939,7 +984,7 @@ export class DockController {
     if (this.lastTick >= 0) this.intervalMs.push(now - this.lastTick)
     // keep running while the ramp moves or the pointer moved within the last MOTION.base:
     // a moving pointer is one frame-paced run, not a restart per event
-    if (!done(this.strength, now) || now - this.lastMoveAt < ms(MOTION.base) || this.animating(now)) {
+    if (!done(this.strength, now) || now - this.lastMoveAt < ms(MOTION.base) || this.animating(now) || this.fading(now)) {
       this.lastTick = now
       return GLib.SOURCE_CONTINUE
     }
@@ -1117,6 +1162,9 @@ export class DockController {
       const tex = this.assetFor(item, f.size, mag, scale)
       if (!tex.icon) return
       const wins = item.kind === "app" ? item.app.windows : []
+      const mark = item.kind === "app" ? this.marks.get(item.key) : undefined
+      const badgeAlpha = mark ? valueAt(mark.badge, now, EASE.out) : 0
+      const progressAlpha = mark ? valueAt(mark.bar, now, EASE.out) : 0
       const resting = Math.abs(p.scale - 1) < 0.001 && p.presence >= 1
       const hop = this.hops.get(item.key)
       const lift = hop ? bounceHeight(hop, now) * size * HOP_HEIGHT : 0
@@ -1145,10 +1193,12 @@ export class DockController {
         dots: {
           n: cfg.indicators && p.presence >= 1 ? Math.min(wins.length, 3) : 0,
           here: wins.some((w) => w.workspaceId === workspace),
-          urgent: wins.some((w) => w.urgent),
+          urgent: this.asking.has(item.key) || wins.some((w) => w.urgent),
         },
-        badge: null,
-        progress: null,
+        badge: badgeAlpha > 0 ? mark!.text : null,
+        badgeAlpha,
+        progress: progressAlpha > 0 ? mark!.value : null,
+        progressAlpha,
         lid: art && { ...art, open },
       })
     })
@@ -1195,7 +1245,7 @@ export class DockController {
     this.setCursor(drag.resizing || over?.item.kind === "separator" ? RESIZE_CURSOR[position] : null)
 
 
-    this.current = { position, body, radius: m.radius, pad: m.pad, icons, separators, label }
+    this.current = { position, body, radius: m.radius, pad: m.pad, size, icons, separators, label }
     this.strip.setFrame(this.current)
     // not from inside the frame: letting go of the dock may hide it
     if (this.dropHeld && !this.dropIn && !fx.finishing(now)) GLib.idle_add(GLib.PRIORITY_DEFAULT, () => (this.syncHold(), GLib.SOURCE_REMOVE))

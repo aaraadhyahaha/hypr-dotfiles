@@ -31,7 +31,7 @@ export function dockSnapshot() {
   const f = live.controller.frame()
   const o = live.origin()
   const move = (r: Rect): Rect => ({ x: r.x + o.x, y: r.y + o.y, w: r.w, h: r.h })
-  return { visible: live.win.get_mapped(), icons: (f?.icons ?? []).map((i) => ({ key: i.key, rect: move(i.rect), scale: i.scale, presence: i.presence, badge: i.badge })), separators: (f?.separators ?? []).map(move), label: f?.label?.text ?? null, lid: f?.icons.find((i) => i.lid)?.lid?.open ?? 0 }
+  return { visible: live.win.get_mapped(), icons: (f?.icons ?? []).map((i) => ({ key: i.key, rect: move(i.rect), scale: i.scale, presence: i.presence, badge: i.badge, progress: i.progress })), separators: (f?.separators ?? []).map(move), label: f?.label?.text ?? null, lid: f?.icons.find((i) => i.lid)?.lid?.open ?? 0 }
 }
 
 /** screen (global) logical px -> surface coords, same path as real motion */

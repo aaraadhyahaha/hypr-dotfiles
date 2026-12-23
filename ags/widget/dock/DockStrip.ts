@@ -6,14 +6,14 @@ import { Gdk, Gtk } from "ags/gtk4"
 import type { DockFrame } from "./frame.ts"
 import type { Rect } from "./types.ts"
 import { thumbRects } from "./minimizeModel.ts"
+import { badgeMetrics, barInset, barRect, fillRect } from "./badgeModel.ts"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
-export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "label", "label-ink", "sep", "track", "progress", "thumb-edge"] as const
+export const PROBES = ["body", "dot", "dot-here", "urgent", "badge", "badge-ink", "badge-ring", "label", "label-ink", "sep", "track", "track-edge", "progress", "thumb-edge"] as const
 type Probe = (typeof PROBES)[number]
 
 const DOT = 4
-const BAR = 4
 const THUMB_RADIUS = 8
 // the Trash's lid, in the icon's own 128 units: it hinges at its right end
 const LID = { x: 106 / 128, y: 33 / 128, lift: 5 / 128, angle: 26 }
@@ -23,6 +23,7 @@ const R = new Graphene.Rect()
 const P = new Graphene.Point()
 const RR = new Gsk.RoundedRect()
 const rect = (r: Rect) => R.init(r.x, r.y, r.w, r.h)
+const grown = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by })
 
 export const DockStrip = GObject.registerClass(
   { GTypeName: "AgsDockStrip" },
@@ -32,6 +33,7 @@ export const DockStrip = GObject.registerClass(
     declare _probes: Map<Probe, Gtk.Widget>
     declare _colors: Map<Probe, Gdk.RGBA>
     declare _layouts: Map<string, Pango.Layout>
+    declare _inks: Map<Pango.Layout, Rect>
     declare _w: number
     declare _h: number
     declare onResize: ((w: number, h: number) => void) | null
@@ -43,6 +45,7 @@ export const DockStrip = GObject.registerClass(
       this._probes = probes
       this._colors = new Map()
       this._layouts = new Map()
+      this._inks = new Map()
       this._w = 0
       this._h = 0
       this.onResize = null
@@ -134,27 +137,45 @@ export const DockStrip = GObject.registerClass(
         if (i.opacity < 1) s.pop()
       }
 
+      // after all the icons, so a neighbour never covers a badge
       for (const i of f.icons) {
-        if (i.progress === null) continue
-        const bar: Rect = { x: i.rect.x + 4, y: i.rect.y + i.rect.h * 0.7, w: i.rect.w - 8, h: BAR }
-        s.push_rounded_clip(RR.init_from_rect(rect(bar), BAR / 2))
-        s.append_color(c("track"), rect(bar))
-        s.append_color(c("progress"), R.init(bar.x, bar.y, bar.w * Math.min(1, Math.max(0, i.progress)), bar.h))
-        s.pop()
+        if (i.progress === null && i.badge === null) continue
+        const z = i.rect.w / f.size
+        // at rest the marks go on whole physical pixels; while the zoom or a hop moves them they don't
+        const crisp = i.exact !== null && Math.abs(z - 1) < 0.001
+        if (i.progress !== null) {
+          s.push_opacity(i.opacity * i.progressAlpha)
+          this.progress(s, i.rect, i.progress, f.size, dpr, crisp, c)
+          s.pop()
+        }
+        if (i.badge !== null) {
+          s.push_opacity(i.opacity * i.badgeAlpha)
+          this.badge(s, i.rect, i.badge, f.size, crisp ? dpr : 0, c)
+          s.pop()
+        }
       }
 
-      for (const i of f.icons) if (i.badge) this.badge(s, i.rect, i.badge, c("badge"), c("badge-ink"))
       if (f.label) this.label(s, f, c("label"), c("label-ink"))
     }
 
-    private layoutFor(text: string, px: number) {
-      const k = `${px}|${text}`
+    // `digits`: a badge's figures, semibold and all one width
+    private layoutFor(text: string, px: number, digits = false) {
+      const k = `${px}|${digits}|${text}`
       let layout = this._layouts.get(k)
       if (!layout) {
-        if (this._layouts.size > 64) this._layouts.clear()
+        if (this._layouts.size > 64) {
+          this._layouts.clear()
+          this._inks.clear()
+        }
         layout = this.create_pango_layout(text)
         const d = layout.get_context().get_font_description()?.copy() ?? new Pango.FontDescription()
         d.set_absolute_size(px * Pango.SCALE)
+        if (digits) {
+          d.set_weight(Pango.Weight.SEMIBOLD)
+          const attrs = new Pango.AttrList()
+          attrs.insert(Pango.attr_font_features_new("tnum=1"))
+          layout.set_attributes(attrs)
+        }
         layout.set_font_description(d)
         this._layouts.set(k, layout)
       }
@@ -184,15 +205,77 @@ export const DockStrip = GObject.registerClass(
       s.restore()
     }
 
-    private badge(s: Gtk.Snapshot, icon: Rect, text: string, fill: Gdk.RGBA, ink: Gdk.RGBA) {
-      const t = this.text(s, text, ink, 11)
-      const h = Math.max(16, t.h)
-      const w = Math.max(16, t.w + 8)
-      const b: Rect = { x: icon.x + icon.w - w + 4, y: icon.y - 4, w, h }
-      s.push_rounded_clip(RR.init_from_rect(rect(b), h / 2))
-      s.append_color(fill, rect(b))
+    /** where the glyphs' ink lies in the layout: what the eye centres, unlike the line box */
+    private inkOf(layout: Pango.Layout) {
+      let ink = this._inks.get(layout)
+      if (!ink) {
+        const e = layout.get_extents()[0]!
+        ink = { x: e.x / Pango.SCALE, y: e.y / Pango.SCALE, w: e.width / Pango.SCALE, h: e.height / Pango.SCALE }
+        this._inks.set(layout, ink)
+      }
+      return ink
+    }
+
+    private pill(s: Gtk.Snapshot, r: Rect, color: Gdk.RGBA) {
+      s.push_rounded_clip(RR.init_from_rect(rect(r), r.h / 2))
+      s.append_color(color, rect(r))
       s.pop()
-      t.draw(b.x + (w - t.w) / 2, b.y + (h - t.h) / 2)
+    }
+
+    /** a dark capsule with a pale hairline, the fill inside it. `crisp`: on whole physical pixels */
+    private progress(s: Gtk.Snapshot, icon: Rect, value: number, size: number, dpr: number, crisp: boolean, c: (k: Probe) => Gdk.RGBA) {
+      const snapped = (v: number) => (crisp ? Math.round(v * dpr) / dpr : v)
+      const snap = (r: Rect): Rect => ({ x: snapped(r.x), y: snapped(r.y), w: snapped(r.w), h: snapped(r.h) })
+      const bar = snap(barRect(icon, size))
+      const line = 1 / dpr
+      // at least a dark pixel between the hairline and the fill
+      const inset = Math.max(2 * line, snapped(barInset(icon, size)))
+      this.pill(s, bar, c("track"))
+      const edge = c("track-edge")
+      s.append_border(RR.init_from_rect(rect(bar), bar.h / 2), [line, line, line, line], [edge, edge, edge, edge])
+      const fill = fillRect(bar, inset, value)
+      if (fill.w > 0) this.pill(s, { ...fill, w: snapped(fill.w) }, c("progress"))
+    }
+
+    /** a capsule over the icon's top right corner, at least a circle. `dpr` 0: don't snap */
+    private badge(s: Gtk.Snapshot, icon: Rect, text: string, size: number, dpr: number, c: (k: Probe) => Gdk.RGBA) {
+      const m = badgeMetrics(size)
+      const layout = this.layoutFor(text, m.px, true)
+      const ink = this.inkOf(layout)
+      const z = icon.w / size
+      let w = Math.max(m.h, ink.w + 2 * m.pad) * z
+      let h = m.h * z
+      let right = icon.x + icon.w + m.over * z
+      let top = icon.y - m.over * z
+      let ring = m.ring * z
+      if (dpr) {
+        const whole = (v: number) => Math.round(v * dpr) / dpr
+        // an even difference to the ink, so the same number of pixels lies on both sides of it
+        const even = (v: number, inked: number) => {
+          const px = Math.round(v * dpr)
+          return (px + (Math.abs(px - Math.round(inked * dpr)) % 2)) / dpr
+        }
+        const circle = w === h
+        h = even(h, ink.h)
+        w = circle ? h : even(w, ink.w)
+        right = whole(right)
+        top = whole(top)
+        ring = Math.max(1, Math.round(ring * dpr)) / dpr
+      }
+      const b: Rect = { x: right - w, y: top, w, h }
+      this.pill(s, grown(b, ring), c("badge-ring"))
+      this.pill(s, b, c("badge"))
+      let x = b.x + w / 2 - (ink.x + ink.w / 2) * z
+      let y = b.y + h / 2 - (ink.y + ink.h / 2) * z
+      if (dpr) {
+        x = Math.round(x * dpr) / dpr
+        y = Math.round(y * dpr) / dpr
+      }
+      s.save()
+      s.translate(P.init(x, y))
+      s.scale(z, z) // one layout per size and number, however far it is magnified
+      s.append_layout(layout, c("badge-ink"))
+      s.restore()
     }
 
     private label(s: Gtk.Snapshot, f: DockFrame, fill: Gdk.RGBA, ink: Gdk.RGBA) {

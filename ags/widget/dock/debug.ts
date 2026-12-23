@@ -50,6 +50,7 @@ export function dockRequest(args: string[]): string {
           scale: icon?.scale ?? 1,
           presence: icon?.presence ?? (r ? 1 : 0),
           badge: icon?.badge ?? null,
+          progress: icon?.progress ?? null,
         }
       }),
     })

@@ -34,11 +34,19 @@ window.dock-edge,
 .dock-c-dot { color: $on-surface-variant; }
 .dock-c-dot-here { color: $primary; }
 .dock-c-urgent { color: $error; }
-.dock-c-badge { color: $error; }
-.dock-c-badge-ink { color: $on-error; }
+// badges and progress are the shell's one ink; colour is for warnings (the urgent dot)
+.dock-c-badge { color: $on-surface; }
+.dock-c-badge-ink { color: $surface; }
+.dock-c-badge-ring { color: $surface; } // the body's colour, opaque: it has to cut the icon off
 .dock-c-label { color: $panel-bg; }
 .dock-c-label-ink { color: $on-surface; }
 .dock-c-sep { color: $outline-variant; }
-.dock-c-track { color: $track-bg; }
-.dock-c-progress { color: $primary; }
+// the progress capsule is dark in both modes, so its hairline and fill take the mode's pale tone
+$bar-pale: $on-surface;
+@if not $is-dark {
+  $bar-pale: $surface;
+}
+.dock-c-track { color: rgba($scrim, 0.85); }
+.dock-c-track-edge { color: rgba($bar-pale, 0.3); }
+.dock-c-progress { color: $bar-pale; }
 .dock-c-thumb-edge { color: $outline; }
