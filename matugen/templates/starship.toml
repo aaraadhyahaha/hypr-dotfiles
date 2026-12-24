@@ -3,21 +3,21 @@ format = "$directory$git_branch$git_status$character"
 right_format = "$cmd_duration"
 
 [character]
-success_symbol = "[❯](bold {{colors.primary.default.hex}})"
+success_symbol = "[❯](bold {{colors.on_surface.default.hex}})"
 error_symbol = "[❯](bold {{colors.error.default.hex}})"
 
 [directory]
-style = "bold {{colors.primary.default.hex}}"
+style = "bold {{colors.on_surface.default.hex}}"
 truncation_length = 3
 format = "[$path]($style) "
 
 [git_branch]
 symbol = " "
-style = "{{colors.tertiary.default.hex}}"
+style = "{{colors.on_surface_variant.default.hex}}"
 format = "[$symbol$branch]($style) "
 
 [git_status]
-style = "{{colors.secondary.default.hex}}"
+style = "{{colors.on_surface_variant.default.hex}}"
 format = "([$all_status$ahead_behind]($style) )"
 
 [cmd_duration]

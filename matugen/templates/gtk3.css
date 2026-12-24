@@ -1,0 +1,7 @@
+/* The same colours as GTK 4, plus what adw-gtk3 hardcodes. */
+@import url("../gtk-4.0/gtk.css");
+
+/* its suggested button has white text, whatever the accent is */
+button.suggested-action:not(.flat):not(:disabled) { color: @accent_fg_color; }
+messagedialog button.suggested-action:not(.flat):not(:disabled) { background-color: @accent_bg_color; }
+.osd button.suggested-action:not(.flat):not(:disabled) { color: white; }

@@ -331,6 +331,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the
   screenshot selection dropped the accent too. Bar menus keep their smaller rows; context menus stay the dock's.
   Ruled by the user, 2026-12-24.
+- **Outside apps are ink too.** Their accent was the wallpaper's colour while the shell's "on" was ink. GTK and Qt controls, the
+  prompt and the lock screen now take the ink; colour is left to content and warnings (P8, P11). The user, 2026-12-24.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

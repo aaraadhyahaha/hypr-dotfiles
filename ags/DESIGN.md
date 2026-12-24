@@ -58,6 +58,9 @@ Interactive elements overlay `$on-surface` at fixed alphas:
 
 **On is solid ink, never a colour**, on every surface: a switch fills with the ink and its knob takes the opposite one (white with a dark knob on dark, dark with a white knob on light); a picked segment, a round button that is on and the one primary action are white with a dark glyph (`$glass-on-fg`). Off is a faint track of the ink. Tokens: `$on-bg`/`$on-fg` (`@include on-state`), `$mb-ink`/`$mb-switch-knob` in the bar's menus, `$app-ink`/`$app-on-knob` in Settings. A setting shows a switch, not a check, wherever it appears. List selection uses `$secondary-container`, so it doesn't compete with the toggles.
 
+Outside apps follow the same rule: the matugen templates for GTK, Qt, kitty, fish, starship and hyprlock give the accent the ink
+(`on_surface` on `surface`), never `primary`. Terminal ANSI colours stay, since they are content.
+
 ## Spacing, radii, type
 
 - Spacing: 4px grid, `$spacing-1` (4) … `$spacing-8` (40).
