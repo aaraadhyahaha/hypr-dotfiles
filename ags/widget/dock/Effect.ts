@@ -20,7 +20,6 @@ import type { Position, Rect } from "./types.ts"
 
 const WATCHDOG = 1500 // the overlay never outlives this
 const COVER_LIMIT = 300 // the window waits no longer than this for the overlay
-const REDRAW = 16 // a moved window's client gets a frame to draw its new size
 const SETTLE = 150 // as minimize.ts: no_anim stays on until Hyprland has applied the change
 const UNSEEN_LIMIT = 3000 // Hyprland shows the window again by itself if the shell is gone
 const DRAWN_LIMIT = 200 // the dock draws what it was asked to well within this
@@ -259,8 +258,10 @@ export class Effect {
     last[name] = Math.round(now() - this.t0)
   }
 
-  private async capture() {
-    const size = await request((n) => this.stage.capture(n, this.win.stableId))
+  /** `drawn`: the size the window was just given, which its app has to draw first */
+  private async capture(drawn?: { w: number; h: number }) {
+    const id = this.win.stableId
+    const size = await request((n) => (drawn ? this.stage.recapture(n, id, drawn.w, drawn.h) : this.stage.capture(n, id)))
     this.mark("capture")
     return size
   }
@@ -470,13 +471,11 @@ export class Effect {
       if (this.over || !c || !m || c.fullscreen || c.workspace.id !== shownOn(m) || m.name !== this.site!.monitor.get_connector()) return false
       const px = devicePx(c.at, c.size, this.origin, this.scale)
       const fits = (s: { w: number; h: number } | null) => !!s && Math.abs(s.w - px.w) <= 1 && Math.abs(s.h - px.h) <= 1
-      // the parked window's size is often the size it comes back at
+      // a parked window keeps its size (hypr/conf/dock.lua), so this is often the size it comes back at
       let size = await this.shot
-      for (let tries = 0; !fits(size) && tries < 2; tries++) {
-        await after(REDRAW)
-        if (this.over) return false
-        size = (await this.capture()) ?? size
-        last.recaptured = tries + 1
+      if (!fits(size) && !this.over) {
+        size = (await this.capture(px)) ?? size
+        last.recaptured = 1
       }
       if (this.over || !size) return false
       this.place(c, this.alpha)

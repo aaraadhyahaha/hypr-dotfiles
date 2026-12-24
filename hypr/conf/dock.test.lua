@@ -13,6 +13,8 @@ local function load(tsv, windows)
     _G.hl = {
         on = function(_, fn) open = fn end,
         window_rule = function(r) rules[#rules + 1] = r end,
+        workspace_rule = function() end,
+        layout = { register = function() end },
         dispatch = function(m) moves[#moves + 1] = m end,
         get_windows = function() return windows or {} end,
         dsp = { window = { move = function(a) return a end } },
@@ -31,6 +33,19 @@ test("a window the minimize effect tags is invisible", function()
     done()
     assert(#rules == 1 and rules[1].match.tag == "dock-unseen", "no rule")
     assert(rules[1].opacity == "0.0 override 0.0 override", "not invisible")
+end)
+
+test("a parked window keeps its size", function()
+    local dock, _, _, done = load("")
+    done()
+    local placed = {}
+    local function target(size)
+        return { window = size and { size = size }, place = function(_, box) placed[#placed + 1] = box end }
+    end
+    dock.keep_size({ area = { x = 0, y = 28, w = 1920, h = 1052 }, targets = { target({ x = 1896, y = 1028 }), target({ x = 942, y = 1028 }), target(nil) } })
+    assert(placed[1].w == 1896 and placed[1].h == 1028, "resized the first")
+    assert(placed[2].w == 942 and placed[2].h == 1028, "resized the second")
+    assert(placed[3].w == 1920 and placed[3].h == 1052, "no size: not the whole area")
 end)
 
 test("parse reads class and workspace, lowercased", function()

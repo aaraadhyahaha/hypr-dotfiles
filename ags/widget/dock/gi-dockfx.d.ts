@@ -7,6 +7,8 @@ declare module "gi://DockFx" {
   export type FxStage = {
     /** `captured` answers, with size 0 when it failed */
     capture(serial: number, toplevel: string): void
+    /** again, once the app has drawn the window at the size it was given since; answered the same way */
+    recapture(serial: number, toplevel: string, width: number, height: number): void
     save_async(path: string, max: number, cancellable: null, done: (s: FxStage | null, res: Gio.AsyncResult) => void): void
     save_finish(res: Gio.AsyncResult): boolean
     /** a few empty frames, so the overlay's buffers exist before its first effect */

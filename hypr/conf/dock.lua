@@ -38,7 +38,20 @@ local function place(win)
     hl.dispatch(hl.dsp.window.move({ workspace = ws, follow = false, window = "address:" .. win.address }))
 end
 
+-- Minimized windows keep the size they had, one over the other: tiled side by side, each would be resized
+-- on its way in and again on its way out, and an app takes many frames to redraw itself.
+local function keep_size(ctx)
+    for _, t in ipairs(ctx.targets) do
+        local size = t.window and t.window.size
+        local w, h = size and size.x or 0, size and size.y or 0
+        if w < 1 or h < 1 then w, h = ctx.area.w, ctx.area.h end
+        t:place({ x = ctx.area.x, y = ctx.area.y, w = w, h = h })
+    end
+end
+
 if hl then
+    hl.layout.register("dockmin", { recalculate = keep_size })
+    hl.workspace_rule({ workspace = "special:dockmin", layout = "lua:dockmin", gaps_in = 0, gaps_out = 0 })
     -- the minimize effect (ags/widget/dock/Effect.ts) tags a window it is still drawing on its way back:
     -- invisible, so it can be placed first. Required last, so this wins over the other opacity rules
     hl.window_rule({ name = "ags-dock-unseen", match = { tag = "dock-unseen" }, opacity = "0.0 override 0.0 override" })
@@ -48,4 +61,4 @@ if hl then
     end)
 end
 
-return { parse = parse }
+return { parse = parse, keep_size = keep_size }

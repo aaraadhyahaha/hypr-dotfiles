@@ -19,6 +19,7 @@
 #define _GNU_SOURCE
 #include "dockfx-stage.h"
 #include "pour.h"
+#include "redraw.h"
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -48,6 +49,8 @@
 #define MAX_SHOWN 16
 #define MAX_INTERVALS 600
 #define CAPTURE_LIMIT 250 /* ms */
+#define REDRAW_LIMIT 250  /* a resized window is waited for no longer than this */
+#define REDRAW_POLL 8
 #define REHEARSAL 6 /* frames: more than a swap chain has buffers */
 #define SLIPS 3
 #define NO_FORMAT 0xffffffffu /* 0 is ARGB8888 */
@@ -759,31 +762,59 @@ static GBytes *shoot(Render *r, struct wl_registry *registry, Shot *s) {
   return bytes;
 }
 
-static void capture(Render *r, struct wl_registry *registry, guint serial, const char *id) {
-  DockFxStage *g = r->stage;
-  double t0 = now_ms();
+static GBytes *shoot_opaque(Render *r, struct wl_registry *registry, const char *id, int *w, int *h) {
   Shot s = {.want = id, .format = NO_FORMAT};
   GBytes *b = r->copy && r->sources && r->toplevels ? shoot(r, registry, &s) : NULL;
+  if (b && s.format == WL_SHM_FORMAT_XRGB8888) {
+    guint32 *px = (guint32 *)g_bytes_get_data(b, NULL);
+    for (int i = 0; i < s.w * s.h; i++) px[i] |= 0xff000000u;
+  }
+  *w = s.w;
+  *h = s.h;
+  return b;
+}
+
+/* is `b` the window at the size it was given, drawn by its app since the last capture? */
+static gboolean redrawn(DockFxStage *g, GBytes *b, int w, int h, const int want[2]) {
+  if (abs(w - want[0]) > 1 || abs(h - want[1]) > 1) return FALSE;
+  /* only this thread changes the last capture */
+  return !g->pixels || !same_picture(g_bytes_get_data(g->pixels, NULL), g->pixels_w, g->pixels_h, g_bytes_get_data(b, NULL), w, h);
+}
+
+static gboolean asked_for_more(DockFxStage *g) {
+  g_mutex_lock(&g->lock);
+  gboolean more = !g_queue_is_empty(&g->cmds);
+  g_mutex_unlock(&g->lock);
+  return more;
+}
+
+/* `want`: the size the window was just given, or 0 to take it as it is */
+static void capture(Render *r, struct wl_registry *registry, guint serial, const char *id, const int want[2]) {
+  DockFxStage *g = r->stage;
+  double t0 = now_ms();
+  int w, h;
+  GBytes *b = shoot_opaque(r, registry, id, &w, &h);
+  while (b && want[0] > 0 && !redrawn(g, b, w, h, want) && now_ms() - t0 < REDRAW_LIMIT && !asked_for_more(g)) {
+    g_usleep(REDRAW_POLL * 1000);
+    g_bytes_unref(b);
+    b = shoot_opaque(r, registry, id, &w, &h);
+  }
   if (!b) {
     post(r, CAPTURED, serial, 0, 0);
     return;
   }
-  if (s.format == WL_SHM_FORMAT_XRGB8888) {
-    guint32 *px = (guint32 *)g_bytes_get_data(b, NULL);
-    for (int i = 0; i < s.w * s.h; i++) px[i] |= 0xff000000u;
-  }
   double t1 = now_ms();
-  set_window_texture(r, g_bytes_get_data(b, NULL), s.w, s.h);
+  set_window_texture(r, g_bytes_get_data(b, NULL), w, h);
   glFinish(); /* paid here, not in the first frame */
   g_mutex_lock(&g->lock);
   g_clear_pointer(&g->pixels, g_bytes_unref);
   g->pixels = b;
-  g->pixels_w = s.w;
-  g->pixels_h = s.h;
+  g->pixels_w = w;
+  g->pixels_h = h;
   g->capture_ms = t1 - t0;
   g->upload_ms = now_ms() - t1;
   g_mutex_unlock(&g->lock);
-  post(r, CAPTURED, serial, s.w, s.h);
+  post(r, CAPTURED, serial, w, h);
 }
 
 /* ---------- start ---------- */
@@ -920,7 +951,7 @@ static Box box_of(const float *d) { return (Box){d[0], d[1], d[2], d[3]}; }
 static void obey(Render *r, struct wl_registry *registry, Cmd *c) {
   switch (c->type) {
   case CMD_CAPTURE:
-    capture(r, registry, c->serial, c->s);
+    capture(r, registry, c->serial, c->s, c->i);
     break;
   case CMD_OPEN:
     open_overlay(r, c->s, c->i[0], c->i[1]);
@@ -1098,6 +1129,23 @@ DockFxStage *dock_fx_stage_new(double x1, double y1, double x2, double y2) {
 void dock_fx_stage_capture(DockFxStage *self, guint serial, const char *toplevel) {
   Cmd *c = cmd(CMD_CAPTURE, serial);
   c->s = g_strdup(toplevel);
+  put(self, c);
+}
+
+/**
+ * dock_fx_stage_recapture:
+ * @toplevel: as for dock_fx_stage_capture()
+ * @width: the size the window was given since the last capture
+ * @height: ditto
+ *
+ * Capture the window again, once its app has drawn it at the new size. An app that takes too long is
+ * captured as it is. Answered as dock_fx_stage_capture() is.
+ */
+void dock_fx_stage_recapture(DockFxStage *self, guint serial, const char *toplevel, int width, int height) {
+  Cmd *c = cmd(CMD_CAPTURE, serial);
+  c->s = g_strdup(toplevel);
+  c->i[0] = width;
+  c->i[1] = height;
   put(self, c);
 }
 

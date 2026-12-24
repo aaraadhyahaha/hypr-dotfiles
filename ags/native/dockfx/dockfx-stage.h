@@ -8,6 +8,7 @@ G_DECLARE_FINAL_TYPE(DockFxStage, dock_fx_stage, DOCK_FX, STAGE, GObject)
 
 DockFxStage *dock_fx_stage_new(double x1, double y1, double x2, double y2);
 void dock_fx_stage_capture(DockFxStage *self, guint serial, const char *toplevel);
+void dock_fx_stage_recapture(DockFxStage *self, guint serial, const char *toplevel, int width, int height);
 void dock_fx_stage_save_async(DockFxStage *self, const char *path, int max, GCancellable *cancellable,
                               GAsyncReadyCallback callback, gpointer user_data);
 gboolean dock_fx_stage_save_finish(DockFxStage *self, GAsyncResult *result, GError **error);

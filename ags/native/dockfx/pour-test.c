@@ -1,4 +1,5 @@
 #include "pour.h"
+#include "redraw.h"
 
 #define LINES 1024
 static const float LINEAR[4] = {0, 0, 1, 1}, STANDARD[4] = {0.25, 0.1, 0.25, 1};
@@ -62,6 +63,27 @@ static void curve(void) {
   for (float p = 0; p < 1; p += 0.01) g_assert_cmpfloat(bezier(STANDARD, p + 0.01), >=, bezier(STANDARD, p) - 1e-5f);
 }
 
+/* a window whose px are `seed` + their place, or the old picture `from` as the compositor shows it */
+static guint32 *picture(int w, int h, guint32 seed, const guint32 *from, int fw, int fh) {
+  guint32 *p = g_new(guint32, w * h);
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) p[y * w + x] = from ? from[MIN(y, fh - 1) * fw + MIN(x, fw - 1)] : seed + y * 1000 + x;
+  return p;
+}
+
+static void waits_for_a_redraw(void) {
+  g_autofree guint32 *old = picture(200, 150, 0, NULL, 0, 0);
+  const int sizes[][2] = {{400, 150}, {120, 150}, {200, 300}, {120, 100}};
+  for (guint i = 0; i < G_N_ELEMENTS(sizes); i++) {
+    int w = sizes[i][0], h = sizes[i][1];
+    g_autofree guint32 *stale = picture(w, h, 0, old, 200, 150), *drawn = picture(w, h, 7, NULL, 0, 0);
+    stale[0] = 1; /* a rounded corner */
+    g_assert_true(same_picture((guint8 *)old, 200, 150, (guint8 *)stale, w, h));
+    g_assert_false(same_picture((guint8 *)old, 200, 150, (guint8 *)drawn, w, h));
+  }
+  g_assert_false(same_picture((guint8 *)old, 200, 150, (guint8 *)old, 40, 40)); /* too small to tell */
+}
+
 int main(int argc, char **argv) {
   g_test_init(&argc, &argv, NULL);
   g_test_add_func("/pour/ends", ends);
@@ -69,5 +91,6 @@ int main(int argc, char **argv) {
   g_test_add_func("/pour/no-corner", no_corner);
   g_test_add_func("/pour/handover", hands_over_at_the_end);
   g_test_add_func("/pour/curve", curve);
+  g_test_add_func("/redraw/waits", waits_for_a_redraw);
   return g_test_run();
 }
