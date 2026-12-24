@@ -24,6 +24,7 @@ import { dockRequest } from "./widget/dock/debug"
 import Dock from "./widget/dock/Dock"
 import { toggleSettings } from "./widget/settings/Settings"
 import { openSettings } from "./widget/settings/open"
+import { authDemo, startAuth } from "./widget/auth/prompt"
 import { settingsBench } from "./widget/settings/bench"
 
 // a panel hangs from the bar: leave focus mode first, and give the bar time to be on screen again
@@ -70,6 +71,7 @@ app.start({
       settingsBench(argv[1] ? Number(argv[1]) : undefined).then(response, (e) => response(`${e}\n${e.stack}`))
       return
     }
+    if (argv[0] === "auth") return response(authDemo(argv.slice(1)))
     if (argv[0] === "menubar") return response(menubarRequest(argv.slice(1)))
     if (argv[0] === "dock") return response(dockRequest(argv.slice(1)))
     if (argv[0] === "glass-surface") return response(glassSurfaceRequest(argv.slice(1)))
@@ -92,5 +94,6 @@ app.start({
     ShotPreview()
     ShotMenu()
     Dock()
+    startAuth()
   },
 })

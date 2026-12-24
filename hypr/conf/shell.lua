@@ -55,9 +55,11 @@ hl.layer_rule({
 -- toolbar come up from the bottom, and each leaves the way it came
 hl.layer_rule({
     name      = "ags-sheets",
-    match     = { namespace = "^wallpapers$" },
+    match     = { namespace = "^(wallpapers|auth)$" },
     animation = "slide top",
 })
+-- the admin password prompt (ags auth.prompt): the menus' card, blurred as they are, over a veil that only fades
+hl.layer_rule({ name = "ags-auth", match = { namespace = "^auth$" }, blur = true, ignore_alpha = 0.5, order = -2 })
 
 hl.layer_rule({
     name      = "ags-risers",

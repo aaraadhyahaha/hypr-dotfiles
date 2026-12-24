@@ -57,6 +57,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `toasts` | Notification popups | `widget/toasts/Toasts.tsx` |
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
 | `lock.screen` | Tacet's lock screen, a program of its own (`tacet-lock`) | `widget/lock/lock.ts`, `native/lock/` |
+| `auth.prompt` | The admin password prompt: the session's polkit agent and its card | `widget/auth/` |
 | `boot.quiet` | The mark on black from the boot loader on, no kernel text | `native/boot/` |
 | `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
 | `files` | The file list in memory, opening and showing files (shown by `launcher`) | `widget/files/fileList.ts`, `fileManager.ts` |
@@ -99,7 +100,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 
 ### `core.app` — startup & IPC
 - **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Screenshot, ShotPreview, ShotMenu, Dock). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
-- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `toggle-settings`, `settings-bench [warm runs]` (`settings`; lab only), `glass-surface demo on|off | hide | show | stats` (`core.glass-surface`).
+- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `toggle-settings`, `settings-bench [warm runs]` (`settings`; lab only), `auth` (`auth.prompt`; lab only), `glass-surface demo on|off | hide | show | stats` (`core.glass-surface`).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland's Lua config):**
@@ -234,6 +235,13 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Login:** `native/lock/login/install.sh` (root; `--remove` undoes it) writes `/etc/sddm.conf.d/10-tacet-login.conf` (SDDM opens the session without asking, once per boot) and `/etc/pam.d/tacet-lock`. `hypr/conf/autostart.lua` runs `tacet-lock --login` first: `--startup` unless SDDM's own screen asked (after a logout; logind's `Service`). The shell starts behind the lock, so nothing in it may ask the keyring before it is open (`loginKeyring` in `service/motion.ts`).
 - **Unlock:** the clock flies on the layer `tacet-unlock` (made before locking: layer-shell refuses surfaces while locked), after the session is open; clicks go through it. The bar's clock steps aside: `ags request menubar clock hide|show` (`hideClock` in `bar/modules/Clock.tsx`).
 - **Testing:** only in `dock.lab`, with `rebuild.sh --test DIR` and password rules in `DIR/pam.d`: three wrong passwords against the real rules lock the account. Put a stub `hyprlock` first in the PATH: the fallback asks the real rules.
+
+### `auth.prompt` — admin password prompt
+- **Code:** `widget/auth/agent.ts` (`startAgent`: the polkit agent over D-Bus, a queue with one question on screen, `tryPassword` through polkit's own helper), `prompt.ts` (`showPrompt`: the card `auth` and a veil `auth-veil` per monitor, made for each question; `startAuth`, called last in `app.ts`; `authDemo`). **Model:** `authModel.ts` (`wording`, `askerOf`, `plain`). **Test:** `authModel.test.ts`. **Style:** `styles/_auth.scss`.
+- **Rules:** only polkit may ask. The helper starts on Allow, so cancelling never counts as a failed login. A command run as another user is always shown whole; polkit shortens it in its sentence, so then it is read from pkexec's own command line. Text a program chose goes through `plain`.
+- **Motion:** Hyprland's (`ags-sheets`, `ags-auth` in `hypr/conf/shell.lua`).
+- **Fallback:** KDE's agent (`KDE` in `prompt.ts`), started when registering fails. If another agent is registered already, that one stays.
+- **Testing:** `ags request auth [sentence] [command]` in `dock.lab` only ("yes" is the password). Never try wrong passwords for real: three lock the account.
 
 ### `boot.quiet` — the mark on black while booting
 - **Install:** `native/boot/install.sh` (root; `--remove` undoes it) changes the `linux` boot image only; `linux-lts` keeps Arch's logo and all the text, as the way back (hold Space at power-on). It builds a test image first and restores the preset if the real build fails. Run it again after changing `/etc/kernel/cmdline`.
@@ -642,7 +650,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `ext.hypr.session` — monitors, env, autostart, input, window rules
 - `conf/monitors.lua` — `eDP-1` at scale 1.5.
 - `conf/env.lua` — Qt/cursor vars; `GDK_WAYLAND_DISABLE=ext_background_effect_manager_v1` (GTK 4.24 blur fix; D-Bus-activated apps get it from `~/.config/environment.d/50-gtk-blur.conf`). Also `FREETYPE_PROPERTIES` (stem darkening for crisp fonts).
-- `conf/autostart.lua` — `hyprland.start`: `scripts/ags-run.sh` (the `~/.local/bin/ags` wrapper also sets `GDK_WAYLAND_DISABLE`), cursor, `hypridle`, nm-applet, polkit agent, cliphist watchers (feed `clipboard`), `wallpaper-init.sh`.
+- `conf/autostart.lua` — `hyprland.start`: `scripts/ags-run.sh` (the `~/.local/bin/ags` wrapper also sets `GDK_WAYLAND_DISABLE`), cursor, `hypridle`, nm-applet, cliphist watchers (feed `clipboard`), `wallpaper-init.sh`.
 - `conf/input.lua` — keyboard, touchpad, 3-finger workspace swipe.
 - `conf/rules.lua` — window rules: suppress maximize, XWayland drag fix, float+center pavucontrol/blueman/nm-connection-editor, `hyprland-run` placement, `kitty-glass` (kitty skips the global opacity), per-app touchpad scroll factors.
 - `hypridle.conf` — dim 150s, lock 300s, suspend 600s; `lock_cmd` is `lock.screen`; `inhibit_sleep = 3` holds sleep until the session is locked (the default only does so for hyprlock). `svc.caffeine` kills/starts `hypridle`.

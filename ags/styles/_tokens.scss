@@ -227,3 +227,7 @@ $mb-switch-knob: $glass-on-fg; // on a switch's white fill
 $mb-tile: rgba($mb-ink, 0.1); // a module's tile on a panel's card
 $mb-fill: rgba($mb-ink, 0.14); // a small control at rest, a glyph's disc
 $mb-tile-radius: 10px;
+
+// the admin password prompt (auth.prompt)
+$auth-veil: 0.24; // the dimmed desktop behind it
+$auth-field: rgba(#121214, 0.62); // the lock screen's field

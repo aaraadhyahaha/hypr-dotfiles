@@ -1,0 +1,142 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// The admin password prompt (auth.prompt): the menus' card and white ink, the lock screen's field.
+// Sizes are the approved prototype's.
+
+window.AuthVeil {
+  background: rgba($mb-shade, $auth-veil);
+}
+
+window.Auth {
+  background: transparent;
+}
+
+.auth-card {
+  margin: 30px; // room for the shadow (SHADOW in prompt.ts)
+  padding: 20px;
+  border-radius: $mb-menu-radius;
+  color: $mb-ink;
+  background: $mb-menu-bg;
+  box-shadow: inset 0 0 0 1px $mb-menu-edge, $mb-menu-shadow;
+  font-family: $font;
+  font-weight: 400;
+  @include text-size($font-size-lg);
+
+  label {
+    transition: none;
+  }
+
+  .title {
+    @include stage(26px);
+    line-height: 1.15;
+  }
+
+  .who {
+    margin-top: 10px;
+  }
+
+  .message-box {
+    margin-top: 8px;
+  }
+
+  // not in the scroller, which has it already
+  > .message {
+    margin-top: 8px;
+  }
+
+  .message {
+    color: rgba($mb-ink, 0.72);
+  }
+
+  .mono {
+    font-family: $font-mono;
+    font-size: $font-size-base;
+  }
+
+  entry,
+  passwordentry {
+    margin-top: 18px;
+    min-height: 38px;
+    padding: 0 12px;
+    border: none;
+    border-radius: $mb-tile-radius;
+    color: $mb-ink;
+    caret-color: $mb-ink;
+    background: $auth-field;
+    outline: 1.5px solid rgba($mb-ink, 0.55);
+    outline-offset: 0;
+    box-shadow: none;
+    font-weight: 500;
+    @include text-size($font-size-2xl);
+
+    placeholder {
+      color: rgba($mb-ink, 0.72);
+      opacity: 1;
+    }
+
+    // the note says it in words
+    .caps-lock-indicator {
+      opacity: 0;
+    }
+  }
+
+  .note {
+    margin-top: 8px;
+    min-height: 18px;
+  }
+
+  .acts {
+    margin-top: 8px;
+  }
+
+  button {
+    @include flat-button;
+    min-height: 30px;
+    padding: 0 14px;
+    border-radius: $radius-sm;
+    color: $mb-ink;
+    background: $mb-fill;
+    font-weight: 500;
+
+    &:hover {
+      background: $mb-track;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $mb-ink;
+      outline-offset: 2px;
+    }
+
+    &.allow {
+      color: $mb-switch-knob;
+      background: $mb-ink;
+
+      &:hover {
+        background: rgba($mb-ink, 0.88);
+      }
+    }
+
+    &.more {
+      margin-left: -8px;
+      padding: 0 8px;
+      color: rgba($mb-ink, 0.72);
+      background: none;
+
+      &:hover {
+        color: $mb-ink;
+      }
+    }
+  }
+
+  .details {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid $mb-menu-line;
+
+    .key {
+      color: $mb-soft;
+    }
+  }
+}

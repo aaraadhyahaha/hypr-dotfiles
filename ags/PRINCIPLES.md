@@ -338,6 +338,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   It replaced digits of our own, which didn't sit with SF Pro. The user, 2026-12-24.
 - **The lock screen's clock flies into the bar.** An exception to P3 and to the still menu bar: the system's one signature move.
   The user, on a prototype, 2026-12-24.
+- **The admin password prompt is a card, not a stage.** Dimming and blurring the whole screen, like the lock screen, was the other
+  choice; the user wanted it subtle, without the whole screen taken over. Picked on a prototype, 2026-12-24.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from
