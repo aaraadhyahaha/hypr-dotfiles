@@ -2,9 +2,10 @@ import { timeout } from "ags/time"
 import AstalHyprland from "gi://AstalHyprland"
 import { focusMode, setFocusMode } from "../../../service/focusMode"
 import { LAYER_GONE } from "../../common/motion"
+import { hideClock } from "../modules/Clock"
 import { bars, type LiveBar } from "./MenuBar"
 
-const USAGE = "usage: menubar toggle | open <title id> | close | state"
+const USAGE = "usage: menubar toggle | open <title id> | close | state | clock hide|show"
 
 function focusedBar(): LiveBar | undefined {
   const name = AstalHyprland.get_default().focusedMonitor?.name
@@ -19,7 +20,7 @@ function withBar(open: () => string): string {
   return "ok"
 }
 
-/** `ags request menubar toggle | open <title id> | close | state`, on the focused monitor's bar */
+/** `ags request menubar toggle | open <title id> | close | state | clock hide|show`, on the focused monitor's bar */
 export function menubarRequest(argv: string[]): string {
   const bar = focusedBar()
   if (!bar) return "error: no menu bar"
@@ -52,6 +53,9 @@ export function menubarRequest(argv: string[]): string {
       return "ok"
     case "state":
       return JSON.stringify({ open: host.openId.get(), titles: bar.titles(), shade: bar.shade() })
+    case "clock": // hide: "ok" only where there is a clock on screen to land on
+      hideClock(argv[1] === "hide" && !focusMode.get())
+      return argv[1] === "hide" && focusMode.get() ? "error: the bar is hidden" : "ok"
     default:
       return USAGE
   }

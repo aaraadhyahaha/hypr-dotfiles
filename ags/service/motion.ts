@@ -1,4 +1,5 @@
 import GLib from "gi://GLib"
+import Gio from "gi://Gio"
 import Soup from "gi://Soup?version=3.0"
 import Secret from "gi://Secret"
 import { createState, type Accessor } from "ags"
@@ -15,6 +16,7 @@ export type MotionProblem = "no-token" | "auth" | "offline" | "error" | null
 
 const ORIGIN = "https://motion.motion-worker.workers.dev"
 const EVERY_S = 300
+const UNLOCK_S = 3
 
 const [tasks, setTasks] = createState<MotionTask[] | null>(null)
 const [problem, setProblem] = createState<MotionProblem>(null)
@@ -24,6 +26,30 @@ export { tasks as motionTasks, problem as motionProblem }
 const SCHEMA = Secret.Schema.new("org.freedesktop.Secret.Generic", Secret.SchemaFlags.DONT_MATCH_NAME, {
   service: Secret.SchemaAttributeType.STRING,
 })
+
+// At login the shell is up before the password is typed (lock.screen), and a lookup in a locked keyring asks
+// for it a second time. So wait until the lock screen has opened the login keyring.
+function loginKeyring(): Promise<void> {
+  const locked = () => {
+    try {
+      const [value] = Gio.DBus.session.call_sync(
+        "org.freedesktop.secrets", "/org/freedesktop/secrets/collection/login", "org.freedesktop.DBus.Properties", "Get",
+        new GLib.Variant("(ss)", ["org.freedesktop.Secret.Collection", "Locked"]), null, Gio.DBusCallFlags.NONE, 1000, null,
+      ).deepUnpack() as [GLib.Variant]
+      return value.unpack() === true
+    } catch {
+      return false // no such keyring: nothing to wait for
+    }
+  }
+  return new Promise((resolve) => {
+    if (!locked()) return resolve()
+    GLib.timeout_add_seconds(GLib.PRIORITY_LOW, UNLOCK_S, () => {
+      if (locked()) return GLib.SOURCE_CONTINUE
+      resolve()
+      return GLib.SOURCE_REMOVE
+    })
+  })
+}
 
 function lookupToken(): Promise<string | null> {
   return new Promise((resolve) => {
@@ -72,6 +98,7 @@ export async function refreshMotion() {
   if (running) return
   running = true
   try {
+    if (!sid) await loginKeyring()
     sid ??= await lookupToken()
     if (!sid) {
       setProblem("no-token")

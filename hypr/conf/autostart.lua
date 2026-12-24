@@ -1,6 +1,9 @@
 -- Autostart: https://wiki.hypr.land/Configuring/Basics/Autostart/
 
 hl.on("hyprland.start", function()
+    -- First: SDDM opens this session without a password, so our lock screen asks for it (ags lock.screen).
+    -- Does nothing when SDDM's own screen asked. hyprlock if ours isn't installed.
+    hl.exec_cmd("test -x ~/.local/bin/tacet-lock && exec ~/.local/bin/tacet-lock --login; exec hyprlock")
     -- ~/.local/bin/ags sets GDK_WAYLAND_DISABLE so GTK 4.24 does not break layer-rule blur
     -- restarts AGS if it crashes (scripts/ags-run.sh)
     hl.exec_cmd("~/.config/hypr/scripts/ags-run.sh")

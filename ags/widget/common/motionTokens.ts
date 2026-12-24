@@ -25,3 +25,18 @@ export const CURVES = {
   in: [0.4, 0, 1, 1], // departures
   pop: [0.34, 1.36, 0.64, 1], // menus blooming open: a small overshoot past rest, then settle
 } satisfies Record<string, readonly [number, number, number, number]>
+
+// the lock screen (lock.screen): its clock travels to and from the bar. Picked by the user on a prototype
+export const LOCK = {
+  unlock: 640, // ms, to the bar
+  lock: 480, // ms, from the bar
+  swap: 0.72, // how far along the way the serif starts to turn into the bar's SF Pro
+  // the flight's easing, only here. Its middle has to stay slow: past some 50px a frame the eye sees separate
+  // clocks instead of one that moves (the first try, 0.5 0 0.1 1 over 560ms, made 83)
+  travel: [0.3, 0, 0.2, 1] as const,
+  // the start of the session: the mark on black, then its block opens into the wallpaper
+  mark: 320, // ms, the mark fades in
+  hold: 900, // ms, it stays
+  open: 900, // ms, the block grows to the whole screen
+  opening: [0.7, 0, 0.2, 1] as const,
+}

@@ -1,0 +1,5 @@
+#%PAM-1.0
+# Tacet's lock screen (~/.config/ags/native/lock): the login password, which opens the keyring too
+
+auth        include     login
+-auth       optional    pam_gnome_keyring.so

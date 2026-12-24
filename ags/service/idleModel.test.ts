@@ -4,8 +4,9 @@ import { idleConfig } from "./idleModel.ts"
 import { DEFAULTS } from "./prefsModel.ts"
 
 const GENERAL = `general {
-    lock_cmd = pidof hyprlock || hyprlock
+    lock_cmd = test -x ~/.local/bin/tacet-lock && exec ~/.local/bin/tacet-lock; pidof hyprlock || hyprlock
     before_sleep_cmd = loginctl lock-session
+    inhibit_sleep = 3
 }
 `
 const DIM = `

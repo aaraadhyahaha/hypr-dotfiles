@@ -35,9 +35,10 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n1 set 5%- && a
 
 -- "shot" is the region selector: it must vanish instantly before grim captures, and stay unblurred.
 -- "fontbench" is scripts/fontbench: grim captures its cards right after first paint, so no fade.
+-- "tacet-unlock" replaces the lock screen in one frame and fades itself (ags lock.screen).
 hl.layer_rule({
     name    = "ags-no-anim",
-    match   = { namespace = "^(shot|fontbench|dock-fx|launcher|launcher-away)$" },
+    match   = { namespace = "^(shot|fontbench|dock-fx|launcher|launcher-away|tacet-unlock)$" },
     no_anim = true,
 })
 

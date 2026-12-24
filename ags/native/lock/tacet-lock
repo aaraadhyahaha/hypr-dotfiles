@@ -1,0 +1,34 @@
+#!/bin/sh
+# Lock the session with Tacet's lock screen (ags lock.screen), and return when it is unlocked.
+#   tacet-lock             lock
+#   tacet-lock --startup   the same, beginning with the mark on black: for the start of the session
+#   tacet-lock --login     --startup, if this session was opened without a password (login/install.sh); else nothing
+#   tacet-lock --preview   show it without locking, with the real password check; Esc closes it. Also with --startup
+# If Tacet's fails in any way, hyprlock takes over: the session never stays locked without a way in.
+lib="$(dirname "$(readlink -f "$0")")/../lib/tacet"
+
+run() {
+  # the same text rendering as the shell (~/.local/bin/ags); layer-shell must load before libwayland
+  FREETYPE_PROPERTIES="${FREETYPE_PROPERTIES:-cff:no-stem-darkening=0 autofitter:no-stem-darkening=0}" \
+    LD_PRELOAD=/usr/lib/libgtk4-layer-shell.so gjs -m "$lib/lock.js" "$@"
+}
+
+case " $* " in *" --preview "*) run "$@"; exit ;; esac
+
+if [ "${1:-}" = --login ]; then
+  # after a logout SDDM's own screen asks for the password: not twice. When in doubt, lock
+  case "$(loginctl show-session "${XDG_SESSION_ID:-}" -P Service 2>/dev/null)" in sddm|login) exit 0 ;; esac
+  set -- --startup
+fi
+
+pidof -q hyprlock && exit 0
+exec 9>"$XDG_RUNTIME_DIR/tacet-lock"
+flock -n 9 || exit 0 # locked already
+
+run "$@" && exit 0
+echo "tacet-lock: failed with status $?, starting hyprlock" >&2
+# a lock whose program died can only be taken over with this on
+restore() { hyprctl eval "hl.config({ misc = { allow_session_lock_restore = $1 } })" >/dev/null; }
+restore true
+hyprlock 9>&-
+restore false

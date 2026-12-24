@@ -89,6 +89,10 @@ The default bar (`bar.menubar`): 28px, flat, white ink only. A shade behind it, 
 - Titles touch each other, the top edge and both corners. Digits are tabular (`.mb-num`).
 - Apple's wording: verbs, "…" when more input is needed, unavailable rows dimmed and never hidden, submenus one level deep, shortcuts as symbols.
 
+## Lock screen
+
+The clock is one object: large in the serif on the lock screen, small in SF Pro in the bar, and it travels between the two (`LOCK`, `clockPose`). It never covers more than about 50px in a frame, or the eye sees several clocks (tested in `lockModel.test.ts`), and it is drawn as shapes, not text, on the way. It is the one long move in the shell; nothing else may copy it. Everything around it only fades. The desktop is never drawn while the session is locked.
+
 ## Glass
 
 The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, wallpapers, the screenshot toolbar and context menus. The menu bar and its panels don't use it.

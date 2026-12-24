@@ -56,6 +56,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `notif.row` | One notification row (shared) | `widget/notifications/NotifRow.tsx` |
 | `toasts` | Notification popups | `widget/toasts/Toasts.tsx` |
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
+| `lock.screen` | Tacet's lock screen, a program of its own (`tacet-lock`) | `widget/lock/lock.ts`, `native/lock/` |
 | `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
 | `files` | The file list in memory, opening and showing files (shown by `launcher`) | `widget/files/fileList.ts`, `fileManager.ts` |
 | `clipboard` | Clipboard history (shown by `launcher`) | `widget/clipboard/clips.ts` |
@@ -223,6 +224,15 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Code:** `service/prefs.ts` (`prefs`, `updatePrefs`: `~/.local/state/ags/settings.json`), pure `prefsModel.ts` (`Prefs`, `DEFAULTS`, `normalize`; test: `prefsModel.test.ts`). `~/.config/hypr/conf/prefs.lua` reads the same file for `input.lua` and `monitors.lua` (the latter is skip-worktree: this machine's copy isn't in git).
 - **Applied by:** `service/hyprPrefs.ts` (`setScale`, `setInput`: live through `hyprctl eval`), `cc.ts` `setNightK` (Night Light), `Toasts.tsx` (toast time), `service/idle.ts` `setIdle` (dim, lock, sleep: writes `~/.local/state/ags/hypridle.conf` from pure `idleModel.ts` `idleConfig` and restarts a running hypridle; test: `idleModel.test.ts`).
 - **Starting hypridle:** always `~/.config/hypr/scripts/hypridle-run.sh` (`HYPRIDLE_RUN`): the generated file when there is one, else `hypr/hypridle.conf`. Once a timer was set in Settings, edits to `hypridle.conf` do nothing: change `idleModel.ts`, or delete the generated file.
+
+### `lock.screen` — Tacet's lock screen
+- **Started by:** Super+L, idle and sleep, through `loginctl lock-session` and hypridle's `lock_cmd` (`hypr/hypridle.conf` and `service/idleModel.ts`, keep them the same); at login by `hypr/conf/autostart.lua`. hyprlock where it isn't installed.
+- **Code:** `widget/lock/lock.ts`: `Scene` (wallpaper and clock, drawn), `view` (one window per monitor), `check` (password), `flight`/`match`/`leave` (the unlock), `giveUp`. Outside the shell: a crash of either doesn't touch the other. It exits 0 only after the right password.
+- **Model:** `lockModel.ts` (`clockPose`, `verdict`). **Test:** `lockModel.test.ts`. Timings: `LOCK` in `motionTokens.ts`.
+- **Install:** `native/lock/rebuild.sh`, after every change here → `~/.local/bin/tacet-lock`, `~/.local/lib/tacet/`. `auth.c` (`tacet-auth`) asks PAM, with the service `tacet-lock` (it opens the keyring too), or hyprlock's where that isn't installed. `tacet-lock` starts hyprlock when Tacet's ends any other way than unlocked. `--preview`: the same on a layer, nothing is locked. `--startup`: begins with the mark on black (`startup`, `openingBox`). `TACET_TRACE=1` prints the ms between frames.
+- **Login:** `native/lock/login/install.sh` (root; `--remove` undoes it) writes `/etc/sddm.conf.d/10-tacet-login.conf` (SDDM opens the session without asking, once per boot) and `/etc/pam.d/tacet-lock`. `hypr/conf/autostart.lua` runs `tacet-lock --login` first: `--startup` unless SDDM's own screen asked (after a logout; logind's `Service`). The shell starts behind the lock, so nothing in it may ask the keyring before it is open (`loginKeyring` in `service/motion.ts`).
+- **Unlock:** the clock flies on the layer `tacet-unlock` (made before locking: layer-shell refuses surfaces while locked), after the session is open; clicks go through it. The bar's clock steps aside: `ags request menubar clock hide|show` (`hideClock` in `bar/modules/Clock.tsx`).
+- **Testing:** only in `dock.lab`, with `rebuild.sh --test DIR` and password rules in `DIR/pam.d`: three wrong passwords against the real rules lock the account. Put a stub `hyprlock` first in the PATH: the fallback asks the real rules.
 
 ### `svc.power` — power actions
 - **Code:** `service/power.ts` — `runPower(op)`, at once. **Model:** `powerModel.ts` (`POWER`: icon, text, key, sub, cmd, `risky`; `pressPower`: a risky one needs a second press between `ARM_GUARD` and `ARM_HOLD`; `opForKey`). **Test:** `powerModel.test.ts`. **Used by:** `cc.power`, `launcher`.
@@ -630,7 +640,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - `conf/autostart.lua` — `hyprland.start`: `scripts/ags-run.sh` (the `~/.local/bin/ags` wrapper also sets `GDK_WAYLAND_DISABLE`), cursor, `hypridle`, nm-applet, polkit agent, cliphist watchers (feed `clipboard`), `wallpaper-init.sh`.
 - `conf/input.lua` — keyboard, touchpad, 3-finger workspace swipe.
 - `conf/rules.lua` — window rules: suppress maximize, XWayland drag fix, float+center pavucontrol/blueman/nm-connection-editor, `hyprland-run` placement, `kitty-glass` (kitty skips the global opacity), per-app touchpad scroll factors.
-- `hypridle.conf` — dim 150s, lock 300s, suspend 600s; `lock_cmd` is just `hyprlock` (no AGS call after unlock). `svc.caffeine` kills/starts `hypridle`.
+- `hypridle.conf` — dim 150s, lock 300s, suspend 600s; `lock_cmd` is `lock.screen`; `inhibit_sleep = 3` holds sleep until the session is locked (the default only does so for hyprlock). `svc.caffeine` kills/starts `hypridle`.
 - `hyprlock.conf` — **generated by matugen**; edit `~/.config/matugen/templates/hyprlock.conf`.
 
 ### `ext.hypr.scripts`

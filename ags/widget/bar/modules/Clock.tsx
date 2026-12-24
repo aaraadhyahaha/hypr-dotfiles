@@ -4,6 +4,23 @@ import { type Accessor, createState, onCleanup } from "ags"
 
 const now = (fmt: string) => GLib.DateTime.new_now_local().format(fmt) ?? ""
 
+// The lock screen's clock flies into this one's place (lock.screen), which stays empty until it lands. It comes
+// back by itself, in case the lock screen never says so.
+const AWAY_MAX = 3000
+const [away, setAway] = createState(false)
+let back = 0
+export function hideClock(hide: boolean) {
+  if (back) GLib.source_remove(back)
+  back = 0
+  setAway(hide)
+  if (hide)
+    back = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AWAY_MAX, () => {
+      back = 0
+      setAway(false)
+      return GLib.SOURCE_REMOVE
+    })
+}
+
 export default function Clock({ showDate = true }: { showDate?: boolean | Accessor<boolean> }) {
   const [time, setTime] = createState(now("%H:%M"))
   const [date, setDate] = createState(now("%a %-d %b"))
@@ -44,7 +61,7 @@ export default function Clock({ showDate = true }: { showDate?: boolean | Access
   return (
     <box class="clock">
       <label class="date" visible={showDate} label={date} />
-      <label label={time} />
+      <label label={time} opacity={away.as((a) => (a ? 0 : 1))} />
     </box>
   )
 }

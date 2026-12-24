@@ -64,5 +64,6 @@ hl.config({
         force_default_wallpaper  = 0,
         disable_hyprland_logo    = true,
         disable_splash_rendering = true,
+        background_color         = "rgb(000000)", -- until the lock screen or awww is there: black, as the startup scene
     },
 })
