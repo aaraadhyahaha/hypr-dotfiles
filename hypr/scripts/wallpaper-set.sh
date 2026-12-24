@@ -15,3 +15,4 @@ awww img "$1" \
   --transition-duration 1.6 \
   --transition-fps 60
 ~/.config/hypr/scripts/theme-apply.sh "$1" &
+~/.config/ags/native/lock/sddm/wallpaper.sh "$1" & # for the screen after a log out

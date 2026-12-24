@@ -58,6 +58,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
 | `lock.screen` | Tacet's lock screen, a program of its own (`tacet-lock`) | `widget/lock/lock.ts`, `native/lock/` |
 | `auth.prompt` | The admin password prompt: the session's polkit agent and its card | `widget/auth/` |
+| `lock.sddm` | SDDM's screen after a log out, a copy of the lock screen | `native/lock/sddm/` |
 | `closing` | End of the session: waits for open apps, then the desktop closes into the mark | `widget/closing/closing.ts` |
 | `boot.quiet` | The mark on black from the boot loader on, no kernel text | `native/boot/` |
 | `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
@@ -243,6 +244,12 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Motion:** Hyprland's (`ags-sheets`, `ags-auth` in `hypr/conf/shell.lua`).
 - **Fallback:** KDE's agent (`KDE` in `prompt.ts`), started when registering fails. If another agent is registered already, that one stays.
 - **Testing:** `ags request auth [sentence] [command]` in `dock.lab` only ("yes" is the password). Never try wrong passwords for real: three lock the account.
+
+### `lock.sddm` — SDDM's screen after a log out
+- **Code:** `native/lock/sddm/Main.qml`, an SDDM theme. It repeats `lock.screen`'s look and startup scene in QML (the numbers of `CSS` and `arrange` in `lock.ts`, `lockModel.ts`, `LOCK`): change them together. F2 picks the next session.
+- **Install:** `native/lock/sddm/install.sh` (root; `--remove` undoes it), after every change here → `/usr/share/sddm/themes/tacet` (with the fonts, copied from the home folder: they aren't in the repository), `/etc/sddm.conf.d/20-tacet-theme.conf`, `/var/lib/tacet`.
+- **Wallpaper:** `wallpaper.sh` writes `/var/lib/tacet/wall.jpg`, already darkened (`shadeAlpha`); `hypr/scripts/wallpaper-set.sh` runs it on every change.
+- **Testing:** `DESTDIR=DIR install.sh`, then `sddm-greeter-qt6 --test-mode --theme DIR/usr/share/sddm/themes/tacet`; its errors only show with `QT_FORCE_STDERR_LOGGING=1`.
 
 ### `closing` — shutdown, restart and log out
 - **Started by:** `runPower` (`svc.power`) for logout, reboot and shutdown. The power button itself is logind's and skips it.
@@ -666,7 +673,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 
 ### `ext.hypr.scripts`
 - `scripts/theme-apply.sh [image]` — matugen (mode/index from `~/.cache/theme_mode`, `theme_idx`) + gsettings GTK/icon theme. Called by `cc.theme` and `wallpaper-set.sh`.
-- `scripts/wallpaper-set.sh IMAGE` — starts `awww-daemon` if needed, writes `~/.cache/last_wall`, grow transition, then `theme-apply.sh`. Called by `wallpapers`.
+- `scripts/wallpaper-set.sh IMAGE` — starts `awww-daemon` if needed, writes `~/.cache/last_wall`, grow transition, then `theme-apply.sh` and `lock.sddm`'s `wallpaper.sh`. Called by `wallpapers`.
 - `scripts/wallpaper-init.sh` — autostart: restore `last_wall` with no transition.
 - `scripts/ags-run.sh` — runs `ags run` and restarts it after a crash; a clean `ags quit` ends the loop. Used by autostart and Super+Shift+R.
 - `scripts/fontbench/fontbench.py [--hold [s]] [--only A,D]` — font-rendering A/B bench: one GTK4 layer-shell card per `configs.json` entry (own env / fontconfig / GtkSettings), grim + crispness score → `~/Pictures/fontbench/<ts>/` (`sheet.png` 1:1, `zoom.png` 6×, `report.txt`). Namespace `fontbench` is no-anim in `ext.hypr.shell`.
