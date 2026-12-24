@@ -6,7 +6,7 @@ import { Gdk } from "ags/gtk4"
 import { createState } from "ags"
 import { config } from "./store.ts"
 import { appId, groupWindows, MIN_WORKSPACE, type AppInfo, type RawClient } from "./groupModel.ts"
-import { matchApp } from "../common/appIconModel.ts"
+import { cleanName, matchApp } from "../common/appIconModel.ts"
 import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
 import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import { activeFromEvent, focusedAddress } from "./activeModel.ts"
@@ -127,7 +127,7 @@ function recompose() {
   const map = new Map<string, { name: string }>()
   for (const a of list) {
     const k = appId(a.id)
-    if (a.shown || pinned.has(k) || keys.has(k)) map.set(k, { name: a.name })
+    if (a.shown || pinned.has(k) || keys.has(k)) map.set(k, { name: cleanName(a.name, k) })
   }
 
   // pinned apps hold their pinned positions in `order`, so unpinning keeps the visual order

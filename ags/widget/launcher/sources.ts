@@ -14,6 +14,7 @@ import { arithmetic, looksLikeMath, parseEmojiData, rank, searchEmoji, type Emoj
 import { addRecent, listRecent } from "./preview"
 import { fileLean, fold, kindWords, OWN_WORD, scoreAny, sections, speller, SURE, Top, withoutTypos, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
 import { booster, searches, usedScore, useStore } from "./store"
+import { cleanName } from "../common/appIconModel.ts"
 
 // What each mode lists for a query. Everything here answers at once from memory; a sum that needs
 // qalc is the one late answer (Launcher.tsx › calc).
@@ -42,7 +43,7 @@ function readApps() {
         .filter((s): s is string => !!s)
         .map(fold),
       kinds: kindWords(a.categories ?? []),
-      item: { key: `app:${a.entry}`, name: a.name, description: a.description || "Application", iconName: a.iconName, launch: () => a.launch() },
+      item: { key: `app:${a.entry}`, name: cleanName(a.name, a.entry), description: a.description || "Application", iconName: a.iconName, launch: () => a.launch() },
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }

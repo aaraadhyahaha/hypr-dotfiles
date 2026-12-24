@@ -12,5 +12,6 @@ require("conf.input")
 require("conf.binds")
 require("conf.shell") -- AGS IPC binds + layer rules
 require("conf.rules")
+require("conf.apps") -- new settings utilities float (list written by AGS)
 require("conf.desk") -- the Desk (mod+D)
 require("conf.dock") -- windows the dock assigned to a workspace

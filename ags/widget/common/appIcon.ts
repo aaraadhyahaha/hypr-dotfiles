@@ -1,6 +1,6 @@
 import Gio from "gi://Gio"
 import { Gdk, Gtk } from "ags/gtk4"
-import { matchApp, type AppEntry } from "./appIconModel"
+import { cleanName, matchApp, type AppEntry } from "./appIconModel"
 
 type Entry = AppEntry & { icon: Gio.Icon }
 
@@ -36,9 +36,11 @@ export function paneAppIcon(...hints: (string | null | undefined)[]): Gio.Icon |
   return file?.get_path()?.includes("/Pane-") ? app.icon : null
 }
 
-// The installed app's own name ("firefox" → "Firefox"), else null.
-export const appName = (...hints: (string | null | undefined)[]): string | null =>
-  matchApp(hints, installed())?.name ?? null
+// The installed app's own name, tidied ("firefox" → "Firefox"), else null.
+export function appName(...hints: (string | null | undefined)[]): string | null {
+  const app = matchApp(hints, installed())
+  return app?.name ? cleanName(app.name, app.id) : null
+}
 
 // The icon of the app these hints point to: its desktop entry's, else a theme icon named
 // like a hint, else null so the caller shows its own fallback.

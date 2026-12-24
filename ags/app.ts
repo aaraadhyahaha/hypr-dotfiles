@@ -17,6 +17,7 @@ import Desktop, { toggleEditWidgets } from "./widget/desktop/Desktop"
 import { focusMode, setFocusMode, toggleFocusMode } from "./service/focusMode"
 import { LAYER_GONE } from "./widget/common/motion"
 import { restoreTimers } from "./service/timer"
+import { startAdopt } from "./service/adopt"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { menubarRequest } from "./widget/bar/menubar/request"
 import { togglePanel } from "./widget/bar/status/toggle"
@@ -97,5 +98,6 @@ app.start({
     ShotMenu()
     Dock()
     startAuth()
+    startAdopt()
   },
 })

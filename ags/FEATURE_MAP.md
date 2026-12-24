@@ -41,6 +41,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `svc.power` | Power actions and their second press | `service/power.ts`, `powerModel.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
+| `svc.adopt` | New apps fit in: icon tile trigger, float rules for settings utilities | `service/adopt.ts`, `adoptModel.ts`, `~/.config/hypr/conf/apps.lua` |
 | `bar.menubar` | Menu bar: strip, pips, wallpaper shade, right-side titles | `widget/bar/menubar/`, `widget/bar/status/` |
 | `bar.menu` | Menu engine: host layer, pointer and key tracking, submenus, panels | `widget/bar/menu/` |
 | `bar.appmenus` | Logo, app and Window menus, per-app shortcuts | `widget/bar/menus/` |
@@ -140,7 +141,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Fonts:** `~/Projects/tacet-font/build.py` installs Tacet Serif, Tacet Serif Display (Newsreader at two optical sizes) and Tacet Mark. Without them the stage falls back to SF Pro and the mark is an empty box.
 
 ### `core.appicon` — whose app is this (themed Pane icon)
-- **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
+- **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name, tidied by `cleanName(name, id)` (versions, packaging words, generic tails; exceptions in `NAMES`), which launcher rows (`readApps`), dock labels (`identify`, the installed map in `dock/service.ts`) and the menu bar (through those) use too; search matches the original name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program; `cleanName`). **Test:** `appIconModel.test.ts`.
 - **Used by:** `notif.row`/`toasts`, `bar.privacy` rows, `bar.media` cover fallback. Launcher quick actions name app icons directly. Theme: Pane Graphite, `~/Projects/pane-icons/graphite.py` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
 
 ### `core.glass-surface`: Liquid Glass beyond the bar
@@ -274,6 +275,11 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 ### `svc.state-file` — saved state and small reads
 - **Code:** `service/stateFile.ts` — `readText` (null when unreadable), `saveText(path, text, owner)` (atomic, creates the folder, logs failures), `backUp` (→ `.bak`), `debounced(write)` (300ms).
 - **Used by:** `svc.system`, `svc.pomodoro`, `svc.timer`, `desktop.store`, `dock.store`, `widget/dock/service.ts` (session), `widget/dock/minimize.ts`, `readSys` in `cc.ts`.
+
+### `svc.adopt` — newly installed apps fit in
+- **Code:** `service/adopt.ts`: `startAdopt` (from `app.ts` `main`; once at idle, then on `Gio.AppInfoMonitor` "changed" after `SETTLE_MS`), `adopt` (one run at a time: `~/Projects/pane-icons/adopt.py` when it exists, then `writeRules`). **Model:** `adoptModel.ts` (`floatsByDefault`, `windowClass`, `namedClasses`: classes `rules.lua`/`shell.lua` already name, `floatData`). **Test:** `adoptModel.test.ts`.
+- **Script contract:** prints one JSON line per newly adopted icon (`{"id", "icon"}`) or nothing, exit 0; a failure is logged once.
+- **Hyprland:** writes `~/.local/state/ags/apps.lua-data` (one window class per line); `~/.config/hypr/conf/apps.lua` floats and centres them, read when the config loads. Test: `lua conf/apps.test.lua` from `~/.config/hypr`.
 
 ### `svc.animations` — all animations on or off
 - **Code:** `service/animations.ts` — `reduceMotion`, `toggleReduceMotion()`. The only saved state is the gsetting `org.gnome.desktop.interface enable-animations`; a change (from anywhere) is applied to `Gtk.Settings` and to Hyprland (`hyprctl eval`). `conf/animations.lua` reads the gsetting on load, `desk.lua` `go` restores whatever was set, `wallpaper-set.sh` skips its transition.
@@ -686,6 +692,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | `~/.local/state/ags/desktop.json` (+ `.bak`) | `desktop.store` |
 | `~/.local/state/ags/dock.json` (+ `.bak`) | `dock.store` |
 | `~/.local/state/ags/settings.json`, `hypridle.conf` | `svc.prefs` |
+| `~/.local/state/ags/apps.lua-data` | `svc.adopt` (read by `hypr/conf/apps.lua`) |
 | `~/.local/share/pomodoro/data.json` | `svc.pomodoro` |
 | `~/.local/share/ags/timers.json` | `svc.timer` |
 | `~/.local/share/recently-used.xbel` (via `Gtk.RecentManager`; opening a file adds it) | `launcher` files mode |

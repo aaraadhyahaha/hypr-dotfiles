@@ -1,4 +1,4 @@
-import { matchApp } from "../common/appIconModel.ts"
+import { cleanName, matchApp } from "../common/appIconModel.ts"
 import type { AppGroup } from "./types.ts"
 
 /** the dock's own hidden workspace; never the user's scratchpad (special:magic) */
@@ -22,7 +22,7 @@ export const appId = (id: string) => id.replace(/\.desktop$/, "")
 export function identify(c: { class: string; initialClass: string }, apps: AppInfo[]) {
   // classes only: matching on the title would file a window under whatever it happens to show
   const app = matchApp([c.initialClass, c.class], apps)
-  if (app) return { key: appId(app.id), desktopId: appId(app.id), name: app.name }
+  if (app) return { key: appId(app.id), desktopId: appId(app.id), name: cleanName(app.name, app.id) }
   const cls = c.class || c.initialClass
   return { key: `class:${cls.toLowerCase()}`, desktopId: null, name: cls }
 }
