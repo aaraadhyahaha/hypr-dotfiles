@@ -1,6 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { createBinding, createState, For } from "ags"
-import { interval } from "ags/time"
+import { interval, timeout } from "ags/time"
 import Pango from "gi://Pango"
 import AstalNotifd from "gi://AstalNotifd"
 import { cells } from "../../common/modules"
@@ -8,7 +8,9 @@ import { openSettings } from "../../settings/open"
 import { Hairline, Head, PanelRow } from "../status/panelParts"
 import DateCalendar from "./DateCalendar"
 import Icon from "../../common/Icon"
+import { LAYER_GONE } from "../../common/motion"
 import NotifRow from "../../notifications/NotifRow"
+import { openNotification } from "../../notifications/open"
 import { groupByApp, notifSummary, relTime } from "../../notifications/model"
 
 // toasts drop from the clock too: while the notification center is open, it shows them instead
@@ -40,6 +42,12 @@ export function datePanel(closeDate: () => void) {
     calendar?.reset()
   }
 
+  // the panel has the keyboard: it goes first, or the window it brings forward would not get it
+  const open = (n: AstalNotifd.Notification) => {
+    closeDate()
+    timeout(LAYER_GONE, () => openNotification(n))
+  }
+
   // scrolls inside its place, so the panel never resizes
   const notifications = () => (
     <box class="cc-mod cc-card notif-card" widthRequest={cells(4)} vexpand>
@@ -64,7 +72,7 @@ export function datePanel(closeDate: () => void) {
         <box orientation={Gtk.Orientation.VERTICAL} spacing={14}>
           <For each={groups}>
             {(g) => (
-              <box class="notif-group" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+              <box class="notif-group" orientation={Gtk.Orientation.VERTICAL} spacing={2}>
                 <box class="group-head" spacing={6}>
                   <label class="cc-title" xalign={0} ellipsize={Pango.EllipsizeMode.END} label={g.app} />
                   <label class="cc-sub" hexpand xalign={0} label={now.as((t) => relTime(t, g.items[0].time))} />
@@ -78,7 +86,7 @@ export function datePanel(closeDate: () => void) {
                   </button>
                 </box>
                 {g.items.map((n) => (
-                  <NotifRow n={n} showApp={false} />
+                  <NotifRow n={n} showApp={false} onOpen={() => open(n)} />
                 ))}
               </box>
             )}

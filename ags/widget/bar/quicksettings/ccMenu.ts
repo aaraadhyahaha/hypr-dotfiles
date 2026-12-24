@@ -81,7 +81,7 @@ export function ccMenu(status: Title[]): Menu {
   const switches: Item[] = [
     { kind: "item", icon: "do_not_disturb_on", text: "Do Not Disturb", toggle: { on: dnd, set: (on) => (notifd.dontDisturb = on) } },
     { kind: "item", icon: "coffee", text: "Keep Awake", toggle: { on: awake, set: (on) => void setCaffeine(on) } },
-    { kind: "item", icon: "nightlight", text: "Night Light", toggle: { on: nightOn, set: setNight } },
+    { kind: "item", icon: "wb_twilight", text: "Night Light", toggle: { on: nightOn, set: setNight } },
     ...(mic ? [{ kind: "item", icon: "mic_off", text: "Mute Microphone", toggle: { on: createBinding(mic, "mute"), set: (on) => (mic.mute = on) } } as Item] : []),
   ]
 

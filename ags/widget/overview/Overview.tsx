@@ -10,20 +10,24 @@ import Icon from "../common/Icon"
 import Gio from "gi://Gio"
 import Hyprland from "gi://AstalHyprland"
 import Pango from "gi://Pango"
-import { type NavKey, type Sel, hoverSel, initialSel, pointerMoved, reconcile, step } from "./nav"
+import { type NavKey, type Sel, fitWidth, hoverSel, initialSel, pointerMoved, reconcile, shownIds, step } from "./nav"
 import { hyprDispatch } from "../../service/hypr"
 import { addr, captureStillValid, captureTargets, mergeShots, parseClients, type WinInfo } from "./shots"
 
 const hypr = Hyprland.get_default()
 const { TOP, BOTTOM, LEFT, RIGHT } = Astal.WindowAnchor
 
-// Edit to taste. Ids must match your Hyprland workspaces.
-const WORKSPACES = [
-  { id: 1, name: "Code" },
-  { id: 2, name: "Web" },
-  { id: 3, name: "Music" },
-  { id: 4, name: "Files" },
-]
+// Edit to taste: a workspace without a name shows its number alone.
+const NAMES: Record<number, string> = { 1: "Code", 2: "Web", 3: "Music", 4: "Files" }
+
+// Which workspaces are shown, read as the overview opens (no card moves while it is open).
+const [ids, setIds] = createState<number[]>(shownIds([]))
+const SIDE = 24 // px kept free at the screen's sides
+const [room, setRoom] = createState(1280 - 2 * SIDE) // px across for a row
+const WS_W = 210
+const WS_H = 118
+const WS_EXTRA = 36 // a card's margin, border and padding (_overview.scss .ws)
+const WIN_EXTRA = 42 // a preview's margins and border (.win, .win-body)
 
 // Each window preview is scaled to fit inside this box, keeping the window's own
 // aspect ratio, so cards have no empty bars around the screenshot.
@@ -65,7 +69,7 @@ const focused = createBinding(hypr, "focusedWorkspace")
 const [sel, setSel] = createState<Sel>({ row: "ws", ws: 0, win: 0 })
 
 // The selected workspace is the one being previewed.
-const previewId = sel((s) => WORKSPACES[s.ws].id)
+const previewId = createComputed([ids, sel], (all: number[], s: Sel) => all[s.ws] ?? all[0])
 
 // Windows on the previewed workspace, recomputed on any client/selection change.
 const windows = createComputed(
@@ -106,11 +110,11 @@ export async function toggleOverview() {
 const GENERIC_APP = new Gio.ThemedIcon({ name: "application-x-executable" })
 
 // Preview size that fits the window's aspect ratio inside the max box.
-function fit(g?: WinInfo): { w: number; h: number } {
+function fit(g: WinInfo | undefined, maxW: number): { w: number; h: number } {
   if (!g || g.w <= 0 || g.h <= 0)
-    return { w: PREVIEW_MAX_W, h: Math.round((PREVIEW_MAX_W * 10) / 16) }
-  const s = Math.min(PREVIEW_MAX_W / g.w, PREVIEW_MAX_H / g.h)
-  return { w: Math.max(160, Math.round(g.w * s)), h: Math.max(100, Math.round(g.h * s)) }
+    return { w: maxW, h: Math.round((maxW * 10) / 16) }
+  const s = Math.min(maxW / g.w, PREVIEW_MAX_H / g.h)
+  return { w: Math.max(Math.min(160, maxW), Math.round(g.w * s)), h: Math.max(100, Math.round(g.h * s)) }
 }
 
 // Screenshot the windows of workspace `wsId` that are on screen right now (grim can only
@@ -173,7 +177,11 @@ function trackPointer(x: number, y: number) {
 function onShow() {
   hoverArmed = false
   pointerOrigin = null
-  setSel(initialSel(focused.get()?.id, WORKSPACES.map((w) => w.id)))
+  const width = hypr.focusedMonitor ? hypr.focusedMonitor.width / hypr.focusedMonitor.scale : 1280
+  setRoom(width - 2 * SIDE)
+  const next = shownIds(hypr.workspaces.map((w) => w.id))
+  if (next.join() !== ids.get().join()) setIds(next)
+  setSel(initialSel(focused.get()?.id, next))
   motion.animate(ENTER.zoom)
 }
 
@@ -189,7 +197,7 @@ function onKey(keyval: number): boolean {
   const list = windows.get()
   const nav = NAV_KEYS[keyval]
   if (nav) {
-    setSel(step(sel.get(), nav, WORKSPACES.length, list.length))
+    setSel(step(sel.get(), nav, ids.get().length, list.length))
     return true
   }
 
@@ -201,7 +209,7 @@ function onKey(keyval: number): boolean {
     case Gdk.KEY_KP_Enter: {
       const s = sel.get()
       if (s.row === "ws") {
-        focusWorkspace(WORKSPACES[s.ws].id)
+        focusWorkspace(previewId.get())
       } else {
         const c = list[s.win]
         if (c) focusWindow(c)
@@ -215,12 +223,14 @@ function onKey(keyval: number): boolean {
 
 // ---------- widgets ----------
 
-function WorkspaceCard({ id, name, index }: { id: number; name: string; index: number }) {
+function WorkspaceCard({ id, index }: { id: number; index: Accessor<number> }) {
+  const width = createComputed([ids, room], (all: number[], r: number) => fitWidth(all.length, r, WS_EXTRA, WS_W, 80))
+  const name = NAMES[id] ?? (hypr.get_workspace(id)?.name === "desk" ? "Desk" : "")
   const cls = createComputed(
     [focused, sel],
     (w: Hyprland.Workspace, s: Sel) =>
       // "selected" is the glass's travelling droplet (shared with the window row)
-      ["ws", w?.id === id ? "active" : "", s.row === "ws" && s.ws === index ? "sel selected" : ""]
+      ["ws", w?.id === id ? "active" : "", s.row === "ws" && s.ws === index.get() ? "sel selected" : ""]
         .filter(Boolean)
         .join(" "),
   )
@@ -232,13 +242,15 @@ function WorkspaceCard({ id, name, index }: { id: number; name: string; index: n
         focusWorkspace(id)
         close()
       }}
+      widthRequest={width.as((w) => w + 20)}
+      heightRequest={width.as((w) => Math.round((w * WS_H) / WS_W) + 20)}
     >
       {/* hovering a workspace previews its windows, same as arrowing onto it */}
       <Gtk.EventControllerMotion
-        onEnter={() => setSel((s) => hoverSel(s, index, hoverArmed))}
-        onMotion={() => setSel((s) => hoverSel(s, index, hoverArmed))}
+        onEnter={() => setSel((s) => hoverSel(s, index.get(), hoverArmed))}
+        onMotion={() => setSel((s) => hoverSel(s, index.get(), hoverArmed))}
       />
-      <label xalign={0} yalign={0} label={`${id} · ${name}`} />
+      <label xalign={0} yalign={0} label={name ? `${id} · ${name}` : `${id}`} ellipsize={Pango.EllipsizeMode.END} />
     </button>
   )
 }
@@ -248,7 +260,8 @@ function WindowCard({ client, index }: { client: Hyprland.Client; index: Accesso
   const title = createBinding(client, "title")
   const appClass = createBinding(client, "class")
   const shot = shots((s) => s[a])
-  const size = infos((m) => fit(m[a]))
+  const size = createComputed([infos, windows, room], (m: Record<string, WinInfo>, all: Hyprland.Client[], r: number) =>
+    fit(m[a], fitWidth(all.length, r, WIN_EXTRA, PREVIEW_MAX_W, 80)))
   const cls = createComputed(
     [sel, index],
     (s: Sel, ix: number) => (s.row === "win" && s.win === ix ? "win sel" : "win"),
@@ -388,9 +401,7 @@ export default function Overview() {
             }}
           >
             <box class="ws-strip" halign={Gtk.Align.CENTER}>
-              {WORKSPACES.map((w, i) => (
-                <WorkspaceCard id={w.id} name={w.name} index={i} />
-              ))}
+              <For each={ids}>{(id: number, index) => <WorkspaceCard id={id} index={index} />}</For>
             </box>
             <box class="win-row" halign={Gtk.Align.CENTER} valign={Gtk.Align.START}>
               <For each={windows}>

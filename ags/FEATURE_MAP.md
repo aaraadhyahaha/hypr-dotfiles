@@ -321,24 +321,24 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 ### `cc.theme` — dark mode, grayscale
 - **Code:** `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. The controls are launcher actions (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open).
 
-### `cc.power` — power page (Super+X; Log Out, Restart and Shut Down lead here)
+### `cc.power` — power page (Super+X, Super+M; Log Out, Restart and Shut Down lead here)
 - **Code:** `PowerPanel.tsx` — a `Row` per `POWER` op; `armed`, `press`, `pageKeys` (L/S/E/R/P; Esc takes back a press, then goes back to the menu). `Panel.tsx`: `Panel`, `Row`. **Model:** `svc.power`. **Style:** `_panels.scss` (`.armed`, `$arm-hold`, `.pnl-back`, `.pnl-key`), `_barpanel.scss`.
 
 ### `cc.devices` — Wi-Fi, Bluetooth and audio helpers, for the bar's menus and `settings`
-- **Code:** `wifi.ts` (`networks`, `signal`, `security`, `saved`, `subline`, `connect`, `openNetworkSettings`), `bluetooth.ts` (`deviceIcon`, `listed`, `toggleDevice`, `wantScan(owner, on)`: one BlueZ discovery for both), `audio.ts` (`shortNames`, `outputIcon`, `byName`).
+- **Code:** `wifi.ts` (`networks`, `signal`, `security`, `saved`, `subline`, `connect`, `attempt`: the network being joined or that failed, `openNetworkSettings`; **Model:** `wifiModel.ts` `after`, `attemptText`, **Test:** `wifiModel.test.ts`), `bluetooth.ts` (`deviceIcon`, `listed`, `toggleDevice`, `wantScan(owner, on)`: one BlueZ discovery for both), `audio.ts` (`shortNames`, `outputIcon`, `byName`).
 
 ---
 
 ## 5. Notifications
 
 ### `notif.row` — one notification (shared)
-- **Code:** `widget/notifications/NotifRow.tsx` — `safeMarkup`, icon `Tile`, `NotifRow` (app, summary, body, actions, dismiss / toast variant).
+- **Code:** `widget/notifications/NotifRow.tsx` — `safeMarkup`, icon `Tile`, `NotifRow` (app, summary, body, actions, dismiss / toast variant), `openOn` (click or Enter on a row). `open.ts`: `canOpen`, `openNotification` (the app's `default` action, its last used window comes forward, off the list).
 - **Model:** `widget/notifications/model.ts` (`toastTimeout`, `relTime`, `groupByApp`). **Test:** `model.test.ts`.
 - **Style:** `styles/_notifications.scss` (`.notif`, `.notif-tile`); `_mixins.scss` `notif-text`.
 - **Used by:** `bar.datemenu`, `toasts`.
 
 ### `toasts` — notification popups
-- **Code:** `widget/toasts/Toasts.tsx` — `show()` builds a toast in its own root, timeout, slide-in/out (`leave`) & slot collapse; DND filter (critical still shows); none while the notification center is open (`dateMenuOpen`, which also clears those showing); window (`namespace="toasts"`, top, centred under the clock).
+- **Code:** `widget/toasts/Toasts.tsx` — `show()` builds a toast in its own root, timeout (waits while the pointer is on it), a click opens it (`notif.row` `openNotification`), slide-in/out (`leave`) & slot collapse; DND filter (critical still shows); none while the notification center is open (`dateMenuOpen`, which also clears those showing); hidden with their time paused while any other menu is open in the corner (`cornerOpen`, `bar/menu/cornerOpen.ts`); window (`namespace="toasts"`, top, centred under the clock).
 - **Style:** `styles/_toasts.scss`.
 
 ---
@@ -369,7 +369,7 @@ The launcher is the one search window; files and the clipboard are modes of it (
   - `timer 10m [label]` / `timer 1h30 tea` / `timer 5 min tea` (`parseDuration`: `10m` `1h30` `90s` `1.5h` `1:30` bare = min) · `timer` alone lists running timers → `svc.timer`
   - `vol 30` / `vol +10` · `brightness 50` / `-10` · `mute` / `unmute` / `mic [mute|unmute]`
   - `wifi|bt|dnd|night|airplane|caffeine [on|off]` · `dark` / `light` / `theme dark`
-  - `lock` `suspend`/`sleep` `logout` `reboot` `shutdown`/`poweroff` (`risky`: never the top hit, preselected only when typed in full, `firstSel`)
+  - `lock` `suspend`/`sleep` `logout` `reboot` `shutdown`/`poweroff` (`risky`: a second Enter within `ARM_HOLD` confirms, `powerItem`/`Item.confirm`; never the top hit, preselected only when typed in full, `firstSel`)
   - `play` `pause` `next` `prev` · `screenshot` · `record` · `pomo` (toggle) / `pomo pause|stop` / `focus` / `focus 25 [task]`
   - Rows: `actions.ts` `actionItems(intent)` → per-kind builders. Each shows the outcome before Enter ("ends 14:32"); missing tool/device → no row. `refreshActions()` caches brightness + caffeine state on open. `dock show|hide|left|right|bottom` and `dock magnify on|off` (`dockItems`, the whole phrase only) call `visibilityRequest` and `dock.store` `update`. Calls the shared helpers in `cc.theme`, `svc.caffeine`, `svc.power`, `cc.sliders`, `cc.shell`, `svc.recorder`, `svc.pomodoro`, `svc.timer`.
 - **Preview pane:** `preview.ts` — `PreviewPane` (swaps when the new content is ready, `Gio.Cancellable` per selection), `loadPreview(path, scale, cancel)` (image, text, a PDF's first page through `pdftoppm` → `~/.cache/ags-pdf/`, else a large icon), `pane`, `imageVisual`, `textBox`; also `listRecent`, `addRecent`, `fileIcon` (one icon kept per ending).
@@ -416,7 +416,7 @@ The launcher is the one search window; files and the clipboard are modes of it (
 ## 9. Overview (`widget/overview/`)
 
 ### `overview.config`
-- `Overview.tsx` — `WORKSPACES` list (edit to taste), `PREVIEW_MAX_W`/`PREVIEW_MAX_H`, `SHOT_DIR` (`/tmp/ags-overview`), `CAPTURE_DELAY_MS`, `OVERVIEW_PLATTERS`.
+- `Overview.tsx` — `NAMES` of workspaces (edit to taste), `ids` (the ones shown, read as it opens), `room` and `WS_*`/`WIN_EXTRA` (cards and previews shrink to fit), `PREVIEW_MAX_W`/`PREVIEW_MAX_H`, `SHOT_DIR` (`/tmp/ags-overview`), `CAPTURE_DELAY_MS`, `OVERVIEW_PLATTERS`.
 
 ### `overview.hypr` — dispatch helpers
 - `Overview.tsx` — `focusWorkspace`, `focusWindow`, `closeWindow` on top of `svc.hypr` `hyprDispatch` (Lua-first with legacy fallback).
@@ -427,7 +427,7 @@ The launcher is the one search window; files and the clipboard are modes of it (
 
 ### `overview.nav` — keyboard & hover selection
 - `Overview.tsx` — pointer arming (`trackPointer`), `NAV_KEYS`, `onKey`.
-- **Model:** `widget/overview/nav.ts` (`initialSel`, `step`, `reconcile`, `hoverSel`, `pointerMoved`). **Test:** `nav.test.ts`.
+- **Model:** `widget/overview/nav.ts` (`shownIds`, `fitWidth`, `initialSel`, `step`, `reconcile`, `hoverSel`, `pointerMoved`). **Test:** `nav.test.ts`.
 
 ### `overview.ui`
 - `Overview.tsx` — `toggleOverview` (captures before mapping), `GENERIC_APP`/`fit`, `WorkspaceCard`, `WindowCard`, window in `Overview()` (`namespace="overview"`, full screen).
@@ -624,7 +624,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Pairs with:** `core.app` (one `if` per IPC command), `core.motion` (Hyprland fades and slides layers, AGS moves the rest).
 
 ### `ext.hypr.binds` — window, workspace & media binds
-- **Code:** `conf/binds.lua`. Apps & session (Super+Q kitty, Super+E Files (Yazi), Super+L lock, Super+T slate, Super+M exit via `hyprshutdown`) · window state: Super+C/P/J close/pseudo/togglesplit.
+- **Code:** `conf/binds.lua`. Apps & session (Super+Q kitty, Super+E Files (Yazi), Super+L lock, Super+T slate, Super+M the power page (log out)) · window state: Super+C/P/J close/pseudo/togglesplit.
 - Super+V toggles float. A newly floating window gets the size and spot remembered for its class (or the clear spot nearest it at that size); otherwise it goes in free space beside the other floats on its workspace: 75%, shrinking to 60%/45%/33% of the usable area (monitor minus `reserved` and `gaps_out`), else 33% at the least-overlap spot; existing floats never move. Placement is pure logic in `conf/float_place.lua` (`place(area, others, ratios, gap)`, `restore(area, others, saved, gap)`), tested by `lua conf/float_place.test.lua` from `~/.config/hypr`. Monitor size is in pixels, window size/position logical, so it divides by `scale`.
 - Floats stay below the menu bar: `conf/float_top.lua` (`corrected`, global `keep_below_bar`) moves a float whose top is under the bar's zone, on mouse release, on open and on starting to float. A drag has no event, so it can pass under the bar until the button goes up. Test: `lua conf/float_top.test.lua`.
 - Float memory: `~/.local/state/hypr-float-memory.tsv`, one `class<TAB>x y w h float|tiled` line per class, the rect in fractions of the usable area (`conf/float_memory.lua`, `lua conf/float_memory.test.lua`). Hyprland has no move/resize event, so a float is saved on Super+V to tile, on focus loss and on close, and only if it changed from how Super+V left it. Only windows tagged `float-memory` by Super+V count: dialogs float on their own and share their app's class. The tag is on the window because `hyprctl reload` wipes Lua state. The `float|tiled` flag is the state of the last window of the class to close (`remember_state`; untagged floats don't count). A `window.open` handler floats a tiled-opening window of a `float` class and places it with `settle`, shared with Super+V; windows that open floating on their own are left alone.

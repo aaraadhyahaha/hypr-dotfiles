@@ -79,6 +79,7 @@ export default function Launcher() {
   // the pointer only selects once it has really moved: rows appearing under it don't count
   let armed = false
   let last: [number, number] | null = null
+  let enterHeld = false
 
   // ---- results ----
 
@@ -206,6 +207,11 @@ export default function Launcher() {
   const launch = (a: Item | undefined, how: "launch" | "alt" | "extra" = "launch") => {
     const fn = a?.[how]
     if (!a || !fn) return
+    if (how === "launch" && a.confirm && !a.confirm()) {
+      list.refresh(list.sel)
+      onSelect()
+      return
+    }
     // clipboard text and commands are never remembered, nor what was typed to find them
     if (!past && !a.key?.startsWith("clip:")) {
       const q = mode === "all" ? query() : ""
@@ -282,7 +288,7 @@ export default function Launcher() {
   let clock: ReturnType<typeof setInterval> | null = null // countdowns, while open
 
   const show = () => {
-    armed = false
+    armed = enterHeld = false
     last = null
     // clear over the wallpaper, darker over windows, where names would drown (PRINCIPLES.md › Precedents)
     const w = app.get_monitors()[0]?.get_geometry().width ?? 1280
@@ -399,6 +405,9 @@ export default function Launcher() {
         return true
       case Gdk.KEY_Return:
       case Gdk.KEY_KP_Enter:
+        // a held key repeats: only its first press counts, or it would confirm a shutdown by itself
+        if (enterHeld) return true
+        enterHeld = true
         if (!shift && !alt) return false
         launch(a, shift ? "alt" : "extra")
         return true
@@ -450,6 +459,9 @@ export default function Launcher() {
         const key = new Gtk.EventControllerKey()
         key.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         key.connect("key-pressed", (_, keyval, _code, state) => onKey(keyval, state))
+        key.connect("key-released", (_, keyval) => {
+          if (keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter) enterHeld = false
+        })
         self.add_controller(key)
 
         const mv = new Gtk.EventControllerMotion()

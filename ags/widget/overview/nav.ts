@@ -12,6 +12,18 @@ export interface Sel {
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n))
 
+// The workspaces shown: 1 to `min`, as on the bar, and any further one that exists. Special ones (the
+// scratchpad, minimized windows) have negative ids and are not workspaces to go to.
+export function shownIds(existing: number[], min = 5): number[] {
+  const first = Array.from({ length: min }, (_, i) => i + 1)
+  return [...new Set([...first, ...existing.filter((id) => id > 0)])].sort((a, b) => a - b)
+}
+
+// How wide each of `count` things may be, so that all fit side by side in `room`: `extra` is what each
+// takes around itself.
+export const fitWidth = (count: number, room: number, extra: number, max: number, min: number) =>
+  Math.max(min, Math.min(max, Math.floor(room / Math.max(1, count)) - extra))
+
 // Opening the overview selects the focused workspace, not a window.
 export function initialSel(focusedId: number | undefined, wsIds: number[]): Sel {
   return { row: "ws", ws: Math.max(0, wsIds.indexOf(focusedId ?? NaN)), win: 0 }

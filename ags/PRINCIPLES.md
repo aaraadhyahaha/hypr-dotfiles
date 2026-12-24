@@ -294,7 +294,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **The Control Center goes tinted over desktop widgets.** P6: full glass paints wallpaper over a widget under it, so a
   widget under the panel counts like a window. Ruled 2026-12-15.
 - **Night Light and Dark Mode differ by shape.** P5: Dark Mode gets a half-filled circle, Night Light keeps the crescent.
-  Ruled 2026-12-15.
+  Ruled 2026-12-15. Since 2026-12-24 Night Light is a low sun: the moon by the clock means Do Not Disturb, and one
+  icon can't mean both. The user.
 - **Capsules that open a panel show a chevron.** P5 (no hover-only actions) over matching macOS Tahoe, which shows none.
   Ruled 2026-12-15.
 - **Control Center panels stay dark enough to read everywhere.** P10 (readable on every wallpaper) over P8 (more

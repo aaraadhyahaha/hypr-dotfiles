@@ -2,7 +2,8 @@ import GLib from "gi://GLib"
 import { createBinding, createComputed, createState } from "ags"
 import AstalNetwork from "gi://AstalNetwork?version=0.1"
 import { checkPlane, planeOn, setPlane } from "../../bar/quicksettings/cc"
-import { connect, networks, openNetworkSettings, saved, signal, subline } from "../../bar/quicksettings/wifi"
+import { attempt, connect, networks, openNetworkSettings, saved, signal, subline } from "../../bar/quicksettings/wifi"
+import { attemptText } from "../../bar/quicksettings/wifiModel"
 import type { ListItem, Page } from "../types"
 
 const wifiDevice = AstalNetwork.get_default().wifi
@@ -16,14 +17,17 @@ const items = createComputed((): ListItem[] => {
   const aps = createBinding(wifiDevice, "accessPoints")()
   const active = createBinding(wifiDevice, "activeAccessPoint")()
   for (const ap of aps) createBinding(ap, "strength")()
+  const tried = attempt()
   return networks(aps, active).map((ap) => {
     const ssid = ap.ssid!
-    const on = active?.ssid === ssid
-    const locked = !on && ap.requiresPassword && !saved(ap)
+    const joining = attemptText(tried, ssid)
+    const on = active?.ssid === ssid && !joining
+    const again = tried?.ssid === ssid && !!tried.failed && tried.fresh // its password was wrong
+    const locked = !on && ap.requiresPassword && (!saved(ap) || again)
     return {
       id: ssid,
       label: ssid,
-      sub: subline(ap, on),
+      sub: joining ?? subline(ap, on),
       icon: signal(ap.strength),
       on,
       onClick: () => {

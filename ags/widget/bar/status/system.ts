@@ -13,7 +13,7 @@ import { hasLimit, hasPpd, limitOn, profile, PROFILES, refresh, setPowerProfile,
 import { byName, full, outputIcon, shortNames } from "../quicksettings/audio"
 import { battery as level, deviceIcon, listed, toggleDevice, wantScan } from "../quicksettings/bluetooth"
 import { listDir, readSys } from "../quicksettings/cc"
-import { type AP, connect, networks, saved } from "../quicksettings/wifi"
+import { type AP, attempt, connect, networks, saved } from "../quicksettings/wifi"
 import BatteryTitle from "./BatteryTitle"
 import { bars, batteryNote, keepOrder, limitText, scrolled } from "./statusModel"
 
@@ -128,13 +128,16 @@ function wifi(): Title {
 
   const row = (ap: AP, active: AP | null): Item => {
     const on = ap.ssid === active?.ssid
+    const tried = attempt.peek()
+    const joining = tried?.ssid === ap.ssid && !tried?.failed
     return {
-      kind: "item", id: ap.ssid!, text: ap.ssid!, icon: bars(ap.strength), lock: ap.requiresPassword, on,
+      kind: "item", id: ap.ssid!, text: ap.ssid!, icon: bars(ap.strength), lock: ap.requiresPassword, on: on && !joining,
+      end: joining ? "Connecting…" : undefined,
       act: () => {
         if (on) return
         // the Settings page asks for the password
         if (ap.requiresPassword && !saved(ap)) openSettings("wifi")
-        else connect(ap, null)
+        else connect(ap, null, true)
       },
     }
   }
@@ -143,6 +146,7 @@ function wifi(): Title {
     const aps = createBinding(dev, "accessPoints")()
     const active = createBinding(dev, "activeAccessPoint")()
     for (const ap of aps) createBinding(ap, "strength")()
+    attempt() // the row being joined says so
     const all = on ? keepOrder(seen, networks(aps, active), (ap) => ap.ssid!) : []
     const known = all.filter((ap) => ap.ssid === active?.ssid || saved(ap))
     const others = all.filter((ap) => !known.includes(ap))

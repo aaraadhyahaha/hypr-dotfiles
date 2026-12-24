@@ -20,6 +20,7 @@ import { nightOn, setNight, checkNight, planeOn, setPlane, checkPlane, grayOn, s
 import { readBrightness, setBrightness } from "../bar/quicksettings/brightness"
 import { caffeineOn, setCaffeine } from "../../service/caffeine"
 import { POWER, runPower } from "../../service/power"
+import { ARM_HOLD, pressPower, type Armed } from "../../service/powerModel"
 import { showBrightness } from "../osd/Osd"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { config, update } from "../dock/store.ts"
@@ -85,7 +86,7 @@ function toggleItems(target: ToggleTarget, want?: boolean): Item[] {
     }
     case "nightlight": {
       if (!has("hyprsunset")) return []
-      const it = toggleItem("Night Light", "nightlight", nightOn.get(), want, setNight)
+      const it = toggleItem("Night Light", "wb_twilight", nightOn.get(), want, setNight)
       if (!nightOn.get()) it.description = `Warm the screen to ${prefs.get().nightK} K`
       return [it]
     }
@@ -178,10 +179,32 @@ const POWER_DESC: Record<keyof typeof POWER, string> = {
   shutdown: "Power off the computer",
 }
 
-function powerItems(op: keyof typeof POWER): Item[] {
+// what closes your apps asks for a second Enter, as on the power page. Kept here, not on the item: a late
+// result makes the rows anew
+let armed: Armed = null
+
+function powerItem(op: keyof typeof POWER, rest: Partial<Item>): Item {
   const p = POWER[op]
-  return [{ name: p.text, description: POWER_DESC[op], symbol: p.icon, hint: p.text, launch: () => runPower(op) }]
+  const it: Item = { name: p.text, symbol: p.icon, risky: p.risky, launch: () => runPower(op), ...rest }
+  if (!p.risky) return it
+  const { hint, side } = it
+  it.live = () => {
+    const waits = armed?.op === op && Date.now() - armed.at <= ARM_HOLD
+    it.hint = waits ? "Confirm" : hint
+    it.side = waits ? `Press again to ${p.text.toLowerCase()}` : side
+  }
+  it.confirm = () => {
+    const r = pressPower(op, armed, Date.now())
+    armed = r.armed
+    it.live!()
+    return r.run
+  }
+  it.live()
+  return it
 }
+
+const powerItems = (op: keyof typeof POWER): Item[] =>
+  [powerItem(op, { description: POWER_DESC[op], hint: POWER[op].text })]
 
 const MEDIA = {
   play: { name: "Play", symbol: "play_arrow", can: (p: AstalMpris.Player) => p.canPlay, run: (p: AstalMpris.Player) => p.play() },
@@ -345,7 +368,7 @@ export function liveActions(): Item[] {
     }),
     flip("Do Not Disturb", "do_not_disturb_on", notifd.dontDisturb, ["dnd", "notifications", "silence"], (on) => (notifd.dontDisturb = on)),
     flip("Dark theme", "contrast", themeMode.get() !== "light", ["dark", "light theme", "appearance"], (on) => setTheme(on ? "dark" : "light")),
-    has("hyprsunset") && flip("Night Light", "nightlight", nightOn.get(), ["nightlight", "warm"], setNight),
+    has("hyprsunset") && flip("Night Light", "wb_twilight", nightOn.get(), ["nightlight", "warm"], setNight),
     flip("Greyscale", "filter_b_and_w", grayOn.get(), ["grayscale", "grey", "gray", "black and white"], setGray),
     flip("Animations", "speed", !reduceMotion.get(), ["motion", "reduce motion"], toggleReduceMotion),
     wifi && flip("Wi-Fi", "wifi", wifi.enabled, ["wifi", "wireless", "network"], (on) => (wifi.enabled = on)),
@@ -363,7 +386,7 @@ export function liveActions(): Item[] {
       : run("Start focus", "target", ["pomo", "pomodoro", "focus"], () => pomodoro.startFocus(), { side: `${pomodoro.settings.focus} min` }),
     run("Wallpapers", "wallpaper", ["background"], () => toggleWallpapers()),
     ...(["lock", "suspend", "logout", "reboot", "shutdown"] as const).map((op) =>
-      run(POWER[op].text, POWER[op].icon, POWER_WORDS[op], () => runPower(op), { risky: POWER[op].risky })),
+      powerItem(op, { key: `action:${POWER[op].text}`, also: POWER_WORDS[op], hint: "Run" })),
   )
   return out.filter((i): i is Item => !!i)
 }

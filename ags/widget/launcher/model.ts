@@ -28,6 +28,8 @@ export type Item = {
   also?: string[]
   // ends the session: never the top hit, and only preselected when its name is typed in full
   risky?: boolean
+  // asked before `launch`: false = not yet, the row now says what a second Enter does
+  confirm?: () => boolean
   // two lines: the description shows under the name (the top hit and file rows always do)
   tall?: boolean
   // ← and → change its level by this many steps, in place

@@ -1,8 +1,20 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { initialSel, step, reconcile, hoverSel, pointerMoved } from "./nav.ts"
+import { shownIds, fitWidth, initialSel, step, reconcile, hoverSel, pointerMoved } from "./nav.ts"
 
 const IDS = [1, 2, 3, 4]
+
+test("every workspace that exists is shown, and 1 to 5 always", () => {
+  assert.deepEqual(shownIds([]), [1, 2, 3, 4, 5])
+  assert.deepEqual(shownIds([10, 2, 7, -98]), [1, 2, 3, 4, 5, 7, 10])
+})
+
+test("cards shrink to fit, within their limits", () => {
+  assert.equal(fitWidth(5, 1440, 36, 210, 80), 210)
+  assert.equal(fitWidth(10, 1232, 36, 210, 80), 87)
+  assert.equal(fitWidth(40, 1232, 36, 210, 80), 80)
+  assert.equal(fitWidth(0, 1232, 24, 460, 160), 460)
+})
 
 test("opens on the focused workspace, workspace row selected", () => {
   assert.deepEqual(initialSel(3, IDS), { row: "ws", ws: 2, win: 0 })

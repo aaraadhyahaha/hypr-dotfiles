@@ -7,6 +7,8 @@ import AstalNotifd from "gi://AstalNotifd"
 import NotifRow from "../notifications/NotifRow"
 import GlassSurface from "../common/GlassSurface"
 import { toastTimeout } from "../notifications/model"
+import { openNotification } from "../notifications/open"
+import { cornerOpen } from "../bar/menu/cornerOpen"
 import { dateMenuOpen } from "../bar/modules/DatePanel"
 import { onDesk } from "../../service/desk"
 import { focusMode } from "../../service/focusMode"
@@ -19,7 +21,7 @@ const TIMERS = new Set(["pomodoro", "timer", "continuum"])
 
 export default function Toasts() {
   const notifd = AstalNotifd.get_default()
-  const live = new Map<number, { leave: (instant?: boolean) => void }>()
+  const live = new Map<number, { leave: (instant?: boolean) => void; wait: () => void }>()
   let held: number[] = []
   let win: Astal.Window
   let box: Gtk.Box
@@ -41,9 +43,11 @@ export default function Toasts() {
 
     let gone = false
     let resolved = 0
+    let timer: ReturnType<typeof timeout> | null = null
     const leave = (instant = false) => {
       if (gone) return
       gone = true
+      timer?.cancel()
       live.delete(n.id)
       const finish = () => {
         n.disconnect(resolved)
@@ -51,7 +55,8 @@ export default function Toasts() {
         box.remove(slot)
         if (!box.get_first_child()) win.visible = false
       }
-      if (instant) return finish()
+      // off the screen nothing animates, so its end would never come
+      if (instant || cornerOpen.get()) return finish()
       // back up under the bar, then collapse the empty slot so the toasts below glide up
       motion.animate({
         ...LEAVE.drop,
@@ -69,7 +74,9 @@ export default function Toasts() {
       // buttons (actions, dismiss) handle their own click; the body press must not remove them mid-click
       const hit = w.pick(x, y, Gtk.PickFlags.DEFAULT)
       if (hit && (hit instanceof Gtk.Button || hit.get_ancestor(Gtk.Button.$gtype))) return
+      if (gone) return
       leave()
+      openNotification(n)
     })
     w.add_controller(click)
 
@@ -84,12 +91,21 @@ export default function Toasts() {
       child: motion,
     })
 
-    live.set(n.id, { leave })
     motion.animate(ENTER.drop)
     box.append(slot)
-    win.visible = true
+    win.visible = !cornerOpen.get()
     const ms = toastTimeout(n, prefs.get().toastSeconds * 1000)
-    if (ms !== null) timeout(ms, () => leave())
+    const wait = () => {
+      timer?.cancel()
+      if (ms !== null && !gone && !cornerOpen.get()) timer = timeout(ms, () => leave())
+    }
+    live.set(n.id, { leave, wait })
+    wait()
+    // under the pointer it stays: nothing leaves while you read it or reach for a button
+    const hover = new Gtk.EventControllerMotion()
+    hover.connect("enter", () => timer?.cancel())
+    hover.connect("leave", wait)
+    w.add_controller(hover)
     resolved = n.connect("resolved", () => leave())
   }
 
@@ -119,6 +135,13 @@ export default function Toasts() {
 
   // opening the notification center: they are in there
   dateMenuOpen.subscribe(() => dateMenuOpen.get() && [...live.values()].forEach((t) => t.leave(true)))
+
+  // a menu in the corner is what the user asked for: toasts step aside, and come back with their full
+  // time when it closes
+  cornerOpen.subscribe(() => {
+    win.visible = !cornerOpen.get() && live.size > 0
+    live.forEach((t) => t.wait())
+  })
 
   // anchored to the top alone, the layer is centred: under the clock
   const { TOP, RIGHT } = Astal.WindowAnchor

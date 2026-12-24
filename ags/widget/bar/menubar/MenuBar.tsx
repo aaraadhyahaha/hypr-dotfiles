@@ -5,6 +5,7 @@ import { onDesk } from "../../../service/desk"
 import { focusMode } from "../../../service/focusMode"
 import { editing } from "../../desktop/state"
 import { reportBar } from "../barReady"
+import { watchCorner } from "../menu/cornerOpen"
 import { createMenuHost } from "../menu/engine"
 import type { MenuHost, Title } from "../menu/types"
 import { leftTitles } from "../menus/index"
@@ -61,6 +62,7 @@ export default function MenuBar(monitor: Gdk.Monitor) {
   // mapped before the bar: on the Desk both are on the bottom layer, and the later one is on top
   const shade = createShade(monitor)
   const host = createMenuHost(monitor)
+  watchCorner(host)
   const left = leftTitles(host)
   const right = rightTitles(host)
   const layout = new StripLayout()
