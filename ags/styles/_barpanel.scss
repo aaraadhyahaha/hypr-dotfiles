@@ -2,7 +2,7 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// The menu bar's panels (bar/status/panel.tsx): Pomodoro, notifications and calendar, Control Center, media,
+// The menu bar's panels (bar/status/panel.tsx): Pomodoro, notifications and calendar, the power page, media,
 // privacy. Each is one more menu: the card is _barmenu.scss's `.mb-menu`, rows and hairlines are the menus',
 // and what the module kit (_quicksettings.scss) draws in glass is plain white ink here. Nothing moves.
 
@@ -108,13 +108,10 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
   }
 
   // ── switches and buttons of the module kit
-  button.cc-fill:hover,
-  button.cc-slider-more:hover,
-  .cc-capsule button.cc-well:hover {
+  button.cc-fill:hover {
     background-color: $mb-sel;
   }
 
-  .cc-capsule button.cc-well.on,
   button.cc-round.on,
   button.cc-seg.on,
   button.cc-play {
@@ -124,10 +121,7 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
     }
   }
 
-  .cc-capsule button.cc-capsule-text,
-  button.cc-door,
-  button.media-skip,
-  .cc-transport button {
+  button.media-skip {
     border-radius: $mb-row-radius;
 
     &:hover {
@@ -135,7 +129,7 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
     }
   }
 
-  // ── tiles: the Control Center and media are controls, not a list
+  // ── tiles: media is controls, not a list
   &.tiles {
     padding: 10px;
 
@@ -157,7 +151,7 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
     }
   }
 
-  // ── the Control Center's pages: the menus' rows, with a second line
+  // ── the power page: the menus' rows, with a second line
   .pnl {
     padding: 0;
 
@@ -197,21 +191,6 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
       &:hover {
         background-color: $mb-sel;
       }
-    }
-
-    .pnl-sep {
-      margin: 0 9px;
-      background-color: $mb-menu-line;
-    }
-
-    entry.pnl-field {
-      border-radius: $mb-row-radius;
-      background-color: $mb-fill;
-    }
-
-    button.switch.on .knob,
-    .bloom-switch.on .knob {
-      background-color: $mb-switch-knob;
     }
   }
 

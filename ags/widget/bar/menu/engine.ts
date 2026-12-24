@@ -158,7 +158,7 @@ export function createMenuHost(monitor: Gdk.Monitor): MenuHost {
       o.panel = guard("building a panel", () => panelOf(opens, slot), undefined as Gtk.Widget | undefined)
       if (o.panel) o.panel.visible = true
     } else {
-      o.view = new MenuView()
+      o.view = new MenuView(opens.width)
       o.view.set(read(opens.rows))
       putView(o.view, (n) => menuBox(n))
       o.unwatch = guard("watch", () => opens.watch?.(changed), undefined)
@@ -301,7 +301,8 @@ export function createMenuHost(monitor: Gdk.Monitor): MenuHost {
   }
 
   function pick(item: Item) {
-    const { act } = item
+    const { act, toggle } = item
+    if (toggle) return guard(`the switch "${item.text}"`, () => toggle.set(!toggle.on.peek()), undefined)
     close()
     if (!act) return
     GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
@@ -395,8 +396,10 @@ export function createMenuHost(monitor: Gdk.Monitor): MenuHost {
     const at = hit(x, y)
     const what = releaseDoes(at, views().map((v) => v.picks))
     if (what === "close") close()
-    else if (what === "pick" && at.at === "row") pick(views()[at.depth].items[at.row])
-    else takeKeys()
+    else {
+      if (what === "pick" && at.at === "row") pick(views()[at.depth].items[at.row])
+      takeKeys() // a switch leaves it open
+    }
   }
 
   function wheel(e: Gdk.ScrollEvent): boolean {

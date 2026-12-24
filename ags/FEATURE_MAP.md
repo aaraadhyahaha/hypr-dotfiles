@@ -1,7 +1,7 @@
 # AGS Shell — Feature Map
 
 A lookup table from **feature → the exact files and symbols that implement it**.
-Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files need to be opened.
+Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files need to be opened.
 
 - Anchors are names (functions, constants, CSS selectors, section comments), never line numbers: grep for the name.
 - A commit that adds, moves, renames or removes a feature updates its entry here (`CLAUDE.md › Rules`).
@@ -115,9 +115,9 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Touches:** every popover and layer window.
 
 ### `core.modules` — the glass module kit
-- **Code:** `widget/common/modules.tsx` — `FlatModules` (modules on the menu bar's card), `ModuleGlass` (one `GlassSurface` whose shapes are `cc-card` / `cc-capsule` / `cc-round`, at most 8; the screenshot toolbar), `moduleClass`, `cells(n)` (px across n cells), `Capsule`, `Action`, `Round`, `Segments`, `Ring`, `onClass` (toggles a class without rebinding `class`, which would wipe the ink classes). `CELL`/`GAP`/`CARD_RADIUS`: `cc.ts`.
+- **Code:** `widget/common/modules.tsx` — `FlatModules` (modules on the menu bar's card), `ModuleGlass` (one `GlassSurface` whose shapes are `cc-card` / `cc-capsule` / `cc-round`, at most 8; the screenshot toolbar), `moduleClass`, `cells(n)` (px across n cells), `Action`, `Round`, `Segments`, `Ring`, `onClass` (toggles a class without rebinding `class`, which would wipe the ink classes). `CELL`/`GAP`/`CARD_RADIUS`: `cc.ts`.
 - **Style:** `styles/_quicksettings.scss` (`.cc-mod`, `.cc-card`, `.cc-capsule`, `.cc-round`, `.cc-fill`, `.cc-disc`, `.cc-big`, `.cc-play`, `.cc-seg`, `.cc-gauge`, `.cc-alert`, `.cc-scale`, the `cc-ink` mixin).
-- **Used by:** `cc.modules`, `bar.datemenu`, `bar.media`, `bar.pomodoro`, `bar.screenshot`, `svc.power`, `bar.privacy`.
+- **Used by:** `bar.datemenu`, `bar.media`, `bar.pomodoro`, `bar.screenshot`, `svc.power`, `bar.privacy`.
 
 ### `core.glass-menu` — context menus on glass
 - **Code:** `widget/common/glassMenu.ts` — `glassMenu({ width, from, position, wrap })` → `{ pop, panel, fill, choose, follow }`: one `GlassSurface` shape (`menu-card`, `MENU_RADIUS`) holding Bloom rows; always regular glass and `MENU_WIDTH` wide unless told otherwise, `wrap` puts something around the card. One per place, refilled with `fill` on every open: each owns a GL context. `menuSep`. Without glass: a solid Bloom panel. **Selection:** `widget/common/menuSelection.ts` — `menuSelection(pop, panel)`: class `selected` on one `bloom-row`, moved by pointer and keys; `choose(act)` blinks the row, closes, acts (every row that closes its menu goes through it); `follow` after a scroll. Rows are `glass-solid` (`ownHighlight`), so the shader draws no droplet for them.
@@ -131,7 +131,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `core.appicon` — whose app is this (themed Pane icon)
 - **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
-- **Used by:** `notif.row`/`toasts`, `overview.ui`, `cc.audio` mixer, `bar.privacy` rows, `bar.media` + `cc.media` cover fallback. Launcher quick actions name app icons directly. Theme: Pane Graphite, `~/Projects/pane-icons/graphite.py` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
+- **Used by:** `notif.row`/`toasts`, `overview.ui`, `bar.privacy` rows, `bar.media` cover fallback. Launcher quick actions name app icons directly. Theme: Pane Graphite, `~/Projects/pane-icons/graphite.py` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | hide | show | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` (`wanted`, `judgeRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
@@ -171,7 +171,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `svc.recorder` — screen recording
 - **Code:** `service/recorder.ts` — `recording`/`elapsed` state, `fps` (next recording's constant rate, 0 = wf-recorder's variable default → `-r`) / `recFps` (running one's), `startRecording({geometry, audio})`, `stopRecording` (SIGINT), `toggleRecording`, `fmtElapsed`. Output: `~/Videos/Recordings/rec_<stamp>.mp4`.
-- **Used by:** `bar.menubar`, `cc.modules` (Record), `bar.screenshot` toolbar (video mode).
+- **Used by:** `bar.menubar`, `cc.menu` (Record), `bar.screenshot` toolbar (video mode).
 
 ### `svc.pomodoro` — timer engine
 - **Code:** `service/pomodoro.ts` — singleton `pomodoro`.
@@ -212,7 +212,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Used by:** `overview.hypr`.
 
 ### `svc.caffeine` — keep awake
-- **Code:** `service/caffeine.ts` — `awake`, `caffeineOn()` (`pgrep hypridle`, updates the state), `setCaffeine(on)` (sets the state at once, kills/starts hypridle), `watchCaffeine()` (re-checks every 30s). **Used by:** `cc.modules`, `cc.shell` (the pill's cup), `launcher`.
+- **Code:** `service/caffeine.ts` — `awake`, `caffeineOn()` (`pgrep hypridle`, updates the state), `setCaffeine(on)` (sets the state at once, kills/starts hypridle), `watchCaffeine()` (re-checks every 30s). **Used by:** `cc.menu`, `cc.shell` (the pill's cup), `launcher`.
 
 ### `svc.prefs` — preferences with no widget of their own
 - **Code:** `service/prefs.ts` (`prefs`, `updatePrefs`: `~/.local/state/ags/settings.json`), pure `prefsModel.ts` (`Prefs`, `DEFAULTS`, `normalize`; test: `prefsModel.test.ts`). `~/.config/hypr/conf/prefs.lua` reads the same file for `input.lua` and `monitors.lua` (the latter is skip-worktree: this machine's copy isn't in git).
@@ -235,7 +235,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 ### `svc.animations` — all animations on or off
 - **Code:** `service/animations.ts` — `reduceMotion`, `toggleReduceMotion()`. The only saved state is the gsetting `org.gnome.desktop.interface enable-animations`; a change (from anywhere) is applied to `Gtk.Settings` and to Hyprland (`hyprctl eval`). `conf/animations.lua` reads the gsetting on load, `desk.lua` `go` restores whatever was set, `wallpaper-set.sh` skips its transition.
 - **Rule:** code that animates on its own tick callback checks `animationsOn()` (`core.motion`); `<Motion>` and CSS already do.
-- **Used by:** `cc.modules` (Turn Off Animations).
+- **Used by:** `settings`.
 
 ---
 
@@ -246,7 +246,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.menubar` — the menu bar (sizes: `MENUBAR` in `widget/bar/menubar/config.ts`)
 - **Contract:** `docs/menubar/CONTRACT.md` (rulings, surfaces, interfaces). Spec: `~/Projects/menubar-prototype`.
-- **Strip:** `menubar/MenuBar.tsx` (window `name="bar"`, namespace `menubar`; `bars`), `StripLayout.ts` + `stripModel.ts` (`fitTitles`), `Pips.tsx` + `workspaces.ts` over `modules/wsSlots.ts` (`slots`, `pruneUrgent`; test `wsSlots.test.ts`), `request.ts` (`ags request menubar toggle|open|page|close|state`; Super+Shift+M).
+- **Strip:** `menubar/MenuBar.tsx` (window `name="bar"`, namespace `menubar`; `bars`), `StripLayout.ts` + `stripModel.ts` (`fitTitles`), `Pips.tsx` + `workspaces.ts` over `modules/wsSlots.ts` (`slots`, `pruneUrgent`; test `wsSlots.test.ts`), `request.ts` (`ags request menubar toggle|open|close|state`; Super+Shift+M).
 - **Shade:** `menubar/shade.ts` (own window `menubar-shade`) + `shadeModel.ts` (`shadeAlpha`, `columnMeans`, `gridLuminance`), read from the `.glw` file. It also feeds glass panels: `setWallSource`, `backdropChanged` in `glass/glass.ts`.
 - **Right side:** `status/index.ts` (order); `system.ts` + `statusModel.ts` (sound, Bluetooth, Wi-Fi, battery; `BatteryTitle.tsx`); `tray.ts`, `trayRows.ts`, `trayRowsModel.ts`, `TrayIcon.tsx`; `corner.ts` + `cornerParts.tsx` (active-only items, Control Center, clock); `TrayIcon.tsx` draws white glyphs with `trayGlyphModel.ts` (`glyphMask`, `inkBox`); `panel.tsx` (`panel`, `modulePanel`: panel content on the menus' card, through `FlatModules` in `core.modules` and `flatSurface` in `GlassSurface.tsx`), `panelParts.tsx` (`PanelRow`, `Head`, `Hairline`, `PanelButton`); `toggle.ts` (`togglePanel`, `ccHolder`).
 - **Settings page:** `widget/settings/pages/menubar.ts` (`prefs.bar*`).
@@ -254,7 +254,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Style:** `_menubar.scss`, `_barpanel.scss`, tokens `$mb-*`. **Hyprland:** rules `ags-menubar-*` in `hypr/conf/shell.lua`.
 
 ### `bar.menu` — menu engine
-- **Code:** `widget/bar/menu/types.ts` (`Title`, `Menu`, `Panel`, `Row`, `MenuHost`), `engine.ts` (`createMenuHost`: one full-screen layer `menubar-host` per monitor), `view.ts` (`MenuView`, `HostLayout`), `keys.ts` (`keyText`, `parseKey`). No Gtk.Popover: it swallows the pointer and Hyprland fades it.
+- **Code:** `widget/bar/menu/types.ts` (`Title`, `Menu`, `Panel`, `Row` with `Item.toggle`, `Slider`, `Player`; `MenuHost`), `engine.ts` (`createMenuHost`: one full-screen layer `menubar-host` per monitor), `view.ts` (`MenuView`, `HostLayout`), `keys.ts` (`keyText`, `parseKey`). No Gtk.Popover: it swallows the pointer and Hyprland fades it.
 - **Model:** `menuTrackModel.ts` (hit test, aim triangle, press/release rules, placement). **Tests:** `menuTrackModel.test.ts`, `keys.test.ts`.
 - **Style:** `_barmenu.scss`. `.mb-speck` must stay: GTK doesn't repaint an empty window.
 
@@ -280,13 +280,13 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.media` — player panel
 - **Code:** `widget/media/Media.tsx` — `mediaState()`: the current player (re-picked on status changes), its `controls`, `scroll`, `playPause` and `modules`: `Now` card (cover, title, artist, album, seek), `Transport` (shuffle · previous/play/next · repeat), player segments when there are several. `coverCss.ts` — cover-art background (shared with `cc.media`).
-- **Model:** `widget/media/model.ts` (`fmtTime`, `pickPlayer`). **Test:** `model.test.ts`. **Style:** `_media.scss` (`.media-panel`), `core.modules`. CC mini player → `cc.media`.
+- **Model:** `widget/media/model.ts` (`fmtTime`, `pickPlayer`). **Test:** `model.test.ts`. **Style:** `_media.scss` (`.media-panel`), `core.modules`. CC mini player → `cc.menu`.
 
 ### `bar.privacy` — mic / camera / screen in use
 - **Code:** `bar/modules/Privacy.tsx` — `privacyIcons` (one per active kind, on the bar while `svc.privacy` `level !== "none"`), `privacyModules`: a card with one line per app, and an `Action` that mutes the mic. **Style:** `_privacy.scss`, `core.modules`. wf-recorder is ignored here so it doesn't double the recording item.
 
 ### `bar.screenshot` — session toolbar
-- **Code:** opened by the Control Center's Capture (`cc.modules`), Print and the launcher. `widget/screenshot/Toolbar.tsx`: a row of glass modules (`core.modules`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
+- **Code:** opened by the Control Center's Capture (`cc.menu`), Print and the launcher. `widget/screenshot/Toolbar.tsx`: a row of glass modules (`core.modules`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
 - **Model:** `widget/screenshot/model.ts` (`TIMERS`, `nextTimer`, `timerLabel`, `FPS`, `nextFps`, `fpsLabel`, plus the session geometry: `hitTest`, `dragRect`, `CURSOR`, `defaultRect`, `geometry`, `windowAt`, `physicalCrop`). **Test:** `model.test.ts`.
 - **Calls into:** `shot.capture` (photo), `svc.recorder` (video).
 - **Style:** `core.modules`; `styles/_screenshot.scss` (`.shot-bar`, `.shot-go`).
@@ -306,39 +306,26 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ## 4. Control Center (`widget/bar/quicksettings/`)
 
-### `cc.modules` — module grid
-- **Code:** `Modules.tsx` — built from `core.modules` (`Capsule`, `Round`): `Wifi`, `Bluetooth` (capsules), `Dnd`, `Awake`, `NightLight`, `MicMute` (rounds with a `caption`: only what you turn on for a while), `Doors` (one capsule: Capture, Settings, Power). Airplane mode is in the Wi-Fi panel; dark mode, greyscale and animations are in `settings` (and launcher actions); the Settings door opens it. `afterClose()` hides the CC and waits `LAYER_GONE` before capturing.
-- **Style:** `_quicksettings.scss` (`.cc-mod`, `.cc-capsule`, `.cc-well`, `.cc-round`, `.cc-slider`, `.cc-media`; solid fallback under `.cc:not(.cc-live)`).
+### `cc.menu` — the Control Center, one more menu of the bar
+- **Code:** `ccMenu.ts` — `ccMenu(status)`: rows for `bar.menu`: brightness and volume (`lean` sliders), Output / Wi-Fi / Bluetooth (`beside`: the bar's own menus from `status/system.ts` as submenus; Output also has a slider per app, `appRows`), switches (Do Not Disturb, Keep Awake, Night Light, Mute Microphone), the player while there is one (`player`), Capture, Settings, Power. Airplane mode is in `settings` and the launcher. `powerItems.ts`: the session's rows, shared with the logo menu.
+- **Model:** `ccMenuModel.ts` (`readingOf`, `besideRows`). **Test:** `ccMenuModel.test.ts`. **Style:** `_barmenu.scss` (`.mb-slider.lean`, `.mb-player`, `.mb-switch`). Spec: `~/Projects/menubar-prototype` ("Rows").
+- **Opening:** `bar/status/corner.ts` `controlCenter` (its `opens` is the menu, or the power page while `page` says so), `status/toggle.ts` (`togglePanel`, `ccHolder`).
 
-### `cc.shell` — panel and page stack
-- **Code:** `ControlCenter.tsx` — `ControlCenter()`: a `Gtk.Stack.large` with pages `cc` / `wifi` / `bt` / `audio` / `power`, on the menus' card through `flatSurface` (`TILES` get a tile each); `pageKeys()`: Esc goes back a page, then closes; the power page's letters. The bar puts it under its title (`bar/status/corner.ts`).
-- **Shared state:** `cc.ts` — `open`, `setHolder`, `closeCC`, `togglePage`, `page`/`setPage`, `glassModeUnder(column)` (for popovers of other widgets, over Hyprland IPC), `CELL`/`GAP`/`CARD_RADIUS`, `afterOpen(fn)`, `readSys`/`listDir`, `run()` (safe shell), night light (`setNightK`, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (`planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
-- **Model:** `ccModel.ts` (`glassModeFor`). **Test:** `ccModel.test.ts`. **Style:** `_quicksettings.scss`, `_barpanel.scss`.
+### `cc.shell` — state shared with other features
+- **Code:** `cc.ts` — `page`/`setPage` (`cc`, `power`), `setHolder`, `closeCC`, `togglePage`, `glassModeUnder(column)` (for popovers of other widgets, over Hyprland IPC), `CELL`/`GAP`/`CARD_RADIUS`, `readSys`/`listDir`, `run()` (safe shell), night light (`setNightK`, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (`planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
+- **Model:** `ccModel.ts` (`glassModeFor`). **Test:** `ccModel.test.ts`.
 
-### `cc.sliders` — volume / brightness
-- **Code:** `Sliders.tsx` — `SliderRow`, `Volume` (+ round button → audio panel), `Brightness` (state shared with `settings`: `brightness`, `hasBacklight`, `refreshBrightness`, `changeBrightness`; read from sysfs, set with `brightnessctl`, hidden without backlight); exported `readBrightness()` (null without backlight or brightnessctl) / `setBrightness(pct)` (clamped 1–100, one brightnessctl at a time; callers pop the OSD themselves via `showBrightness`) are shared with the launcher. **Style:** `_quicksettings.scss` (`.cc-slider`, `.cc-scale`, `.cc-slider-more`).
-
-### `cc.media` — mini player
-- **Code:** `MediaMini.tsx` — playing player (else first), prev/play/next. A persistent `.cc-mod.cc-media` box holds `<With>`, so its glass shape is stable. **Style:** `_quicksettings.scss` (`.cc-media`, `.cc-cover`).
+### `cc.brightness` — backlight
+- **Code:** `brightness.ts` — `brightness`, `hasBacklight`, `refreshBrightness`, `changeBrightness` (shared with `settings`; read from sysfs, set with `brightnessctl`, hidden without a backlight), `readBrightness()` (null without backlight or brightnessctl) / `setBrightness(pct)` (clamped 1–100, one brightnessctl at a time; callers pop the OSD themselves via `showBrightness`), shared with the launcher.
 
 ### `cc.theme` — dark mode, grayscale
 - **Code:** `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. The controls are launcher actions (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open).
 
-### `cc.power` — power page
-- **Code:** `PowerPanel.tsx` — a `Row` per `POWER` op; `armed`, `press`, `powerKey` (L/S/E/R/P), `cancelPower` (Esc). **Model:** `svc.power`. **Style:** `_panels.scss` (`.armed`, `$arm-hold`, `.pnl-back`, `.pnl-key`).
+### `cc.power` — power page (Super+X; Log Out, Restart and Shut Down lead here)
+- **Code:** `PowerPanel.tsx` — a `Row` per `POWER` op; `armed`, `press`, `pageKeys` (L/S/E/R/P; Esc takes back a press, then goes back to the menu). `Panel.tsx`: `Panel`, `Row`. **Model:** `svc.power`. **Style:** `_panels.scss` (`.armed`, `$arm-hold`, `.pnl-back`, `.pnl-key`), `_barpanel.scss`.
 
-### `cc.wifi` — Wi-Fi panel
-- **Shared with `settings`:** `wifi.ts` — `networks`, `signal`, `security`, `saved`, `subline`, `connect`, `openNetworkSettings`.
-- **Code:** `WifiPanel.tsx` — `Network` row with inline password prompt + connect, `WifiPanel()` with rescan on show.
-- **Building blocks:** `Panel.tsx` (`Panel(tone, title, sub, on, onToggle)` with its wash header, `Row`, `Section`, `Sep`, `List`), `Switch.tsx`.
-- **Style:** Bloom (`core.bloom`): root `.bloom.large.pnl.tone-*`, `.pnl-head`, `button.bloom-row(.selected)`, `entry.pnl-field` in `_panels.scss`; `button.switch` in `_popovers.scss`. Under glass, ink-based overrides in `_panels.scss`; rows are `.glass-keep` (each selected row keeps its highlight), connected rows add `Check`, the switch is `.glass-solid`.
-
-### `cc.bt` — Bluetooth panel
-- **Shared with `settings`:** `bluetooth.ts` — `deviceIcon`, `listed`, `toggleDevice`, `wantScan(owner, on)` (one BlueZ discovery for both).
-- **Code:** `BluetoothPanel.tsx` — `DeviceRow` (connect/battery), `BluetoothPanel()` (sort, discovery only while visible; `discovery` calls BlueZ asynchronously). **Style:** same as `cc.wifi`.
-
-### `cc.audio` — audio panel
-- **Code:** `audio.ts` (shared with `settings`: `shortNames`, `outputIcon`, `byName`), `AudioPanel.tsx` — `DeviceRow`, per-app `AppRow` mixer, `AudioPanel()` (outputs, inputs, apps). **Style:** as `cc.wifi`; mixer `.pnl-app*` with `scale.bloom-slider`.
+### `cc.devices` — Wi-Fi, Bluetooth and audio helpers, for the bar's menus and `settings`
+- **Code:** `wifi.ts` (`networks`, `signal`, `security`, `saved`, `subline`, `connect`, `openNetworkSettings`), `bluetooth.ts` (`deviceIcon`, `listed`, `toggleDevice`, `wantScan(owner, on)`: one BlueZ discovery for both), `audio.ts` (`shortNames`, `outputIcon`, `byName`).
 
 ---
 

@@ -2,7 +2,7 @@ import { prefs } from "../../../service/prefs"
 import { NIGHT_MAX, NIGHT_MIN, SCALES } from "../../../service/prefsModel"
 import { setScale } from "../../../service/hyprPrefs"
 import { checkGray, checkNight, grayOn, nightOn, setGray, setNight, setNightK } from "../../bar/quicksettings/cc"
-import { brightness, changeBrightness, hasBacklight, refreshBrightness } from "../../bar/quicksettings/Sliders"
+import { brightness, changeBrightness, hasBacklight, refreshBrightness } from "../../bar/quicksettings/brightness"
 import type { Page } from "../types"
 
 export const display: Page = {

@@ -4,7 +4,7 @@
 @use "mixins" as *;
 @use "bloom" as *; // $bloom-tile-radius; already loaded by style.scss
 
-// Wi-Fi / Bluetooth / Audio panels (quicksettings/Panel.tsx): Bloom, 340px
+// The power page (quicksettings/PowerPanel.tsx): Bloom, 340px
 
 // wash header: never hovers
 .pnl-head {
@@ -70,20 +70,6 @@ $arm-hold: 3s; // ARM_HOLD in service/powerModel.ts
   @include armed($error);
 }
 
-.glass-surface.live > .glass-content.pnl {
-  &.ink-light button.bloom-row.selected.armed {
-    @include armed($glass-alert-light);
-  }
-
-  &.ink-dark button.bloom-row.selected.armed {
-    @include armed($glass-alert-dark);
-  }
-}
-
-.pnl-section {
-  font-weight: 600;
-}
-
 .pnl button.bloom-row {
   .bloom-row-text {
     font-weight: 600;
@@ -92,10 +78,6 @@ $arm-hold: 3s; // ARM_HOLD in service/powerModel.ts
   .bloom-sub,
   .pnl-row-end {
     @include text-size($font-size-sm);
-  }
-
-  .pnl-row-end-icon {
-    font-size: 15px;
   }
 
   // connected / default: filled, all ink
@@ -112,42 +94,6 @@ $arm-hold: 3s; // ARM_HOLD in service/powerModel.ts
       background-color: var(--tone-press);
     }
   }
-}
-
-.pnl-sep {
-  min-height: 1px;
-  margin: 0 $spacing-3;
-  background-color: $separator;
-}
-
-.pnl entry.pnl-field {
-  min-height: 36px;
-  padding: 0 $spacing-3;
-  border: none;
-  border-radius: $radius-full;
-  box-shadow: none;
-  background-color: color.mix($bloom-slate, $bloom-bg, 14%);
-  color: $on-surface;
-}
-
-// audio mixer: app icon or initial tile · name / volume slider
-.pnl-app {
-  padding: $spacing-2 $spacing-3;
-}
-
-.pnl-app-tile {
-  min-width: 24px;
-  min-height: 24px;
-  border-radius: $radius-sm;
-  background-color: var(--tone-tint);
-  color: var(--tone-ink);
-  @include text-size($font-size-sm);
-  font-weight: 700;
-}
-
-.pnl-app-name {
-  @include text-size($font-size-base);
-  font-weight: 600;
 }
 
 // ── on Liquid Glass (GlassSurface) ──────────────────────────────────────────

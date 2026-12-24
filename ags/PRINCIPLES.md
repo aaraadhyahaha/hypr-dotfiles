@@ -321,6 +321,10 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   menus' card instead of floating glass modules, "just like macOS". The shade has to be barely seen, tray icons are
   white, a moon by the clock means Do Not Disturb, floats can't rest under the bar, and Force Quit doesn't ask.
   The user, 2026-12-24.
+- **The Control Center is a menu, not tiles.** Tiles inside the menus' card looked out of place on the bar; the user asked
+  for the best layout and picked rows over a strip of four icon buttons on a prototype, 2026-12-24. Each row does one
+  thing, so the Wi-Fi and Bluetooth switches are in their side menus, one step further. Replaces the grid, the capsules
+  and their chevron rule above.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

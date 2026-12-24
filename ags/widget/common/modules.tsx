@@ -1,7 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor, onCleanup } from "ags"
 import Gsk from "gi://Gsk"
-import Pango from "gi://Pango"
 import GlassSurface, { flatSurface } from "./GlassSurface"
 import { FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "./glassPopover"
 import { glassAvailable } from "../bar/glass/lib"
@@ -26,42 +25,6 @@ export const onClass = (on?: Accessor<boolean>, cls = "on") => (self: Gtk.Widget
   const sync = () => (on.get() ? self.add_css_class(cls) : self.remove_css_class(cls))
   sync()
   onCleanup(on.subscribe(sync))
-}
-
-// a two-cell capsule: the round well toggles; the text beside it opens the panel, or toggles too
-export function Capsule({ icon, title, sub, on, visible = true, onToggle, onOpen }: {
-  icon: Val<string>
-  title: string
-  sub?: Accessor<string>
-  on: Accessor<boolean>
-  visible?: boolean
-  onToggle: () => void
-  onOpen?: () => void
-}) {
-  return (
-    <box class="cc-mod cc-capsule" visible={visible} widthRequest={cells(2)} heightRequest={CELL} $={onClass(on)}>
-      <button class="cc-well" valign={Gtk.Align.CENTER} tooltipText={title} onClicked={onToggle} $={onClass(on)}>
-        <Icon name={icon} fill />
-      </button>
-      <button class="cc-capsule-text" hexpand onClicked={() => (onOpen ?? onToggle)()}>
-        <box>
-          <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-            <label class="cc-title" xalign={0} wrap={!sub} lines={2} maxWidthChars={9} label={title} />
-            {sub && (
-              <label
-                class="cc-sub"
-                xalign={0}
-                maxWidthChars={10}
-                ellipsize={Pango.EllipsizeMode.END}
-                label={sub}
-              />
-            )}
-          </box>
-          {onOpen && <Icon name="chevron_right" class="cc-chevron" />}
-        </box>
-      </button>
-    </box>
-  )
 }
 
 // a one-cell round control: a toggle when it has `on`, otherwise an action. `value` is a short

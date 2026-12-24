@@ -149,8 +149,9 @@ function drawn(r: Row): unknown[] {
     case "label": return ["label", r.text]
     case "head": return ["head", r.text, said(r.note), !!r.toggle]
     case "note": return ["note", said(r.text)]
-    case "slider": return ["slider", ...r.icons]
-    case "item": return ["item", r.id ?? null, r.text, r.icon ?? null, r.key ?? null, r.end ?? null, !!r.lock, r.on ?? null, !!r.off, !!r.sub]
+    case "slider": return ["slider", r.icons ?? null, said(r.lead), r.name ?? null, r.id ?? null]
+    case "player": return ["player", r.title, r.artist, r.cover]
+    case "item": return ["item", r.id ?? null, r.text, r.icon ?? null, r.key ?? null, r.end ?? null, !!r.lock, r.on ?? null, !!r.off, !!r.sub, !!r.toggle]
   }
 }
 /** would these draw the same? What a row does (`act`, `sub`) may differ */

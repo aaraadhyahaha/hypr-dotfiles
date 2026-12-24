@@ -2,10 +2,8 @@ import GLib from "gi://GLib"
 import { createState } from "ags"
 import AstalHyprland from "gi://AstalHyprland"
 import { execAsync } from "ags/process"
-import { timeout } from "ags/time"
 import { readText } from "../../../service/stateFile"
 import { prefs, updatePrefs } from "../../../service/prefs"
-import { MOTION } from "../../common/motion"
 import type { GlassMode } from "../glass/glass"
 import { glassModeFor, type Column } from "./ccModel"
 import { cellToPx, sizePx } from "../../desktop/layout"
@@ -16,23 +14,21 @@ import * as desktop from "../../desktop/store"
 // the module grid: CELL px squares, GAP apart, four across
 export const CELL = 72
 export const GAP = 10
-// corner radius of the media and slider cards: $cc-module-radius in _quicksettings.scss
+// corner radius of a card: $cc-module-radius in _quicksettings.scss
 export const CARD_RADIUS = 24
 
-// popover visibility: parts poll and refresh only while it is open
-export const [open, setOpen] = createState(false)
+// the Control Center is a menu, and the power page takes its place under the same title. Closing always
+// returns to the menu
+export type Page = "cc" | "power"
+export const [page, setPage] = createState<Page>("cc")
 
-// what opens and closes the Control Center: the menu bar (status/toggle.ts)
-export type Holder = { shown: () => boolean; show: () => void; hide: () => void }
+// what opens and closes them: the menu bar (status/toggle.ts)
+export type Holder = { toggle: (p: Page) => void; hide: () => void }
 let holder: Holder | null = null
 export const setHolder = (h: Holder) => (holder = h)
 export const closeCC = () => holder?.hide()
-// open straight on a page; again closes it
-export function togglePage(p: Page) {
-  if (holder?.shown() && page.get() === p) return holder.hide()
-  setPage(p)
-  if (!holder?.shown()) holder?.show()
-}
+// open on a page; again closes it
+export const togglePage = (p: Page) => holder?.toggle(p)
 
 // Which glass something wears, given the column it covers (ccModel.ts). Asked over Hyprland's socket:
 // synchronous and spawns nothing, so the first frame already has it.
@@ -51,12 +47,6 @@ export function glassModeUnder(column?: Column): GlassMode {
   }
 }
 
-// refresh on open, but only once the open motion has played: spawning a process from this
-// 250MB process blocks for ~3ms each, and four of them before the first frame cost ~12ms.
-// Use it for state that rarely changes behind our back; read sysfs directly for the rest.
-export const afterOpen = (fn: () => void) =>
-  open.subscribe(() => open.get() && timeout(MOTION.enter, fn))
-
 // a sysfs/procfs file, trimmed; null when it can't be read
 export const readSys = (path: string): string | null => readText(path)?.trim() ?? null
 
@@ -72,11 +62,6 @@ export function listDir(path: string): string[] {
     return []
   }
 }
-
-// the popover shows the Control Center or one of its panels (a chevron swaps them);
-// closing always returns to the Control Center
-export type Page = "cc" | "wifi" | "bt" | "audio" | "power"
-export const [page, setPage] = createState<Page>("cc")
 
 // shell out, resolving "" on failure: a missing tool shouldn't throw into the UI
 // (execAsync throws synchronously when the binary doesn't exist)

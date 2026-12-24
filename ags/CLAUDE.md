@@ -13,7 +13,7 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 - Nested test lab (never the live shell): `scripts/dock-lab/`, commands in its `README.md`
 
 ## Finding code — don't explore, look it up
-- `FEATURE_MAP.md` maps feature IDs (e.g. `cc.wifi`, `bar.pomodoro`) to exact files and symbol names.
+- `FEATURE_MAP.md` maps feature IDs (e.g. `cc.menu`, `bar.pomodoro`) to exact files and symbol names.
   It's large: read only its index (`## 0. Index`) or grep for the one section you need, then open just those files.
 - `PRINCIPLES.md` is the why (P1–P11, conflict order, the user's past rulings). Grep `## Precedents` before
   changing how a surface looks; open the rest only when a design choice is unclear.

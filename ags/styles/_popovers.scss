@@ -12,30 +12,3 @@ popover>contents {
   @include panel($spacing-2);
   box-shadow: none;
 }
-
-// 36×22 pill switch (quicksettings/Switch.tsx): 16px knob inset 3px
-button.switch {
-  @include flat-button;
-  min-width: 36px - 6px;
-  min-height: 22px - 6px;
-  padding: 3px;
-  border-radius: $radius-full;
-  background-color: rgba($on-surface, $state-selected);
-  transition: $transition;
-
-  .knob {
-    min-width: 16px;
-    min-height: 16px;
-    border-radius: $radius-full;
-    background-color: $on-surface-variant;
-    transition: $transition;
-  }
-
-  &.on {
-    background-color: var(--tone);
-
-    .knob {
-      background-color: $bloom-ink;
-    }
-  }
-}

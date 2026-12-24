@@ -160,3 +160,60 @@ window.mb-host {
     background: $mb-ink;
   }
 }
+
+// a slider on the rows' own grid: its sign in the icon column, its reading at the end
+.mb-slider.lean {
+  min-height: 28px;
+  padding: 0 9px 0 8px;
+
+  .mb-lead {
+    min-width: 16px;
+  }
+
+  .mb-name {
+    min-width: 92px;
+  }
+
+  .mb-reading {
+    min-width: 40px;
+    font-feature-settings: "tnum" 1;
+    color: $mb-dim;
+  }
+}
+
+.mb-row.more .mb-end + .mb-go {
+  margin-left: 6px;
+}
+
+.mb-player {
+  min-height: 44px;
+  padding: 0 3px 0 8px;
+
+  .mb-art {
+    min-width: 32px;
+    min-height: 32px;
+    margin-right: 10px;
+    border-radius: $mb-row-radius;
+    background-color: $mb-fill;
+  }
+
+  .mb-song {
+    font-weight: 600;
+  }
+
+  .mb-artist {
+    color: $mb-soft;
+    @include text-size($font-size-base);
+  }
+
+  .mb-key {
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: $mb-row-radius;
+    font-size: 20px;
+
+    &:hover {
+      background: $mb-sel;
+    }
+  }
+}

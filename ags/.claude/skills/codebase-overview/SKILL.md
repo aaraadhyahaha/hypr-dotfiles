@@ -5,7 +5,7 @@ description: How to locate code in this AGS shell without exploring — use befo
 
 # Locating code in the AGS shell
 
-1. Grep `FEATURE_MAP.md` for the feature: `grep -n -A30 '### `cc.wifi`' FEATURE_MAP.md`
+1. Grep `FEATURE_MAP.md` for the feature: `grep -n -A30 '### `cc.menu`' FEATURE_MAP.md`
    (IDs: `core.*`, `svc.*`, `bar.*`, `cc.*`, `notif.*`, `toasts`, `osd`, `launcher`, `files`,
    `clipboard`, `wallpapers`, `shot.*`, `overview.*`, `desktop.*`, `dock.*`,
    `ext.hypr.*`; the full list is the table under `## 0. Index`).

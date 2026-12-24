@@ -1,5 +1,4 @@
 import { Gtk } from "ags/gtk4"
-import { runPower } from "../../../service/power"
 import { items, killApp } from "../../dock/service.ts"
 import { openPath } from "../../files/fileList.ts"
 import { toggleLauncher } from "../../launcher/Launcher"
@@ -8,7 +7,7 @@ import { kindOf } from "../../launcher/filesModel"
 import { openSettings } from "../../settings/open"
 import { toggleWallpapers } from "../../wallpapers/Wallpapers"
 import type { Menu, Row } from "../menu/types"
-import { togglePage } from "../quicksettings/cc"
+import { LOCK, LOG_OUT, RESTART, SHUT_DOWN, SLEEP } from "../quicksettings/powerItems"
 import { clip } from "./appMenuModel.ts"
 
 const RECENT = 10
@@ -25,9 +24,6 @@ const recentRows = (): Row[] => {
 const running = () => items.peek().flatMap((i) => (i.kind === "app" && i.app.windows.length ? [i.app] : []))
 const killRows = (): Row[] => running().map((a) => ({ kind: "item", id: a.key, text: clip(a.name), act: () => killApp(a.key) }))
 
-// these end the session or close apps: the power page asks before it does
-const askPower = () => togglePage("power")
-
 const rows = (): Row[] => [
   { kind: "item", icon: "info", text: "About This Computer", off: true }, // no window for it yet
   { kind: "sep" },
@@ -39,12 +35,12 @@ const rows = (): Row[] => [
   { kind: "sep" },
   { kind: "item", icon: "cancel_presentation", text: "Force Quit…", off: !running().length, sub: killRows },
   { kind: "sep" },
-  { kind: "item", icon: "bedtime", text: "Sleep", act: () => void runPower("suspend") },
-  { kind: "item", icon: "restart_alt", text: "Restart…", act: askPower },
-  { kind: "item", icon: "power_settings_new", text: "Shut Down…", act: askPower },
+  SLEEP,
+  RESTART,
+  SHUT_DOWN,
   { kind: "sep" },
-  { kind: "item", icon: "lock", text: "Lock Screen", key: "W L", act: () => void runPower("lock") },
-  { kind: "item", icon: "logout", text: "Log Out…", key: "W M", act: askPower },
+  LOCK,
+  LOG_OUT,
 ]
 
 export const logoMenu: Menu = { kind: "menu", rows, watch: (changed) => items.subscribe(changed) }

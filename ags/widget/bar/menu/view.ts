@@ -6,7 +6,8 @@ import { Gtk } from "ags/gtk4"
 import { keyText } from "./keys"
 import { rowIds, sameRows, type Level, type Pick, type Rect, type Size } from "./menuTrackModel"
 import { MENUBAR } from "../menubar/config"
-import type { Item, Row } from "./types"
+import { coverCss } from "../../media/coverCss"
+import type { Item, Player, Row, Toggle } from "./types"
 
 // Rows as widgets (bar.menu). They take no input of their own: the engine finds what is under the pointer
 // from coordinates and calls in here. Heights come from measuring, not from the last layout, so a menu
@@ -80,7 +81,7 @@ type Part = {
   widget: Gtk.Widget
   /** follow the row's live values; called again when the rows are read again and draw the same */
   bind?: (r: Row) => Drop | void
-  control?: Control
+  controls?: Control[]
 }
 
 function live(v: string | Accessor<string> | undefined, to: Gtk.Label): Drop | void {
@@ -90,6 +91,22 @@ function live(v: string | Accessor<string> | undefined, to: Gtk.Label): Drop | v
   read()
   return v.subscribe(read)
 }
+
+// `follow` shows a toggle's state and keeps to it
+function switchPart(): { widget: Gtk.Widget; follow: (t: Toggle) => Drop } {
+  const sw = row("mb-switch", new Gtk.Box({ cssClasses: ["mb-knob"], valign: Gtk.Align.CENTER }))
+  sw.valign = Gtk.Align.CENTER
+  return {
+    widget: sw,
+    follow(t) {
+      const read = () => (t.on.peek() ? sw.add_css_class("on") : sw.remove_css_class("on"))
+      read()
+      return t.on.subscribe(read)
+    },
+  }
+}
+
+const END_CHARS = 20 // a long device name must not stretch the menu
 
 function itemPart(r: Item, iconColumn: boolean): Part {
   const lead = r.icon ?? (r.on ? "check" : "")
@@ -103,7 +120,7 @@ function itemPart(r: Item, iconColumn: boolean): Part {
   }
   w.append(label("mb-text", r.text, { hexpand: true, ellipsize: 3 })) // 3: END
   const end = r.end ?? keyText(r.key)
-  if (end) w.append(label("mb-end", end))
+  if (end) w.append(label("mb-end", end, { ellipsize: 3, maxWidthChars: END_CHARS }))
   // a row with its own icon keeps it, and has the check at the end
   const tail = [r.lock && "lock", r.icon && r.on && "check"].filter(Boolean) as string[]
   if (tail.length) w.append(row("mb-tail", ...tail.map(icon)))
@@ -112,6 +129,12 @@ function itemPart(r: Item, iconColumn: boolean): Part {
     go.add_css_class("mb-go")
     w.append(go)
   }
+  if (r.toggle) {
+    // no control of its own: the whole row flips it, on release like any row
+    const sw = switchPart()
+    w.append(sw.widget)
+    return { widget: w, bind: (now) => (now.kind === "item" && now.toggle ? sw.follow(now.toggle) : undefined) }
+  }
   return { widget: w }
 }
 
@@ -119,18 +142,15 @@ function headPart(r: Extract<Row, { kind: "head" }>): Part {
   const w = row("mb-head", label("mb-text", r.text, { hexpand: true }))
   if (r.toggle) {
     let toggle = r.toggle
-    const sw = row("mb-switch", new Gtk.Box({ cssClasses: ["mb-knob"], valign: Gtk.Align.CENTER }))
-    sw.valign = Gtk.Align.CENTER
-    w.append(sw)
+    const sw = switchPart()
+    w.append(sw.widget)
     return {
       widget: w,
-      control: { widget: sw, press: () => toggle.set(!toggle.on.peek()) },
+      controls: [{ widget: sw.widget, press: () => toggle.set(!toggle.on.peek()) }],
       bind(now) {
         if (now.kind !== "head" || !now.toggle) return
         toggle = now.toggle
-        const read = () => (toggle.on.peek() ? sw.add_css_class("on") : sw.remove_css_class("on"))
-        read()
-        return toggle.on.subscribe(read)
+        return sw.follow(toggle)
       },
     }
   }
@@ -146,25 +166,71 @@ function sliderPart(r: Extract<Row, { kind: "slider" }>): Part {
   track.set_layout_manager(layout)
   track.hexpand = true
   track.valign = Gtk.Align.CENTER
+  const pair = r.icons
+  const lead = r.name !== undefined ? label("mb-name", r.name, { ellipsize: 3 }) : icon("")
+  if (!pair && r.name === undefined) lead.add_css_class("mb-lead")
+  const reading = label("mb-reading", "", { xalign: 1 })
+  const w = pair ? row("mb-slider", icon(pair[0]), track, icon(pair[1])) : row("mb-slider", lead, track, reading)
+  if (!pair) w.add_css_class("lean")
   const show = (v: number) => {
     layout.value = Math.max(0, Math.min(1, v || 0))
+    reading.set_label(`${Math.round(layout.value * 100)}%`)
     track.queue_allocate()
   }
   let now = r, dragging = false
   return {
-    widget: row("mb-slider", icon(r.icons[0]), track, icon(r.icons[1])),
-    control: {
+    widget: w,
+    controls: [{
       widget: track,
       // under the pointer the line shows the pointer; what the service answers comes later
       slider: { show, set: (v) => now.set(v), drag: (on) => (dragging = on) },
-    },
+    }],
     bind(next) {
       if (next.kind !== "slider") return
       now = next
       const { value } = next
       const read = () => dragging || show(value.peek())
       read()
-      return value.subscribe(read)
+      const drops = [value.subscribe(read), live(next.lead, lead)]
+      return () => drops.forEach((d) => d?.())
+    },
+  }
+}
+
+function playerPart(r: Player): Part {
+  let now = r
+  const art = new Gtk.Box({ cssClasses: ["mb-art"], valign: Gtk.Align.CENTER, overflow: Gtk.Overflow.HIDDEN })
+  if (r.cover) {
+    const css = new Gtk.CssProvider()
+    css.load_from_string(`* { ${coverCss(r.cover)} }`)
+    art.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+  } else {
+    const note = icon("music_note")
+    note.hexpand = true
+    art.append(note)
+  }
+  const line = (cls: string, text: string) => label(cls, text, { ellipsize: 3, maxWidthChars: 13 })
+  const who = new Gtk.Box({ orientation: V, valign: Gtk.Align.CENTER, hexpand: true })
+  who.append(line("mb-song", r.title))
+  if (r.artist) who.append(line("mb-artist", r.artist))
+  const button = (name: string, press: () => void) => {
+    const g = icon(name)
+    g.add_css_class("mb-key")
+    g.valign = Gtk.Align.CENTER
+    return { widget: g, press }
+  }
+  const play = button("play_arrow", () => now.toggle())
+  const controls = [button("skip_previous", () => now.previous()), play, button("skip_next", () => now.next())]
+  return {
+    widget: row("mb-player", art, who, ...controls.map((c) => c.widget)),
+    controls,
+    bind(next) {
+      if (next.kind !== "player") return
+      now = next
+      const { playing } = next
+      const read = () => play.widget.set_label(playing.peek() ? "pause" : "play_arrow")
+      read()
+      return playing.subscribe(read)
     },
   }
 }
@@ -179,6 +245,7 @@ function part(r: Row, iconColumn: boolean): Part {
     }
     case "head": return headPart(r)
     case "slider": return sliderPart(r)
+    case "player": return playerPart(r)
     case "item": return itemPart(r, iconColumn)
   }
 }
@@ -202,7 +269,8 @@ export class MenuView {
   private scroll = 0
   private widest = 0
 
-  constructor() {
+  constructor(width = 0) {
+    if (width) this.box.widthRequest = width - 2 * MENUBAR.inset
     this.widget.append(this.port)
   }
 
@@ -302,8 +370,7 @@ export class MenuView {
 
   /** the switch or slider at this point of `host`. Asked on a press, so the layout is there */
   control(x: number, y: number, host: Gtk.Widget): { control: Control; bounds: Rect } | null {
-    for (const { control } of this.parts) {
-      if (!control) continue
+    for (const control of this.parts.flatMap((p) => p.controls ?? [])) {
       const [ok, b] = control.widget.compute_bounds(host)
       if (ok && b.contains_point(new Graphene.Point({ x, y })))
         return { control, bounds: { x: b.get_x(), y: b.get_y(), w: b.get_width(), h: b.get_height() } }

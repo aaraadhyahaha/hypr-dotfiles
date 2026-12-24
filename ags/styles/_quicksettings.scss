@@ -4,7 +4,7 @@
 @use "mixins" as *;
 @use "bloom" as *;
 
-// The module kit (core.modules, widget/common/modules.tsx): the Control Center and every glass popover
+// The module kit (core.modules, widget/common/modules.tsx): the menu bar's panels and the screenshot toolbar
 // are a grid of these modules. What only one popover has lives in its own partial.
 
 $cc-pad: $spacing-3;
@@ -29,11 +29,6 @@ $cc-well: 40px;
     }
   }
 
-  // outside the well: a ring on its own fill would vanish when it is on
-  button.cc-well:focus-visible {
-    outline-offset: 2px;
-  }
-
   scale:focus-visible {
     outline: 2px solid $primary;
     outline-offset: -2px;
@@ -41,12 +36,10 @@ $cc-well: 40px;
   }
 
   // on-state toggles keep their fill under the pointer, so the glyph answers too
-  button.cc-well .icon,
   button.cc-round .icon {
     transition: $transition, transform $dur $ease-out;
   }
 
-  button.cc-well:hover .icon,
   button.cc-round:hover .icon {
     transform: scale(1.1);
   }
@@ -183,43 +176,11 @@ $cc-well: 40px;
   .cc-sub {
     font-feature-settings: "tnum";
   }
-
-  // a capsule that opens a panel says so
-  .cc-chevron {
-    color: $on-surface-variant;
-  }
 }
 
 .cc .cc-capsule {
   padding: 0 $spacing-2;
   border-radius: $radius-full;
-
-  button.cc-well {
-    min-width: $cc-well;
-    min-height: $cc-well;
-    margin-left: 6px;
-    border-radius: $radius-full;
-    background-color: rgba($on-surface, $state-selected);
-
-    .icon {
-      font-size: $font-size-4xl;
-    }
-
-    &:hover {
-      background-color: rgba($on-surface, $state-selected + $state-pressed);
-    }
-  }
-
-  // its highlight and focus ring: a capsule inside the capsule, clear of the well
-  button.cc-capsule-text {
-    padding: 0 $spacing-1 0 $spacing-2;
-    margin: $spacing-2 0 $spacing-2 $spacing-1;
-    border-radius: $radius-full;
-
-    &:hover {
-      background-color: rgba($on-surface, $state-hover);
-    }
-  }
 }
 
 .cc button.cc-round {
@@ -236,94 +197,6 @@ $cc-well: 40px;
 
   &:disabled {
     opacity: 0.45;
-  }
-}
-
-// the ways out: a flatter capsule than the switches above it
-.cc .cc-doors {
-  padding: $spacing-1 + 2px;
-
-  button.cc-door {
-    min-height: 40px;
-    border-radius: $radius-full;
-
-    .icon {
-      font-size: $font-size-4xl;
-    }
-
-    &:hover {
-      background-color: rgba($on-surface, $state-hover);
-    }
-  }
-}
-
-.cc-live .cc-doors button.cc-door:hover {
-  background-color: transparent; // the glass draws it
-}
-
-.cc .cc-media {
-  padding: $spacing-3;
-  border-radius: $cc-module-radius;
-
-  .cc-cover {
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: $radius-md;
-    background-color: rgba($on-surface, $state-selected);
-  }
-
-  .cc-cover-fallback {
-    font-size: $font-size-5xl;
-    color: $on-surface-variant;
-  }
-
-  .cc-transport {
-    margin-top: $spacing-1;
-
-    button {
-      min-height: 28px;
-      border-radius: $radius-full;
-
-      .icon {
-        font-size: 24px;
-      }
-
-      &:hover {
-        background-color: rgba($on-surface, $state-pressed);
-      }
-
-      &:disabled {
-        opacity: 0.45;
-      }
-    }
-  }
-}
-
-.cc .cc-slider {
-  padding: 10px $spacing-4 $spacing-3;
-  border-radius: $cc-module-radius;
-
-  > label {
-    margin-bottom: $spacing-2;
-  }
-
-  .cc-slider-low {
-    font-size: 14px;
-  }
-
-  .cc-slider-high {
-    font-size: $font-size-4xl;
-  }
-
-  button.cc-slider-more {
-    min-width: 28px;
-    min-height: 28px;
-    border-radius: $radius-full;
-    background-color: rgba($on-surface, $state-selected);
-
-    &:hover {
-      background-color: rgba($on-surface, $state-selected + $state-pressed);
-    }
   }
 }
 
@@ -370,7 +243,6 @@ $cc-well: 40px;
     background-color: color.mix($on-surface, $surface-container-high, $state-pressed * 100%);
   }
 
-  .cc-capsule button.cc-well.on,
   button.cc-round.on,
   button.cc-play.on,
   button.cc-seg.on {
@@ -403,24 +275,16 @@ $cc-well: 40px;
     color: $ink;
   }
 
-  .cc-sub,
-  .cc-cover-fallback {
+  .cc-sub {
     color: rgba($ink, 0.82); // the faintest that keeps 4.5:1 text on the floor tint
   }
 
-  .cc-chevron {
-    color: rgba($ink, 0.68); // fainter: a glyph, 3:1
-  }
-
   .cc-cover,
-  .cc-fill,
-  button.cc-well,
-  button.cc-slider-more {
+  .cc-fill {
     background-color: rgba($ink, $state-selected);
   }
 
-  button.cc-fill:hover,
-  button.cc-slider-more:hover {
+  button.cc-fill:hover {
     background-color: rgba($ink, $state-selected + $state-pressed);
   }
 
@@ -455,13 +319,7 @@ $cc-well: 40px;
     @include cc-ink($glass-ink-dark);
   }
 
-  // the white highlight is the on fill: nothing may cover it, and its glyph is blue (these
-  // outrank the ink above and GlassSurface's .hl-ink-* rules)
-  .cc-capsule button.cc-well.on {
-    background-color: transparent;
-  }
-
-  .cc-capsule button.cc-well.on label.icon,
+  // the white highlight's glyph is blue (outranks the ink above and GlassSurface's .hl-ink-* rules)
   button.cc-round.on label,
   button.cc-play.on label.icon,
   button.cc-seg.on label {

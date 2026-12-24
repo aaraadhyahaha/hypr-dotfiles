@@ -10,7 +10,8 @@ import { statusTitles } from "./system"
 export function rightTitles(host: MenuHost): Accessor<Title[]> {
   const tray = trayTitles(host)
   const first = activeTitles(host)
-  const rest = [...statusTitles(host), ...cornerTitles(host)]
+  const status = statusTitles(host)
+  const rest = [...status, ...cornerTitles(host, status)]
   const all = () => [...first, ...tray.get(), ...rest]
   const [titles, setTitles] = createState(all())
   tray.subscribe(() => setTitles(all()))

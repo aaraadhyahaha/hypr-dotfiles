@@ -11,8 +11,10 @@ import { fpsLabel } from "../../screenshot/model"
 import type { MenuHost, Title } from "../menu/types"
 import { DATE_MENU, datePanel } from "../modules/DatePanel"
 import { PRIVACY_MENU, privacyModules, usedBy } from "../modules/Privacy"
-import { setHolder, setOpen, setPage } from "../quicksettings/cc"
-import { ControlCenter, pageKeys } from "../quicksettings/ControlCenter"
+import { page, setHolder, setPage } from "../quicksettings/cc"
+import { ccMenu } from "../quicksettings/ccMenu"
+import PowerPanel, { pageKeys } from "../quicksettings/PowerPanel"
+import { flatSurface } from "../../common/GlassSurface"
 import { clock, controlCenterIcon, cpuReading, glyph, iconAnd, memoryReading, privacy as privacyIcons, recording as recordingDot } from "./cornerParts"
 import { modulePanel, panel } from "./panel"
 import { ccHolder } from "./toggle"
@@ -58,27 +60,27 @@ export function activeTitles(host: MenuHost): Title[] {
   ]
 }
 
-function controlCenter(): Title {
-  setHolder(ccHolder) // before its first open: the logo menu opens it on its power page
+function controlCenter(status: Title[]): Title {
+  setHolder(ccHolder) // before its first open: the logo menu opens the power page
   watchCaffeine()
+  const menu = ccMenu(status)
   const keys = pageKeys()
+  const power = panel({
+    content: () => flatSurface(PowerPanel()),
+    onKey: keys.press,
+    onKeyUp: keys.release,
+    onClose: () => {
+      keys.clear()
+      setPage("cc")
+    },
+  })
   return {
     id: "cc", look: "status", align: "right",
     content: controlCenterIcon,
-    opens: panel({
-      class: "tiles",
-      content: ControlCenter,
-      onKey: keys.press,
-      onKeyUp: keys.release,
-      onOpen: () => {
-        setOpen(true)
-      },
-      onClose: () => {
-        keys.clear()
-        setOpen(false)
-        setPage("cc")
-      },
-    }),
+    // read as it opens: togglePanel sets the page first
+    get opens() {
+      return page.peek() === "power" ? power : menu
+    },
   }
 }
 
@@ -88,4 +90,4 @@ function dateAndTime(host: MenuHost): Title {
 }
 
 /** Control Center, date and time */
-export const cornerTitles = (host: MenuHost): Title[] => [controlCenter(), dateAndTime(host)]
+export const cornerTitles = (host: MenuHost, status: Title[]): Title[] => [controlCenter(status), dateAndTime(host)]

@@ -7,6 +7,19 @@ import type { Gdk, Gtk } from "ags/gtk4"
 export type Shortcut = string
 
 type Live<T> = T | Accessor<T>
+export type Toggle = { on: Accessor<boolean>; set: (on: boolean) => void }
+
+/** the player's row: cover, title and artist, previous, play, next */
+export type Player = {
+  kind: "player"
+  title: string
+  artist: string
+  cover: string | null // a file
+  playing: Accessor<boolean>
+  previous: () => void
+  toggle: () => void
+  next: () => void
+}
 
 export type Item = {
   kind: "item"
@@ -19,6 +32,8 @@ export type Item = {
   lock?: boolean // a lock glyph at the end
   /** a check: in the icon column, or at the end when the row has an icon. undefined: not checkable */
   on?: boolean
+  /** a switch at the end: picking the row flips it and the menu stays open */
+  toggle?: Toggle
   off?: boolean // dimmed, can't be selected or picked; never hide a row instead
   /** a submenu, one level deep. Read as it opens and on every refresh */
   sub?: () => Row[]
@@ -27,16 +42,29 @@ export type Item = {
   act?: () => void
 }
 
+/** 0..1. Between two icons; or, with `lead` or `name`, on the rows' own grid with its reading at the end */
+export type Slider = {
+  kind: "slider"
+  value: Accessor<number>
+  set: (v: number) => void
+  icons?: [string, string]
+  lead?: Live<string> // in the icon column
+  name?: string // text there instead (an app's)
+  id?: string // tells two alike apart when rows are read again
+}
+
 export type Row =
   | { kind: "sep" } // a hairline
   | { kind: "label"; text: string } // small heading over a group
-  | { kind: "head"; text: string; note?: Live<string>; toggle?: { on: Accessor<boolean>; set: (on: boolean) => void } }
+  | { kind: "head"; text: string; note?: Live<string>; toggle?: Toggle }
   | { kind: "note"; text: Live<string> } // one or more lines of dim text
-  | { kind: "slider"; value: Accessor<number>; set: (v: number) => void; icons: [string, string] } // 0..1
+  | Slider
+  | Player
   | Item
 
 export type Menu = {
   kind: "menu"
+  width?: number // at least this wide; default: what the rows need
   /** read as the menu opens and again on every `watch` call. [] = nothing yet: the menu shows with its first rows */
   rows: () => Row[]
   /** while open: call `changed` when `rows()` would differ. Returns how to stop */
