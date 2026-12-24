@@ -15,6 +15,7 @@ import { pickGlassMode, setHolder, setOpen, setPage } from "../quicksettings/cc"
 import { ControlCenter, pageKeys } from "../quicksettings/QuickSettings"
 import { clock, controlCenterIcon, cpuReading, glyph, iconAnd, memoryReading, privacy as privacyIcons, recording as recordingDot } from "./cornerParts"
 import { anchor, modulePanel, panel } from "./panel"
+import { ccHolder } from "./toggle"
 
 // The corner of the menu bar: what is only there while active, the Control Center and the clock
 // (bar.menubar). Their panels hold the same modules as the glass pills' popovers.
@@ -58,7 +59,8 @@ export function activeTitles(host: MenuHost): Title[] {
   ]
 }
 
-function controlCenter(host: MenuHost): Title {
+function controlCenter(): Title {
+  setHolder(ccHolder) // before its first open: the logo menu opens it on its power page
   watchCaffeine()
   const at = anchor(controlCenterIcon, CC_SIZE.w, CC_SIZE.h)
   const keys = pageKeys()
@@ -70,7 +72,6 @@ function controlCenter(host: MenuHost): Title {
       onKey: keys.press,
       onKeyUp: keys.release,
       onOpen: () => {
-        setHolder({ shown: () => host.openId.get() === "cc", show: () => host.open("cc"), hide: host.close })
         pickGlassMode(at.column())
         setOpen(true)
       },
@@ -89,4 +90,4 @@ function dateAndTime(): Title {
 }
 
 /** Control Center, date and time */
-export const cornerTitles = (host: MenuHost): Title[] => [controlCenter(host), dateAndTime()]
+export const cornerTitles = (_host: MenuHost): Title[] => [controlCenter(), dateAndTime()]

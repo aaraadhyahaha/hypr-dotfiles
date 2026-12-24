@@ -110,12 +110,17 @@ local function settle(win)
     placed[win.address] = r
 end
 
-hl.bind(mod .. " + V", function()
-    remember(hl.get_active_window()) -- about to tile: its floating rect is gone after the toggle
-    hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-    local win = hl.get_active_window()
+-- Global: the menu bar's Toggle Floating calls it with a window's address (ags/widget/bar/menus/windowMenu.ts)
+function toggle_float(address)
+    local win = address and hl.get_window("address:" .. address) or not address and hl.get_active_window()
+    if not win then return end
+    local target = "address:" .. win.address
+    remember(win) -- about to tile: its floating rect is gone after the toggle
+    hl.dispatch(hl.dsp.window.float({ action = "toggle", window = target }))
+    win = hl.get_window(target)
     if win and win.floating then settle(win) end
-end)
+end
+hl.bind(mod .. " + V", function() toggle_float() end)
 
 -- Windows that open floating on their own (dialogs, window rules) are left alone.
 hl.on("window.open", function(win)
