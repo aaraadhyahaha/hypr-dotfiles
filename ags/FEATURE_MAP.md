@@ -41,6 +41,9 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
 | `bar.shell` | Bar window & item order | `widget/bar/Bar.tsx` |
+| `bar.menubar` | Flat menu bar (default): strip, pips, wallpaper shade, right-side titles | `widget/bar/menubar/`, `widget/bar/status/` |
+| `bar.menu` | Menu engine: host layer, pointer and key tracking, submenus, panels | `widget/bar/menu/` |
+| `bar.appmenus` | Logo, app and Window menus, per-app shortcuts | `widget/bar/menus/` |
 | `bar.glass` | Liquid Glass pills (native shader, wallpaper backdrop) | `widget/bar/glass/glass.ts`, `native/glass/` |
 | `bar.workspaces` | Workspace pips, scratchpad, urgency | `bar/modules/Workspaces.tsx` |
 | `bar.wintitle` | Focused window title | `bar/modules/WindowTitle.tsx` |
@@ -85,7 +88,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `dock.settings` | Dock settings popover (separator or empty-dock right-click) | `widget/dock/Settings.tsx`, `settingsModel.ts` |
 | `dock.drag` | Dock drag to reorder, remove (unpin) and resize | `widget/dock/drag.ts`, `reorderModel.ts`, `controller.ts` |
 | `dock.surface` | Dock layer windows (bottom/left/right, one per monitor) and static renderer | `widget/dock/Dock.tsx`, `controller.ts`, `DockStrip.ts`, `frame.ts`, `textures.ts`, `styles/_dock.scss` |
-| `settings` | Settings app (Super+comma): sidebar, live search, ten pages | `widget/settings/Settings.tsx`, `pages/*.ts` |
+| `settings` | Settings app (Super+comma): sidebar, live search, eleven pages | `widget/settings/Settings.tsx`, `pages/*.ts` |
 | `svc.prefs` | Preferences saved by Settings, also read by Hyprland | `service/prefs.ts`, `~/.config/hypr/conf/prefs.lua` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
@@ -250,7 +253,26 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - `widget/bar/barReady.ts` — `barReady` (a bar has painted, so its exclusive zone is in place; reset by focus mode, gives up waiting after `GIVE_UP`), `reportBar(win)`. **Used by:** `desktop.window`.
 - **Style:** `styles/_bar.scss` — window, classic `window.Bar:not(.liquid)` body + edit scrim, shared `.body` icon sizes, then the glass block (`.glass-base`/`.glass-area`, `.scrim`, `.liquid .body`, `.glass-pill` + `.material` fallback) at the top; then shared item shape & state, wintitle, workspaces, clock, battery, sysmini, recording/privacy pills, separators, QS pill, pomodoro pill. Click areas reach the screen's edges and outer corners through `$bar-reach-y` / `$bar-reach-x` (glass only; `highlightRect` keeps the drawing inside the pill).
 
-### `bar.glass` — Liquid Glass pills (default: `GLASS.enabled = true`, tag `liquid-glass-v1`)
+### `bar.menubar` — the flat menu bar (`MENUBAR.enabled`, `widget/bar/menubar/config.ts`; off: `bar.shell`'s pills)
+- **Contract:** `docs/menubar/CONTRACT.md` (rulings, surfaces, interfaces). Spec: `~/Projects/menubar-prototype`. Try it live: `scripts/menubar-try.sh` (`back` undoes it).
+- **Strip:** `menubar/MenuBar.tsx` (window `name="bar"`, namespace `menubar`; `bars`), `StripLayout.ts` + `stripModel.ts` (`fitTitles`), `Pips.tsx` + `workspaces.ts`, `request.ts` (`ags request menubar toggle|open|close|state`; Super+Shift+M).
+- **Shade:** `menubar/shade.ts` (own window `menubar-shade`) + `shadeModel.ts` (`shadeAlpha`, `columnMeans`, `gridLuminance`), read from the `.glw` file. It also feeds glass panels: `setWallSource`, `backdropChanged` in `glass/glass.ts`.
+- **Right side:** `status/index.ts` (order); `system.ts` + `statusModel.ts` (sound, Bluetooth, Wi-Fi, battery; `BatteryTitle.tsx`); `tray.ts`, `trayRows.ts`, `trayRowsModel.ts`, `TrayIcon.tsx`; `corner.ts` + `cornerParts.tsx` (active-only items, Control Center, clock); `panel.tsx` + `panelModel.ts` (the old popovers' modules as panels); `toggle.ts` (`togglePanel`, `ccHolder`).
+- **Settings page:** `widget/settings/pages/menubar.ts` (`prefs.bar*`).
+- **Tests:** `stripModel`, `shadeModel`, `statusModel`, `trayRowsModel`, `panelModel`.
+- **Style:** `_menubar.scss`, `_barpanel.scss`, tokens `$mb-*`. **Hyprland:** rules `ags-menubar-*` in `hypr/conf/shell.lua`.
+
+### `bar.menu` — menu engine
+- **Code:** `widget/bar/menu/types.ts` (`Title`, `Menu`, `Panel`, `Row`, `MenuHost`), `engine.ts` (`createMenuHost`: one full-screen layer `menubar-host` per monitor), `view.ts` (`MenuView`, `HostLayout`), `keys.ts` (`keyText`, `parseKey`). No Gtk.Popover: it swallows the pointer and Hyprland fades it.
+- **Model:** `menuTrackModel.ts` (hit test, aim triangle, press/release rules, placement). **Tests:** `menuTrackModel.test.ts`, `keys.test.ts`.
+- **Style:** `_barmenu.scss`. `.mb-speck` must stay: GTK doesn't repaint an empty window.
+
+### `bar.appmenus` — logo, app and Window menus
+- **Code:** `widget/bar/menus/index.ts` (`leftTitles`), `target.ts` (which window; `sendKey`, `onWindow`, `toggleFloating`), `logoMenu.ts`, `windowMenu.ts`.
+- **Model:** `appMenuModel.ts` (`CURATED` apps and their shortcuts, `menusFor`, `sendable`). **Test:** `appMenuModel.test.ts`.
+- **Hyprland:** `toggle_float` in `hypr/conf/binds.lua` (Super+V and Toggle Floating).
+
+### `bar.glass` — Liquid Glass pills (`MENUBAR.enabled` off and `GLASS.enabled = true`, tag `liquid-glass-v1`)
 - **Flag:** `GLASS.enabled` in `glass/config.ts`. Off: no `gi://Glass` import, no `BarGlass`, no wallprep. Install steps: `native/glass/HANDOFF.md` › How to verify. Launcher copy: `native/glass/ags-launcher.sh` (→ `~/.local/bin/ags`).
 - **Native helper** `native/glass/` (C, `gi://Glass`, installed to `~/.local` by `rebuild.sh`; the `~/.local/bin/ags` wrapper sets `GI_TYPELIB_PATH`/`LD_LIBRARY_PATH`): `glass-area.c` — `Glass.Area`, a GtkWidget with its own GdkGLContext rendering at true physical px (fractional scale). `FRAG_SRC`: smooth-min union of squircle SDFs, bezel height h(t)=(1−(1−t)⁴)^¼, Snell refraction (IOR, thickness), inward displacement, chroma, adaptive tint, clear-variant dim, inner edge shade, thin directional specular rim, outer shadow; opaque near pills (composited against the known backdrop), transparent elsewhere. `PARAM_NAMES` = the tunable names. Renders only when a setter changed a value. Debug: `pattern` param, `debug` property gates `texture`, `GLASS_TRACE=1` logs dirty reasons.
 - `native/glass/wallprep/` (Rust, awww's Cargo.lock) — `glass-wallprep` writes `~/.cache/ags-glass/<output>.glw`: the exact pixels awww shows (decode + crop/fit/no/stretch + its filter).
