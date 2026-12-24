@@ -76,7 +76,6 @@ export class DockMenu {
     o.overlay.add_overlay(this.anchor)
 
     const menu = glassMenu({
-      width: 264,
       from: o.position,
       position: SIDE[o.position],
       wrap: (card) => {

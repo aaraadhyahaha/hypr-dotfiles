@@ -9,6 +9,7 @@ import { execAsync } from "ags/process"
 import { Motion, LIFT, MOTION, EASE } from "../common/motion"
 import { bloomRow, bloomThumb } from "../common/bloom"
 import { createDeskMenu, createEditor } from "./menu"
+import { MENU_PAD, MENU_WIDTH } from "../common/glassMenu"
 import { parseAwwwQuery } from "../bar/glass/glassModel"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { cellToPx, gridFor, pxToCell, sizePx, type Cell, type Size } from "./layout"
@@ -133,7 +134,7 @@ function desktopRows(fixed: Gtk.Fixed, choose: (act: () => void) => void) {
       row.add_css_class("glass-solid") // added after the menu was filled, which marks the others
       return wall.append(row)
     }
-    const overlay = new Gtk.Overlay({ child: bloomThumb(path, 230, WALL_H) })
+    const overlay = new Gtk.Overlay({ child: bloomThumb(path, MENU_WIDTH - 2 * MENU_PAD, WALL_H) })
     const chip = new Gtk.Label({ label: "Change Wallpaper", halign: Gtk.Align.START, valign: Gtk.Align.END, marginStart: 8, marginBottom: 8 })
     chip.add_css_class("bloom-wall-chip")
     overlay.add_overlay(chip)

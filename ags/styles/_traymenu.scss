@@ -3,15 +3,14 @@
 @use "mixins" as *;
 
 // GTK's own menus (GtkPopoverMenu, which tags its popover `.menu`): the right-click menu of text
-// fields. They can't wear the glass, so they take its shape and its ink highlight on a solid panel.
+// fields. They can't wear the glass, so they take the context menus' shape and selection
+// (_glassmenu.scss) on a solid panel.
 // Tray menus are the menu bar's own (bar/status/trayRows.ts).
 popover.menu>contents {
-  --tone: #{rgba($on-surface, $state-pressed)};
-  --tone-ink: #{$text};
   background: $bloom-bg;
   border: none;
-  border-radius: 24px;
-  padding: 6px;
+  border-radius: 14px; // $menu-radius
+  padding: 0; // GTK pads the rows inside by $menu-pad (6px) itself
   min-width: 200px - 2 * $spacing-2;
   @include text-size($font-size-lg);
   font-weight: normal;
@@ -23,16 +22,18 @@ popover.menu>contents {
   }
 
   separator {
-    min-height: 0;
-    margin: 3px 0;
-    background: transparent;
+    min-height: 1px;
+    margin: $spacing-1 $spacing-3;
+    background: $separator;
   }
 }
 
 popover.menu modelbutton {
-  min-height: 36px;
-  border-radius: 18px;
-  padding: 0 12px;
+  min-height: 28px; // $menu-row-h
+  border-radius: $radius-sm;
+  padding: 0 $spacing-3;
+  font-weight: 500;
+  transition: none; // the selection changes in one frame
 
   &,
   label {
@@ -48,12 +49,12 @@ popover.menu modelbutton {
 
   &:hover,
   &:focus {
-    background-color: var(--tone);
+    background-color: rgba($on-surface, $menu-select);
 
     &,
     label,
     accelerator {
-      color: var(--tone-ink);
+      color: $on-surface;
     }
   }
 

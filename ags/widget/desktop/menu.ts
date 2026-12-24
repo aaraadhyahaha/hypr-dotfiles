@@ -1,13 +1,9 @@
 import { Gdk, Gtk } from "ags/gtk4"
 import Graphene from "gi://Graphene"
 import { glassMenu } from "../common/glassMenu"
-import { glassModeUnder } from "../bar/quicksettings/cc"
 
 // The desktop's two popovers, one of each for every widget: the right-click menu and the
 // "Edit Widget…" form. Both hang from the desktop's Gtk.Fixed and are refilled on every open.
-
-const WIDTH = 230
-const HEIGHT = 300 // roughly the tallest menu, to ask what is under it
 
 export type DeskMenu = {
   // at a point of the desktop, in its own coordinates
@@ -18,25 +14,13 @@ export type DeskMenu = {
 }
 
 export function createDeskMenu(fixed: Gtk.Fixed): DeskMenu {
-  let at = { x: 0, y: 0 }
-  const { pop, fill, choose } = glassMenu({
-    width: WIDTH,
-    // near an edge the menu flips to the pointer's other side: ask about both
-    under: () =>
-      glassModeUnder({
-        right: fixed.get_width() - at.x - WIDTH,
-        top: at.y - HEIGHT,
-        w: 2 * WIDTH,
-        h: 2 * HEIGHT,
-      }),
-  })
+  const { pop, fill, choose } = glassMenu({})
   pop.halign = Gtk.Align.START // its corner at the pointer, not its middle
   pop.set_parent(fixed)
   return {
     open(x, y, children) {
-      at = { x: Math.round(x), y: Math.round(y) }
       fill(children)
-      pop.set_pointing_to(new Gdk.Rectangle({ ...at, width: 1, height: 1 }))
+      pop.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }))
       pop.popup()
     },
     close: () => pop.popdown(),

@@ -1,4 +1,3 @@
-import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
 import { bloomFrame, bloomPopover, type From } from "./bloom"
 import { enterWhenInked, warmGlass, LARGE_FLOOR, MODULE_PARAMS } from "./glassPopover"
@@ -6,7 +5,6 @@ import GlassSurface from "./GlassSurface"
 import { menuSelection } from "./menuSelection"
 import { Motion } from "./motion"
 import { glassAvailable } from "../bar/glass/lib"
-import type { GlassMode } from "../bar/glass/glass"
 
 // Context menus (core.glass-menu): one card of the bar's glass holding Bloom kit rows
 // (bloomRow, bloomSwitchRow, bloomPills, bloomHead). Styles: _glassmenu.scss.
@@ -18,6 +16,9 @@ import type { GlassMode } from "../bar/glass/glass"
 // a row (8) is concentric with the card (14) at its 6px padding.
 const MENU_RADIUS = 14
 const ROW_RADIUS = 8
+// every right-click menu is as wide as the dock's
+export const MENU_WIDTH = 264
+export const MENU_PAD = 6 // $menu-pad
 
 export type GlassMenu = {
   pop: Gtk.Popover
@@ -30,11 +31,10 @@ export type GlassMenu = {
   follow(): void
 }
 
-export function glassMenu({ width, from = "top", position = Gtk.PositionType.BOTTOM, under, wrap = (w) => w }: {
-  width: number
+export function glassMenu({ width = MENU_WIDTH, from = "top", position = Gtk.PositionType.BOTTOM, wrap = (w) => w }: {
+  width?: number
   from?: From // the side it arrives from
   position?: Gtk.PositionType
-  under?: () => GlassMode // asked as it shows; without it the glass is always "regular"
   wrap?: (surface: Gtk.Widget) => Gtk.Widget // something around the card (the dock's badge)
 }): GlassMenu {
   const pop = new Gtk.Popover({ hasArrow: false, position })
@@ -57,12 +57,11 @@ export function glassMenu({ width, from = "top", position = Gtk.PositionType.BOT
     return { pop, panel, fill, choose, follow }
   }
 
-  const [mode, setMode] = createState<GlassMode>("regular")
   // the card is a shape inside the surface: shapes stay hidden until their ink is judged
   const content = new Gtk.Box()
   content.append(panel)
   const surface = GlassSurface({
-    mode: under ? mode : "regular",
+    mode: "regular", // one look everywhere, over the bare wallpaper too
     shapes: { "menu-card": MENU_RADIUS },
     radius: MENU_RADIUS,
     itemRadius: ROW_RADIUS,
@@ -77,8 +76,6 @@ export function glassMenu({ width, from = "top", position = Gtk.PositionType.BOT
   motion.append(wrap(surface))
   pop.set_child(motion)
   bloomFrame(pop, motion)
-  // runs before the first frame is drawn
-  if (under) pop.connect("show", () => setMode(under()))
   enterWhenInked(pop, motion, from)
   warmGlass(pop)
   return { pop, panel, fill, choose, follow }

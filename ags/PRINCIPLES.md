@@ -283,6 +283,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   menus to match the bar (2026-12-15). Menus are one glass card, not separate modules: their rows are a list. The dock's
   menu and settings follow so no right-click looks different. The power tiles' and
   Quit/Remove's colours are gone, and the dock's hover previews stay solid. Approved by the user, 2026-12-15.
+- **The dock's menu is the model for every context menu.** Desktop and widget menus were narrower and wore full glass over
+  the bare wallpaper, text-field menus had rounder corners; the user asked for all of them to match the dock's, 2026-12-24.
 - **A context menu's selection is neutral and instant.** The user asked for the feel of macOS's highlight between two
   options; its solid blue was tried and was too blue, so it is a lift in the ink (2026-12-16). Over "highlights on glass are glass" and the travelling droplet: in a list swept at speed, any
   tween trails the pointer. Menus only.

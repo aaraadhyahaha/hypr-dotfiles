@@ -215,7 +215,7 @@ export function createFrame(host: Host, initial: Item, opts: { animateIn?: boole
 
   // ── right-click menu ──────────────────────────────────────────────────────
   const menuRows = () => {
-    const rows: Gtk.Widget[] = [bloomHead({ title: e?.name ?? item.kind })]
+    const rows: Gtk.Widget[] = [bloomHead({ title: e?.name ?? item.kind }), menuSep()]
     const row = (text: string, icon: string, fn: () => void) => {
       rows.push(bloomRow({ text, icon, onClick: () => host.menu.choose(fn) }))
     }
