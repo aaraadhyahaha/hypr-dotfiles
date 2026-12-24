@@ -201,9 +201,10 @@ mkdir -p ~/.local/share/applications
 ln -s ~/.config/yazi/applications/yazi-files.desktop ~/.local/share/applications/
 xdg-mime default yazi-files.desktop inode/directory
 
-# Charter with its descent fixed; fontconfig/conf.d/20-charter-fixed.conf hides the packaged one
+# fonts: Tacet's mark (the logo), and Charter with its descent fixed
+# (fontconfig/conf.d/20-charter-fixed.conf hides the packaged Charter)
 mkdir -p ~/.local/share/fonts
-cp -r ~/.config/fontconfig/fonts/charter-fixed ~/.local/share/fonts/
+cp -r ~/.config/fontconfig/fonts/{tacet,charter-fixed} ~/.local/share/fonts/
 fc-cache -f
 ```
 
@@ -246,14 +247,14 @@ These change system files, so read them first. Each one takes `--remove` to undo
 | Script, run with `sudo` | What it does | Needs |
 |---|---|---|
 | `ags/native/lock/login/install.sh` | SDDM logs in by itself once per boot, and Tacet's lock screen asks for the password | SDDM and the lock screen from step 3 |
-| `ags/native/lock/sddm/install.sh` | SDDM's own screen, seen after a log out, matches the lock screen | the Tacet and SF Pro fonts |
+| `ags/native/lock/sddm/install.sh` | SDDM's own screen, seen after a log out, matches the lock screen | the Tacet Serif and SF Pro fonts |
 | `ags/native/boot/install.sh` | the mark on black instead of boot text | a unified kernel image, with `linux-lts` as the way back |
 
 ## Not included
 
 | Piece | Without it |
 |---|---|
-| **Tacet fonts**: the mark, and a serif cut from Newsreader | the logo in the menu bar has no glyph; large numerals use SF Pro Display or your serif |
+| **Tacet Serif**, cut from Newsreader | large numerals and titles use SF Pro Display or your serif |
 | **Pane Graphite** icons and symbol font | symbols use Material Symbols Rounded if you install it; set your app icon theme in `hypr/scripts/theme-apply.sh` |
 | **SF Pro** (Apple) | your default sans-serif |
 | **MacTahoe** cursors | set your own in `hypr/conf/env.lua` and `hypr/conf/autostart.lua` |
