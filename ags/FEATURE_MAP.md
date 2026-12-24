@@ -94,7 +94,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
 | `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua`, `conf/float_top.lua` |
 | `ext.hypr.desk` | The Desk (Super+D): PDF beside one browser window; PDF picker (Super+O) | `~/.config/hypr/conf/desk.lua`, `conf/desk_recent.lua` |
-| `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua` |
+| `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua`, `float_blur.lua` |
 | `ext.hypr.session` | Monitors, env, autostart, input, window rules, idle/lock | `~/.config/hypr/conf/*.lua`, `hypridle.conf` |
 | `ext.hypr.scripts` | Wallpaper + theme scripts, fontbench | `~/.config/hypr/scripts/*.sh`, `scripts/fontbench/` |
 
@@ -675,6 +675,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `ext.hypr.look` — general, decoration, layouts, animations
 - **Code:** `conf/look.lua` — gaps 6/12, border 0, `resize_on_border` + 15px `extend_border_grab_area` (edges are grabbed in the gap), rounding 10, opacity 0.9/0.8, shadow, blur, `screen_shader` (grayscale, see `cc.theme`), dwindle/master/scrolling, direct scanout, misc.
 - `conf/animations.lua` — registers the curves from the generated `conf/motion.lua` (`npm run motion` in `~/.config/ags`; never edit it), then per-leaf animations with `speed = ms / 100`: windows `slide bottom`, workspaces `slide`, layers and popups fade at `enter`/`exit` (layers that slide say so in `ext.hypr.shell`).
+- `conf/float_blur.lua` — a floating window alone on its workspace reads the cached blur (tag `alone`, rule `float-alone-blur`: `xray`), about a tenth of the GPU time of the live blur. Another window there, or any pinned one, brings the live blur back at once; the cache returns `SETTLE` ms after company leaves. Pure `alone`, `tagged`; test `lua conf/float_blur.test.lua`. Required by `hyprland.lua` and `scripts/dock-lab/lab.lua`.
 
 ### `ext.hypr.session` — monitors, env, autostart, input, window rules
 - `conf/monitors.lua` — `eDP-1` at scale 1.5.
