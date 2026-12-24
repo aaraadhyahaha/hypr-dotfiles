@@ -159,12 +159,12 @@ cp -r ags hypr kitty fish matugen qt5ct qt6ct environment.d fontconfig yazi ~/.c
 ya pkg install
 mkdir -p ~/.local/share/applications
 ln -s ~/.config/yazi/applications/yazi-files.desktop ~/.local/share/applications/
+xdg-mime default yazi-files.desktop inode/directory
 
 # Charter with its descent fixed; fontconfig/conf.d/20-charter-fixed.conf hides the packaged one
 mkdir -p ~/.local/share/fonts
 cp -r ~/.config/fontconfig/fonts/charter-fixed ~/.local/share/fonts/
 fc-cache -f
-xdg-mime default yazi-files.desktop inode/directory
 ```
 
 ### 3. Launcher wrapper and Liquid Glass
