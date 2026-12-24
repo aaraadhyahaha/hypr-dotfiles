@@ -79,6 +79,7 @@ Right side, left to right: pips · active-only items · tray · sound · Bluetoo
 - The lab shares the real network, Bluetooth, brightness and power: never toggle or pick those there. Look only.
 - `/tmp/claude-1000/s/657703693232/scratchpad/int-lab/run.sh` is a working lab script (pointer, keys, state, screenshots): copy its shape.
 - Keep commands short: one lab script of about a minute, with every check in it, and fixed sleeps no longer than needed.
+- **Never send keys or clicks while Settings or a Control Center page is open.** A lab run cut the user's real Wi-Fi and Bluetooth that way.
 - Screenshots go to your own folder under the session's scratchpad. Look at them yourself, zoomed in, against the prototype.
 
 ## Report (at most 25 lines)
