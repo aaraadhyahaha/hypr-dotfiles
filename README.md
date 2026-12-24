@@ -255,7 +255,7 @@ These change system files, so read them first. Each one takes `--remove` to undo
 | Piece | Without it |
 |---|---|
 | **Tacet Serif**, cut from Newsreader | large numerals and titles use SF Pro Display or your serif |
-| **Pane Graphite** icons and symbol font | symbols use Material Symbols Rounded if you install it; set your app icon theme in `hypr/scripts/theme-apply.sh` |
+| **Pane Voice** icons and symbol font | symbols use Material Symbols Rounded if you install it; set your app icon theme in `hypr/scripts/theme-apply.sh` |
 | **SF Pro** (Apple) | your default sans-serif |
 | **MacTahoe** cursors | set your own in `hypr/conf/env.lua` and `hypr/conf/autostart.lua` |
 | `slate`, a todo overlay on `Super + T` | remove the bind from `hypr/conf/binds.lua` |

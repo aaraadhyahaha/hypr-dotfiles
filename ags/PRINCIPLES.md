@@ -341,6 +341,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **The admin password prompt is a card, not a stage.** Dimming and blurring the whole screen, like the lock screen, was the other
   choice; the user wanted it subtle, without the whole screen taken over. Picked on a prototype, 2026-12-24.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
+- **App icons carry their app's own colour, and one part gives the light.** Pane Voice replaced the greys-only Graphite tiles.
+  Flat marks were "a bit minimalistic"; the detailed One voice drawings were picked over Hung (objects on a rail) and Engraved.
+  Colour stays inside the icon: the shell's own surfaces and symbols are still ink (P8, P11). The user, 2026-12-24.
 
 ## Sources we borrow from
 
