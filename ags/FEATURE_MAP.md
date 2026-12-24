@@ -224,15 +224,15 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Used by:** `bar.menubar` (`workspaces.ts`), `widget/dock/service.ts`, `settings`, `svc.focus`.
 
 ### `svc.caffeine` — keep awake
-- **Code:** `service/caffeine.ts` — `awake`, `caffeineOn()` (`pgrep hypridle`, updates the state), `setCaffeine(on)` (sets the state at once, kills/starts hypridle), `watchCaffeine()` (re-checks every 30s). **Used by:** `cc.menu`, `cc.shell` (the pill's cup), `launcher`.
+- **Code:** `service/caffeine.ts` — `awake`, `caffeineOn()` (`pgrep hypridle`, updates the state), `setCaffeine(on)` (sets the state at once, restarts hypridle without its timers: `hypr/hypridle-awake.conf`, `hypridle-run.sh --awake`), `reloadIdle()`, `watchCaffeine()` (re-checks every 30s, starts a hypridle that is gone). hypridle is never left stopped: it also locks for "Lock Screen" and before sleep. **Model:** `idleState` in `idleModel.ts`. **Used by:** `cc.menu`, `cc.shell` (the pill's cup), `launcher`.
 
 ### `svc.prefs` — preferences with no widget of their own
 - **Code:** `service/prefs.ts` (`prefs`, `updatePrefs`: `~/.local/state/ags/settings.json`), pure `prefsModel.ts` (`Prefs`, `DEFAULTS`, `normalize`; test: `prefsModel.test.ts`). `~/.config/hypr/conf/prefs.lua` reads the same file for `input.lua` and `monitors.lua` (the latter is skip-worktree: this machine's copy isn't in git).
-- **Applied by:** `service/hyprPrefs.ts` (`setScale`, `setInput`: live through `hyprctl eval`), `cc.ts` `setNightK` (Night Light), `Toasts.tsx` (toast time), `service/idle.ts` `setIdle` (dim, lock, sleep: writes `~/.local/state/ags/hypridle.conf` from pure `idleModel.ts` `idleConfig` and restarts a running hypridle; test: `idleModel.test.ts`).
-- **Starting hypridle:** always `~/.config/hypr/scripts/hypridle-run.sh` (`HYPRIDLE_RUN`): the generated file when there is one, else `hypr/hypridle.conf`. Once a timer was set in Settings, edits to `hypridle.conf` do nothing: change `idleModel.ts`, or delete the generated file.
+- **Applied by:** `service/hyprPrefs.ts` (`setScale`, `setInput`: live through `hyprctl eval`), `cc.ts` `setNightK` (Night Light), `Toasts.tsx` (toast time), `service/idle.ts` `setIdle` (dim, lock, sleep: writes `~/.local/state/ags/hypridle.conf` from pure `idleModel.ts` `idleConfig` and calls `reloadIdle` of `svc.caffeine`; test: `idleModel.test.ts`).
+- **Starting hypridle:** always `~/.config/hypr/scripts/hypridle-run.sh`: the generated file when there is one, else `hypr/hypridle.conf`. Once a timer was set in Settings, edits to `hypridle.conf` do nothing: change `idleModel.ts`, or delete the generated file.
 
 ### `lock.screen` — Tacet's lock screen
-- **Started by:** Super+L, idle and sleep, through `loginctl lock-session` and hypridle's `lock_cmd` (`hypr/hypridle.conf` and `service/idleModel.ts`, keep them the same); at login by `hypr/conf/autostart.lua`. hyprlock where it isn't installed.
+- **Started by:** Super+L directly (`hypr/conf/binds.lua`); the power menu, idle and sleep through `loginctl lock-session` and hypridle's `lock_cmd` (`hypr/hypridle.conf`, `hypridle-awake.conf` and `service/idleModel.ts`, keep them the same); at login by `hypr/conf/autostart.lua`. hyprlock where it isn't installed.
 - **Code:** `widget/lock/lock.ts`: `Scene` (wallpaper and clock, drawn; `widget/common/wall.ts` has the wallpaper and the mark, shared with `closing`), `view` (one window per monitor), `check` (password), `flight`/`match`/`leave` (the unlock), `giveUp`. Outside the shell: a crash of either doesn't touch the other. It exits 0 only after the right password.
 - **Model:** `lockModel.ts` (`clockPose`, `verdict`). **Test:** `lockModel.test.ts`. Timings: `LOCK` in `motionTokens.ts`.
 - **Install:** `native/lock/rebuild.sh`, after every change here → `~/.local/bin/tacet-lock`, `~/.local/lib/tacet/` (its two sounds too). `auth.c` (`tacet-auth`) asks PAM, with the service `tacet-lock` (it opens the keyring too), or hyprlock's where that isn't installed. `tacet-lock` starts hyprlock when Tacet's ends any other way than unlocked. `--preview`: the same on a layer, nothing is locked. `--startup`: begins with the mark on black (`startup`, `openingBox`). `TACET_TRACE=1` prints the ms between frames.
@@ -682,7 +682,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - `conf/autostart.lua` — `hyprland.start`: `scripts/ags-run.sh` (the `~/.local/bin/ags` wrapper also sets `GDK_WAYLAND_DISABLE`), cursor, `hypridle`, nm-applet, cliphist watchers (feed `clipboard`), `wallpaper-init.sh`.
 - `conf/input.lua` — keyboard, touchpad, 3-finger workspace swipe.
 - `conf/rules.lua` — window rules: suppress maximize, XWayland drag fix, float+center pavucontrol/blueman/nm-connection-editor, `hyprland-run` placement, `kitty-glass` (kitty skips the global opacity), per-app touchpad scroll factors.
-- `hypridle.conf` — dim 150s, lock 300s, suspend 600s; `lock_cmd` is `lock.screen`; `inhibit_sleep = 3` holds sleep until the session is locked (the default only does so for hyprlock). `svc.caffeine` kills/starts `hypridle`.
+- `hypridle.conf` — dim 150s, lock 300s, suspend 600s; `lock_cmd` is `lock.screen`; `inhibit_sleep = 3` holds sleep until the session is locked (the default only does so for hyprlock). `svc.caffeine` swaps it for `hypridle-awake.conf`.
 - `hyprlock.conf` — **generated by matugen**; edit `~/.config/matugen/templates/hyprlock.conf`.
 
 ### `ext.hypr.scripts`

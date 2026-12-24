@@ -15,3 +15,7 @@ export function idleConfig({ dimAfter, lockAfter, sleepAfter }: Timers): string 
     listener(sleepAfter, ["on-timeout = systemctl suspend"])
   )
 }
+
+/** what `pgrep -ax hypridle` says: no hypridle, one without timers ("Keep awake"), or the usual one */
+export const idleState = (pgrep: string): "stopped" | "awake" | "timers" =>
+  !pgrep.trim() ? "stopped" : pgrep.includes("hypridle-awake.conf") ? "awake" : "timers"

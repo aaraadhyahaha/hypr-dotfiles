@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { idleConfig } from "./idleModel.ts"
+import { readFileSync } from "node:fs"
+import { idleConfig, idleState } from "./idleModel.ts"
 import { DEFAULTS } from "./prefsModel.ts"
 
 const GENERAL = `general {
@@ -36,4 +37,16 @@ test("the defaults reproduce the hand-written hypridle.conf", () => {
 test("a timeout of 0 leaves its listener out", () => {
   assert.equal(idleConfig({ ...DEFAULTS, sleepAfter: 0 }), GENERAL + DIM + LOCK)
   assert.equal(idleConfig({ ...DEFAULTS, dimAfter: 0 }), GENERAL + LOCK + SLEEP)
+})
+
+test("Keep awake's file is the same without the timers", () => {
+  const file = readFileSync(new URL("../../hypr/hypridle-awake.conf", import.meta.url), "utf8")
+  assert.equal(file.replace(/^#.*\n/gm, ""), idleConfig({ dimAfter: 0, lockAfter: 0, sleepAfter: 0 }))
+})
+
+test("the running hypridle tells whether Keep awake is on", () => {
+  assert.equal(idleState(""), "stopped")
+  assert.equal(idleState("812 hypridle"), "timers")
+  assert.equal(idleState("812 hypridle -c /home/x/.local/state/ags/hypridle.conf"), "timers")
+  assert.equal(idleState("812 hypridle -c /home/x/.config/hypr/hypridle-awake.conf"), "awake")
 })
