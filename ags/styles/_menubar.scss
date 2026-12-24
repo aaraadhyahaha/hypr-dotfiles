@@ -123,6 +123,10 @@ window.MenuBarShade {
     opacity: $mb-pip-idle;
   }
 
+  &.used .dot {
+    opacity: $mb-pip-used;
+  }
+
   &.on {
     min-width: 24px;
 

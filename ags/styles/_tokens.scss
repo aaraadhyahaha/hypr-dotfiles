@@ -200,7 +200,8 @@ $mb-ink-shadow: 0 0 3px rgba(#000, 0.34), 0 1px 1px rgba(#000, 0.2);
 $mb-height: 28px;
 $mb-font: $font-size-lg;
 $mb-open: rgba($mb-ink, 0.22); // a title whose menu is open
-$mb-pip-idle: 0.42;
+$mb-pip-idle: 0.34; // an empty workspace
+$mb-pip-used: 0.8; // one with windows
 $mb-alert: #ff5a4d; // the recording dot, a low battery
 $mb-menu-bg: rgba(#222228, 0.66); // over Hyprland's blur (namespace menubar-host)
 $mb-menu-edge: rgba($mb-ink, 0.2);

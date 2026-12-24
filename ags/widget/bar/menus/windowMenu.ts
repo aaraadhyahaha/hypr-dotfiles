@@ -26,7 +26,7 @@ function rows(): Row[] {
   const list = windowsOf(t.app.id)
   return [
     { kind: "item", icon: "minimize", text: "Minimize", key: "W H", off: !config.peek().enabled, act: () => void minimize(address).catch(console.error) },
-    { kind: "item", icon: "fullscreen", text: "Focus Mode", key: "W F", act: toggleFocusMode },
+    { kind: "item", icon: "fullscreen", text: "Hide Bar and Dock", key: "W F", act: toggleFocusMode },
     { kind: "item", icon: "select_window", text: "Toggle Floating", key: "W V", act: () => toggleFloating(address) },
     // the layout splits tiles only
     { kind: "item", icon: "splitscreen", text: "Switch Split Direction", key: "W J", off: !!win?.floating, act: () => onWindow(address, `hl.dsp.layout("togglesplit")`) },

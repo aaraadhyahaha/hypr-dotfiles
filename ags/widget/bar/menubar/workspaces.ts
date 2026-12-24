@@ -26,7 +26,7 @@ function refresh() {
   urgent = kept
   const next = slots(ws, focused, urgent)
   // windows come and go far more often than a pip changes: the bar draws nothing then
-  const key = JSON.stringify(next.map((s) => [s.id, s.active, s.urgent]))
+  const key = JSON.stringify(next.map((s) => [s.id, s.active, s.occupied, s.urgent]))
   if (key !== shown) {
     shown = key
     setSpaces(next)

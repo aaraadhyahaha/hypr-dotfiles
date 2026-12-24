@@ -11,5 +11,6 @@ import { menubar } from "./pages/menubar"
 import { power } from "./pages/power"
 import { focus } from "./pages/focus"
 import { trackpad } from "./pages/trackpad"
+import { about } from "./pages/about"
 
-export const PAGES: Page[] = [wifi, bluetooth, sound, display, appearance, notifications, menubar, dock, power, focus, trackpad]
+export const PAGES: Page[] = [wifi, bluetooth, sound, display, appearance, notifications, menubar, dock, power, focus, trackpad, about]

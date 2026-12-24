@@ -25,7 +25,7 @@ const running = () => items.peek().flatMap((i) => (i.kind === "app" && i.app.win
 const killRows = (): Row[] => running().map((a) => ({ kind: "item", id: a.key, text: clip(a.name), act: () => killApp(a.key) }))
 
 const rows = (): Row[] => [
-  { kind: "item", icon: "info", text: "About This Computer", off: true }, // no window for it yet
+  { kind: "item", icon: "info", text: "About This Computer", act: () => openSettings("about") },
   { kind: "sep" },
   { kind: "item", icon: "settings", text: "Settings…", key: "W ,", act: () => openSettings() },
   { kind: "item", icon: "apps", text: "Open Launcher", key: "W Space", act: () => toggleLauncher() },

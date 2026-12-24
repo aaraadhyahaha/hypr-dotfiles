@@ -211,7 +211,7 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
   }
 
   .notif-card {
-    min-height: 220px;
+    min-height: 392px; // four apps with one notification each
     padding: 2px 5px 6px; // the rows have 4px of their own, for their highlight
     border-radius: 0;
   }

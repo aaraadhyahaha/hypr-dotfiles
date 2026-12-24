@@ -105,6 +105,12 @@ function stepperRow(row: Extract<Row, { kind: "stepper" }>): Gtk.Widget {
   return layout(row, box)
 }
 
+function infoRow(row: Extract<Row, { kind: "info" }>): Gtk.Widget {
+  const l = text("", "set-hint")
+  follow(l, row.value, (v) => l.set_label(v))
+  return layout(row, l)
+}
+
 function goRow(row: Extract<Row, { kind: "go" }>): Gtk.Widget {
   const end = new Gtk.Box({ spacing: 8 })
   if (row.value) {
@@ -210,6 +216,7 @@ function draw(row: Row): Gtk.Widget {
     case "segment": return segmentRow(row)
     case "slider": return sliderRow(row)
     case "stepper": return stepperRow(row)
+    case "info": return infoRow(row)
     case "go": return goRow(row)
     case "list": return listRow(row)
   }

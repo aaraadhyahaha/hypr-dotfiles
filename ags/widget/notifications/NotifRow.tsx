@@ -8,6 +8,7 @@ import { relTime } from "./model"
 import { canOpen } from "./open"
 
 const CRITICAL = 2
+const BODY_LINES = 2 // in a group; the rest is in its tooltip
 
 const isFile = (s: string) => s.startsWith("/") || s.startsWith("file://")
 
@@ -113,6 +114,9 @@ export default function NotifRow({
           wrap
           wrapMode={Pango.WrapMode.WORD_CHAR}
           maxWidthChars={cap}
+          lines={showApp ? -1 : BODY_LINES}
+          ellipsize={showApp ? Pango.EllipsizeMode.NONE : Pango.EllipsizeMode.END}
+          tooltipMarkup={showApp || !n.body ? "" : safeMarkup(n.body)}
           useMarkup
           visible={!!n.body}
           label={n.body ? safeMarkup(n.body) : ""}

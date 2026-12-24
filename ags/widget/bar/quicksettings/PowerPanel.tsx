@@ -30,6 +30,14 @@ function press(op: PowerOp) {
   timer = timeout(ARM_HOLD, disarm)
 }
 
+/** opens the page with `op` pressed once already: picking "Restart…" in a menu was the first press */
+export function askPower(op: PowerOp) {
+  togglePage("power")
+  if (page.peek() !== "power") return // no bar to open it on
+  disarm()
+  press(op)
+}
+
 // L / S / E / R / P, while the page shows
 function powerKey(keyval: number): boolean {
   const op = opForKey(Gdk.keyval_name(keyval))

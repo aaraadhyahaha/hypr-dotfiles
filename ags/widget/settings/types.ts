@@ -37,6 +37,7 @@ export type Row = Base &
         text: (v: number) => string
       }
     | { kind: "stepper"; value: Accessor<number>; set: (v: number) => void; min: number; max: number; step: number; text: (v: number) => string }
+    | { kind: "info"; value: Accessor<string> } // only to read
     | { kind: "go"; value?: Accessor<string>; onClick: () => void } // opens something else
     | { kind: "list"; items: Accessor<ListItem[]>; empty: Accessor<string> } // `empty`: the line shown with no items
   )

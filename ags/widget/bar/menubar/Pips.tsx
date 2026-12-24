@@ -24,7 +24,7 @@ export default function Pips() {
   const cls = (id: number) =>
     spaces.as((all) => {
       const s = all.find((x) => x.id === id)
-      return ["mb-pip", s?.active && "on", s?.urgent && "urgent"].filter(Boolean).join(" ")
+      return ["mb-pip", s?.active && "on", s?.occupied && "used", s?.urgent && "urgent"].filter(Boolean).join(" ")
     })
   let lastScroll = 0
 
