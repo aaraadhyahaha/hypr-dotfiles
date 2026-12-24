@@ -130,14 +130,20 @@ export type GlassOptions = {
 // at the monitor's origin, so its area coordinates are screen coordinates); -1 = unknown.
 // Regular glass uses it only as the hint for which ink to start from.
 export function wallHint(r: Rect | null): number {
+  if (wallSource) return wallSource(r)
   const a = glasses.find((g) => g.area?.hasBackdrop)?.area
   if (!a) return -1
   const m = (r && r.w > 0 && r.h > 0) ? r : { x: 0, y: 0, w: a.get_width(), h: 1080 }
   return a.measure_luminance(m.x, m.y, m.w, m.h)
 }
+// the flat menu bar has no glass to measure with: it answers from the wallpaper file (menubar/shade.ts)
+let wallSource: typeof wallHint | null = null
+export const setWallSource = (f: typeof wallHint) => (wallSource = f)
 // a new wallpaper (the bar's backdrop reloaded): regular surfaces re-measure their hint
 const backdropListeners = new Set<() => void>()
 export const onBackdrop = (f: () => void) => (backdropListeners.add(f), () => backdropListeners.delete(f))
+// the flat menu bar has no glass of its own to reload: it says so itself (menubar/shade.ts)
+export const backdropChanged = () => backdropListeners.forEach((f) => f())
 
 // the bar's exclusive zone: a NORMAL window anchored to the top starts below it
 const topZone = (win: Gtk.Window) =>
