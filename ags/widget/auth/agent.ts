@@ -33,6 +33,8 @@ export type Show = (ask: Ask) => () => void
 type Job = { cookie: string; ask: Ask; end: (ok: boolean) => void }
 
 const queue: Job[] = [] // one question at a time: the first is on screen
+// held for good: once GJS collects it, polkit's calls reach nobody and every request fails without a card
+let exported: Gio.DBusExportedObject | null = null
 let hide: (() => void) | null = null
 
 function add(job: Job, show: Show) {
@@ -116,7 +118,8 @@ export function startAgent(subject: GLib.Variant, show: Show, failed: (why: stri
       call.return_value(null)
     },
   }
-  Gio.DBusExportedObject.wrapJSObject(XML, agent).export(bus, PATH)
+  exported = Gio.DBusExportedObject.wrapJSObject(XML, agent)
+  exported.export(bus, PATH)
 
   const register = (again: boolean) =>
     bus.call(
