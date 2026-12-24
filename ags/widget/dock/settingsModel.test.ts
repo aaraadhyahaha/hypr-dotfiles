@@ -50,7 +50,7 @@ test("slider positions snap: icon sizes to even px, magnification to 0.05, both 
 
 test("slider text", () => {
   assert.equal(sliderText("iconSize", 48), "48")
-  assert.equal(sliderText("magnification", 1.5), "1.5x")
-  assert.equal(sliderText("magnification", 2), "2x")
-  assert.equal(sliderText("magnification", 1.05), "1.05x")
+  assert.equal(sliderText("magnification", 1.5), "150%")
+  assert.equal(sliderText("magnification", 2), "200%")
+  assert.equal(sliderText("magnification", 1.05), "105%")
 })

@@ -103,7 +103,7 @@ and each has exactly one look.
 **Here.**
 - Bloom's "clickable looks clickable at rest": every row has an icon or a control.
 - Headers never react to hover.
-- The one on-state rule: solid `$primary`. List selection uses `$secondary-container`, so it never competes with toggles.
+- The one on-state rule: solid ink, never a colour. List selection uses `$secondary-container`, so it never competes with toggles.
 - Toggles show a real switch.
 
 **Test.**
@@ -326,6 +326,11 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   for the best layout and picked rows over a strip of four icon buttons on a prototype, 2026-12-24. Each row does one
   thing, so the Wi-Fi and Bluetooth switches are in their side menus, one step further. Replaces the grid, the capsules
   and their chevron rule above.
+- **On is ink, everywhere.** Switches were white with a dark knob in the bar, white with a blue one in the dock's popover and
+  blue in Settings. P5 (one look per state): the bar's look won, and the blue glyphs of the glass modules went with it. Do Not
+  Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the
+  screenshot selection dropped the accent too. Bar menus keep their smaller rows; context menus stay the dock's.
+  Ruled by the user, 2026-12-24.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

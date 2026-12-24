@@ -319,7 +319,7 @@ $cc-well: 40px;
     @include cc-ink($glass-ink-dark);
   }
 
-  // the white highlight's glyph is blue (outranks the ink above and GlassSurface's .hl-ink-* rules)
+  // the white highlight's glyph is dark (outranks the ink above and GlassSurface's .hl-ink-* rules)
   button.cc-round.on label,
   button.cc-play.on label.icon,
   button.cc-seg.on label {

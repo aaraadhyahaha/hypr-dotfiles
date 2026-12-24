@@ -5,7 +5,7 @@
 
 // Context menus on glass (core.glass-menu, widget/common/glassMenu.ts): one card of the bar's glass
 // around Bloom rows. Rows follow the Control Center panels' ink (pnl-glass); what is below is only
-// in menus and their forms. No tones: everything is ink, and an on-state is white with a blue glyph.
+// in menus and their forms. No tones: everything is ink, and an on-state is solid ink.
 
 $menu-pad: $spacing-1 + 2px;
 $menu-row-h: 28px;
@@ -71,10 +71,10 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
     }
 
     &.on {
-      background-color: var(--tone);
+      background-color: $on-bg;
 
       .knob {
-        background-color: $bloom-ink;
+        background-color: $on-fg;
       }
     }
   }

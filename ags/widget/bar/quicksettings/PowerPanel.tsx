@@ -6,7 +6,7 @@ import { runPower } from "../../../service/power"
 import { closeCC, page, togglePage } from "./cc"
 import { Panel, Row } from "./Panel"
 
-// The power page, in the Control Center's place under its title. Lock and Suspend run at once; what closes your apps asks for a
+// The power page, in the Control Center's place under its title. Lock Screen and Sleep run at once; what closes your apps asks for a
 // second press within ARM_HOLD.
 const [armed, setArmed] = createState<Armed>(null)
 let timer: Timer | null = null

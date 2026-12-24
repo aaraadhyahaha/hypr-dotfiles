@@ -110,9 +110,9 @@ $text: $on-surface;
 $text-muted: $on-surface-variant;
 $text-faint: $outline;
 
-// on-state (solid accent)
-$on-bg: $primary;
-$on-fg: $on-primary;
+// on-state (solid ink, never the accent)
+$on-bg: $on-surface;
+$on-fg: $surface;
 
 // iconography
 $icon-size: 16px;
@@ -139,8 +139,8 @@ $bloom-tones: (
   "orange": $bloom-orange,
 );
 
-// the glyph or knob on an on-state's white fill (Control Center)
-$glass-on-fg: color.scale($bloom-blue, $lightness: -45%, $saturation: 30%);
+// the glyph, text or knob on an on-state's white fill: dark ink, no colour
+$glass-on-fg: #2b2b31;
 
 // a warning on glass (low battery, recording, a reading past its limit), per ink
 $glass-alert-light: $bloom-coral;
@@ -174,17 +174,18 @@ $widget-pick-ink: #1c1c1e;
 $widget-photo-ink: #fff;
 $widget-photo-shade: #000;
 
-// the Settings app (_settings.scss): a frosted window (kitty's 0.8 over Hyprland's blur) in one ink; blue only on a switch that is on
+// the Settings app (_settings.scss): a frosted window (kitty's 0.8 over Hyprland's blur) in one ink
 $app-bg: rgba(#f3f3f7, 0.8);
 $app-ink: $glass-ink-dark;
 $app-ink-muted: rgba(#000, 0.66);
 $app-fill: rgba(#000, 0.07);
 $app-fill-strong: rgba(#000, 0.12);
-$app-switch-on: #4f82e8;
-$app-knob: #fff; // knobs and the picked segment, in both modes
+$app-knob: #fff; // an off switch's knob and the picked segment, in both modes
+$app-on-knob: #fff; // on a switch that is on, whose fill is $app-ink
 @if $is-dark {
   $app-bg: rgba(#16171e, 0.8);
   $app-ink: $glass-ink-light;
+  $app-on-knob: $glass-on-fg;
   $app-ink-muted: rgba(#fff, 0.72);
   $app-fill: rgba(#fff, 0.08);
   $app-fill-strong: rgba(#fff, 0.16);
@@ -214,7 +215,7 @@ $mb-dim: rgba($mb-ink, 0.52); // shortcuts
 $mb-off: rgba($mb-ink, 0.38); // unavailable rows
 $mb-soft: rgba($mb-ink, 0.66); // notes, a head's reading
 $mb-track: rgba($mb-ink, 0.22);
-$mb-switch-knob: #2b2b31; // on a switch's white fill
+$mb-switch-knob: $glass-on-fg; // on a switch's white fill
 $mb-tile: rgba($mb-ink, 0.1); // a module's tile on a panel's card
 $mb-fill: rgba($mb-ink, 0.14); // a small control at rest, a glyph's disc
 $mb-tile-radius: 10px;

@@ -33,7 +33,8 @@ Each partial starts with:
 | Secondary text | `$text-muted` (`$on-surface-variant`) |
 | Placeholder / disabled | `$text-faint` (`$outline`) |
 | Separators, hairlines | `$outline-variant` |
-| Accent (fills, active dots, progress) | `$primary` / `$on-primary` |
+| On (switches, picked segments) | solid ink: `$on-bg` / `$on-fg`, below |
+| Accent (progress, focus rings) | `$primary` / `$on-primary` |
 | List selection (audio device) | `$secondary-container` / `$on-secondary-container` |
 | Pomodoro | ink, rings included; glyphs on white buttons `$glass-on-fg`. Phases have no colour |
 | Destructive | `$error` / `$on-error` |
@@ -55,7 +56,7 @@ Interactive elements overlay `$on-surface` at fixed alphas:
 
 ## On-state rule
 
-Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segment, Caffeine — uses `@include on-state`: solid `$primary` background with `$on-primary` content. List selection is the exception: it uses `$secondary-container`, so it doesn't compete with the toggles. The Control Center under live glass is the other: on is a white circle (round modules) or white well (capsules) drawn by the shader, with a blue glyph; its no-glass fallback keeps `on-state`.
+**On is solid ink, never a colour**, on every surface: a switch fills with the ink and its knob takes the opposite one (white with a dark knob on dark, dark with a white knob on light); a picked segment, a round button that is on and the one primary action are white with a dark glyph (`$glass-on-fg`). Off is a faint track of the ink. Tokens: `$on-bg`/`$on-fg` (`@include on-state`), `$mb-ink`/`$mb-switch-knob` in the bar's menus, `$app-ink`/`$app-on-knob` in Settings. A setting shows a switch, not a check, wherever it appears. List selection uses `$secondary-container`, so it doesn't compete with the toggles.
 
 ## Spacing, radii, type
 
@@ -155,7 +156,7 @@ Window titles cross-fade with no travel, so text never shimmers. Never hard-code
 **A menu's selected row changes in one frame, as on macOS.** The ink at 24% (`$menu-select`), content in full ink, no transition on any of it, nothing in the row moves, and rows touch so the highlight never drops out between them. Never ease it: the missing tween is the feel. It is a CSS fill (`glass-solid`), the one exception to "highlights on glass are glass". Pointer and keys share one selection (`menuSelection.ts`); separators, headers and disabled rows have none. A picked row blinks once (`MOTION.fast`) before its menu closes.
 
 Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`). What hangs from the menu bar is not a popover: it follows the menus (Menu bar, above) and is built from `core.modules` (`FlatModules`, `Round`) and `status/panelParts.tsx`. The screenshot toolbar has no backing panel: each module is its own glass shape (`ModuleGlass`).
-- **Module popovers**: four cells wide (the date menu eight, in two columns); lists scroll inside their card. One large reading per card (`.cc-big`). A picked segment, a toggle that is on and the one primary action are white with a blue glyph. Readings are ink; only `.cc-alert` has colour.
+- **Module popovers**: four cells wide (the date menu eight, in two columns); lists scroll inside their card. One large reading per card (`.cc-big`). A picked segment, a toggle that is on and the one primary action are white with a dark glyph (`$glass-on-fg`). Readings are ink; only `.cc-alert` has colour.
 - **Module grid**: four 72px cells, 10px apart (`CELL`, `GAP`). Capsules and round buttons are fully round; media and slider cards have radius 24. Dark Mode is a half-filled circle (`contrast`), Night Light a low sun (`wb_twilight`): a moon means Do Not Disturb. Panels are one shape each with `shadow: 0` too (a shadow is cut off flat at the area's edge and shows as square patches outside the corners).
 - **Control Center ink floor** (`FLOOR` in `glassPopover.ts`): white at 4.5:1 on a module's mean backdrop and 3:1 on its brightest tenth, dimming the glass up to 85%. Large glass (the media card via `shapeTint`, and the three panels) asks 6 on the brightest tenth: its mean says little about one line of text, and sub lines are drawn at 82% ink. The cost is panels that go near-solid dark over a wallpaper with a bright stripe. Over a window or a desktop widget the popover is tinted (`regular`), not full. Two areas, at most 8 shapes each, `merge` and `shadow` 0 (neighbours must not fuse; a shadow is cut off at the area's edge).
 - **Glass mode** is picked as the popover shows (`ccModel.ts`): `full` (refracts the wallpaper) only over bare desktop, else `regular`. Ink follows each shape's backdrop, not the theme.

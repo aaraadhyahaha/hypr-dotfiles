@@ -65,7 +65,8 @@ export const screenshotRegion = () => {
 const rgba = (red: number, green: number, blue: number, alpha: number) =>
     new Gdk.RGBA({ red, green, blue, alpha })
 const DIM = rgba(0, 0, 0, 0.4)
-const EDGE = rgba(0.663, 0.722, 1, 1)
+const EDGE = rgba(1, 1, 1, 1)
+const SHADE = rgba(0, 0, 0, 0.4) // a hairline by the white, so it shows on a white page
 const HANDLE = 10
 
 // The session's dim + selection, painted as GPU render nodes. A cairo DrawingArea
@@ -103,13 +104,17 @@ const Selection = GObject.registerClass(
             const fill = (c: Gdk.RGBA, x: number, y: number, rw: number, rh: number) => {
                 if (rw > 0 && rh > 0) s.append_color(c, new Graphene.Rect().init(x, y, rw, rh))
             }
-            // a 2px outline just inside the rect
+            const frame = (c: Gdk.RGBA, x: number, y: number, rw: number, rh: number, b: number) => {
+                fill(c, x, y, rw, b)
+                fill(c, x, y + rh - b, rw, b)
+                fill(c, x, y + b, b, rh - 2 * b)
+                fill(c, x + rw - b, y + b, b, rh - 2 * b)
+            }
+            // a 2px outline just inside the rect, and its hairline
             const outline = ({ x, y, w: rw, h: rh }: Rect) => {
                 const b = Math.min(2, rw / 2, rh / 2)
-                fill(EDGE, x, y, rw, b)
-                fill(EDGE, x, y + rh - b, rw, b)
-                fill(EDGE, x, y + b, b, rh - 2 * b)
-                fill(EDGE, x + rw - b, y + b, b, rh - 2 * b)
+                frame(EDGE, x, y, rw, rh, b)
+                if (rw > 6 && rh > 6) frame(SHADE, x + b, y + b, rw - 2 * b, rh - 2 * b, 1)
             }
 
             if (this._mode === "screen") return outline({ x: 0, y: 0, w, h })
@@ -127,8 +132,11 @@ const Selection = GObject.registerClass(
             if (this._handles) {
                 for (const hx of [x, x + rw / 2, x + rw])
                     for (const hy of [y, y + rh / 2, y + rh])
-                        if (hx !== x + rw / 2 || hy !== y + rh / 2)
-                            fill(EDGE, hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE)
+                        if (hx !== x + rw / 2 || hy !== y + rh / 2) {
+                            const [left, top] = [hx - HANDLE / 2, hy - HANDLE / 2]
+                            frame(SHADE, left - 1, top - 1, HANDLE + 2, HANDLE + 2, 1)
+                            fill(EDGE, left, top, HANDLE, HANDLE)
+                        }
             }
 
             this._size.set_text(`${Math.round(rw)} × ${Math.round(rh)}`, -1)

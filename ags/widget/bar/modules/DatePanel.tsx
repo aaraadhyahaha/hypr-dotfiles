@@ -103,7 +103,7 @@ export function datePanel(closeDate: () => void) {
         <Head text="Notifications" note={groups.as((g) => notifSummary(g))} />
         {notifications()}
         <Hairline />
-        <PanelRow icon="do_not_disturb_on" text="Do Not Disturb" on={dnd} onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)} />
+        <PanelRow icon="nightlight" text="Do Not Disturb" toggle={dnd} onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)} />
         <PanelRow icon="clear_all" text="Clear Notifications" sensitive={some} onClick={() => list.get().forEach((n) => n.dismiss())} />
         <PanelRow icon="settings" text="Notification Settings…" onClick={() => (closeDate(), openSettings("notifications"))} />
       </box>

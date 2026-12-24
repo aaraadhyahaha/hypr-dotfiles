@@ -212,10 +212,10 @@ $pnl-trough: 0.26; // slider trough and switch-off track
     }
 
     &.on {
-      background-color: $glass-tint;
+      background-color: $ink;
 
       .knob {
-        background-color: $glass-on-fg;
+        background-color: $other;
       }
     }
   }
@@ -237,13 +237,21 @@ $pnl-trough: 0.26; // slider trough and switch-off track
     }
   }
 
-  // off: ink track, white knob. On is per ink, below
+  // off: a faint ink track, white knob. On: a solid ink track, the knob in the other ink
   button.switch {
     background-color: rgba($ink, $pnl-trough);
 
     .knob {
       background-color: $glass-ink-light;
       box-shadow: 0 1px 3px rgba($shadow, 0.4);
+    }
+
+    &.on {
+      background-color: $ink;
+
+      .knob {
+        background-color: $other;
+      }
     }
 
     &:focus-visible {
@@ -259,13 +267,4 @@ $pnl-trough: 0.26; // slider trough and switch-off track
 
 .glass-surface.live > .glass-content.pnl.ink-dark {
   @include pnl-glass($glass-ink-dark, $glass-ink-light);
-}
-
-// on = the grid's on-look, on either ink: white track, blue knob
-.glass-surface.live > .glass-content.pnl button.switch.on {
-  background-color: $glass-tint;
-
-  .knob {
-    background-color: $glass-on-fg;
-  }
 }

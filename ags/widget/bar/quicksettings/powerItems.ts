@@ -1,14 +1,17 @@
-import { runPower } from "../../../service/power"
+import { POWER, runPower, type PowerOp } from "../../../service/power"
 import type { Item } from "../menu/types"
 import { togglePage } from "./cc"
 
-// The session's rows, for the logo menu and the Control Center's Power submenu.
+// The session's rows, for the logo menu and the Control Center's Power submenu. Names and icons are POWER's.
 
+const now = (op: PowerOp, key?: string): Item =>
+  ({ kind: "item", icon: POWER[op].icon, text: POWER[op].text, key, act: () => void runPower(op) })
 // these end the session or close apps: the power page asks before it does
-const askPower = () => togglePage("power")
+const asks = (op: PowerOp, key?: string): Item =>
+  ({ kind: "item", icon: POWER[op].icon, text: `${POWER[op].text}…`, key, act: () => togglePage("power") })
 
-export const LOCK: Item = { kind: "item", icon: "lock", text: "Lock Screen", key: "W L", act: () => void runPower("lock") }
-export const SLEEP: Item = { kind: "item", icon: "bedtime", text: "Sleep", act: () => void runPower("suspend") }
-export const LOG_OUT: Item = { kind: "item", icon: "logout", text: "Log Out…", key: "W M", act: askPower }
-export const RESTART: Item = { kind: "item", icon: "restart_alt", text: "Restart…", act: askPower }
-export const SHUT_DOWN: Item = { kind: "item", icon: "power_settings_new", text: "Shut Down…", act: askPower }
+export const LOCK = now("lock", "W L")
+export const SLEEP = now("suspend")
+export const LOG_OUT = asks("logout", "W M")
+export const RESTART = asks("reboot")
+export const SHUT_DOWN = asks("shutdown")

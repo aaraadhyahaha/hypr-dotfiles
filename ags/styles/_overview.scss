@@ -39,17 +39,16 @@ window.Overview {
     }
 
     &.active {
-      border-color: $primary;
-      background-color: rgba($primary, 0.14);
+      border-color: $on-surface;
 
       label {
-        color: $primary;
+        color: $on-surface;
       }
     }
 
     &.sel {
       background-color: rgba($on-surface, $state-selected);
-      box-shadow: 0 0 0 3px rgba($tertiary, 0.7);
+      box-shadow: 0 0 0 3px rgba($on-surface, 0.45);
     }
   }
 
@@ -72,12 +71,12 @@ window.Overview {
     transition: $transition;
 
     &:hover {
-      border-color: rgba($tertiary, 0.55);
+      border-color: rgba($on-surface, 0.45);
     }
 
     &.sel {
-      border-color: $primary;
-      box-shadow: 0 0 0 3px rgba($primary, 0.45), $win-shadow;
+      border-color: $on-surface;
+      box-shadow: 0 0 0 3px rgba($on-surface, 0.45), $win-shadow;
     }
   }
 
@@ -135,13 +134,18 @@ window.Overview {
         opacity: 0.7;
       }
 
-      // the focused workspace: accent text and the old accent outline, no tinted fill
-      &.active {
-        border-color: $primary;
+      // the focused workspace: full ink and an outline in it (its colour is per ink, below)
+      &.active label {
+        opacity: 1;
+      }
+    }
+
+    @each $name, $c in (light: $glass-ink-light, dark: $glass-ink-dark) {
+      &.ink-#{$name} .ws.active {
+        border-color: $c;
 
         label {
-          color: $primary;
-          opacity: 1;
+          color: $c;
         }
       }
     }

@@ -31,8 +31,9 @@ window.dock-edge,
 }
 
 .dock-c-body { color: $bar-bg; }
-.dock-c-dot { color: $on-surface-variant; }
-.dock-c-dot-here { color: $primary; }
+// one ink: the focused app's dots are solid, the others faint
+.dock-c-dot { color: rgba($on-surface, 0.45); }
+.dock-c-dot-here { color: $on-surface; }
 .dock-c-urgent { color: $error; }
 // badges and progress are the shell's one ink; colour is for warnings (the urgent dot)
 .dock-c-badge { color: $on-surface; }

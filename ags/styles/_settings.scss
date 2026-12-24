@@ -170,7 +170,11 @@ window.Settings {
     }
 
     &.on {
-      background-color: $app-switch-on;
+      background-color: $app-ink;
+
+      .knob {
+        background-color: $app-on-knob;
+      }
     }
   }
 

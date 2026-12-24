@@ -203,10 +203,10 @@ button.bloom-row {
   }
 
   &.on {
-    background-color: var(--tone);
+    background-color: $on-bg;
 
     .knob {
-      background-color: $bloom-ink;
+      background-color: $on-fg;
     }
   }
 }

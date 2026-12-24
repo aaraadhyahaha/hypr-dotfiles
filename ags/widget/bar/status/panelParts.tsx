@@ -17,11 +17,12 @@ export const Head = ({ text, note }: { text: string; note?: Accessor<string> }) 
   </box>
 )
 
-/** `on`: a check at the row's end while it is on */
-export const PanelRow = ({ icon, text, on, sensitive = true, onClick }: {
+/** `on`: a check at the row's end while it is on. `toggle`: a switch there, for a setting */
+export const PanelRow = ({ icon, text, on, toggle, sensitive = true, onClick }: {
   icon: string
   text: string
   on?: Accessor<boolean>
+  toggle?: Accessor<boolean>
   sensitive?: boolean | Accessor<boolean>
   onClick: () => void
 }) => (
@@ -29,7 +30,11 @@ export const PanelRow = ({ icon, text, on, sensitive = true, onClick }: {
     <box>
       <Sign name={icon} class="mb-lead" />
       <label xalign={0} hexpand label={text} />
-      {on ? (
+      {toggle ? (
+        <box class={toggle.as((t) => (t ? "mb-switch on" : "mb-switch"))} valign={Gtk.Align.CENTER}>
+          <box class="mb-knob" valign={Gtk.Align.CENTER} />
+        </box>
+      ) : on ? (
         <box class="mb-tail" visible={on}>
           <Sign name="check" />
         </box>

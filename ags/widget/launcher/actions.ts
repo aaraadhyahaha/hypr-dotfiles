@@ -82,7 +82,7 @@ function toggleItems(target: ToggleTarget, want?: boolean): Item[] {
     }
     case "dnd": {
       const notifd = AstalNotifd.get_default()
-      return [toggleItem("Do Not Disturb", "do_not_disturb_on", notifd.dontDisturb, want, (on) => (notifd.dontDisturb = on))]
+      return [toggleItem("Do Not Disturb", "nightlight", notifd.dontDisturb, want, (on) => (notifd.dontDisturb = on))]
     }
     case "nightlight": {
       if (!has("hyprsunset")) return []
@@ -366,7 +366,7 @@ export function liveActions(): Item[] {
       it.live()
       return it
     }),
-    flip("Do Not Disturb", "do_not_disturb_on", notifd.dontDisturb, ["dnd", "notifications", "silence"], (on) => (notifd.dontDisturb = on)),
+    flip("Do Not Disturb", "nightlight", notifd.dontDisturb, ["dnd", "notifications", "silence"], (on) => (notifd.dontDisturb = on)),
     flip("Dark theme", "contrast", themeMode.get() !== "light", ["dark", "light theme", "appearance"], (on) => setTheme(on ? "dark" : "light")),
     has("hyprsunset") && flip("Night Light", "wb_twilight", nightOn.get(), ["nightlight", "warm"], setNight),
     flip("Greyscale", "filter_b_and_w", grayOn.get(), ["grayscale", "grey", "gray", "black and white"], setGray),
@@ -390,7 +390,7 @@ export function liveActions(): Item[] {
   )
   return out.filter((i): i is Item => !!i)
 }
-const POWER_WORDS = { lock: [], suspend: ["sleep"], logout: ["logout", "log off"], reboot: ["reboot"], shutdown: ["shutdown", "poweroff", "power off"] }
+const POWER_WORDS = { lock: [], suspend: ["suspend"], logout: ["logout", "log off"], reboot: ["reboot"], shutdown: ["shutdown", "poweroff", "power off"] }
 
 // rows for what was typed with a value ("vol 30", "timer 10m tea", "wifi off") or that the list
 // doesn't have ("mute", "next"); the plain names are the list's own

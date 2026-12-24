@@ -1,7 +1,8 @@
 import { evenSize, ICON_MAX, ICON_MIN, MAG_MAX } from "./configModel.ts"
 import type { DockConfig } from "./configModel.ts"
 
-// What the dock settings popover (Settings.tsx) shows: one row per setting, in order.
+// The dock's settings, one row each: the popover (Settings.tsx) shows them in this order, the Settings app
+// (settings/pages/dock.ts) in groups of its own.
 // Pure data and rounding; the widgets only build rows from it.
 
 export type Choice = { value: string; text: string }
@@ -22,14 +23,14 @@ const seg = (key: SegmentKey, label: string, choices: [string, string][]): Row =
 })
 
 export const ROWS: Row[] = [
-  seg("mode", "Visibility", [["always", "Always"], ["dodge", "Dodge"], ["autohide", "Hide"]]),
+  seg("mode", "Hide", [["always", "Never"], ["dodge", "Dodge"], ["autohide", "Auto"]]),
   seg("position", "Position", [["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]),
   { kind: "slider", key: "iconSize", label: "Icon size", min: ICON_MIN, max: ICON_MAX, step: 2 },
   { kind: "switch", key: "magnify", label: "Magnification" },
   { kind: "slider", key: "magnification", label: "Amount", min: 1, max: MAG_MAX, step: 0.05, needs: "magnify" },
-  { kind: "switch", key: "showRecent", label: "Show recent" },
+  { kind: "switch", key: "showRecent", label: "Recent apps" },
   { kind: "switch", key: "previews", label: "Window previews" },
-  { kind: "switch", key: "indicators", label: "Indicators" },
+  { kind: "switch", key: "indicators", label: "Running indicators" },
   { kind: "switch", key: "bounce", label: "Launch animation" },
   seg("minimizeInto", "Minimize into", [["dock", "Dock"], ["app", "App"]]),
   seg("minimizeEffect", "Effect", [["genie", "Genie"], ["scale", "Scale"], ["none", "None"]]),
@@ -42,7 +43,7 @@ export function sliderValue(key: SliderKey, raw: number): number {
   return Math.round(Math.min(MAG_MAX, Math.max(1, raw)) * 20) / 20
 }
 
-export const sliderText = (key: SliderKey, v: number) => (key === "iconSize" ? `${v}` : `${+v.toFixed(2)}x`)
+export const sliderText = (key: SliderKey, v: number) => (key === "iconSize" ? `${v}` : `${Math.round(v * 100)}%`)
 
 /** the config patch for a row's new value */
 export function patchFor(key: SegmentKey | SwitchKey | SliderKey, value: string | boolean | number): Partial<DockConfig> {
