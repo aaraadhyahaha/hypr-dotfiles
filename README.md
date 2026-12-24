@@ -1,48 +1,53 @@
 <div align="center">
 
-# Tacet
-
-**A calm Hyprland desktop, with a shell written from scratch.**
-
-*Tacet*: in sheet music, the instruction to stay silent.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="Tacet: a calm Hyprland desktop, with a shell written from scratch" width="100%">
+</picture>
 
 Hyprland (Lua config) · AGS v3 + GTK4 · TypeScript · matugen · kitty · fish
 
-<img src=".github/assets/desktop.webp" alt="The desktop: a flat menu bar, frosted widgets and a dock over a silk gradient wallpaper" width="100%">
+[Tour](#tour) · [Keys](#keys) · [Install](#install) · [Not included](#not-included) · [Development](#development)
 
-[Tour](#tour) · [Keybinds](#keybinds) · [Install](#install) · [Not included](#not-included) · [Development](#development)
+<img src=".github/assets/desktop.webp" alt="The desktop: a flat menu bar, frosted widgets and a dock over a wallpaper of slate, sage and amber waves" width="100%">
 
 </div>
 
-> [!NOTE]
-> Every screenshot comes from a throwaway demo session. The files, networks, devices, readings,
-> notifications, music and wallpapers in them are all made up.
+*Tacet* is the word in sheet music that tells an instrument to stay silent. That is the brief for this
+desktop: it does a lot, and draws little attention to itself.
 
-## Highlights
+<table>
+<tr>
+<td width="33%" valign="top"><img src=".github/assets/icon-shell.svg" alt="" width="28"><br><b>One shell</b><br>Menu bar, dock, launcher, Settings, notifications, screenshots, widgets, lock screen and password prompts.</td>
+<td width="33%" valign="top"><img src=".github/assets/icon-ink.svg" alt="" width="28"><br><b>One ink</b><br>Text and controls are neutral, so the colour is your wallpaper's. The shell keeps colour for warnings.</td>
+<td width="33%" valign="top"><img src=".github/assets/icon-session.svg" alt="" width="28"><br><b>Start to finish</b><br>The same mark opens into the desktop at login and closes it at shutdown.</td>
+</tr>
+<tr>
+<td valign="top"><img src=".github/assets/icon-motion.svg" alt="" width="28"><br><b>Motion that explains</b><br>Windows pour into the dock; menus open at once. One switch turns animations off.</td>
+<td valign="top"><img src=".github/assets/icon-keys.svg" alt="" width="28"><br><b>Keyboard first</b><br>Everything opens from a key. The menu bar and dock can be driven with arrows.</td>
+<td valign="top"><img src=".github/assets/icon-settings.svg" alt="" width="28"><br><b>No config hunting</b><br>A Settings app with twelve pages and live search.</td>
+</tr>
+</table>
 
-- **One shell for everything.** Menu bar, dock, launcher, Control Center, Settings, notifications,
-  screenshots, desktop widgets, lock screen and password prompts.
-- **One ink.** Text and controls are neutral, so the colour comes from your wallpaper. Colour in the
-  shell itself is kept for warnings.
-- **Start to finish.** The same mark opens into the desktop at login and closes it at shutdown.
-- **Motion that explains.** Windows pour into the dock, while the menu bar, launcher and Settings
-  open at once. One switch turns all animations off.
-- **Keyboard first.** Everything opens from a key, and the menu bar and dock can be driven by arrows.
+<img src=".github/assets/divider.svg" alt="" width="100%">
 
 ## Tour
+
+> [!NOTE]
+> The screenshots come from a throwaway demo session. Its files, networks, devices, readings,
+> notifications and music are made up. Only the wallpaper is real.
 
 ### Menu bar
 
 A logo menu, menus for the app in focus, workspaces, and a status menu for each thing that has one.
-The microphone, camera, screen recording and focus timer appear only while they are in use.
+The microphone, camera, screen recording and focus timer appear only while in use.
 
 <img src=".github/assets/menus.webp" alt="Six menus: logo, Window, Wi-Fi, media player, focus timer and Control Center" width="100%">
 
 ### Dock
 
-Magnification, badges, window previews, folder stacks, Trash, and per-app sound with mute. Drag to
-reorder, drop files on an app, or assign an app to a workspace. It moves out of the way of windows,
-and `Super + H` minimizes into it with a genie effect.
+Magnification, badges, window previews, folder stacks, Trash, and per-app sound. Drag to reorder, drop
+files on an app, or assign an app to a workspace. `Super + H` minimizes into it with a genie effect.
 
 <img src=".github/assets/dock.webp" alt="The dock, magnified under the pointer, with notification badges" width="100%">
 
@@ -61,44 +66,34 @@ Apps, files, actions and the clipboard in one field. It forgives typos and learn
 </tr>
 </table>
 
-| Type | To |
-|---|---|
-| `=` | calculate, with units |
-| `:` | pick an emoji (`Super + .`) |
-| `>` | run a shell command |
-| `/` | search files |
-| `,` | search PDFs only (`Super + O`) |
-| `timer 10m tea`, `vol 30`, `wifi off`, `dark`, `focus 25` | run an action |
+Prefixes: `=` calculate with units · `:` emoji · `>` run a command · `/` files · `,` PDFs ·
+or type an action such as `timer 10m tea`, `vol 30`, `wifi off`, `dark` or `focus 25`.
 
 ### Windows
 
 Dwindle tiling with soft blur. `Super + V` floats a window into free space and remembers its size and
-place for each app. `Super + F` hides everything but the windows. `Super + D` opens the Desk: one PDF
-beside one browser window, with notifications held back.
+place per app. `Super + F` hides everything but the windows. `Super + D` opens the Desk: one PDF beside
+one browser window, with notifications held back.
 
-<img src=".github/assets/tiled.webp" alt="Yazi, a code file and the terminal greeting, tiled" width="100%">
+<img src=".github/assets/tiled.webp" alt="Yazi, the terminal greeting and a code file, tiled" width="100%">
 
-### Lock screen and session
+### Lock screen
 
-The lock screen is a program of its own, with hyprlock as the fallback. Shutting down asks your apps
-to close first, waits for unsaved work, and never forces them on its own.
+A program of its own, with hyprlock as the fallback. Shutting down asks your apps to close first, waits
+for unsaved work, and never forces them on its own.
 
 <img src=".github/assets/lock.webp" alt="Lock screen with a large serif clock and a password field" width="100%">
 
-### Everything else
+### Panels
 
 <table>
 <tr>
-<td width="50%"><img src=".github/assets/settings.webp" alt="The Settings app on its Dock page"><br><sub><b>Settings</b>: twelve pages with live search · <code>Super + ,</code></sub></td>
+<td width="50%"><img src=".github/assets/settings.webp" alt="The Settings app on its Dock page"><br><sub><b>Settings</b> · <code>Super + ,</code></sub></td>
 <td width="50%"><img src=".github/assets/datemenu.webp" alt="Notification center beside a calendar"><br><sub><b>Notifications and calendar</b> · <code>Super + N</code></sub></td>
 </tr>
 <tr>
-<td><img src=".github/assets/widgets.webp" alt="Desktop widget gallery"><br><sub><b>Desktop widgets</b>: edit mode and gallery · <code>Super + G</code></sub></td>
-<td><img src=".github/assets/wallpapers.webp" alt="Wallpaper picker"><br><sub><b>Wallpaper picker</b> · <code>Super + W</code></sub></td>
-</tr>
-<tr>
-<td><img src=".github/assets/shotmenu.webp" alt="Region selection with the capture toolbar"><br><sub><b>Screenshots and screen recording</b> · <code>Print</code></sub></td>
-<td><img src=".github/assets/auth.webp" alt="Administrator password prompt"><br><sub><b>Admin password prompt</b>, saying what is asked</sub></td>
+<td><img src=".github/assets/widgets.webp" alt="Desktop widget gallery"><br><sub><b>Desktop widgets</b> · <code>Super + G</code></sub></td>
+<td><img src=".github/assets/shotmenu.webp" alt="Region selection with the capture toolbar"><br><sub><b>Screenshots and recording</b> · <code>Print</code></sub></td>
 </tr>
 </table>
 
@@ -107,18 +102,19 @@ to close first, waits for unsaved work, and never forces them on its own.
 [matugen](https://github.com/InioX/matugen) tints the surfaces from the wallpaper and themes the shell,
 kitty, fish, starship, GTK, Qt and hyprlock together.
 
-<table>
-<tr>
-<td width="50%"><img src=".github/assets/theme-tide.webp" alt="Light mode on a blue wallpaper"></td>
-<td width="50%"><img src=".github/assets/theme-sage.webp" alt="Light mode on a green wallpaper"></td>
-</tr>
-<tr>
-<td><img src=".github/assets/theme-midnight.webp" alt="Dark mode on a teal wallpaper"></td>
-<td><img src=".github/assets/theme-ember.webp" alt="Dark mode on an orange wallpaper"></td>
-</tr>
-</table>
+<img src=".github/assets/themes.webp" alt="The same desktop, dark on the left and light on the right" width="100%">
 
-## Keybinds
+<img src=".github/assets/divider.svg" alt="" width="100%">
+
+## Keys
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/keys-dark.svg">
+  <img src=".github/assets/keys-light.svg" alt="Main shortcuts. Super+Space launcher, Super+Q terminal, Super+A Control Center, Super+C close; the full list follows" width="100%">
+</picture>
+
+<details>
+<summary><b>All shortcuts</b></summary>
 
 | Keys | Action |
 |---|---|
@@ -150,13 +146,16 @@ kitty, fish, starship, GTK, Qt and hyprlock together.
 | `Super + L` | lock |
 | `Super + X` or `M` | power: sleep, log out, restart, shut down |
 
+</details>
+
 ## Install
 
 > [!WARNING]
 > This is one person's setup for an Arch Linux laptop, not an installer. It was built on Hyprland 0.57,
 > GTK 4.24 and AGS 3.1. Read the scripts before you run them, and keep another session to log in to.
 
-### 1. Packages
+<details>
+<summary><b>1. Packages</b></summary>
 
 ```sh
 # desktop and theming
@@ -184,7 +183,10 @@ yay -S aylurs-gtk-shell-git libastal-4-git libastal-io-git libastal-apps-git \
 Optional: `satty` to edit screenshots. The Desk opens Papers and Zen Browser; both are set in
 `hypr/conf/desk.lua`.
 
-### 2. Config
+</details>
+
+<details>
+<summary><b>2. Config</b></summary>
 
 The root of this repository maps to `~/.config`.
 
@@ -214,7 +216,10 @@ Then edit two files:
   for `eDP-1`.
 - `~/.config/qt6ct/qt6ct.conf`: change the absolute home path to yours.
 
-### 3. Native parts
+</details>
+
+<details>
+<summary><b>3. Native parts</b></summary>
 
 ```sh
 # AGS wrapper: sets the blur, font and library paths. ~/.local/bin must come before /usr/bin in PATH.
@@ -227,7 +232,10 @@ install -Dm755 ~/.config/ags/native/glass/ags-launcher.sh ~/.local/bin/ags
 
 Each is optional. Without them you get solid surfaces, no minimize effect, and hyprlock.
 
-### 4. First run
+</details>
+
+<details>
+<summary><b>4. First run</b></summary>
 
 The colour files are generated, not in the repository, and the shell can't start without them. Put some
 images in `~/Pictures/Wallpapers` and create the colours **before** the first login, from a TTY:
@@ -240,7 +248,10 @@ matugen image "$wall" -m dark --source-color-index 0
 
 Log in to Hyprland. `Super + W` changes the wallpaper and the colours from then on.
 
-### 5. Login and boot (optional)
+</details>
+
+<details>
+<summary><b>5. Login and boot (optional)</b></summary>
 
 These change system files, so read them first. Each one takes `--remove` to undo it.
 
@@ -249,6 +260,8 @@ These change system files, so read them first. Each one takes `--remove` to undo
 | `ags/native/lock/login/install.sh` | SDDM logs in by itself once per boot, and Tacet's lock screen asks for the password | SDDM and the lock screen from step 3 |
 | `ags/native/lock/sddm/install.sh` | SDDM's own screen, seen after a log out, matches the lock screen | the Tacet Serif and SF Pro fonts |
 | `ags/native/boot/install.sh` | the mark on black instead of boot text | a unified kernel image, with `linux-lts` as the way back |
+
+</details>
 
 ## Not included
 
