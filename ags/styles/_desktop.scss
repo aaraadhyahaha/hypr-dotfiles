@@ -115,15 +115,13 @@ window.Desktop {
 
 // a widget's one large reading, set tight so it sits on the card's bottom line
 .dw-big {
-  @include text-size(52px);
-  font-weight: 600;
-  font-feature-settings: "tnum";
+  @include stage(52px);
   line-height: 1em;
   margin-left: -2px; // optical: the digits' side bearing
 }
 
 .dw-big.xl {
-  @include text-size(64px);
+  @include stage(64px);
 }
 
 // ── clock ───────────────────────────────────────────────────────────────────
@@ -390,6 +388,7 @@ window.Desktop {
 // "Today" in place of the number
 .dw-big.word {
   @include text-size(34px);
+  font-weight: 600;
 }
 
 // ── widget gallery ──────────────────────────────────────────────────────────

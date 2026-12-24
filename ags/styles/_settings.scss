@@ -101,8 +101,7 @@ window.Settings {
   }
 
   .set-title {
-    @include text-size($font-size-6xl);
-    font-weight: 700;
+    @include stage($font-size-6xl);
     margin-bottom: $spacing-4;
   }
 
@@ -146,6 +145,20 @@ window.Settings {
 
   .set-label {
     font-weight: 600;
+  }
+
+  // the mark and the name, over About's rows
+  .set-brand {
+    margin-bottom: $spacing-5;
+
+    .mark {
+      font-family: $font-mark;
+      font-size: 64px; // four times the mark's 16px grid
+    }
+
+    .wordmark {
+      @include stage(56px);
+    }
   }
 
   .set-hint {

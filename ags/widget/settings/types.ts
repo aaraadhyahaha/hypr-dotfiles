@@ -1,4 +1,5 @@
 import type { Accessor } from "ags"
+import type { Gtk } from "ags/gtk4"
 import type { PageOf } from "./settingsModel"
 
 // A row reads through `value` and writes through `set`; changes apply at once. rows.ts draws them.
@@ -43,6 +44,7 @@ export type Row = Base &
   )
 
 export type Page = PageOf<Row> & {
+  head?: () => Gtk.Widget // drawn between the title and the rows
   refresh?: () => void // re-read state that has no change events; runs just after the window opens
   onShow?: () => void // the page itself came on screen / left it (scans)
   onHide?: () => void

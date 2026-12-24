@@ -25,6 +25,18 @@ $transition: color $dur-fast $ease, background-color $dur-fast $ease, border-col
   letter-spacing: $track;
 }
 
+// a surface's one large reading or title. Everything smaller, and the whole menu bar, stays SF Pro
+@mixin stage($size) {
+  font-family: $font-stage;
+  @if $size >= $stage-hero-from {
+    font-family: $font-stage-hero;
+  }
+  font-size: $size;
+  font-weight: 500;
+  font-feature-settings: "lnum", "tnum";
+  letter-spacing: 0;
+}
+
 // strip the theme's default button chrome
 @mixin flat-button {
   border: none;

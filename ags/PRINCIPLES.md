@@ -333,6 +333,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   Ruled by the user, 2026-12-24.
 - **Outside apps are ink too.** Their accent was the wallpaper's colour while the shell's "on" was ink. GTK and Qt controls, the
   prompt and the lock screen now take the ink; colour is left to content and warnings (P8, P11). The user, 2026-12-24.
+- **The system is called Tacet.** Its mark (a rest between two staff lines) replaces Arch's logo on the bar and heads the About page.
+  SF Pro is the text everywhere, the whole bar included; a serif (Newsreader, as Tacet Serif) is for the main stage only (large clocks, timers, page titles).
+  It replaced digits of our own, which didn't sit with SF Pro. The user, 2026-12-24.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

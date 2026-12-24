@@ -23,6 +23,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `core.modules` | Module kit: capsules, rounds, segments, rings | `widget/common/modules.tsx`, `styles/_quicksettings.scss` |
 | `core.glass-menu` | Glass context menus: one card of the bar's glass around Bloom rows | `widget/common/glassMenu.ts`, `styles/_glassmenu.scss` |
 | `core.icons` | Pane Symbols `<Icon>`, live wifi/bt/volume/battery glyphs | `widget/common/Icon.tsx`, `icons.ts` |
+| `core.brand` | Tacet: the mark, the name and the main-stage type | `widget/common/mark.ts`, `~/Projects/tacet-font` |
 | `core.appicon` | App identity → themed app icon | `widget/common/appIcon.ts`, `appIconModel.ts` |
 | `core.filedrag` | Drag a file row into any window | `widget/common/fileDrag.ts` |
 | `core.styles` | Tokens, mixins, globals, matugen colors | `styles/_tokens.scss`, `_mixins.scss`, `_tracking.scss` |
@@ -127,6 +128,11 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Fonts:** Pane Symbols (solid, also used for `.fill`) / Glyphs, built by `~/Projects/pane-icons/symbols.py` (Material Symbols names; installed by its `build.py`); tokens `$font-symbols`, `$font-symbols-fill`, `$font-icon`. **Add a new icon name there first.**
 - **Code:** `widget/common/Icon.tsx` (ligature label, `fill` variant) · `widget/common/icons.ts` (`wifiIcon`, `btIcon`, `volumeIcon`, `batteryIcon`).
 - **Used by:** bar pill (`cc.pill`), battery, OSD, CC panels.
+
+### `core.brand` — Tacet's mark, name and main-stage type
+- **Code:** `widget/common/mark.ts` (`MARK`, `NAME`), used by `bar.appmenus` and the About page (`head` in `pages/about.ts`).
+- **Style:** `$font-mark`, `$font-stage`, `$font-stage-hero` (`_tokens.scss`), `@include stage($size)` (`_mixins.scss`): `.cc-big`, `.dw-big`, `.set-title`, the name in `.set-brand`. The menu bar never uses it.
+- **Fonts:** `~/Projects/tacet-font/build.py` installs Tacet Serif, Tacet Serif Display (Newsreader at two optical sizes) and Tacet Mark. Without them the stage falls back to SF Pro and the mark is an empty box.
 
 ### `core.appicon` — whose app is this (themed Pane icon)
 - **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
@@ -258,7 +264,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Style:** `_barmenu.scss`. `.mb-speck` must stay: GTK doesn't repaint an empty window.
 
 ### `bar.appmenus` — logo, app and Window menus
-- **Code:** `widget/bar/menus/index.ts` (`leftTitles`), `target.ts` (which window; `sendKey`, `onWindow`, `toggleFloating`), `logoMenu.ts`, `windowMenu.ts`.
+- **Code:** `widget/bar/menus/index.ts` (`leftTitles`), `target.ts` (which window; `sendKey`, `onWindow`, `toggleFloating`), `logoMenu.ts`, `windowMenu.ts`. The logo is `MARK` (`core.brand`).
 - **Model:** `appMenuModel.ts` (`CURATED` apps and their shortcuts, `menusFor`, `sendable`). **Test:** `appMenuModel.test.ts`.
 - **Hyprland:** `toggle_float` in `hypr/conf/binds.lua` (Super+V and Toggle Floating).
 
@@ -583,7 +589,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 - **Hyprland:** layer rules `ags-dock-<edge>`, `ags-dock-blur`, `ags-dock-xray`, `ags-dock-fx` and `dock-fx` in `ags-no-anim`, in `hypr/conf/shell.lua`.
 
 ### `settings` — the Settings app
-- **Code:** `widget/settings/Settings.tsx`: `toggleSettings` (IPC `toggle-settings`, Super+comma: opens, focuses when open behind something, closes when focused), `build` (an ordinary `Gtk.Window`, class `ags-settings` set on `map`; built on the first open, then only hidden; pages built when first shown), `Column` (keeps the rows' width). `pages.ts`: `PAGES` in sidebar order; each page is `pages/<id>.ts` (`wifi`, `bluetooth`, `sound`, `display`, `appearance`, `notifications`, `dock`, `power`, `focus`, `trackpad`, `about`: the computer, parsed by `aboutModel.ts`). `types.ts`: `Row` (`switch`/`segment`/`slider`/`stepper`/`info`/`go`/`list`, optional `hint`, `needs`, `visible`) and `Page` (`refresh` just after the window opens, `onShow`/`onHide` for scans). `rows.ts`: `buildRow`, `buildGroup`, `listItem` (updates in place, password field from `ask`); rows follow their state only while mapped (`follow` in `bloom.ts`), sliders are `commitScale`. `open.ts`: `openSettings(id?)`, how the bar and Control Center open a page without an import circle (`ags request toggle-settings <id>` does the same). Name and icon come from `~/.local/share/applications/ags-settings.desktop` (not in git). The Dock page writes through `dock.store` `update`; `dock.settings` shows the same options.
+- **Code:** `widget/settings/Settings.tsx`: `toggleSettings` (IPC `toggle-settings`, Super+comma: opens, focuses when open behind something, closes when focused), `build` (an ordinary `Gtk.Window`, class `ags-settings` set on `map`; built on the first open, then only hidden; pages built when first shown), `Column` (keeps the rows' width). `pages.ts`: `PAGES` in sidebar order; each page is `pages/<id>.ts` (`wifi`, `bluetooth`, `sound`, `display`, `appearance`, `notifications`, `dock`, `power`, `focus`, `trackpad`, `about`: the computer, parsed by `aboutModel.ts`). `types.ts`: `Row` (`switch`/`segment`/`slider`/`stepper`/`info`/`go`/`list`, optional `hint`, `needs`, `visible`) and `Page` (`head` a widget over the rows, About's mark and name; `refresh` just after the window opens, `onShow`/`onHide` for scans). `rows.ts`: `buildRow`, `buildGroup`, `listItem` (updates in place, password field from `ask`); rows follow their state only while mapped (`follow` in `bloom.ts`), sliders are `commitScale`. `open.ts`: `openSettings(id?)`, how the bar and Control Center open a page without an import circle (`ags request toggle-settings <id>` does the same). Name and icon come from `~/.local/share/applications/ags-settings.desktop` (not in git). The Dock page writes through `dock.store` `update`; `dock.settings` shows the same options.
 - **Pure:** `settingsModel.ts` `search`, `aboutModel.ts`. **Test:** `settingsModel.test.ts`, `aboutModel.test.ts`.
 - **Style:** `styles/_settings.scss` (`window.Settings`, `.set-*`), tokens `$app-*`. Spec: `~/Projects/shell-layout-prototype` (`settings.js`, `#set`). The background is see-through (`$app-bg`) over Hyprland's blur, so text stays crisp; the window rule `ags-settings` skips the global opacity and the animation in `ext.hypr.shell`.
 - **Speed:** `bench.ts` `settingsBench` (`ags request settings-bench`, in `dock.lab` only).

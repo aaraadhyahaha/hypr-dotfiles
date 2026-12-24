@@ -67,7 +67,9 @@ window.MenuBarShade {
   }
 
   &.logo .glyph {
-    font-size: 16px;
+    font-family: $font-mark;
+    font-weight: 400;
+    font-size: 16px; // the mark's own grid
   }
 
   &.app {

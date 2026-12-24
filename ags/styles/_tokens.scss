@@ -9,6 +9,13 @@ $font: "SF Pro Text", sans-serif;
 // apply it with @include text-size() (_mixins.scss). Chosen with hypr/scripts/fontbench (config H).
 $font-display: "SF Pro Display", "SF Pro Text", sans-serif;
 $display-from: 20px;
+// the main stage (@include stage() in _mixins.scss): big clocks, timers and page titles, one per surface.
+// $font-stage-hero is the finer cut, from $stage-hero-from up
+$font-stage: "Tacet Serif", "SF Pro Display", serif;
+$font-stage-hero: "Tacet Serif Display", "SF Pro Display", serif;
+$stage-hero-from: 40px;
+// Tacet's mark. These three fonts come from ~/Projects/tacet-font
+$font-mark: "Tacet Mark";
 $font-mono: "JetBrainsMono Nerd Font", sans-serif;
 // Propo: glyph advance matches its ink, so icons centre inside their box.
 // Pane Glyphs holds only the code points the shell uses, drawn as Pane; text falls through.

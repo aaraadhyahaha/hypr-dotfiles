@@ -2,8 +2,10 @@ import { createState } from "ags"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import AstalHyprland from "gi://AstalHyprland"
+import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import { read } from "../../../service/system"
+import { MARK, NAME } from "../../common/mark"
 import { cpuName, gpuNames, memTotal, modelName, osName, storage } from "../aboutModel"
 import type { Page, Row } from "../types"
 
@@ -66,10 +68,18 @@ function refresh() {
     execAsync(["lspci", "-mm"]).then((o) => setFacts((f) => ({ ...f, Graphics: gpuNames(o) }))).catch(console.error)
 }
 
+function head() {
+  const box = new Gtk.Box({ cssClasses: ["set-brand"], spacing: 16 })
+  box.append(new Gtk.Label({ label: MARK, cssClasses: ["mark"] }))
+  box.append(new Gtk.Label({ label: NAME, cssClasses: ["wordmark"] }))
+  return box
+}
+
 export const about: Page = {
   id: "about",
   title: "About",
   icon: "computer",
+  head,
   groups: [FACTS.slice(0, 5).map(row), FACTS.slice(5).map(row)],
   refresh,
 }

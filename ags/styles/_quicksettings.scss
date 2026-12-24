@@ -109,9 +109,7 @@ $cc-well: 40px;
 
   // a card's one large reading
   .cc-big {
-    @include text-size($font-size-pomo);
-    font-weight: 600;
-    font-feature-settings: "tnum";
+    @include stage($font-size-pomo);
     line-height: 1.05em;
     margin-left: -2px; // optical: the digits' side bearing
   }

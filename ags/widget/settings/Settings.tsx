@@ -58,6 +58,7 @@ function scroller(child: Gtk.Widget, cls: string) {
 function buildPage(page: Page): Gtk.Widget {
   const box = new Gtk.Box({ orientation: VERTICAL })
   box.append(text(page.title, "set-title"))
+  if (page.head) box.append(page.head())
   page.groups.filter((g) => g.length).forEach((g) => box.append(buildGroup(g)))
   if (page.onShow) box.connect("map", page.onShow)
   if (page.onHide) box.connect("unmap", page.onHide)
