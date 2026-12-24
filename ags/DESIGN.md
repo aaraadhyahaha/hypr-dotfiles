@@ -87,7 +87,7 @@ The default bar (`bar.menubar`): 28px, flat, white ink only. A shade behind it, 
 
 ## Glass
 
-The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, overview, wallpapers, the screenshot toolbar and context menus. The menu bar and its panels don't use it.
+The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, wallpapers, the screenshot toolbar and context menus. The menu bar and its panels don't use it.
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - At a fractional scale text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: check with a capture.
@@ -96,7 +96,7 @@ The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, overview, wall
 
 ## Motion
 
-**Every surface has a home edge**: it slides in from it and leaves the same way. Nothing scales into being, except the overview, desktop widgets and Bloom menus and popovers (below). The launcher is the one surface that doesn't move at all.
+**Every surface has a home edge**: it slides in from it and leaves the same way. Nothing scales into being, except desktop widgets and Bloom menus and popovers (below). The launcher is the one surface that doesn't move at all.
 
 | Surface | Home | Moved by |
 |---|---|---|
@@ -109,7 +109,6 @@ The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, overview, wall
 | the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu uses the Bloom entrance (`ENTER.bloom`, AGS) |
 | toasts | the clock, where the notification center is | AGS (`ENTER.drop` / `LEAVE.drop`) |
 | screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
-| overview | none: zooms out from the desktop | AGS (`ENTER.zoom`) |
 
 Between the two: **Hyprland owns opacity and whole-layer travel, AGS owns geometry inside a surface.**
 
@@ -139,7 +138,6 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 - `bloom`: Bloom menus and popovers (`core.bloom`, set up by `bloomEnter`): scale .86 → 1 on `EASE.pop`, pivoting on the edge they open from (`Motion` origins `top`, `top-left`, `top-right`, `bottom`, `left`, `right`). The panel keeps 6px of transparent bleed so the overshoot isn't clipped by the popup surface. Small panels only.
 - `bloomLarge`: large Bloom panels (the Control Center and the module popovers, only without glass; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
 - `glass`: the live-glass Control Center, its panels and the module popovers: a 12px slide with its own fade. The glass is at full strength from the start (`snapIn`, no lens ramp) and is held invisible until its glyphs' ink is judged (`enterWhenInked`), so glass and content always arrive as one piece.
-- `zoom`: overview, 1.04 → 1 (zooming out from the desktop). It captures *before* mapping, so it never opens invisible.
 - `edge`: the screenshot preview slides in from past the screen edge; `drop`: toasts drop out from under the bar. There's no fade, so the blur travels with the glass. Their `LEAVE` twins take them back, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.
 - `add` / `LEAVE.remove`: a desktop widget appearing on the grid (0.9 → 1, fading) or removed where it stands. Like `content`, they fade themselves.

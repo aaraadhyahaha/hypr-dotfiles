@@ -209,8 +209,6 @@ export const ENTER = {
   // the glass Control Center and its panels: a short slide (a longer one is cut off by the popup's
   // top edge) that fades itself, since it starts a few frames after Hyprland's own fade
   glass: { from: { y: -12, opacity: 0 }, duration: MOTION.enter, ease: EASE.out },
-  // overview: zoom out from the desktop
-  zoom: { from: { scale: 1.04 }, duration: MOTION.enter, ease: EASE.out },
   // toasts: drop out from under the clock (no fade, so the blur travels with the glass)
   drop: { from: { fy: -1 }, duration: MOTION.slide, ease: EASE.out },
   // the screenshot preview: arrives from the screen edge, no fade either

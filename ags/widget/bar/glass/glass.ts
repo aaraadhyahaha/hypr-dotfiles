@@ -99,7 +99,7 @@ export type GlassOptions = {
   // a press on the shape squishes and lights the whole shape. Default: off, a surface (a panel,
   // popover, OSD, toast) never does: only its pressed controls squish (their highlights). Opt in only for a surface that is itself one control.
   pressable?: boolean
-  // a full-screen surface (the overview) appears at full strength: no lens ramp or droplet
+  // a large surface (the wallpaper picker, menus) appears at full strength: no lens ramp or droplet
   // growth while it opens. Re-rendering that much glass every frame during the compositor's
   // fade-in drops it to 30 fps; its own entry motion and the fade carry the open instead.
   snapIn?: boolean
@@ -490,8 +490,8 @@ export class BarGlass {
   }
 
   // where the area sits on the monitor: only full glass samples the wallpaper by it. Regular
-  // glass never reads it, and a transformed ancestor (the overview's zoom) moves it every frame,
-  // which would re-render a full-screen surface each frame for nothing.
+  // glass never reads it, and a transformed ancestor (an entry motion) moves it every frame,
+  // which would re-render the surface each frame for nothing.
   private pushOrigin() {
     const a = this.area
     if (!a || this.mode !== "full" || !this.win) return

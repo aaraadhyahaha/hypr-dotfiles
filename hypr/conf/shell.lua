@@ -11,7 +11,6 @@ hl.bind(mod .. " + SHIFT + V",   ags("toggle-clipboard"))
 hl.bind(mod .. " + W",           ags("toggle-wallpapers"))
 hl.bind(mod .. " + G",           ags("toggle-widgets")) -- desktop edit mode + gallery
 hl.bind(mod .. " + F",           ags("toggle-focus")) -- focus mode: only the windows stay
-hl.bind(mod .. " + TAB",         ags("toggle-overview"))
 hl.bind(mod .. " + A",           ags("toggle-cc")) -- Control Center
 hl.bind(mod .. " + SHIFT + M",   ags("menubar toggle")) -- the menu bar from the keyboard
 hl.bind(mod .. " + N",           ags("toggle-datemenu")) -- notifications and calendar
@@ -67,7 +66,7 @@ hl.layer_rule({
 
 hl.layer_rule({
     name         = "ags-blur",
-    match        = { namespace = "^(desktop|launcher|wallpapers|overview|toasts|osd|shotpreview|shotmenu)$" },
+    match        = { namespace = "^(desktop|launcher|wallpapers|toasts|osd|shotpreview|shotmenu)$" },
     blur         = true,
     ignore_alpha = 0.1,
 })

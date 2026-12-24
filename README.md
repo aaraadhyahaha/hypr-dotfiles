@@ -17,7 +17,7 @@ Hyprland (Lua config) · AGS v3 + GTK4 · matugen · kitty · fish
 ## Highlights
 
 - **Liquid Glass bar.** A native GLSL shader that refracts the wallpaper behind each pill.
-- **One shell for everything.** Bar, control center, launcher, notifications, OSD, overview,
+- **One shell for everything.** Bar, control center, launcher, notifications, OSD,
   screenshots, clipboard, wallpaper picker and desktop widgets, all in TypeScript.
 - **Colours follow the wallpaper.** One pick re-themes the shell, terminal, prompt, lock screen,
   GTK and Qt, in dark or light.
@@ -63,19 +63,18 @@ The launcher also does more than apps:
 | `/` | search files, with previews |
 | `timer 10m`, `vol 30`, `wifi off`, `dark`, `focus 25` | run a quick action |
 
-### Overview, notifications and calendar
+### Notifications, calendar and more
 
 <table>
 <tr>
-<td width="50%"><img src=".github/assets/overview.webp" alt="Workspace overview"><br><sub><b>Overview</b> with live window previews · <code>Super + Tab</code></sub></td>
 <td width="50%"><img src=".github/assets/datemenu.webp" alt="Notification center and calendar"><br><sub><b>Notification center</b> and calendar</sub></td>
+<td width="50%"><img src=".github/assets/toasts.webp" alt="Notification popups"><br><sub><b>Notification popups</b></sub></td>
 </tr>
 <tr>
-<td><img src=".github/assets/toasts.webp" alt="Notification popups"><br><sub><b>Notification popups</b></sub></td>
 <td><img src=".github/assets/shotmenu.webp" alt="Screenshot toolbar"><br><sub><b>Screenshot and screen recording</b> · <code>Print</code></sub></td>
+<td><img src=".github/assets/widgets.webp" alt="Desktop widget gallery"><br><sub><b>Desktop widgets</b>: edit mode and gallery · <code>Super + G</code></sub></td>
 </tr>
 <tr>
-<td><img src=".github/assets/widgets.webp" alt="Desktop widget gallery"><br><sub><b>Desktop widgets</b>: edit mode and gallery · <code>Super + G</code></sub></td>
 <td><img src=".github/assets/lock.webp" alt="Lock screen"><br><sub><b>Lock screen</b> · <code>Super + L</code></sub></td>
 </tr>
 </table>
@@ -112,7 +111,7 @@ derives each palette.
 | `Super + S` | scratchpad (add `Shift` to send a window there) |
 | `Super + Space` / `.` | launcher / emoji |
 | `Super + Shift + F` / `V` | file search / clipboard |
-| `Super + W` / `G` / `Tab` | wallpapers / desktop widgets / overview |
+| `Super + W` / `G` | wallpapers / desktop widgets |
 | `Print` / `Shift + Print` | screenshot toolbar / full screenshot |
 | `Super + L` / `M` | lock / exit Hyprland |
 | `Super + Shift + R` | restart the shell |

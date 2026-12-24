@@ -1,7 +1,6 @@
 import { toggleFocusMode } from "../../../service/focusMode"
 import { focusWindow, minimize, windows } from "../../dock/service.ts"
 import { config } from "../../dock/store.ts"
-import { toggleOverview } from "../../overview/Overview"
 import type { Menu, Row } from "../menu/types"
 import { clip } from "./appMenuModel.ts"
 import { appOf, clientOf, onWindow, target, toggleFloating } from "./target.ts"
@@ -38,7 +37,6 @@ function rows(): Row[] {
         act: () => onWindow(address, `hl.dsp.window.move({ workspace = "${n}", ${lua} })`),
       })),
     },
-    { kind: "item", icon: "grid_view", text: "Show All Windows", key: "W Tab", act: () => void toggleOverview() },
     { kind: "sep" },
     ...list.map((w): Row => ({
       kind: "item", id: w.address, text: clip(w.title || t.app.name), on: w.address === address, act: () => focusWindow(w.address),

@@ -48,7 +48,7 @@ export type GlassSurfaceProps = {
   // (buttons, tiles, toggles, rows) squish, through their highlights. A press on an empty
   // area does nothing. `pressable` opts in only a surface that is itself one control.
   pressable?: boolean
-  // full-screen surfaces: appear at full strength, no lens ramp while opening (glass.ts › snapIn)
+  // large surfaces: appear at full strength, no lens ramp while opening (glass.ts › snapIn)
   snapIn?: boolean
   class?: string
   children: JSX.Element

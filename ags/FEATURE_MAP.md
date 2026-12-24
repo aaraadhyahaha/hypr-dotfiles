@@ -60,7 +60,6 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `clipboard` | Clipboard history (shown by `launcher`) | `widget/clipboard/clips.ts` |
 | `wallpapers` | Wallpaper picker | `widget/wallpapers/Wallpapers.tsx` |
 | `shot.*` | Screenshot session (overlay + toolbar), capture, preview toast | `widget/screenshot/Screenshot.tsx`, `ShotMenu.tsx` |
-| `overview.*` | Workspace overview with window previews | `widget/overview/Overview.tsx` |
 | `desktop.*` | Desktop widgets, grid, edit mode, gallery | `widget/desktop/*` |
 | `dock.lab` | Isolated nested-Hyprland test lab for the dock | `scripts/dock-lab/` |
 | `dock.models` | Pure dock logic: items, layout, motion, visibility, behaviour | `widget/dock/*Model.ts`, `types.ts` |
@@ -96,8 +95,8 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 ## 1. Core
 
 ### `core.app` — startup & IPC
-- **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Screenshot, ShotPreview, ShotMenu, Overview, Dock). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
-- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-overview`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `toggle-settings`, `settings-bench [warm runs]` (`settings`; lab only), `glass-surface demo on|off | hide | show | stats` (`core.glass-surface`).
+- **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Screenshot, ShotPreview, ShotMenu, Dock). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
+- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `toggle-settings`, `settings-bench [warm runs]` (`settings`; lab only), `glass-surface demo on|off | hide | show | stats` (`core.glass-surface`).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland's Lua config):**
@@ -131,12 +130,12 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 
 ### `core.appicon` — whose app is this (themed Pane icon)
 - **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program). **Test:** `appIconModel.test.ts`.
-- **Used by:** `notif.row`/`toasts`, `overview.ui`, `bar.privacy` rows, `bar.media` cover fallback. Launcher quick actions name app icons directly. Theme: Pane Graphite, `~/Projects/pane-icons/graphite.py` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
+- **Used by:** `notif.row`/`toasts`, `bar.privacy` rows, `bar.media` cover fallback. Launcher quick actions name app icons directly. Theme: Pane Graphite, `~/Projects/pane-icons/graphite.py` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | hide | show | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` (`wanted`, `judgeRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
 - **Rollout:** `native/glass/HANDOFF.md` › Glass rollout (one element per step).
-- **Used by:** `wallpapers`, `osd`, `toasts`, `overview.*`, `shot.*` (toolbar and preview). Popovers are not glass (they are `core.bloom`), except `core.glass-menu`'s, which use `widget/common/glassPopover.ts` (`enterWhenInked`, `warmGlass`, `FLOOR`/`LARGE_FLOOR`, `MODULE_PARAMS`).
+- **Used by:** `wallpapers`, `osd`, `toasts`, `shot.*` (toolbar and preview). Popovers are not glass (they are `core.bloom`), except `core.glass-menu`'s, which use `widget/common/glassPopover.ts` (`enterWhenInked`, `warmGlass`, `FLOOR`/`LARGE_FLOOR`, `MODULE_PARAMS`).
 - **Multi-shape surfaces:** `shapes` (class → radius; each match is its own `.glass-shape` pill with its own ink and per-shape hover/open/selected highlights; max 8), `rim` (keep the preset's specular), `params` (shader overrides, e.g. `merge: 0`); `findShapes` in `GlassSurface.tsx`, `BarGlass.track(name, widget, radius)`, pure `capShapes` in `glassModel.ts`. `.glass-keep`: a selected row keeps its own highlight. **In a popover:** `BarGlass.origin`/`placed`/`watch`, `surfaceOrigin` in `glass.ts`; an Accessor `mode` preloads the wallpaper; `BarGlass.unscaled` draws nothing until a full-mode popup has the parent's fractional scale. `tintSpec` (`TintSpec`): per-surface overrides of `GLASS.tint`. Wallpaper prep: `backdrop.ts` `prepare` is queued and cached, so many areas share one file.
 
 ### `core.bloom`: Bloom menus and popovers
@@ -209,7 +208,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 
 ### `svc.hypr` — dispatch helper
 - **Code:** `service/hypr.ts` — `hyprDispatch(lua, legacy)`: Lua `hl.dsp.*` first, legacy `hyprctl dispatch` fallback (AstalHyprland's own dispatch is broken on Hyprland ≥ 0.55).
-- **Used by:** `overview.hypr`.
+- **Used by:** `bar.menubar` (`workspaces.ts`), `widget/dock/service.ts`, `settings`, `svc.focus`.
 
 ### `svc.caffeine` — keep awake
 - **Code:** `service/caffeine.ts` — `awake`, `caffeineOn()` (`pgrep hypridle`, updates the state), `setCaffeine(on)` (sets the state at once, kills/starts hypridle), `watchCaffeine()` (re-checks every 30s). **Used by:** `cc.menu`, `cc.shell` (the pill's cup), `launcher`.
@@ -413,28 +412,6 @@ The launcher is the one search window; files and the clipboard are modes of it (
 
 ---
 
-## 9. Overview (`widget/overview/`)
-
-### `overview.config`
-- `Overview.tsx` — `NAMES` of workspaces (edit to taste), `ids` (the ones shown, read as it opens), `room` and `WS_*`/`WIN_EXTRA` (cards and previews shrink to fit), `PREVIEW_MAX_W`/`PREVIEW_MAX_H`, `SHOT_DIR` (`/tmp/ags-overview`), `CAPTURE_DELAY_MS`, `OVERVIEW_PLATTERS`.
-
-### `overview.hypr` — dispatch helpers
-- `Overview.tsx` — `focusWorkspace`, `focusWindow`, `closeWindow` on top of `svc.hypr` `hyprDispatch` (Lua-first with legacy fallback).
-
-### `overview.capture` — window screenshot cache
-- `Overview.tsx` — state `infos`/`shots`; `runCapture`, `captureWorkspace` (queued), `switchGen`; `scheduleCapture` after workspace switches; cache reset at the start of `Overview()`.
-- **Model:** `widget/overview/shots.ts` (`addr`, `parseClients`, `captureTargets`, `mergeShots`, `captureStillValid`). **Test:** `shots.test.ts`.
-
-### `overview.nav` — keyboard & hover selection
-- `Overview.tsx` — pointer arming (`trackPointer`), `NAV_KEYS`, `onKey`.
-- **Model:** `widget/overview/nav.ts` (`shownIds`, `fitWidth`, `initialSel`, `step`, `reconcile`, `hoverSel`, `pointerMoved`). **Test:** `nav.test.ts`.
-
-### `overview.ui`
-- `Overview.tsx` — `toggleOverview` (captures before mapping), `GENERIC_APP`/`fit`, `WorkspaceCard`, `WindowCard`, window in `Overview()` (`namespace="overview"`, full screen).
-- **Style:** `styles/_overview.scss`.
-
----
-
 ## 10. Desktop widgets (`widget/desktop/`)
 
 Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.scss` (selectors below).
@@ -619,8 +596,8 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 
 ### `ext.hypr.shell` — AGS keybinds & layer rules
 - **Code:** `conf/shell.lua`. `ags(cmd)` helper → `ags request <cmd>`.
-- **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F launcher in files mode (`toggle-files`) · Super+Shift+V in clipboard mode (`toggle-clipboard`) · Super+W wallpapers · Super+G widgets · Super+F focus mode (`toggle-focus`) · Super+H / Super+Shift+H minimize / hide app into the dock · Super+Shift+D `dock focus` · Super+Alt+D `dock hiding` · Super+Tab overview · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
-- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`; `dock-fx`; `launcher` and `launcher-away`: it opens in one frame) · `ags-dock-catch` (`order = 1`: below the other top layers) · `ags-dock-fx` (the minimize effect: blur, `xray`, `ignore_alpha = 0.6`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-blur` for `bar-material|desktop|launcher|wallpapers|overview|toasts|osd|shotpreview|shotmenu` (never the live-glass `bar`: blur outlines its edge pixels at fractional scales) · `bar-blur-popups` (popup blur, `ignore_alpha = 0.1`) for `bar|bar-material|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
+- **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F launcher in files mode (`toggle-files`) · Super+Shift+V in clipboard mode (`toggle-clipboard`) · Super+W wallpapers · Super+G widgets · Super+F focus mode (`toggle-focus`) · Super+H / Super+Shift+H minimize / hide app into the dock · Super+Shift+D `dock focus` · Super+Alt+D `dock hiding` · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
+- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`; `dock-fx`; `launcher` and `launcher-away`: it opens in one frame) · `ags-dock-catch` (`order = 1`: below the other top layers) · `ags-dock-fx` (the minimize effect: blur, `xray`, `ignore_alpha = 0.6`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-blur` for `bar-material|desktop|launcher|wallpapers|toasts|osd|shotpreview|shotmenu` (never the live-glass `bar`: blur outlines its edge pixels at fractional scales) · `bar-blur-popups` (popup blur, `ignore_alpha = 0.1`) for `bar|bar-material|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
 - **Pairs with:** `core.app` (one `if` per IPC command), `core.motion` (Hyprland fades and slides layers, AGS moves the rest).
 
 ### `ext.hypr.binds` — window, workspace & media binds
@@ -678,7 +655,6 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | `~/.cache/ags-files.txt` | `files` |
 | `~/.cache/ags-clip/` | `clipboard` |
 | `~/.cache/ags-wp/` | `wallpapers` |
-| `/tmp/ags-overview/` | `overview.capture` |
 | `~/Pictures/Screenshots/`, `~/Videos/Recordings/` | `shot.capture`, `svc.recorder` |
 
 ## 13. Reference docs (not code)

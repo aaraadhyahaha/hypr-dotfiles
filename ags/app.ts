@@ -13,7 +13,6 @@ import { ownFileManager } from "./widget/files/fileManager"
 import { warmIndex } from "./widget/files/fileList.ts"
 import Screenshot, { ShotPreview, screenshotRegion, screenshotFull } from "./widget/screenshot/Screenshot"
 import ShotMenu, { toggleShotMenu } from "./widget/screenshot/ShotMenu"
-import Overview, { toggleOverview } from "./widget/overview/Overview"
 import Desktop, { toggleEditWidgets } from "./widget/desktop/Desktop"
 import { focusMode, setFocusMode, toggleFocusMode } from "./service/focusMode"
 import { LAYER_GONE } from "./widget/common/motion"
@@ -61,7 +60,6 @@ app.start({
     if (argv[0] === "screenshot-full") { screenshotFull(); return response("ok") }
     if (argv[0] === "toggle-shotmenu") { toggleShotMenu(); return response("ok") }
     if (argv[0] === "toggle-clipboard") { toggleLauncherMode("clips"); return response("ok") }
-    if (argv[0] === "toggle-overview") { toggleOverview(); return response("ok") }
     if (argv[0] === "toggle-datemenu") { withBar(() => togglePanel("clock")); return response("ok") }
     if (argv[0] === "toggle-cc") { withBar(() => togglePanel("cc")); return response("ok") }
     if (argv[0] === "toggle-power") { withBar(() => togglePanel("cc", "power")); return response("ok") }
@@ -93,7 +91,6 @@ app.start({
     Screenshot()
     ShotPreview()
     ShotMenu()
-    Overview()
     Dock()
   },
 })
