@@ -1,0 +1,316 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// The menu bar's panels (bar/status/panel.tsx): Pomodoro, notifications and calendar, Control Center, media,
+// privacy. Each is one more menu: the card is _barmenu.scss's `.mb-menu`, rows and hairlines are the menus',
+// and what the module kit (_quicksettings.scss) draws in glass is plain white ink here. Nothing moves.
+
+// The kit's partials come later and are specific; GTK has no !important, so the classes are repeated to outrank them
+$p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel";
+
+@mixin on {
+  background-color: $mb-ink;
+
+  label {
+    color: $mb-switch-knob;
+  }
+}
+
+#{$p} {
+  * {
+    transition: none;
+    animation: none;
+  }
+
+  .bloom {
+    padding: 0;
+    border-radius: 0;
+    background-color: transparent;
+    @include text-size($mb-font);
+  }
+
+  .cc-title {
+    @include text-size($mb-font);
+    font-weight: 600;
+  }
+
+  .cc-sub,
+  .bloom-sub,
+  .notif-body,
+  .mb-reading {
+    color: $mb-soft;
+  }
+
+  .cc-fill,
+  .cc-cover {
+    background-color: $mb-fill;
+  }
+
+  button:focus-visible {
+    outline: 2px solid $mb-ink;
+    outline-offset: -2px;
+  }
+
+  button .icon,
+  button:hover .icon {
+    transform: none;
+  }
+
+  // ── the menus' rows, as buttons
+  button.mb-row {
+    padding: 0 9px 0 8px;
+    min-height: $mb-row-h;
+    border-radius: $mb-row-radius;
+    font-weight: 400;
+
+    &:hover,
+    &:focus-visible {
+      background-color: $mb-sel;
+      outline: none;
+    }
+
+    &:disabled {
+      opacity: 1;
+
+      label {
+        color: $mb-off;
+      }
+    }
+  }
+
+  button.mb-btn {
+    min-width: 24px;
+    min-height: 24px;
+    border-radius: $mb-row-radius;
+
+    &:hover {
+      background-color: $mb-sel;
+    }
+  }
+
+  .mb-field {
+    min-height: 28px;
+    padding: 0 9px 0 8px;
+
+    .mb-lead {
+      min-width: 16px;
+      margin-right: 8px;
+    }
+
+    entry {
+      @include text-size($mb-font);
+
+      placeholder {
+        color: $mb-dim;
+      }
+    }
+  }
+
+  // ── switches and buttons of the module kit
+  button.cc-fill:hover,
+  button.cc-slider-more:hover,
+  .cc-capsule button.cc-well:hover {
+    background-color: $mb-sel;
+  }
+
+  .cc-capsule button.cc-well.on,
+  button.cc-round.on,
+  button.cc-seg.on,
+  button.cc-play {
+    &,
+    &:hover {
+      @include on;
+    }
+  }
+
+  .cc-capsule button.cc-capsule-text,
+  button.cc-door,
+  button.media-skip,
+  .cc-transport button {
+    border-radius: $mb-row-radius;
+
+    &:hover {
+      background-color: $mb-sel;
+    }
+  }
+
+  // ── tiles: the Control Center and media are controls, not a list
+  &.tiles {
+    padding: 10px;
+
+    .cc-mod {
+      border-radius: $mb-tile-radius;
+      background-color: $mb-tile;
+    }
+
+    button.cc-round:not(.on):hover {
+      background-color: $mb-sel;
+    }
+
+    button.cc-round.on {
+      background-color: $mb-ink;
+    }
+
+    button.cc-seg {
+      border-radius: $mb-row-radius;
+    }
+  }
+
+  // ── the Control Center's pages: the menus' rows, with a second line
+  .pnl {
+    padding: 0;
+
+    .pnl-head {
+      padding: 0 0 $spacing-1;
+    }
+
+    .bloom-title {
+      @include text-size($mb-font);
+      font-weight: 700;
+    }
+
+    button.bloom-row {
+      border-radius: $mb-row-radius;
+
+      .bloom-row-text {
+        font-weight: 400;
+      }
+
+      &:hover {
+        background-color: $mb-sel;
+      }
+
+      &.selected {
+        background-color: $mb-tile;
+      }
+
+      &.selected:hover {
+        background-color: $mb-sel;
+      }
+    }
+
+    button.pnl-back {
+      border-radius: $mb-row-radius;
+      background-color: transparent;
+
+      &:hover {
+        background-color: $mb-sel;
+      }
+    }
+
+    .pnl-sep {
+      margin: 0 9px;
+      background-color: $mb-menu-line;
+    }
+
+    entry.pnl-field {
+      border-radius: $mb-row-radius;
+      background-color: $mb-fill;
+    }
+
+    button.switch.on .knob,
+    .bloom-switch.on .knob {
+      background-color: $mb-switch-knob;
+    }
+  }
+
+  // ── Pomodoro: the timer and the history straight on the card
+  .pomo-timer {
+    padding: 6px 9px $spacing-2;
+  }
+
+  .pomo-today {
+    padding: 6px 9px;
+  }
+
+  // ── notifications beside the month
+  .mb-vr {
+    min-width: 1px;
+    margin: 5px;
+    background-color: $mb-menu-line;
+  }
+
+  .notif-card {
+    min-height: 220px;
+    padding: 2px 9px 6px;
+    border-radius: 0;
+  }
+
+  .group-head {
+    padding-left: 0;
+
+    .cc-title,
+    .cc-sub {
+      @include text-size($font-size-sm);
+      color: $mb-soft;
+    }
+  }
+
+  .notif {
+    padding: 0;
+
+    .actions button {
+      border-radius: $mb-row-radius;
+      background-color: $mb-fill;
+
+      &:hover {
+        background-color: $mb-sel;
+      }
+    }
+  }
+
+  .notif-tile:not(.bare) {
+    background-color: $mb-fill;
+  }
+
+  button.x {
+    border-radius: $mb-row-radius;
+
+    &:hover {
+      background-color: $mb-sel;
+    }
+  }
+
+  .mb-cal {
+    .cal-grid {
+      padding: 2px 4px 6px;
+    }
+
+    button.mb-name {
+      border-radius: $mb-row-radius;
+
+      label {
+        font-weight: 700;
+      }
+    }
+
+    label.cal-dayname {
+      @include text-size($font-size-sm);
+      color: $mb-soft;
+    }
+
+    label.cal-day {
+      @include text-size($mb-font);
+      font-weight: 400;
+      font-feature-settings: "tnum";
+    }
+
+    label.cal-day.other.other {
+      color: $mb-off;
+      opacity: 1;
+    }
+
+    label.cal-day.today.today.today {
+      font-weight: 700;
+      color: $mb-switch-knob;
+      background-color: $mb-ink;
+    }
+  }
+}
+
+// the clock's date is ink like the rest of the bar (_bar.scss mutes it on the pills)
+window.MenuBar .clock .date {
+  margin-right: 6px;
+  color: $mb-ink;
+}

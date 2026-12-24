@@ -4,7 +4,7 @@ import Gsk from "gi://Gsk"
 import Pango from "gi://Pango"
 import { Motion } from "./motion"
 import { bloomEnter, bloomFrame } from "./bloom"
-import GlassSurface from "./GlassSurface"
+import GlassSurface, { flatSurface } from "./GlassSurface"
 import { enterWhenInked, warmGlass, FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "./glassPopover"
 import { glassAvailable } from "../bar/glass/lib"
 import type { GlassMode } from "../bar/glass/glass"
@@ -229,6 +229,31 @@ export function ModuleGlass({ mode, children }: { mode: Val<GlassMode>; children
 // the class of the box around a ModuleGlass
 export const moduleClass = (cls: string) => `bloom large cc ${glassAvailable() ? "cc-live " : ""}${cls}`
 
+// modules on the menu bar's own card instead of in glass of their own (bar/status/panel.tsx)
+export const FlatModules = ({ class: cls, children }: { class: string; children: JSX.Element | JSX.Element[] }) => (
+  <box class={`bloom large cc cc-live ${cls}`}>
+    {flatSurface(<box orientation={Gtk.Orientation.VERTICAL}>{children}</box>, SHAPES)}
+  </box>
+)
+
+// `width` cells of modules in their glass: what a popover (below) shows
+export function ModuleBody({ class: cls, width = 4, mode, children }: {
+  class: string
+  width?: number // cells
+  mode: Val<GlassMode>
+  children: JSX.Element | JSX.Element[]
+}) {
+  return (
+    <box class={moduleClass(cls)}>
+      <ModuleGlass mode={mode}>
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP} widthRequest={cells(width)}>
+          {children}
+        </box>
+      </ModuleGlass>
+    </box>
+  )
+}
+
 // A popover of modules under a bar item, `width` cells wide: glass mode, entrance and shader
 // warm-up, or one solid Bloom panel without glass. `height` is roughly how far down it reaches,
 // to ask what is under it.
@@ -271,13 +296,9 @@ export function ModulePopover({ class: cls, width = 4, height, onVisible, setup,
       }}
     >
       <Motion origin="top" $={(self) => (motion = self)}>
-        <box class={moduleClass(cls)}>
-          <ModuleGlass mode={mode}>
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP} widthRequest={w}>
-              {children}
-            </box>
-          </ModuleGlass>
-        </box>
+        <ModuleBody class={cls} width={width} mode={mode}>
+          {children}
+        </ModuleBody>
       </Motion>
     </popover>
   )

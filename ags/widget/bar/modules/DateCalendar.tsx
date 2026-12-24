@@ -1,6 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
 import Icon from "../../common/Icon"
+import { PanelButton } from "../status/panelParts"
 import { cells as span } from "../../common/modules"
 import { CELL, GAP } from "../quicksettings/cc"
 import { isoDay, monthGrid } from "../../desktop/dates"
@@ -9,14 +10,14 @@ const DAY_NAMES = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
 // Date menu calendar, two glass modules: a capsule for today (click: back to this month) and a card
 // with the month, Monday first. Always six weeks, so flipping months never resizes the popover.
-// `reset` (on open) jumps back to today.
-export default function DateCalendar({ onReady }: { onReady: (api: { reset: () => void }) => void }) {
+// `reset` (on open) jumps back to today. `flat`: on the menu bar's own card, only the month; its name goes back to today.
+export default function DateCalendar({ flat = false, onReady }: { flat?: boolean; onReady: (api: { reset: () => void }) => void }) {
   const now = () => GLib.DateTime.new_now_local()
   let year = 0
   let month = 0 // 1-12
-  let weekday: Gtk.Label
-  let daynum: Gtk.Label
-  let date: Gtk.Label
+  let weekday: Gtk.Label | undefined
+  let daynum: Gtk.Label | undefined
+  let date: Gtk.Label | undefined
   let title: Gtk.Label
   let grid: Gtk.Grid
   let days: Gtk.Widget[] = []
@@ -52,11 +53,57 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
     const t = now()
     year = t.get_year()
     month = t.get_month()
-    weekday.label = t.format("%A") ?? ""
-    daynum.label = t.format("%-d") ?? ""
-    date.label = t.format("%B %Y") ?? ""
+    if (weekday) weekday.label = t.format("%A") ?? ""
+    if (daynum) daynum.label = t.format("%-d") ?? ""
+    if (date) date.label = t.format("%B %Y") ?? ""
     render()
   }
+
+  const monthGridView = () => (
+    <Gtk.Grid
+      class="cal-grid"
+      columnHomogeneous
+      rowSpacing={2}
+      $={(self) => {
+        grid = self
+        DAY_NAMES.forEach((d, i) =>
+          self.attach(new Gtk.Label({ label: d, cssClasses: ["cal-dayname", "cc-sub"] }), i, 0, 1, 1),
+        )
+        // scrolling over the month flips it, like the chevrons
+        const scroll = new Gtk.EventControllerScroll({
+          flags: Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE,
+        })
+        scroll.connect("scroll", (_, _dx, dy) => {
+          step(dy > 0 ? 1 : -1)
+          return true
+        })
+        self.add_controller(scroll)
+      }}
+    />
+  )
+
+  if (flat)
+    return (
+      <box
+        class="mb-cal"
+        orientation={Gtk.Orientation.VERTICAL}
+        widthRequest={span(4) - CELL}
+        $={() => {
+          reset()
+          onReady({ reset })
+        }}
+      >
+        <box class="mb-head">
+          <button class="mb-name" tooltipText="Back to Today" onClicked={reset}>
+            <label xalign={0} $={(self) => (title = self)} />
+          </button>
+          <box hexpand />
+          <PanelButton icon="chevron_left" label="Previous Month" onClick={() => step(-1)} />
+          <PanelButton icon="chevron_right" label="Next Month" onClick={() => step(1)} />
+        </box>
+        {monthGridView()}
+      </box>
+    )
 
   return (
     <box
@@ -88,26 +135,7 @@ export default function DateCalendar({ onReady }: { onReady: (api: { reset: () =
             <Icon name="chevron_right" />
           </button>
         </box>
-        <Gtk.Grid
-          class="cal-grid"
-          columnHomogeneous
-          rowSpacing={2}
-          $={(self) => {
-            grid = self
-            DAY_NAMES.forEach((d, i) =>
-              self.attach(new Gtk.Label({ label: d, cssClasses: ["cal-dayname", "cc-sub"] }), i, 0, 1, 1),
-            )
-            // scrolling over the month flips it, like the chevrons
-            const scroll = new Gtk.EventControllerScroll({
-              flags: Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE,
-            })
-            scroll.connect("scroll", (_, _dx, dy) => {
-              step(dy > 0 ? 1 : -1)
-              return true
-            })
-            self.add_controller(scroll)
-          }}
-        />
+        {monthGridView()}
       </box>
     </box>
   )

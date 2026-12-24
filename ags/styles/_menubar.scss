@@ -1,0 +1,148 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// The menu bar strip (bar.menubar). Sizes and colours are the approved prototype's; nothing here moves.
+
+window.MenuBar {
+  background: transparent;
+  color: $mb-ink;
+  font-family: $font;
+  @include text-size($mb-font);
+  font-weight: 500;
+
+  // _base.scss gives every label a transition
+  * {
+    transition: none;
+    animation: none;
+  }
+
+  // the desktop's edit scrim reaches the top edge
+  &.editing {
+    background: $edit-scrim;
+  }
+
+  .icon {
+    font-size: 17px;
+  }
+
+  label {
+    text-shadow: $mb-ink-shadow;
+  }
+}
+
+// full strength here: shade.ts sets the wallpaper's alpha as the box's opacity. It fades from the very top along
+// an S-curve, so there is no flat band and no edge to see
+window.MenuBarShade {
+  background: transparent;
+
+  .shade {
+    min-height: $mb-shade-h;
+    background: linear-gradient(to bottom, $mb-shade 0, rgba($mb-shade, 0.96) 12%, rgba($mb-shade, 0.86) 24%,
+      rgba($mb-shade, 0.7) 36%, rgba($mb-shade, 0.5) 48%, rgba($mb-shade, 0.31) 60%, rgba($mb-shade, 0.16) 72%,
+      rgba($mb-shade, 0.05) 86%, rgba($mb-shade, 0) 100%);
+  }
+}
+
+// A title is as tall as the bar and touches its neighbours. Its highlight is the box inside it: GTK doesn't
+// give a widget the pointer outside its own rounded corners, and a title has to have it up to the screen's edge
+.mb-title {
+  .lift {
+    margin: 2px 0;
+    padding: 0 10px;
+    border-radius: $radius-md;
+  }
+
+  box {
+    border-spacing: 6px;
+  }
+
+  &.open .lift {
+    background-color: $mb-open;
+  }
+
+  &.logo .lift {
+    margin-left: 3px;
+    padding: 0 11px;
+  }
+
+  &.logo .glyph {
+    font-size: 16px;
+  }
+
+  &.app {
+    font-weight: 700;
+  }
+
+  &.status .lift {
+    padding: 0 8px;
+  }
+
+  &.last .lift {
+    margin-right: 3px;
+    padding: 0 11px 0 8px;
+  }
+}
+
+// digits that change without moving their neighbours
+.mb-num,
+.mb-pct {
+  font-feature-settings: "tnum";
+}
+
+// room for "100%"; the label itself needs xalign 1 (GTK has no text-align)
+.mb-pct {
+  min-width: 34px;
+}
+
+// the recording dot: the margins make it 8px in the 24px a title has inside, however it is aligned
+.mb-dot {
+  min-width: 8px;
+  min-height: 8px;
+  margin: 8px 0;
+  border-radius: $radius-full;
+  background-color: $mb-alert;
+}
+
+.mb-low {
+  color: $mb-alert;
+}
+
+.mb-pips {
+  margin-right: 4px;
+}
+
+.mb-pip {
+  min-width: 14px;
+
+  .dot {
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: $radius-full;
+    background-color: $mb-ink;
+    opacity: $mb-pip-idle;
+  }
+
+  &.on {
+    min-width: 24px;
+
+    .dot {
+      min-width: 16px;
+      opacity: 1;
+    }
+  }
+
+  &.urgent .dot {
+    background-color: $mb-alert;
+    opacity: 1;
+  }
+
+  // the scratchpad: a ring as large as a pip (min-size is the content box)
+  &.special .dot {
+    min-width: 3px;
+    min-height: 3px;
+    border: 1.5px solid $mb-ink;
+    background-color: transparent;
+    opacity: 1;
+  }
+}

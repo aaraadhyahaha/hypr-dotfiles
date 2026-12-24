@@ -21,6 +21,7 @@ type Controls = {
   loop: AstalMpris.Loop
   canPrevious: boolean
   canNext: boolean
+  track: string // "Title — Artist"
 }
 const NONE: Controls = {
   playing: false,
@@ -28,6 +29,7 @@ const NONE: Controls = {
   loop: AstalMpris.Loop.UNSUPPORTED,
   canPrevious: false,
   canNext: false,
+  track: "",
 }
 
 function controlsOf(current: Accessor<AstalMpris.Player | null>): Accessor<Controls> {
@@ -45,11 +47,12 @@ function controlsOf(current: Accessor<AstalMpris.Player | null>): Accessor<Contr
               loop: p.loopStatus,
               canPrevious: p.canGoPrevious,
               canNext: p.canGoNext,
+              track: [p.title || p.identity, p.artist].filter(Boolean).join(" — "),
             }
           : NONE,
       )
     const ids = p
-      ? ["playback-status", "shuffle-status", "loop-status", "can-go-previous", "can-go-next"].map((n) =>
+      ? ["playback-status", "shuffle-status", "loop-status", "can-go-previous", "can-go-next", "title", "artist"].map((n) =>
           p.connect(`notify::${n}`, read),
         )
       : []
@@ -213,10 +216,11 @@ function Progress({ player }: { player: AstalMpris.Player }) {
   )
 }
 
-// Bar pill for whatever is playing; hidden when no player is running.
-// The menubutton and popover persist; only their contents follow the current player,
-// so switching players or pausing never closes an open popover.
-export default function Media() {
+export const MEDIA_MENU = { class: "media-panel", height: 330 }
+
+// The current player, and the modules that show it: for the popover below or a panel of the menu bar
+// (bar/status/corner.ts)
+export function mediaState() {
   const mpris = AstalMpris.get_default()
   const players = createBinding(mpris, "players")
   const [preferred, setPreferred] = createState("")
@@ -238,6 +242,38 @@ export default function Media() {
 
   const controls = controlsOf(current)
   let lastScroll = 0
+  const scroll = (dy: number) => {
+    const now = Date.now()
+    if (dy === 0 || now - lastScroll < MOTION.base) return
+    lastScroll = now
+    const p = current.get()
+    dy > 0 ? p?.next() : p?.previous()
+  }
+
+  const modules = () => [
+    // the card outlives its player: it is the glass shape
+    <box class="cc-mod cc-card" orientation={Gtk.Orientation.VERTICAL} widthRequest={cells(4)}>
+      <With value={current}>{(player) => player && <Now player={player} />}</With>
+    </box>,
+    <Transport current={current} controls={controls} />,
+    <box class="cc-mod cc-capsule media-players" homogeneous visible={players.as((l) => l.length > 1)}>
+      <For each={players}>
+        {(p) => (
+          <button class="cc-seg" $={onClass(current.as((c) => c === p))} onClicked={() => setPreferred(p.busName)}>
+            <label maxWidthChars={12} ellipsize={Pango.EllipsizeMode.END} label={p.identity} />
+          </button>
+        )}
+      </For>
+    </box>,
+  ]
+  return { current, controls, scroll, playPause: () => current.get()?.play_pause(), modules }
+}
+
+// Bar pill for whatever is playing; hidden when no player is running.
+// The menubutton and popover persist; only their contents follow the current player,
+// so switching players or pausing never closes an open popover.
+export default function Media() {
+  const { current, controls, scroll, playPause, modules } = mediaState()
 
   return (
     <box visible={current.as(Boolean)}>
@@ -245,15 +281,9 @@ export default function Media() {
         <box>
           <Gtk.EventControllerScroll
             flags={Gtk.EventControllerScrollFlags.VERTICAL}
-            onScroll={(_, _dx, dy) => {
-              const now = Date.now()
-              if (dy === 0 || now - lastScroll < MOTION.base) return
-              lastScroll = now
-              const p = current.get()
-              dy > 0 ? p?.next() : p?.previous()
-            }}
+            onScroll={(_, _dx, dy) => scroll(dy)}
           />
-          <Gtk.GestureClick button={2} onPressed={() => current.get()?.play_pause()} />
+          <Gtk.GestureClick button={2} onPressed={playPause} />
           <With value={current}>
             {(player) => {
               if (!player) return
@@ -272,21 +302,8 @@ export default function Media() {
             }}
           </With>
         </box>
-        <ModulePopover class="media-panel" height={330}>
-          {/* the card outlives its player: it is the glass shape */}
-          <box class="cc-mod cc-card" orientation={Gtk.Orientation.VERTICAL} widthRequest={cells(4)}>
-            <With value={current}>{(player) => player && <Now player={player} />}</With>
-          </box>
-          <Transport current={current} controls={controls} />
-          <box class="cc-mod cc-capsule media-players" homogeneous visible={players.as((l) => l.length > 1)}>
-            <For each={players}>
-              {(p) => (
-                <button class="cc-seg" $={onClass(current.as((c) => c === p))} onClicked={() => setPreferred(p.busName)}>
-                  <label maxWidthChars={12} ellipsize={Pango.EllipsizeMode.END} label={p.identity} />
-                </button>
-              )}
-            </For>
-          </box>
+        <ModulePopover {...MEDIA_MENU}>
+          {modules()}
         </ModulePopover>
       </menubutton>
     </box>

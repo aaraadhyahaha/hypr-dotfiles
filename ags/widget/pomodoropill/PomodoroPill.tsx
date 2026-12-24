@@ -8,6 +8,7 @@ import { GoalBar, Heatmap, Streak } from "./PomodoroStats"
 import Icon from "../common/Icon"
 import { openSettings } from "../settings/open"
 import { contextMenu } from "../bar/common/barMenu"
+import { Hairline, PanelRow } from "../bar/status/panelParts"
 import { sessionOf } from "./model"
 
 const [state, setState] = createState<PomodoroState>({ ...pomodoro.state })
@@ -97,6 +98,23 @@ function TimerCard() {
   )
 }
 
+const TaskEntry = ({ onReady }: { onReady?: (entry: Gtk.Entry) => void }) => (
+  <Gtk.Entry
+    hexpand
+    placeholderText="What are you focusing on?"
+    $={(self: Gtk.Entry) => {
+      onReady?.(self)
+      // the launcher sets the task too
+      const sync = () => self.text !== pomodoro.state.task && self.set_text(pomodoro.state.task)
+      sync()
+      self.connect("changed", () => {
+        if (self.text !== pomodoro.state.task) pomodoro.setTask(self.text)
+      })
+      state.subscribe(sync)
+    }}
+  />
+)
+
 function Task() {
   let entry: Gtk.Entry
   return (
@@ -108,20 +126,7 @@ function Task() {
       </box>
       <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
         <label class="cc-title" xalign={0} label="Task" />
-        <Gtk.Entry
-          hexpand
-          placeholderText="What are you focusing on?"
-          $={(self: Gtk.Entry) => {
-            entry = self
-            // the launcher sets the task too
-            const sync = () => self.text !== pomodoro.state.task && self.set_text(pomodoro.state.task)
-            sync()
-            self.connect("changed", () => {
-              if (self.text !== pomodoro.state.task) pomodoro.setTask(self.text)
-            })
-            state.subscribe(sync)
-          }}
-        />
+        <TaskEntry onReady={(self) => (entry = self)} />
       </box>
     </box>
   )
@@ -157,6 +162,38 @@ function TodayCard() {
   )
 }
 
+export const POMODORO_MENU = { class: "pomo-panel", height: 440, onVisible: (v: boolean) => !v && setEditing(false) }
+
+// for the popover below or a panel of the menu bar (bar/status/corner.ts)
+export const pomodoroModules = () => [
+  <TimerCard />,
+  <box spacing={GAP}>
+    <Task />
+    <Round icon="settings" label="Timer Settings" on={editing} onClick={() => setEditing(!editing.get())} />
+  </box>,
+  <TodayCard />,
+]
+
+// the same on the menu bar's own card, laid out like its menus
+export const pomodoroFlat = (close: () => void) => [
+  <TimerCard />,
+  <Hairline />,
+  <box class="mb-field">
+    <label class="mb-i mb-lead" label="edit" />
+    <TaskEntry />
+  </box>,
+  <Hairline />,
+  <TodayCard />,
+  <Hairline />,
+  <PanelRow icon="tune" text="Edit Timer" on={editing} onClick={() => setEditing(!editing.get())} />,
+  <PanelRow icon="settings" text="Focus Settings…" onClick={() => (close(), openSettings("focus"))} />,
+]
+
+export const pomodoroTime = state.as((s) => fmt(s.remaining))
+export const pomodoroTip = state.as((s) => `${PHASE_NAME[s.phase]}${s.task ? " · " + s.task : ""}`)
+// started and not reset: a paused session counts
+export const pomodoroActive = state.as((s) => s.running || s.remaining !== s.total)
+
 export default function PomodoroPill() {
   return (
     <menubutton
@@ -165,7 +202,7 @@ export default function PomodoroPill() {
           `pomo ${s.phase} ${s.running ? "running" : "paused"} ${!s.running && s.remaining === s.total ? "idle" : ""
           }`,
       )}
-      tooltipText={state.as((s) => `${PHASE_NAME[s.phase]}${s.task ? " · " + s.task : ""}`)}
+      tooltipText={pomodoroTip}
       $={contextMenu(() => {
         const running = state.get().running
         return [
@@ -178,16 +215,11 @@ export default function PomodoroPill() {
     >
       <box spacing={6}>
         <Ring size={16} line={2.5} frac={frac} on={state} />
-        <label class="pomo-time" label={state.as((s) => fmt(s.remaining))} />
+        <label class="pomo-time" label={pomodoroTime} />
       </box>
 
-      <ModulePopover class="pomo-panel" height={440} onVisible={(v) => !v && setEditing(false)}>
-        <TimerCard />
-        <box spacing={GAP}>
-          <Task />
-          <Round icon="settings" label="Timer Settings" on={editing} onClick={() => setEditing(!editing.get())} />
-        </box>
-        <TodayCard />
+      <ModulePopover {...POMODORO_MENU}>
+        {pomodoroModules()}
       </ModulePopover>
     </menubutton>
   )

@@ -19,6 +19,8 @@ import { focusMode } from "../../service/focusMode"
 import Icon from "../common/Icon"
 import { BarLayout } from "./BarLayout"
 import { reportBar } from "./barReady"
+import { MENUBAR } from "./menubar/config"
+import MenuBar from "./menubar/MenuBar"
 import { GLASS } from "./glass/config"
 import { BarGlass, glassAvailable, glasses } from "./glass/glass"
 
@@ -58,6 +60,7 @@ function closePopovers(w: Gtk.Widget) {
 const closeOnFocus = (win: Gtk.Window) => focusMode.subscribe(() => focusMode.get() && closePopovers(win))
 
 export default function Bar(gdkmonitor: Gdk.Monitor) {
+  if (MENUBAR.enabled) return MenuBar(gdkmonitor)
   return GLASS.enabled ? GlassBar(gdkmonitor) : ClassicBar(gdkmonitor)
 }
 

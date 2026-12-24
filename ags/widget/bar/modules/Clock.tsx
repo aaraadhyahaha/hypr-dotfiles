@@ -1,10 +1,10 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
-import { createState, onCleanup } from "ags"
+import { type Accessor, createState, onCleanup } from "ags"
 
 const now = (fmt: string) => GLib.DateTime.new_now_local().format(fmt) ?? ""
 
-export default function Clock() {
+export default function Clock({ showDate = true }: { showDate?: boolean | Accessor<boolean> }) {
   const [time, setTime] = createState(now("%H:%M"))
   const [date, setDate] = createState(now("%a %-d %b"))
   const update = () => {
@@ -43,7 +43,7 @@ export default function Clock() {
 
   return (
     <box class="clock">
-      <label class="date" label={date} />
+      <label class="date" visible={showDate} label={date} />
       <label label={time} />
     </box>
   )

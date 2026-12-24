@@ -130,18 +130,30 @@ export type GlassOptions = {
 // at the monitor's origin, so its area coordinates are screen coordinates); -1 = unknown.
 // Regular glass uses it only as the hint for which ink to start from.
 export function wallHint(r: Rect | null): number {
+  if (wallSource) return wallSource(r)
   const a = glasses.find((g) => g.area?.hasBackdrop)?.area
   if (!a) return -1
   const m = (r && r.w > 0 && r.h > 0) ? r : { x: 0, y: 0, w: a.get_width(), h: 1080 }
   return a.measure_luminance(m.x, m.y, m.w, m.h)
 }
+// the flat menu bar has no glass to measure with: it answers from the wallpaper file (menubar/shade.ts)
+let wallSource: typeof wallHint | null = null
+export const setWallSource = (f: typeof wallHint) => (wallSource = f)
 // a new wallpaper (the bar's backdrop reloaded): regular surfaces re-measure their hint
 const backdropListeners = new Set<() => void>()
 export const onBackdrop = (f: () => void) => (backdropListeners.add(f), () => backdropListeners.delete(f))
+// the flat menu bar has no glass of its own to reload: it says so itself (menubar/shade.ts)
+export const backdropChanged = () => backdropListeners.forEach((f) => f())
 
 // the bar's exclusive zone: a NORMAL window anchored to the top starts below it
 const topZone = (win: Gtk.Window) =>
   Gtk.Window.list_toplevels().find((t) => t !== win && t.name === "bar")?.get_height() ?? 0
+
+// the bar on the same monitor as the menu host
+const barOf = (host: Gtk.Window) => {
+  const on = (host as Gtk.Window & Partial<Astal.Window>).gdkmonitor
+  return Gtk.Window.list_toplevels().find((t) => t.name === "bar" && (t as Partial<Astal.Window>).gdkmonitor === on) as Gtk.Window | undefined
+}
 
 // The monitor a window is on. Many layer windows never name one (the desktop, the launcher): the
 // compositor picks it, so ask their surface.
@@ -222,7 +234,8 @@ export class BarGlass {
 
   private win!: Gtk.Window
   private popover: Gtk.Popover | null = null // the popover the area is in, if any
-  private judgedAt = "" // popover: the origin its shapes were last measured at
+  private hosted = false // in the menu bar's full-screen host: a panel that moves like a popover, and nothing animates
+  private judgedAt = "" // popover, hosted: the origin its shapes were last measured at
   private cleanup: (() => void)[] = [] // undone on unrealize
   readonly mode: GlassMode
   readonly kind: "bar" | "surface"
@@ -271,6 +284,7 @@ export class BarGlass {
       this.win ??= area.get_root() as Gtk.Window
       const native = area.get_native() as unknown
       this.popover = native instanceof Gtk.Popover ? native : null
+      this.hosted = this.win.name === "menubar-host"
       this.readColors()
       const clock = area.get_frame_clock()
       if (clock) {
@@ -287,9 +301,14 @@ export class BarGlass {
         })
         this.cleanup.push(() => [id, scaled].forEach((h) => popup.disconnect(h)))
       }
+      const surface = this.hosted ? this.win.get_surface() : null
+      if (surface) {
+        const id = surface.connect("notify::scale", () => clock?.request_phase(Gdk.FrameClockPhase.LAYOUT))
+        this.cleanup.push(() => surface.disconnect(id))
+      }
       GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => (this.layout(), GLib.SOURCE_REMOVE))
-      // a popover that flips modes needs both sources, whichever mode it realizes in
-      const both = this.switches && !!this.popover
+      // a popover (or a panel in the host) that flips modes needs both sources, whichever mode it realizes in
+      const both = this.switches && (!!this.popover || this.hosted)
       if (this.mode === "full" || both) this.watch()
       if (this.mode === "regular" || both)
         this.cleanup.push(onBackdrop(() => {
@@ -442,7 +461,7 @@ export class BarGlass {
     const a = this.area
     if (!a || !p.target) return
     // the native measure samples at the last origin set, so set it first (a popover moves)
-    if (this.popover) {
+    if (this.popover || this.hosted) {
       this.pushOrigin()
       this.judgedAt = this.originKey()
     }
@@ -524,7 +543,7 @@ export class BarGlass {
     const pop = this.popover
     const native: Gtk.Widget = pop ?? this.win
     const at = surfaceOrigin(native)
-    if (!pop && !inWindow) return at
+    if (!pop && !this.hosted && !inWindow) return at
     const [, o] = this.area!.compute_point(native, new Graphene.Point({ x: 0, y: 0 }))
     // surface coords = widget coords + the surface transform (a popover's margin and shadow)
     const [tx, ty] = pop ? pop.get_surface_transform() : [0, 0]
@@ -559,18 +578,20 @@ export class BarGlass {
   // fractional one. The shader finds the wallpaper by that scale, so full glass would sample past
   // its edge (black): no shapes, and nothing measured, until it matches the parent window's.
   private unscaled() {
-    if (!this.popover || this.mode !== "full") return false
-    const own = this.popover.get_surface(), parent = this.win.get_surface()
+    if (!(this.popover || this.hosted) || this.mode !== "full") return false
+    const own = (this.popover ?? this.win).get_surface()
+    const parent = this.popover ? this.win.get_surface() : barOf(this.win)?.get_surface()
     return !!own && !!parent && own.get_scale() !== parent.get_scale()
   }
 
   private layout() {
     const a = this.area
-    // (a popover shares its window's frame clock: nothing to do while it's closed)
-    if (!a || (this.popover && (!a.get_mapped() || this.unscaled()))) return
+    // (a popover shares its window's frame clock, a panel its host's: nothing to do while it's closed)
+    const floats = !!this.popover || this.hosted
+    if (!a || (floats && (!a.get_mapped() || this.unscaled()))) return
     this.pushOrigin()
     // a popover (or an area within it) that moved keeps its shapes' rects but not what's under them
-    if (this.popover && this.originKey() !== this.judgedAt) for (const p of this.pills) this.measureLater(p)
+    if (floats && this.originKey() !== this.judgedAt) for (const p of this.pills) this.measureLater(p)
 
     let moved = false
     for (const p of this.pills) {
@@ -602,7 +623,11 @@ export class BarGlass {
         else moved = true
       }
     }
-    if (moved) this.animate("layout")
+    if (moved) {
+      // a panel is whole in its first frame: its toggles' highlights can't wait for the idle scan
+      if (this.hosted) this.scan()
+      this.animate("layout")
+    }
     this.scanLater()
     // a surface's rows move with its scroll: their highlights follow in this same frame (an
     // idle refresh would paint them one frame behind the content)
@@ -913,7 +938,7 @@ export class BarGlass {
   // a surface's control: its highlight follows the widget's :active (a tap still squishes for
   // MOTION.fast). Returns whether it changed. The bar's highlights ride their pill's squish.
   private pressItem(h: Highlight, pressed: Set<Gtk.Widget>): boolean {
-    if (this.kind !== "surface") return false
+    if (this.kind !== "surface" || this.hosted) return false
     const down = pressed.has(h.item)
     if (down && h.pressed <= 0) h.pressed = GLib.get_monotonic_time() / 1000
     else if (!down && h.pressed > 0) h.pressed = -h.pressed
@@ -938,7 +963,7 @@ export class BarGlass {
   private stepPress(h: { press: Spring; pressed: number }, now: number, dt: number): boolean {
     if (h.pressed < 0 && now + h.pressed >= MOTION.fast) h.pressed = 0
     const want = h.pressed !== 0 ? 1 : 0
-    if (!animationsOn() || atRest(h.press, want, 1e-3)) {
+    if (this.hosted || !animationsOn() || atRest(h.press, want, 1e-3)) {
       h.press = spring(want)
       return h.pressed < 0
     }
@@ -1000,6 +1025,11 @@ export class BarGlass {
     this.causes[cause] = (this.causes[cause] ?? 0) + 1
     const a = this.area
     if (!a || this.tick) return
+    if (this.hosted) {
+      // everything lands at once, in the frame that is being laid out
+      this.step(GLib.get_monotonic_time() / 1000, 0)
+      return this.push()
+    }
     this.lastFrame = 0
     this.frames = []
     this.shown = []
@@ -1037,7 +1067,7 @@ export class BarGlass {
   // advances every pill; returns whether anything is still moving
   private step(now: number, dt: number): boolean {
     const { morphResponse, pressResponse, damping, lensIn } = GLASS.motion
-    const still = !animationsOn() // land on every target at once
+    const still = this.hosted || !animationsOn() // land on every target at once
     let busy = false
     for (const p of this.pills) {
       if (p.rect && p.target) {

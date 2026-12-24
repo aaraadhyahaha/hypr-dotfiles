@@ -13,11 +13,11 @@ if [ -s "$pidfile" ]; then
 fi
 [ "${1:-}" = stop ] && exit 0
 repo=${1:-$(cd "$here/../.." && pwd)}
-setsid ags run -d "$repo" >"$DOCKLAB_DIR/ags.log" 2>&1 &
+PATH="$here/guard:$PATH" setsid ags run -d "$repo" >"$DOCKLAB_DIR/ags.log" 2>&1 &
 echo $! >"$pidfile"
 i=0
 # ready = it answers requests and its bar is on screen
-until [ "$(ags request dock-lab-ping 2>/dev/null)" = "unknown request" ] && hyprctl layers -j | grep -q '"namespace": "bar"'; do
+until [ "$(ags request dock-lab-ping 2>/dev/null)" = "unknown request" ] && hyprctl layers -j | grep -qE '"namespace": "(bar|menubar)"'; do
   i=$((i + 1))
   [ $i -gt 100 ] && { echo "shell did not come up; see $DOCKLAB_DIR/ags.log" >&2; tail -20 "$DOCKLAB_DIR/ags.log" >&2; exit 1; }
   sleep 0.2

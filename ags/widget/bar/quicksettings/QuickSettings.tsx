@@ -21,7 +21,7 @@ import { openSettings } from "../../settings/open"
 import { awake, setCaffeine, watchCaffeine } from "../../../service/caffeine"
 import { contextMenu } from "../common/barMenu"
 import { bloomEnter, bloomFrame } from "../../common/bloom"
-import GlassSurface from "../../common/GlassSurface"
+import GlassSurface, { flatSurface, type GlassSurfaceProps } from "../../common/GlassSurface"
 import { enterWhenInked, warmGlass, FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "../../common/glassPopover"
 import { glassAvailable } from "../glass/lib"
 
@@ -35,22 +35,11 @@ const ACTION_SHAPES = { "cc-round": 999, "cc-capsule": 999 }
 const PANEL_RADIUS = 32
 const SHAPE_FLOOR = { "cc-media": LARGE_FLOOR }
 
-// bar pill (keep awake · night light · wifi · bluetooth · volume; scroll = volume, middle-click = mute)
-// and the Control Center popover, which also hosts the Wi-Fi / Bluetooth / Audio panels
-export default function QuickSettings() {
-  const wifi = AstalNetwork.get_default().wifi
-  const bt = AstalBluetooth.get_default()
-  const speaker = AstalWp.get_default()!.audio.defaultSpeaker
-  const notifd = AstalNotifd.get_default()
-  let motion: Motion
-  watchCaffeine()
-
-  // a panel's keys, before the popover's own Escape. A held key repeats: only its first press counts
-  const keys = (pop: Gtk.Popover) => {
-    const held = new Set<number>()
-    const ctl = new Gtk.EventControllerKey()
-    ctl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-    ctl.connect("key-pressed", (_, keyval, _code, mods) => {
+// a page's keys, before its holder's own Escape. A held key repeats: only its first press counts
+export function pageKeys() {
+  const held = new Set<number>()
+  return {
+    press(keyval: number, mods: Gdk.ModifierType): boolean {
       if (page.get() === "cc") return false
       if (keyval === Gdk.KEY_Escape) {
         if (!(page.get() === "power" && cancelPower())) setPage("cc")
@@ -61,9 +50,126 @@ export default function QuickSettings() {
       if (held.has(keyval)) return enter || !!opForKey(Gdk.keyval_name(keyval))
       held.add(keyval)
       return powerKey(keyval)
-    })
-    ctl.connect("key-released", (_, keyval) => held.delete(keyval))
-    pop.connect("notify::visible", () => held.clear())
+    },
+    release: (keyval: number) => void held.delete(keyval),
+    clear: () => held.clear(),
+  }
+}
+
+// the modules and the pages that replace them, for the popover below or, `flat`, on the menu bar's own
+// card (status/corner.ts)
+export function ControlCenter({ flat = false }: { flat?: boolean }) {
+  const Surface = (props: GlassSurfaceProps) =>
+    flat ? (flatSurface(props.children, props.shapes) as unknown as JSX.Element) : <GlassSurface {...props} />
+  return (
+    <Gtk.Stack
+      class="large"
+      visibleChildName={page}
+      hhomogeneous={false}
+      vhomogeneous={false}
+      transitionType={Gtk.StackTransitionType.NONE}
+    >
+      <box
+        $type="named"
+        name="cc"
+        class={flat || glassAvailable() ? "bloom large cc cc-live" : "bloom large cc"}
+        orientation={Gtk.Orientation.VERTICAL}
+        spacing={GAP}
+      >
+        <Surface
+          mode={glassMode}
+          shapes={TOP_SHAPES}
+          shapeTint={SHAPE_FLOOR}
+          radius={CARD_RADIUS}
+          rim
+          params={MODULE_PARAMS}
+          tintSpec={FLOOR}
+          snapIn
+          class="cc-glass"
+        >
+          <box spacing={GAP}>
+            <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
+              <Wifi />
+              <Bluetooth />
+            </box>
+            <MediaMini />
+          </box>
+        </Surface>
+        <Surface
+          mode={glassMode}
+          shapes={SLIDER_SHAPES}
+          radius={CARD_RADIUS}
+          rim
+          params={MODULE_PARAMS}
+          tintSpec={FLOOR}
+          snapIn
+          class="cc-glass"
+        >
+          <Sliders />
+        </Surface>
+        <Surface
+          mode={glassMode}
+          shapes={ACTION_SHAPES}
+          radius={999}
+          rim
+          params={MODULE_PARAMS}
+          tintSpec={FLOOR}
+          snapIn
+          class="cc-glass"
+        >
+          <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
+            {/* what you turn on for a while; anything set and forgotten stays out of here */}
+            <box spacing={GAP}>
+              <Dnd />
+              <Awake />
+              <NightLight />
+              <MicMute />
+            </box>
+            <Doors />
+          </box>
+        </Surface>
+      </box>
+      <box $type="named" name="wifi">
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+          <WifiPanel />
+        </Surface>
+      </box>
+      <box $type="named" name="bt">
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+          <BluetoothPanel />
+        </Surface>
+      </box>
+      <box $type="named" name="audio">
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+          <AudioPanel />
+        </Surface>
+      </box>
+      <box $type="named" name="power">
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+          <PowerPanel />
+        </Surface>
+      </box>
+    </Gtk.Stack>
+  )
+}
+
+// bar pill (keep awake · night light · wifi · bluetooth · volume; scroll = volume, middle-click = mute)
+// and the Control Center popover, which also hosts the Wi-Fi / Bluetooth / Audio panels
+export default function QuickSettings() {
+  const wifi = AstalNetwork.get_default().wifi
+  const bt = AstalBluetooth.get_default()
+  const speaker = AstalWp.get_default()!.audio.defaultSpeaker
+  const notifd = AstalNotifd.get_default()
+  let motion: Motion
+  watchCaffeine()
+
+  const keys = (pop: Gtk.Popover) => {
+    const { press, release, clear } = pageKeys()
+    const ctl = new Gtk.EventControllerKey()
+    ctl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+    ctl.connect("key-pressed", (_, keyval, _code, mods) => press(keyval, mods))
+    ctl.connect("key-released", (_, keyval) => release(keyval))
+    pop.connect("notify::visible", clear)
     pop.add_controller(ctl)
   }
   // live Liquid Glass: modules float with no panel behind them, and each panel is one shape
@@ -111,7 +217,7 @@ export default function QuickSettings() {
           if (glass) {
             bloomFrame(self, motion)
             // runs before the first frame is drawn
-            self.connect("show", pickGlassMode)
+            self.connect("show", () => pickGlassMode())
             enterWhenInked(self, motion)
             warmGlass(self)
           } else bloomEnter(self, motion, "top-right")
@@ -122,94 +228,7 @@ export default function QuickSettings() {
       >
         <Motion origin="top" $={(self) => (motion = self)}>
           {/* "large" on the Stack (the Motion's child) makes bloomEnter slide without scaling */}
-          <Gtk.Stack
-            class="large"
-            visibleChildName={page}
-            hhomogeneous={false}
-            vhomogeneous={false}
-            transitionType={Gtk.StackTransitionType.NONE}
-          >
-            <box
-              $type="named"
-              name="cc"
-              class={glass ? "bloom large cc cc-live" : "bloom large cc"}
-              orientation={Gtk.Orientation.VERTICAL}
-              spacing={GAP}
-            >
-              <GlassSurface
-                mode={glassMode}
-                shapes={TOP_SHAPES}
-                shapeTint={SHAPE_FLOOR}
-                radius={CARD_RADIUS}
-                rim
-                params={MODULE_PARAMS}
-                tintSpec={FLOOR}
-                snapIn
-                class="cc-glass"
-              >
-                <box spacing={GAP}>
-                  <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
-                    <Wifi />
-                    <Bluetooth />
-                  </box>
-                  <MediaMini />
-                </box>
-              </GlassSurface>
-              <GlassSurface
-                mode={glassMode}
-                shapes={SLIDER_SHAPES}
-                radius={CARD_RADIUS}
-                rim
-                params={MODULE_PARAMS}
-                tintSpec={FLOOR}
-                snapIn
-                class="cc-glass"
-              >
-                <Sliders />
-              </GlassSurface>
-              <GlassSurface
-                mode={glassMode}
-                shapes={ACTION_SHAPES}
-                radius={999}
-                rim
-                params={MODULE_PARAMS}
-                tintSpec={FLOOR}
-                snapIn
-                class="cc-glass"
-              >
-                <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
-                  {/* what you turn on for a while; anything set and forgotten stays out of here */}
-                  <box spacing={GAP}>
-                    <Dnd />
-                    <Awake />
-                    <NightLight />
-                    <MicMute />
-                  </box>
-                  <Doors />
-                </box>
-              </GlassSurface>
-            </box>
-            <box $type="named" name="wifi">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
-                <WifiPanel />
-              </GlassSurface>
-            </box>
-            <box $type="named" name="bt">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
-                <BluetoothPanel />
-              </GlassSurface>
-            </box>
-            <box $type="named" name="audio">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
-                <AudioPanel />
-              </GlassSurface>
-            </box>
-            <box $type="named" name="power">
-              <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
-                <PowerPanel />
-              </GlassSurface>
-            </box>
-          </Gtk.Stack>
+          <ControlCenter />
         </Motion>
       </popover>
     </menubutton>

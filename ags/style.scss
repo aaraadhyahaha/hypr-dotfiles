@@ -1,6 +1,9 @@
 // index — tokens, mixins and per-widget partials live in styles/ (see DESIGN.md)
 @use "styles/base";
 @use "styles/bar";
+@use "styles/menubar";
+@use "styles/barmenu";
+@use "styles/barpanel";
 @use "styles/privacy";
 @use "styles/glasssurface";
 @use "styles/bloom";

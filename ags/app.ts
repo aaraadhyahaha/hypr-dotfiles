@@ -23,6 +23,9 @@ import { restoreTimers } from "./service/timer"
 import { glasses } from "./widget/bar/glass/glass"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { barDebug } from "./widget/bar/barDebug"
+import { menubarRequest } from "./widget/bar/menubar/request"
+import { MENUBAR } from "./widget/bar/menubar/config"
+import { togglePanel } from "./widget/bar/status/toggle"
 import { dockRequest } from "./widget/dock/debug"
 import Dock from "./widget/dock/Dock"
 import { toggleSettings } from "./widget/settings/Settings"
@@ -64,9 +67,9 @@ app.start({
     if (argv[0] === "toggle-shotmenu") { toggleShotMenu(); return response("ok") }
     if (argv[0] === "toggle-clipboard") { toggleLauncherMode("clips"); return response("ok") }
     if (argv[0] === "toggle-overview") { toggleOverview(); return response("ok") }
-    if (argv[0] === "toggle-datemenu") { withBar(toggleDateMenu); return response("ok") }
-    if (argv[0] === "toggle-cc") { withBar(toggleCC); return response("ok") }
-    if (argv[0] === "toggle-power") { withBar(() => togglePage("power")); return response("ok") }
+    if (argv[0] === "toggle-datemenu") { withBar(MENUBAR.enabled ? () => togglePanel("clock") : toggleDateMenu); return response("ok") }
+    if (argv[0] === "toggle-cc") { withBar(MENUBAR.enabled ? () => togglePanel("cc") : toggleCC); return response("ok") }
+    if (argv[0] === "toggle-power") { withBar(() => (MENUBAR.enabled ? togglePanel("cc", "power") : togglePage("power"))); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
     if (argv[0] === "toggle-focus") { toggleFocusMode(); return response("ok") }
     if (argv[0] === "toggle-settings") { argv[1] ? openSettings(argv[1]) : toggleSettings(); return response("ok") }
@@ -74,6 +77,7 @@ app.start({
       settingsBench(argv[1] ? Number(argv[1]) : undefined).then(response, (e) => response(`${e}\n${e.stack}`))
       return
     }
+    if (argv[0] === "menubar") return response(menubarRequest(argv.slice(1)))
     if (argv[0] === "bar-debug") return response(barDebug(argv.slice(1)))
     if (argv[0] === "dock") return response(dockRequest(argv.slice(1)))
     if (argv[0] === "glass-surface") return response(glassSurfaceRequest(argv.slice(1)))
