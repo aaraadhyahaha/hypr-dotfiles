@@ -6,7 +6,7 @@ import { bareAction, plainLabel } from "../modules/trayMenuModel"
 import { trayRows, type TrayNode } from "./trayRowsModel"
 
 // A tray app's own menu (dbusmenu) as rows for the bar's menus: read from the item's GMenuModel and its
-// actions, as modules/trayMenu.ts does for the glass one.
+// actions.
 
 const WAIT = 1000 // ms an app gets to send its first rows (not a motion duration)
 const SIGNALS = ["action-added", "action-removed", "action-enabled-changed", "action-state-changed"]

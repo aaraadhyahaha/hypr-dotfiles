@@ -4,7 +4,7 @@ import Pango from "gi://Pango"
 import Gio from "gi://Gio"
 import AstalMpris from "gi://AstalMpris"
 import { MOTION } from "../common/motion"
-import { ModulePopover, Ring, Round, cells, onClass } from "../common/modules"
+import { Round, cells, onClass } from "../common/modules"
 import { CELL, GAP } from "../bar/quicksettings/cc"
 import { fmtTime, pickPlayer } from "./model"
 import { coverCss } from "./coverCss"
@@ -195,31 +195,9 @@ function Transport({ current, controls }: { current: Accessor<AstalMpris.Player 
   )
 }
 
-// the pill's lead: how far the track is, or a note when the player has no length (a live stream)
-function Progress({ player }: { player: AstalMpris.Player }) {
-  const length = createBinding(player, "length")
-  const position = createBinding(player, "position")
-  return (
-    <box valign={Gtk.Align.CENTER}>
-      <box visible={length.as((l) => l > 0)}>
-        <Ring
-          size={16}
-          line={2.5}
-          frac={() => (player.length > 0 ? player.position / player.length : 0)}
-          on={position}
-        />
-      </box>
-      <box visible={length.as((l) => l <= 0)}>
-        <Icon name="music_note" fill />
-      </box>
-    </box>
-  )
-}
+export const MEDIA_MENU = { class: "media-panel" }
 
-export const MEDIA_MENU = { class: "media-panel", height: 330 }
-
-// The current player, and the modules that show it: for the popover below or a panel of the menu bar
-// (bar/status/corner.ts)
+// The current player, and the modules that show it in its panel on the menu bar (bar/status/corner.ts)
 export function mediaState() {
   const mpris = AstalMpris.get_default()
   const players = createBinding(mpris, "players")
@@ -267,45 +245,4 @@ export function mediaState() {
     </box>,
   ]
   return { current, controls, scroll, playPause: () => current.get()?.play_pause(), modules }
-}
-
-// Bar pill for whatever is playing; hidden when no player is running.
-// The menubutton and popover persist; only their contents follow the current player,
-// so switching players or pausing never closes an open popover.
-export default function Media() {
-  const { current, controls, scroll, playPause, modules } = mediaState()
-
-  return (
-    <box visible={current.as(Boolean)}>
-      <menubutton class={controls.as((c) => (c.playing ? "media-pill" : "media-pill paused"))}>
-        <box>
-          <Gtk.EventControllerScroll
-            flags={Gtk.EventControllerScrollFlags.VERTICAL}
-            onScroll={(_, _dx, dy) => scroll(dy)}
-          />
-          <Gtk.GestureClick button={2} onPressed={playPause} />
-          <With value={current}>
-            {(player) => {
-              if (!player) return
-              const title = createBinding(player, "title")
-              const artist = createBinding(player, "artist")
-              // the track's name is in the popover and the Control Center; here only on hover
-              return (
-                <box
-                  tooltipText={createComputed(() =>
-                    [title() || player.identity, artist()].filter(Boolean).join(" — "),
-                  )}
-                >
-                  <Progress player={player} />
-                </box>
-              )
-            }}
-          </With>
-        </box>
-        <ModulePopover {...MEDIA_MENU}>
-          {modules()}
-        </ModulePopover>
-      </menubutton>
-    </box>
-  )
 }

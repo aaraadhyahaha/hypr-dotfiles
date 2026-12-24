@@ -13,7 +13,7 @@ export const [recording, setRecording] = createState(false)
 export const [elapsed, setElapsed] = createState(0) // seconds
 // constant frame rate for the next recording; 0 = wf-recorder's default (damage-driven, variable)
 export const [fps, setFps] = createState(0)
-// the rate the running recording was started with (shown on the bar pill)
+// the rate the running recording was started with (shown on the bar item)
 export const [recFps, setRecFps] = createState(0)
 
 let proc: Process | null = null

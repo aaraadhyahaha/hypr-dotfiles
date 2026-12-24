@@ -1,4 +1,4 @@
-// Pure logic of the tray's menus (trayMenu.ts): labels and separators.
+// Pure logic of the tray's menus (status/trayRows.ts): labels and separators.
 
 // "_File" → "File", "a__b" → "a_b": dbusmenu labels mark their access key with an underscore
 export const plainLabel = (label: string) => label.replace(/_(_?)/g, "$1").trim()

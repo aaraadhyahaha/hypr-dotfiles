@@ -9,7 +9,7 @@ import { btIcon, volumeIcon, wifiIcon } from "../../common/icons"
 import { prefs } from "../../../service/prefs"
 import { openSettings } from "../../settings/open"
 import type { Item, Menu, MenuHost, Row, Title } from "../menu/types"
-import { hasLimit, hasPpd, limitOn, profile, PROFILES, refresh, setPowerProfile, toggleLimit } from "../modules/BatteryPanel"
+import { hasLimit, hasPpd, limitOn, profile, PROFILES, refresh, setPowerProfile, toggleLimit } from "../modules/battery"
 import { byName, full, outputIcon, shortNames } from "../quicksettings/audio"
 import { battery as level, deviceIcon, listed, toggleDevice, wantScan } from "../quicksettings/bluetooth"
 import { listDir, readSys } from "../quicksettings/cc"
@@ -175,7 +175,7 @@ function wifi(): Title {
 }
 
 // ── battery
-// BatteryPanel keeps UPower's own figure to itself; the kernel's reads 100 when nothing stops the charge
+// modules/battery.ts keeps UPower's own figure to itself; the kernel's reads 100 when nothing stops the charge
 const readLimit = () => {
   const dir = "/sys/class/power_supply"
   for (const d of listDir(dir)) {

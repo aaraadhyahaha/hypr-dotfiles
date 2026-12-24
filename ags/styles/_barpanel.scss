@@ -309,8 +309,7 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
   }
 }
 
-// the clock's date is ink like the rest of the bar (_bar.scss mutes it on the pills)
 window.MenuBar .clock .date {
   margin-right: 6px;
-  color: $mb-ink;
+  font-weight: 500;
 }

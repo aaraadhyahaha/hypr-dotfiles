@@ -2,8 +2,27 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// GlassSurface (core.glass-surface, widget/common/GlassSurface.tsx): Liquid Glass beyond the bar.
+// GlassSurface (core.glass-surface, widget/common/GlassSurface.tsx): Liquid Glass surfaces.
 // `.live` only when the shader runs; without gi://Glass the content keeps its own material.
+
+.glass-base {
+  min-height: 50px;
+}
+
+// the shader's tint colour (Glass.Area reads its own CSS colour): light glass
+.glass-area {
+  color: $glass-tint;
+}
+
+// the theme accent, read by the glass (open items and accent highlights are tinted with it)
+.glass-accent {
+  color: $primary;
+}
+
+// the glass-off panel fill, read by regular glass (its body is never heavier than this)
+.glass-fill {
+  color: $glass-panel;
+}
 
 // the glass draws the body: the content's own fill, hairline and shadow go
 .glass-surface.live > .glass-content {

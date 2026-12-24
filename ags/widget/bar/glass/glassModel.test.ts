@@ -6,9 +6,7 @@ import {
   dropletShape,
   edgesOf,
   highlightInk,
-  highlightRect,
-  joinShapes,
-  rectOfEdges,
+      rectOfEdges,
   stepDroplet,
   busyFrost,
   contrast,
@@ -141,24 +139,6 @@ test("settleDelay waits out the rest of the transition", () => {
 })
 
 
-test("highlightRect: an icon button becomes a circle concentric with its pill", () => {
-  const r = highlightRect("item", { x: 100, y: 5, w: 24, h: 40 }, { x: 0, y: 5, w: 400, h: 40 }, 4, 0)
-  assert.deepEqual(r, { x: 96, y: 9, w: 32, h: 32 })
-})
-
-test("highlightRect: a wide item keeps its width; stays inside the pill", () => {
-  const r = highlightRect("item", { x: 2, y: 5, w: 80, h: 40 }, { x: 0, y: 5, w: 400, h: 40 }, 4, 0)
-  assert.deepEqual(r, { x: 4, y: 9, w: 80, h: 32 })
-  const pip = highlightRect("pip", { x: 10, y: 21, w: 26, h: 8 }, { x: 0, y: 5, w: 400, h: 40 }, 4, 2)
-  assert.deepEqual(pip, { x: 8, y: 19, w: 30, h: 12 })
-})
-
-test("highlightRect: what reaches past the pill to the screen's corner isn't drawn", () => {
-  const pill = { x: 300, y: 5, w: 200, h: 40 }
-  const r = highlightRect("item", { x: 412, y: 0, w: 96, h: 50 }, pill, 4, 0)
-  assert.deepEqual(r, { x: 408, y: 9, w: 88, h: 32 })
-})
-
 test("highlightInk: dark ink on a light accent; raises alpha when short", () => {
   const ink = { light: 1, dark: 0.01 }
   const r = highlightInk(0.01, 0.55, 0.8, ink, 4.5)
@@ -245,23 +225,6 @@ test("squishRect: wider and shorter about the centre, never past the surface", (
   assert.equal(c.x, 4)
   assert.equal(c.w, 292)
   assert.equal(c.h, 38)
-})
-
-test("joinShapes fuses same-row pills closer than merge", () => {
-  const r = (x: number, w: number, y = 5, h = 40) => ({ x, y, w, h })
-  const g = joinShapes([r(0, 100), r(100, 50), r(160, 80)], 14)
-  assert.equal(g.length, 1)
-  assert.deepEqual(g[0].rect, r(0, 240))
-  assert.deepEqual(g[0].members, [0, 1, 2])
-})
-
-test("joinShapes keeps far, off-row and solo pills apart", () => {
-  const r = (x: number, w: number, y = 5, h = 40) => ({ x, y, w, h })
-  assert.equal(joinShapes([r(0, 100), r(114, 50)], 14).length, 2)
-  assert.equal(joinShapes([r(0, 100), r(100, 50, 5, 30)], 14).length, 2)
-  assert.equal(joinShapes([r(0, 100), r(100, 50)], 14, [false, true]).length, 2)
-  const g = joinShapes([r(300, 50), r(0, 100), r(100, 50)], 14)
-  assert.deepEqual(g.map((x) => x.members), [[0], [1, 2]])
 })
 
 test("capShapes keeps order, and drops rejected shapes first past the limit", () => {

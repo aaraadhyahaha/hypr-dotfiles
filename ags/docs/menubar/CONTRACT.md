@@ -65,7 +65,7 @@ Right side, left to right: pips · active-only items · tray · sound · Bluetoo
 - Strip and engine were run together in the lab: click, slide, pick, corner pixel, keys, outside press.
 
 ## Working in this checkout
-- Worktree `~/Projects/config-menubar` (`ags/` and `hypr/`), branch `menubar`. **Never touch `~/.config`**: the user's live shell runs from it.
+- Built 2026-12-24 in a worktree, now removed; the old bar it mentions is gone too.
 - Don't commit, stash, switch branch or run formatters over files you don't own: others work here at the same time.
 - Style: no semicolons, 2 spaces, short comments that say why. Pure logic in `*Model.ts` with `*.test.ts` beside it.
 - `node --test <file>` for one test. Types: `node_modules/.bin/tsc --noEmit -p . | grep '^widget/bar/<yours>'` must print nothing.

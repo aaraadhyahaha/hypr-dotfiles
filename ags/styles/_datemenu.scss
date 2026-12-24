@@ -2,18 +2,9 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// date menu (DateMenu.tsx, DateCalendar.tsx): two columns of glass modules, notifications and the
-// calendar. Everything shared is _quicksettings.scss's `.cc`; toasts share NotifRow, so its rules
-// stay under the panel.
+// notifications and calendar (DatePanel.tsx, DateCalendar.tsx). Everything shared is _quicksettings.scss's
+// `.cc`, and _barpanel.scss puts it on the menus' card; toasts share NotifRow, so its rules stay under the panel.
 .bloom.large.cc.datemenu-panel {
-
-  .notif-lead {
-    margin-left: 6px;
-  }
-
-  .notif-clear {
-    margin-right: $spacing-3;
-  }
 
   .notif-card {
     padding: $spacing-3;
@@ -102,22 +93,6 @@
     background-color: rgba($on-surface, $state-selected);
   }
 
-  .cal-lead {
-    margin-left: 6px;
-  }
-
-  // today, here and in the grid: the kit's on-look, a white disc with a blue number
-  .cal-disc {
-    @include text-size($font-size-4xl);
-    font-weight: 700;
-  }
-
-  .cal-disc,
-  .cal-day.today {
-    background-color: $on-bg;
-    color: $on-fg;
-  }
-
   .cal-dayname {
     font-weight: 600;
     padding: $spacing-1 0;
@@ -168,7 +143,6 @@
     }
   }
 
-  .glass-shape label.cal-disc,
   .glass-shape label.cal-day.today {
     background-color: $glass-tint;
     color: $glass-on-fg;

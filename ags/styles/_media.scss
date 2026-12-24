@@ -2,23 +2,7 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// bar pill
-menubutton.media-pill>button {
-  @include interactive($radius-sm);
-  padding: 0 $spacing-2;
-  min-height: $bar-item-h;
-
-  &:checked {
-    background-color: rgba($on-surface, $state-hover);
-  }
-}
-
-// as the paused pomodoro
-menubutton.media-pill.paused>button {
-  opacity: 0.75;
-}
-
-// player popover (Media.tsx): glass modules; everything shared is _quicksettings.scss's `.cc`
+// the media panel (Media.tsx); everything shared is _quicksettings.scss's `.cc`
 .bloom.large.cc.media-panel {
 
   .media-cover {

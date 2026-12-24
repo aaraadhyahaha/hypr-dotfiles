@@ -1,5 +1,3 @@
-import { animationsOn } from "../common/motion"
-import { MENUBAR } from "../bar/menubar/config"
 import { createState } from "ags"
 import { Gtk } from "ags/gtk4"
 import { pomodoro, dayKey } from "../../service/pomodoro"
@@ -26,7 +24,6 @@ export function Streak() {
 
 // content width of the 318px card (padding 16); cells stretch to the real width
 const WIDTH = 286
-const ANIM_MS = 900
 
 // today against the daily goal, one segment per session
 export function GoalBar() {
@@ -57,13 +54,7 @@ function cellDate(col: number, row: number, today: Date): Date {
   return d
 }
 
-const easeOut = (x: number): number => 1 - Math.pow(1 - x, 3)
-
 export function Heatmap() {
-  let t0 = 0
-  let p = 1
-  let tick = 0
-
   const self = canvas(
     "pomo-heat",
     (s, w, _h, c) => {
@@ -74,25 +65,20 @@ export function Heatmap() {
       const todayKey = dayKey(today)
 
       for (let col = 0; col < WEEKS; col++) {
-        const local = Math.min(1, Math.max(0, (p - (col / WEEKS) * 0.5) / 0.5))
-        if (local <= 0) continue
-        const k = easeOut(local)
-
         for (let row = 0; row < HEAT_ROWS; row++) {
           const d = cellDate(col, row, today)
           if (d.getTime() > today.getTime()) continue
 
           const key = dayKey(d)
           const n = pomodoro.days[key]?.sessions ?? 0
-          const size = cell * (0.4 + 0.6 * k)
-          const x = col * pitch + (cell - size) / 2
-          const y = row * pitch + (cell - size) / 2
+          const x = col * pitch
+          const y = row * pitch
 
-          fill(s, roundRect(x, y, size, size, 3), shade(c, heatAlpha(n, goal) * k))
+          fill(s, roundRect(x, y, cell, cell, 3), shade(c, heatAlpha(n, goal)))
 
           // today: a ring, so the current cell reads even before the first session
           if (key === todayKey) {
-            s.append_stroke(roundRect(x + 0.5, y + 0.5, size - 1, size - 1, 2.5), stroke(1), shade(c, 0.6 * k))
+            s.append_stroke(roundRect(x + 0.5, y + 0.5, cell - 1, cell - 1, 2.5), stroke(1), shade(c, 0.6))
           }
         }
       }
@@ -104,22 +90,6 @@ export function Heatmap() {
       vexpand: false,
     },
   )
-
-  // the grow-in runs on the frame clock from each map and lets go of it once settled
-  self.connect("map", () => {
-    t0 = 0
-    p = animationsOn() && !MENUBAR.enabled ? 0 : 1 // nothing opened from the menu bar moves
-    if (tick || p === 1) return
-    tick = self.add_tick_callback((_w, clock) => {
-      const now = clock.get_frame_time()
-      if (t0 === 0) t0 = now
-      p = Math.min(1, (now - t0) / (ANIM_MS * 1000))
-      self.queue_draw()
-      if (p < 1) return true
-      tick = 0
-      return false
-    })
-  })
 
   pomodoro.subscribe(() => self.queue_draw())
 

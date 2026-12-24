@@ -7,7 +7,7 @@ import { trayMenu } from "./trayRows"
 
 // Tray apps on the bar (bar.tray): a press opens the app's menu, or activates an app that has none.
 
-const HIDDEN = /nm-applet|network|blueman/i // the bar has its own (the list in modules/Tray.tsx)
+const HIDDEN = /nm-applet|network|blueman/i // the bar has its own
 
 export function trayTitles(host: MenuHost): Accessor<Title[]> {
   // the strip keeps a title's widget for as long as it is the same object

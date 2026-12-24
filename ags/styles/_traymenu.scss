@@ -4,7 +4,7 @@
 
 // GTK's own menus (GtkPopoverMenu, which tags its popover `.menu`): the right-click menu of text
 // fields. They can't wear the glass, so they take its shape and its ink highlight on a solid panel.
-// Tray menus are core.glass-menu (bar/modules/trayMenu.ts).
+// Tray menus are the menu bar's own (bar/status/trayRows.ts).
 popover.menu>contents {
   --tone: #{rgba($on-surface, $state-pressed)};
   --tone-ink: #{$text};

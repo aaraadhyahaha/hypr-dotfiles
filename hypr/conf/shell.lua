@@ -32,9 +32,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n1 set 5%- && a
 -- Layer rules. Hyprland fades shell layers (fadeLayers*/fadePopups* in animations.lua) so the
 -- blur fades with the glass; it also slides the layers below, and AGS moves the rest
 -- (ags/widget/common/motion.ts).
--- A new AGS layer window needs its namespace added to ags-blur. The glass bar ("bar") stays out: it
--- draws its own backdrop, and at a fractional scale the blur darkens the glass's half-covered edge
--- pixels into an outline around each pill. "bar-material" is the bar without live glass.
+-- A new AGS layer window needs its namespace added to ags-blur.
 
 -- "shot" is the region selector: it must vanish instantly before grim captures, and stay unblurred.
 -- "fontbench" is scripts/fontbench: grim captures its cards right after first paint, so no fade.
@@ -69,18 +67,17 @@ hl.layer_rule({
 
 hl.layer_rule({
     name         = "ags-blur",
-    match        = { namespace = "^(bar-material|desktop|launcher|wallpapers|overview|toasts|osd|shotpreview|shotmenu)$" },
+    match        = { namespace = "^(desktop|launcher|wallpapers|overview|toasts|osd|shotpreview|shotmenu)$" },
     blur         = true,
     ignore_alpha = 0.1,
 })
 
--- the bar's and desktop's popups are blurred too. The desktop only ever sits over the wallpaper
+-- the desktop's popups are blurred too. It only ever sits over the wallpaper
 -- (bottom layer), so xray costs nothing visually: its blur comes from Hyprland's cached wallpaper
--- blur instead of being recomputed each time a widget redraws. The bar has no xray: its glass
--- popups (the Control Center) open over windows and have to blur them.
+-- blur instead of being recomputed each time a widget redraws.
 hl.layer_rule({
-    name        = "bar-blur-popups",
-    match       = { namespace = "^(bar|bar-material|desktop)$" },
+    name        = "desktop-blur-popups",
+    match       = { namespace = "^desktop$" },
     blur_popups = true,
     ignore_alpha = 0.1,
 })

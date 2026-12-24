@@ -9,7 +9,7 @@ import {
   refresh,
   setPowerProfile,
   toggleLimit,
-} from "../../bar/modules/BatteryPanel"
+} from "../../bar/modules/battery"
 import type { Page, Row } from "../types"
 
 const timer = (key: "dimAfter" | "lockAfter" | "sleepAfter", label: string, choices: [number, string][]): Row => ({

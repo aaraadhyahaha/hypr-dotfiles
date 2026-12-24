@@ -118,9 +118,6 @@ $on-fg: $on-primary;
 $icon-size: 16px;
 $glyph-size: $icon-size;
 
-// bar
-$bar-item-h: 24px;
-
 // Bloom menus and popovers (core.bloom, widget/common/bloom.ts): solid panels, colour from the thing
 // clicked. Fixed tones, never wallpaper-derived; a filled tone always carries $bloom-ink.
 $bloom-bg: $surface-container-low;

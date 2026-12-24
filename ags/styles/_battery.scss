@@ -1,9 +1,0 @@
-@use "../colors" as *;
-@use "tokens" as *;
-@use "mixins" as *;
-
-// battery popover (bar/modules/BatteryPanel.tsx): glass modules; everything shared is
-// _quicksettings.scss's `.cc`
-.bloom.large.cc.batt .batt-glyph {
-  font-size: 40px;
-}

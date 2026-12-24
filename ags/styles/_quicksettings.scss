@@ -7,11 +7,6 @@
 // The module kit (core.modules, widget/common/modules.tsx): the Control Center and every glass popover
 // are a grid of these modules. What only one popover has lives in its own partial.
 
-// bar pill: night light shows only while on
-.cc-pill-night {
-  color: $tertiary;
-}
-
 $cc-pad: $spacing-3;
 $cc-module-radius: $radius-xl + $spacing-1; // cards: media, sliders
 $cc-well: 40px;

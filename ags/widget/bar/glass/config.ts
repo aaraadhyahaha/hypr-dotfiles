@@ -4,15 +4,11 @@ import { MOTION } from "../../common/motion"
 // Lengths are LOGICAL px; the shader converts with the surface scale (1.5 on eDP-1).
 // Names under `shader` are Glass.Area params (glass-area.c PARAM_NAMES) and are sent as-is.
 export const GLASS = {
-  // On (default): the Liquid Glass pills; needs the installed helper (native/glass/HANDOFF.md › How to verify).
-  // Off: the classic bar (48px, one blurred body, no gi://Glass, no wallprep).
+  // needs the installed helper (native/glass/HANDOFF.md › How to verify). Off: solid surfaces, no gi://Glass, no wallprep
   enabled: true,
 
-  // the look: one of PRESETS (below). `ags request glass preset <name>` switches live.
+  // the look: one of PRESETS (below)
   preset: "bold-rim" as const, // a PresetName
-
-  // "regular": the preset's tint. "clear": minimal tint, more dimming behind light content.
-  variant: "regular" as "regular" | "clear",
 
   // Glass.Area.texture is only readable with this on (tests/live/smoke_both.js)
   debug: false,
@@ -27,7 +23,7 @@ export const GLASS = {
     "light-angle": 120, // degrees, 90 = light from straight above, 180 = from the left
     "rim-width": 1.6, // how thin the highlight is
     secondary: 0.35, // faint highlight on the edge facing away from the light
-    merge: 14, // smooth-min k: how far apart two pills start reaching for each other
+    merge: 14, // smooth-min k: how far apart two shapes start reaching for each other
     shadow: 0.03, // near-invisible: neither Apple reference shows one
     "shadow-radius": 3,
     "shadow-y": 1,
@@ -53,12 +49,9 @@ export const GLASS = {
   // colour for hover/open/anchor. Accent alphas grow if the content on them needs more contrast.
   highlight: {
     inset: 4, // capsule this far inside the pill, concentric with it
-    pipGrow: 2, // the active workspace droplet: the pip grown by this much
-    active: 0.85, // the active workspace
     on: 0.86, // toggles that are on (caffeine)
     hover: 0.1,
     open: 0.14, // a menu button whose popover is open
-    anchor: 0.06, // the Control Center pill's resting well
     press: 0.06, // added while pressed
   },
 
@@ -69,11 +62,10 @@ export const GLASS = {
   // Backdrop luminance is measured once per wallpaper/layout, never per frame.
   tint: {
     contrast: 4.5,
-    worst: 3, // against the backdrop's worst tenth: bold bar text over busy wallpapers
+    worst: 3, // against the backdrop's worst tenth: bold text over busy wallpapers
     flip: 0.36, // glass luminance (a mid-light grey): white content below, dark from here up
     lightWorst: 2, // white over the brightest tenth: below this the whole pill dims
     regular: { base: 0.08, max: 0.3, maxDim: 0.35 },
-    clear: { base: 0.03, max: 0.15, maxDim: 0.5 },
   },
   // Glass surfaces beyond the bar (GlassSurface, widget/common/GlassSurface.tsx; rollout in
   // native/glass/HANDOFF.md › Glass rollout). Regular glass can sit over any window, so it is
@@ -84,7 +76,7 @@ export const GLASS = {
     selected: 0.12, // highlight alpha of a list's selected row (ink-coloured)
     platter: 0.075, // a platter's ink tint (the old $glass-card on dark)
     platterAccent: 0.95, // an accent platter (today): reads as the old solid accent disc
-    specular: 0, // no rim light round panels: it read as a border (the bar's pills keep theirs)
+    specular: 0, // no rim light round panels: it read as a border (`rim` keeps the preset's)
     radius: 16, // $radius-lg: panels and cards
   },
   // busy backdrops (stripes, surf, text: mean neighbour difference from `from` to `to`) get up to
@@ -94,7 +86,6 @@ export const GLASS = {
   // the dark ink is 85% black, so a little backdrop shows through)
   ink: { light: 1, dark: 0.01 },
 
-  // pill geometry (keep in sync with .glass-pill in styles/_bar.scss)
   radius: 999, // clamped to half the pill height: a capsule
 
   motion: {
@@ -157,6 +148,3 @@ export const PRESETS = {
   },
 } satisfies Record<string, Preset>
 export type PresetName = keyof typeof PRESETS
-
-// Which pill a newly shown pill splits off from (and merges back into when it hides).
-export const SPLITS_FROM: Record<string, string> = { media: "clock" }

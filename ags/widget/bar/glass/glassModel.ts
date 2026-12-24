@@ -132,46 +132,10 @@ export type Rect = { x: number; y: number; w: number; h: number }
 export const sameRect = (a: Rect, b: Rect, eps = 0.01) =>
   Math.abs(a.x - b.x) < eps && Math.abs(a.y - b.y) < eps && Math.abs(a.w - b.w) < eps && Math.abs(a.h - b.h) < eps
 
-// Neighbouring pills of one row (equal y and height) closer than `merge` fuse: the smooth union
-// would otherwise pinch a neck between them. Each group is one rect (the union, gap included)
-// with its members' indices, left to right; groups come in order of their leftmost member.
-// `solo[i]`: that rect never joins (it is mid split/merge and must flow on its own).
-export function joinShapes(rects: Rect[], merge: number, solo: boolean[] = [], eps = 0.5): { rect: Rect; members: number[] }[] {
-  const order = rects.map((_, i) => i).sort((a, b) => rects[a].x - rects[b].x || a - b)
-  const groups: { rect: Rect; members: number[] }[] = []
-  for (const i of order) {
-    const r = rects[i]
-    const g = groups[groups.length - 1]
-    const last = g && g.members[g.members.length - 1]
-    if (g && !solo[i] && !solo[last] && Math.abs(rects[last].y - r.y) < eps && Math.abs(rects[last].h - r.h) < eps
-      && r.x - (g.rect.x + g.rect.w) < merge) {
-      const x1 = Math.max(g.rect.x + g.rect.w, r.x + r.w)
-      g.rect = { x: g.rect.x, y: g.rect.y, w: x1 - g.rect.x, h: g.rect.h }
-      g.members.push(i)
-    } else groups.push({ rect: { ...r }, members: [i] })
-  }
-  return groups.sort((a, b) => Math.min(...a.members) - Math.min(...b.members))
-}
-
 // Remaining wait before the glass may sample a wallpaper whose transition started `age` ms ago.
 export const settleDelay = (age: number, transition: number, margin: number) => Math.max(0, transition + margin - age)
 
 // ---- highlights (active / hover / open states drawn as nested glass) ----
-
-// Where a highlight sits inside its pill. `button` is the item's bounds; `pill` its pill's rect.
-// Items get a capsule `inset` px inside the pill, concentric with it, at least round (so an icon
-// button is a circle, a lens); the active workspace pip is the pip itself, grown by `grow` px.
-export function highlightRect(kind: "item" | "pip", button: Rect, pill: Rect, inset: number, grow: number): Rect {
-  if (kind === "pip")
-    return { x: button.x - grow, y: button.y - grow, w: button.w + 2 * grow, h: button.h + 2 * grow }
-  // a button may reach past its pill to the screen's edge: that part is only for the pointer
-  const x0 = Math.max(button.x, pill.x), x1 = Math.min(button.x + button.w, pill.x + pill.w)
-  const h = Math.max(0, pill.h - 2 * inset)
-  const w = Math.max(x1 - x0, h)
-  const lo = pill.x + inset, hi = pill.x + pill.w - inset
-  const x = Math.min(Math.max((x0 + x1) / 2 - w / 2, lo), Math.max(lo, hi - w))
-  return { x, y: pill.y + inset, w: Math.min(w, hi - lo), h }
-}
 
 // Content on an accent highlight: the ink that reads better against the highlight (its colour
 // `color` at `alpha` over the backdrop `back`, linear light); if that still falls short of

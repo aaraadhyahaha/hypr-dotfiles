@@ -1,23 +1,18 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
-import Icon from "../../common/Icon"
 import { PanelButton } from "../status/panelParts"
 import { cells as span } from "../../common/modules"
-import { CELL, GAP } from "../quicksettings/cc"
+import { CELL } from "../quicksettings/cc"
 import { isoDay, monthGrid } from "../../desktop/dates"
 
 const DAY_NAMES = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
-// Date menu calendar, two glass modules: a capsule for today (click: back to this month) and a card
-// with the month, Monday first. Always six weeks, so flipping months never resizes the popover.
-// `reset` (on open) jumps back to today. `flat`: on the menu bar's own card, only the month; its name goes back to today.
-export default function DateCalendar({ flat = false, onReady }: { flat?: boolean; onReady: (api: { reset: () => void }) => void }) {
+// The month beside the notifications, Monday first; its name goes back to today. Always six weeks, so flipping
+// months never resizes the panel. `reset` (on open) jumps back to today.
+export default function DateCalendar({ onReady }: { onReady: (api: { reset: () => void }) => void }) {
   const now = () => GLib.DateTime.new_now_local()
   let year = 0
   let month = 0 // 1-12
-  let weekday: Gtk.Label | undefined
-  let daynum: Gtk.Label | undefined
-  let date: Gtk.Label | undefined
   let title: Gtk.Label
   let grid: Gtk.Grid
   let days: Gtk.Widget[] = []
@@ -53,9 +48,6 @@ export default function DateCalendar({ flat = false, onReady }: { flat?: boolean
     const t = now()
     year = t.get_year()
     month = t.get_month()
-    if (weekday) weekday.label = t.format("%A") ?? ""
-    if (daynum) daynum.label = t.format("%-d") ?? ""
-    if (date) date.label = t.format("%B %Y") ?? ""
     render()
   }
 
@@ -82,61 +74,25 @@ export default function DateCalendar({ flat = false, onReady }: { flat?: boolean
     />
   )
 
-  if (flat)
-    return (
-      <box
-        class="mb-cal"
-        orientation={Gtk.Orientation.VERTICAL}
-        widthRequest={span(4) - CELL}
-        $={() => {
-          reset()
-          onReady({ reset })
-        }}
-      >
-        <box class="mb-head">
-          <button class="mb-name" tooltipText="Back to Today" onClicked={reset}>
-            <label xalign={0} $={(self) => (title = self)} />
-          </button>
-          <box hexpand />
-          <PanelButton icon="chevron_left" label="Previous Month" onClick={() => step(-1)} />
-          <PanelButton icon="chevron_right" label="Next Month" onClick={() => step(1)} />
-        </box>
-        {monthGridView()}
-      </box>
-    )
-
   return (
     <box
+      class="mb-cal"
       orientation={Gtk.Orientation.VERTICAL}
-      spacing={GAP}
+      widthRequest={span(4) - CELL}
       $={() => {
         reset()
         onReady({ reset })
       }}
     >
-      <box class="cc-mod cc-capsule" widthRequest={span(4)} heightRequest={CELL}>
-        <box class="cal-lead" valign={Gtk.Align.CENTER}>
-          <label class="cc-disc cal-disc" $={(self) => (daynum = self)} />
-        </box>
-        <button class="cc-capsule-text" hexpand tooltipText="Back to Today" onClicked={reset}>
-          <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER}>
-            <label class="cc-title" xalign={0} $={(self) => (weekday = self)} />
-            <label class="cc-sub" xalign={0} $={(self) => (date = self)} />
-          </box>
+      <box class="mb-head">
+        <button class="mb-name" tooltipText="Back to Today" onClicked={reset}>
+          <label xalign={0} $={(self) => (title = self)} />
         </button>
+        <box hexpand />
+        <PanelButton icon="chevron_left" label="Previous Month" onClick={() => step(-1)} />
+        <PanelButton icon="chevron_right" label="Next Month" onClick={() => step(1)} />
       </box>
-      <box class="cc-mod cc-card cal-card" orientation={Gtk.Orientation.VERTICAL} widthRequest={span(4)} spacing={6}>
-        <box spacing={8}>
-          <label class="cc-title" hexpand xalign={0} $={(self) => (title = self)} />
-          <button class="cc-fill glass-solid" tooltipText="Previous Month" onClicked={() => step(-1)}>
-            <Icon name="chevron_left" />
-          </button>
-          <button class="cc-fill glass-solid" tooltipText="Next Month" onClicked={() => step(1)}>
-            <Icon name="chevron_right" />
-          </button>
-        </box>
-        {monthGridView()}
-      </box>
+      {monthGridView()}
     </box>
   )
 }

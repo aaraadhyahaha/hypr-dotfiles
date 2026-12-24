@@ -1,11 +1,9 @@
 import GLib from "gi://GLib"
-import { Gtk } from "ags/gtk4"
 import { createState } from "ags"
 import AstalHyprland from "gi://AstalHyprland"
 import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
 import { readText } from "../../../service/stateFile"
-import { awake } from "../../../service/caffeine"
 import { prefs, updatePrefs } from "../../../service/prefs"
 import { MOTION } from "../../common/motion"
 import type { GlassMode } from "../glass/glass"
@@ -13,7 +11,7 @@ import { glassModeFor, type Column } from "./ccModel"
 import { cellToPx, sizePx } from "../../desktop/layout"
 import * as desktop from "../../desktop/store"
 
-// Control Center state shared by its parts and the bar pill.
+// Control Center state shared by its parts.
 
 // the module grid: CELL px squares, GAP apart, four across
 export const CELL = 72
@@ -24,14 +22,11 @@ export const CARD_RADIUS = 24
 // popover visibility: parts poll and refresh only while it is open
 export const [open, setOpen] = createState(false)
 
-// what holds the Control Center: a popover of the glass pills, or a panel of the menu bar
+// what opens and closes the Control Center: the menu bar (status/toggle.ts)
 export type Holder = { shown: () => boolean; show: () => void; hide: () => void }
 let holder: Holder | null = null
 export const setHolder = (h: Holder) => (holder = h)
-export const setPopover = (p: Gtk.Popover) =>
-  setHolder({ shown: () => p.visible, show: () => p.popup(), hide: () => p.popdown() })
 export const closeCC = () => holder?.hide()
-export const toggleCC = () => (holder?.shown() ? holder.hide() : holder?.show())
 // open straight on a page; again closes it
 export function togglePage(p: Page) {
   if (holder?.shown() && page.get() === p) return holder.hide()
@@ -39,12 +34,8 @@ export function togglePage(p: Page) {
   if (!holder?.shown()) holder?.show()
 }
 
-// which glass the popover wears, picked as it shows (ccModel.ts). Asked over Hyprland's socket:
+// Which glass something wears, given the column it covers (ccModel.ts). Asked over Hyprland's socket:
 // synchronous and spawns nothing, so the first frame already has it.
-export const [glassMode, setGlassMode] = createState<GlassMode>("regular")
-export const pickGlassMode = (column?: Column) => setGlassMode(glassModeUnder(column))
-
-// the same for any popover under the bar, given the column it covers
 export function glassModeUnder(column?: Column): GlassMode {
   try {
     const hypr = AstalHyprland.get_default()
@@ -100,19 +91,6 @@ export async function run(cmd: string | string[]) {
 
 // night light: hyprsunset is ours to start and stop, so track it here and re-check on open
 export const [nightOn, setNightOn] = createState(false)
-
-// the bar pill's moon and cup. They widen the pill, and everything left of it would move, so while the
-// Control Center is open the pill keeps its width and catches up once it closes.
-export const [pillNight, setPillNight] = createState(nightOn.get())
-export const [pillAwake, setPillAwake] = createState(awake.get())
-const syncPill = () => {
-  if (open.get()) return
-  setPillNight(nightOn.get())
-  setPillAwake(awake.get())
-}
-nightOn.subscribe(syncPill)
-awake.subscribe(syncPill)
-open.subscribe(syncPill)
 
 export const checkNight = () =>
   run(["sh", "-c", "pgrep -x hyprsunset >/dev/null && echo 1 || echo 0"]).then((o) =>

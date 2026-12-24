@@ -2,7 +2,7 @@ import app from "ags/gtk4/app"
 import GLib from "gi://GLib"
 import { timeout } from "ags/time"
 import style from "./style.scss"
-import Bar from "./widget/bar/Bar"
+import MenuBar from "./widget/bar/menubar/MenuBar"
 import Toasts from "./widget/toasts/Toasts"
 import Launcher, { toggleLauncher, toggleLauncherMode } from "./widget/launcher/Launcher"
 import { launcherBench } from "./widget/launcher/bench"
@@ -14,17 +14,12 @@ import { warmIndex } from "./widget/files/fileList.ts"
 import Screenshot, { ShotPreview, screenshotRegion, screenshotFull } from "./widget/screenshot/Screenshot"
 import ShotMenu, { toggleShotMenu } from "./widget/screenshot/ShotMenu"
 import Overview, { toggleOverview } from "./widget/overview/Overview"
-import { toggleDateMenu } from "./widget/bar/modules/DateMenu"
-import { toggleCC, togglePage } from "./widget/bar/quicksettings/cc"
 import Desktop, { toggleEditWidgets } from "./widget/desktop/Desktop"
 import { focusMode, setFocusMode, toggleFocusMode } from "./service/focusMode"
 import { LAYER_GONE } from "./widget/common/motion"
 import { restoreTimers } from "./service/timer"
-import { glasses } from "./widget/bar/glass/glass"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
-import { barDebug } from "./widget/bar/barDebug"
 import { menubarRequest } from "./widget/bar/menubar/request"
-import { MENUBAR } from "./widget/bar/menubar/config"
 import { togglePanel } from "./widget/bar/status/toggle"
 import { dockRequest } from "./widget/dock/debug"
 import Dock from "./widget/dock/Dock"
@@ -67,9 +62,9 @@ app.start({
     if (argv[0] === "toggle-shotmenu") { toggleShotMenu(); return response("ok") }
     if (argv[0] === "toggle-clipboard") { toggleLauncherMode("clips"); return response("ok") }
     if (argv[0] === "toggle-overview") { toggleOverview(); return response("ok") }
-    if (argv[0] === "toggle-datemenu") { withBar(MENUBAR.enabled ? () => togglePanel("clock") : toggleDateMenu); return response("ok") }
-    if (argv[0] === "toggle-cc") { withBar(MENUBAR.enabled ? () => togglePanel("cc") : toggleCC); return response("ok") }
-    if (argv[0] === "toggle-power") { withBar(() => (MENUBAR.enabled ? togglePanel("cc", "power") : togglePage("power"))); return response("ok") }
+    if (argv[0] === "toggle-datemenu") { withBar(() => togglePanel("clock")); return response("ok") }
+    if (argv[0] === "toggle-cc") { withBar(() => togglePanel("cc")); return response("ok") }
+    if (argv[0] === "toggle-power") { withBar(() => togglePanel("cc", "power")); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
     if (argv[0] === "toggle-focus") { toggleFocusMode(); return response("ok") }
     if (argv[0] === "toggle-settings") { argv[1] ? openSettings(argv[1]) : toggleSettings(); return response("ok") }
@@ -78,11 +73,8 @@ app.start({
       return
     }
     if (argv[0] === "menubar") return response(menubarRequest(argv.slice(1)))
-    if (argv[0] === "bar-debug") return response(barDebug(argv.slice(1)))
     if (argv[0] === "dock") return response(dockRequest(argv.slice(1)))
     if (argv[0] === "glass-surface") return response(glassSurfaceRequest(argv.slice(1)))
-    if (argv[0] === "glass")
-      return response(glasses.length ? glasses.map((g) => g.request(argv.slice(1))).join("\n") : "glass disabled (GLASS.enabled in widget/bar/glass/config.ts)")
     response("unknown request")
   },
   main() {
@@ -92,7 +84,7 @@ app.start({
     ownFileManager()
     warmIndex()
     Desktop()
-    app.get_monitors().map(Bar)
+    app.get_monitors().forEach(MenuBar)
     Toasts()
     Launcher()
     Osd()

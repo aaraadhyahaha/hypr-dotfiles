@@ -3,30 +3,23 @@ import { createBinding, createState, For } from "ags"
 import { interval } from "ags/time"
 import Pango from "gi://Pango"
 import AstalNotifd from "gi://AstalNotifd"
-import { ModulePopover, Round, cells } from "../../common/modules"
-import { CELL, GAP } from "../quicksettings/cc"
-import Sep from "../common/Sep"
+import { cells } from "../../common/modules"
 import { openSettings } from "../../settings/open"
-import { contextMenu } from "../common/barMenu"
 import { Hairline, Head, PanelRow } from "../status/panelParts"
-import Clock from "./Clock"
 import DateCalendar from "./DateCalendar"
 import Icon from "../../common/Icon"
 import NotifRow from "../../notifications/NotifRow"
 import { groupByApp, notifSummary, relTime } from "../../notifications/model"
 
-let toggleFn = () => {}
-export const toggleDateMenu = () => toggleFn()
 // toasts drop from the clock too: while the notification center is open, it shows them instead
 export const [dateMenuOpen, setDateMenuOpen] = createState(false)
 
 const nowSec = () => Math.floor(Date.now() / 1000)
 
-export const DATE_MENU = { class: "datemenu-panel", width: 8, height: 400 }
+export const DATE_MENU = { class: "datemenu-panel" }
 
-// Grouped notifications beside a calendar, as glass modules on the Control Center's grid (core.modules):
-// for the popover below or a panel of the menu bar (status/corner.ts)
-export function dateModules(closeDate = () => {}) {
+// Grouped notifications beside a calendar: the clock's panel on the menu bar (status/corner.ts)
+export function datePanel(closeDate: () => void) {
   const notifd = AstalNotifd.get_default()
   const list = createBinding(notifd, "notifications")
   const dnd = createBinding(notifd, "dontDisturb")
@@ -47,29 +40,7 @@ export function dateModules(closeDate = () => {}) {
     calendar?.reset()
   }
 
-  // what is waiting, and Clear
-  const head = () => (
-    <box class="cc-mod cc-capsule" widthRequest={cells(3)} heightRequest={CELL} spacing={10}>
-      <box class="notif-lead" valign={Gtk.Align.CENTER}>
-        <Icon name="notifications" fill class="cc-fill cc-disc" />
-      </box>
-      <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-        <label class="cc-title" xalign={0} label="Notifications" />
-        <label class="cc-sub" xalign={0} label={groups.as((g) => notifSummary(g))} />
-      </box>
-      <button
-        class="cc-fill glass-solid cc-ctl notif-clear"
-        valign={Gtk.Align.CENTER}
-        visible={some}
-        tooltipText="Clear All"
-        onClicked={() => list.get().forEach((n) => n.dismiss())}
-      >
-        <Icon name="delete" fill />
-      </button>
-    </box>
-  )
-
-  // takes the calendar's height and scrolls inside it, so the popover never resizes
+  // scrolls inside its place, so the panel never resizes
   const notifications = () => (
     <box class="cc-mod cc-card notif-card" widthRequest={cells(4)} vexpand>
       <box
@@ -117,25 +88,8 @@ export function dateModules(closeDate = () => {}) {
     </box>
   )
 
-  const modules = () => (
-    <box spacing={GAP}>
-      <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
-        <box spacing={GAP}>
-          {head()}
-          <Round
-            icon="do_not_disturb_on"
-            label="Do Not Disturb"
-            on={dnd}
-            onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)}
-          />
-        </box>
-        {notifications()}
-      </box>
-      <DateCalendar onReady={(api) => (calendar = api)} />
-    </box>
-  )
-  // the same on the menu bar's own card: two columns, laid out like its menus
-  const flat = () => (
+  // two columns, laid out like the menus
+  const content = () => (
     <box>
       <box orientation={Gtk.Orientation.VERTICAL} widthRequest={cells(4)}>
         <Head text="Notifications" note={groups.as((g) => notifSummary(g))} />
@@ -146,48 +100,8 @@ export function dateModules(closeDate = () => {}) {
         <PanelRow icon="settings" text="Notification Settings…" onClick={() => (closeDate(), openSettings("notifications"))} />
       </box>
       <box class="mb-vr" />
-      <DateCalendar flat onReady={(api) => (calendar = api)} />
+      <DateCalendar onReady={(api) => (calendar = api)} />
     </box>
   )
-  return { onVisible, modules, flat }
-}
-
-// clock and bell in one bar item
-export default function DateMenu() {
-  const notifd = AstalNotifd.get_default()
-  const list = createBinding(notifd, "notifications")
-  const dnd = createBinding(notifd, "dontDisturb")
-  const some = list.as((l) => l.length > 0)
-  const { onVisible, modules } = dateModules()
-
-  return (
-    <menubutton
-      class="datemenu"
-      $={(self) => {
-        toggleFn = () => (self.active = !self.active)
-        contextMenu(() => [
-          { icon: "do_not_disturb_on", text: "Do Not Disturb", on: notifd.dontDisturb, act: () => (notifd.dontDisturb = !notifd.dontDisturb) },
-          { icon: "delete", text: "Clear Notifications", act: () => notifd.get_notifications().forEach((n) => n.dismiss()) },
-          { icon: "settings", text: "Notification Settings", act: () => openSettings("notifications") },
-        ])(self as Gtk.MenuButton)
-      }}
-    >
-      <box>
-        <Clock />
-        <Sep />
-        <box class="bell">
-          <Icon name={dnd.as((d) => (d ? "notifications_off" : "notifications"))} fill />
-          <label
-            class="count"
-            valign={Gtk.Align.CENTER}
-            visible={some}
-            label={list.as((l) => String(l.length))}
-          />
-        </box>
-      </box>
-      <ModulePopover {...DATE_MENU} onVisible={onVisible}>
-        {modules()}
-      </ModulePopover>
-    </menubutton>
-  )
+  return { onVisible, content }
 }

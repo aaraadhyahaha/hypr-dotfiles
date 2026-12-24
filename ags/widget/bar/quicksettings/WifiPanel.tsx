@@ -5,7 +5,6 @@ import Icon from "../../common/Icon"
 import { bloomRow, bloomSwitchRow } from "../../common/bloom"
 import { checkPlane, closeCC, page, planeOn, setPlane } from "./cc"
 import { Panel, Row, Check, Sep, List } from "./Panel"
-import { MENUBAR } from "../menubar/config"
 import { openSettings } from "../../settings/open"
 import { type AP, connect, networks, saved, signal, subline } from "./wifi"
 
@@ -40,7 +39,7 @@ function Network({ ap, wifi, asking, setAsking }: {
       />
       <revealer
         revealChild={asking.as((a) => a === ssid)}
-        transitionType={MENUBAR.enabled ? Gtk.RevealerTransitionType.NONE : Gtk.RevealerTransitionType.SLIDE_DOWN}
+        transitionType={Gtk.RevealerTransitionType.NONE}
       >
         <entry
           class="pnl-field"

@@ -5,20 +5,20 @@ import { recFps, recording, stopRecording } from "../../../service/recorder"
 import { watchCaffeine } from "../../../service/caffeine"
 import { MEDIA_MENU, mediaState } from "../../media/Media"
 import {
-  POMODORO_MENU, pomodoroActive, pomodoroFlat, pomodoroTime, pomodoroTip,
-} from "../../pomodoropill/PomodoroPill"
+  POMODORO_MENU, pomodoroActive, pomodoroPanel, pomodoroTime, pomodoroTip,
+} from "../../pomodoropill/PomodoroPanel"
 import { fpsLabel } from "../../screenshot/model"
 import type { MenuHost, Title } from "../menu/types"
-import { DATE_MENU, dateModules } from "../modules/DateMenu"
+import { DATE_MENU, datePanel } from "../modules/DatePanel"
 import { PRIVACY_MENU, privacyModules, usedBy } from "../modules/Privacy"
 import { setHolder, setOpen, setPage } from "../quicksettings/cc"
-import { ControlCenter, pageKeys } from "../quicksettings/QuickSettings"
+import { ControlCenter, pageKeys } from "../quicksettings/ControlCenter"
 import { clock, controlCenterIcon, cpuReading, glyph, iconAnd, memoryReading, privacy as privacyIcons, recording as recordingDot } from "./cornerParts"
 import { modulePanel, panel } from "./panel"
 import { ccHolder } from "./toggle"
 
 // The corner of the menu bar: what is only there while active, the Control Center and the clock
-// (bar.menubar). Their panels hold the same modules as the glass pills' popovers.
+// (bar.menubar).
 
 /** only there while active: privacy, recording, Pomodoro, media. Before them the readings asked for in Settings */
 export function activeTitles(host: MenuHost): Title[] {
@@ -43,7 +43,7 @@ export function activeTitles(host: MenuHost): Title[] {
     {
       id: "pomodoro", look: "status", align: "right",
       content: () => iconAnd("timer", pomodoroTime),
-      opens: modulePanel(POMODORO_MENU, () => pomodoroFlat(() => host.close())),
+      opens: modulePanel(POMODORO_MENU, () => pomodoroPanel(() => host.close())),
       visible: kept("pomodoro", pomodoroActive),
       tooltip: pomodoroTip,
     },
@@ -67,7 +67,7 @@ function controlCenter(): Title {
     content: controlCenterIcon,
     opens: panel({
       class: "tiles",
-      content: () => ControlCenter({ flat: true }),
+      content: ControlCenter,
       onKey: keys.press,
       onKeyUp: keys.release,
       onOpen: () => {
@@ -83,8 +83,8 @@ function controlCenter(): Title {
 }
 
 function dateAndTime(host: MenuHost): Title {
-  const { onVisible, flat } = dateModules(() => host.close())
-  return { id: "clock", look: "last", align: "right", content: clock, opens: modulePanel({ ...DATE_MENU, onVisible }, flat) }
+  const { onVisible, content } = datePanel(() => host.close())
+  return { id: "clock", look: "last", align: "right", content: clock, opens: modulePanel({ ...DATE_MENU, onVisible }, content) }
 }
 
 /** Control Center, date and time */

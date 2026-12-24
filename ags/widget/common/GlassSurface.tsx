@@ -77,13 +77,13 @@ let warned = false
 // The same content on a surface that isn't glass: the menu bar's panels, one dark card like its menus
 // (bar/status/panel.tsx, _barpanel.scss). It keeps the glass's classes, so the content's white ink rules
 // apply; no shader, no judging of ink, and hover and on-states are plain CSS.
-export function flatSurface(children: JSX.Element, shapes: Record<string, number> = {}): Gtk.Widget {
+export function flatSurface(children: JSX.Element, tiles: string[] = []): Gtk.Widget {
   const content = children as unknown as Gtk.Widget
   const box = new Gtk.Box({ cssClasses: ["glass-surface", "live", "cc-glass"] })
   content.add_css_class("glass-content")
   content.add_css_class("ink-light")
   content.hexpand = true
-  for (const s of findShapes(content, shapes)) {
+  for (const s of findShapes(content, Object.fromEntries(tiles.map((c) => [c, 0])))) {
     s.widget.add_css_class("glass-shape")
     s.widget.add_css_class("ink-light")
   }
@@ -98,7 +98,7 @@ export default function GlassSurface({ mode = "regular", radius = GLASS.surface.
   const initial = typeof mode === "string" ? mode : mode.get()
   const connector = app.get_monitors()[0]?.get_connector() ?? ""
   const glass = new BarGlass(connector, {
-    mode: initial, kind: "surface", radius, itemRadius, platters, pressable, snapIn,
+    mode: initial, radius, itemRadius, platters, pressable, snapIn,
     shaped: !!shapes, switches: typeof mode !== "string", rim, params, tintSpec, shapeTints: shapeTint,
   })
   if (!glass.area) return content

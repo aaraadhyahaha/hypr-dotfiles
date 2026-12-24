@@ -1,18 +1,16 @@
 import { Gtk } from "ags/gtk4"
-import { Accessor, createState, onCleanup } from "ags"
+import { Accessor, onCleanup } from "ags"
 import Gsk from "gi://Gsk"
 import Pango from "gi://Pango"
-import { Motion } from "./motion"
-import { bloomEnter, bloomFrame } from "./bloom"
 import GlassSurface, { flatSurface } from "./GlassSurface"
-import { enterWhenInked, warmGlass, FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "./glassPopover"
+import { FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "./glassPopover"
 import { glassAvailable } from "../bar/glass/lib"
 import type { GlassMode } from "../bar/glass/glass"
-import { CARD_RADIUS, CELL, GAP, glassModeUnder } from "../bar/quicksettings/cc"
+import { CARD_RADIUS, CELL, GAP } from "../bar/quicksettings/cc"
 import { arcPath, canvas, fill, circle, shade, stroke, type Paint } from "../desktop/widgets/draw"
 import Icon from "./Icon"
 
-// The module kit (core.modules): what the Control Center and every glass popover are built from.
+// The module kit (core.modules): what the menu bar's panels and the screenshot toolbar are built from.
 // Modules sit on one grid (CELL px squares, GAP apart); a class makes each its own glass shape:
 // `cc-card` (radius 24), `cc-capsule` and `cc-round` (fully round). Styles: _quicksettings.scss.
 
@@ -176,33 +174,6 @@ export function Ring({ size, line, frac, on, mark }: {
   return self
 }
 
-// ring and glyph · name over a reading: the ring is a capsule's read-only well
-export function Gauge({ icon, title, sub, frac, on, hot, width = 2, visible = true, children }: {
-  icon: string
-  title: Val<string>
-  sub: Accessor<string>
-  frac: () => number
-  on: Accessor<unknown>
-  hot?: Accessor<boolean>
-  width?: number // cells
-  visible?: Val<boolean>
-  children?: JSX.Element
-}) {
-  return (
-    <box class="cc-mod cc-capsule cc-gauge" visible={visible} widthRequest={cells(width)} heightRequest={CELL} spacing={8}>
-      <overlay valign={Gtk.Align.CENTER} $={onClass(hot, "cc-alert")}>
-        <Ring size={48} line={4} frac={frac} on={on} />
-        <label $type="overlay" class="icon fill" halign={Gtk.Align.CENTER} valign={Gtk.Align.CENTER} label={icon} />
-      </overlay>
-      <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
-        <label class="cc-title" xalign={0} label={title} />
-        <label class="cc-sub" xalign={0} label={sub} />
-      </box>
-      {children ?? <box visible={false} />}
-    </box>
-  )
-}
-
 const SHAPES = { "cc-card": CARD_RADIUS, "cc-capsule": 999, "cc-round": 999 }
 const SHAPE_FLOOR = { "cc-card": LARGE_FLOOR }
 
@@ -232,74 +203,6 @@ export const moduleClass = (cls: string) => `bloom large cc ${glassAvailable() ?
 // modules on the menu bar's own card instead of in glass of their own (bar/status/panel.tsx)
 export const FlatModules = ({ class: cls, children }: { class: string; children: JSX.Element | JSX.Element[] }) => (
   <box class={`bloom large cc cc-live ${cls}`}>
-    {flatSurface(<box orientation={Gtk.Orientation.VERTICAL}>{children}</box>, SHAPES)}
+    {flatSurface(<box orientation={Gtk.Orientation.VERTICAL}>{children}</box>, Object.keys(SHAPES))}
   </box>
 )
-
-// `width` cells of modules in their glass: what a popover (below) shows
-export function ModuleBody({ class: cls, width = 4, mode, children }: {
-  class: string
-  width?: number // cells
-  mode: Val<GlassMode>
-  children: JSX.Element | JSX.Element[]
-}) {
-  return (
-    <box class={moduleClass(cls)}>
-      <ModuleGlass mode={mode}>
-        <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP} widthRequest={cells(width)}>
-          {children}
-        </box>
-      </ModuleGlass>
-    </box>
-  )
-}
-
-// A popover of modules under a bar item, `width` cells wide: glass mode, entrance and shader
-// warm-up, or one solid Bloom panel without glass. `height` is roughly how far down it reaches,
-// to ask what is under it.
-export function ModulePopover({ class: cls, width = 4, height, onVisible, setup, children }: {
-  class: string
-  width?: number // cells
-  height: number
-  onVisible?: (visible: boolean) => void
-  setup?: (pop: Gtk.Popover) => void
-  children: JSX.Element | JSX.Element[]
-}) {
-  const [mode, setMode] = createState<GlassMode>("regular")
-  const w = cells(width)
-  let motion: Motion
-
-  // where it will sit (centred on its bar item, kept on screen)
-  const column = (pop: Gtk.Popover) => {
-    const item = pop.get_parent()
-    const root = item?.get_root() as Gtk.Widget | null
-    const [ok, at] = item && root ? item.compute_bounds(root) : [false, null]
-    if (!ok || !at || !root) return undefined
-    const centre = at.get_x() + at.get_width() / 2
-    return { right: Math.max(0, root.get_width() - centre - w / 2), w, h: height }
-  }
-
-  return (
-    <popover
-      class="bloom-pop"
-      hasArrow={false}
-      $={(self: Gtk.Popover) => {
-        setup?.(self)
-        if (onVisible) self.connect("notify::visible", () => onVisible(self.visible))
-        if (glassAvailable()) {
-          bloomFrame(self, motion)
-          // runs before the first frame is drawn
-          self.connect("show", () => setMode(glassModeUnder(column(self))))
-          enterWhenInked(self, motion)
-          warmGlass(self)
-        } else bloomEnter(self, motion, "top")
-      }}
-    >
-      <Motion origin="top" $={(self) => (motion = self)}>
-        <ModuleBody class={cls} width={width} mode={mode}>
-          {children}
-        </ModuleBody>
-      </Motion>
-    </popover>
-  )
-}

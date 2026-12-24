@@ -5,11 +5,10 @@ import { privacy, toggleMicMute } from "../../../service/privacy"
 import type { AppUse, Kind } from "../../../service/privacyModel"
 import Icon from "../../common/Icon"
 import { appIcon } from "../../common/appIcon"
-import { Action, ModulePopover } from "../../common/modules"
+import { Action } from "../../common/modules"
 
-// Only exists while another app captures the mic, camera or screen. Tinted by the most
-// sensitive kind in use; the popover lists who uses what (app icon, else the kind's glyph)
-// and mutes the mic.
+// Only on the bar while another app captures the mic, camera or screen. The panel lists who uses what
+// (app icon, else the kind's glyph) and mutes the mic.
 
 const KIND: Record<Kind, { icon: string; text: string }> = {
   screen: { icon: "screen_share", text: "Screen" },
@@ -24,9 +23,9 @@ const kindIcon = (k: Kind) => (
 )
 export const privacyIcons = () => [kindIcon("screen"), kindIcon("camera"), kindIcon("mic")]
 export const usedBy = privacy.as((p) => p.apps.map((a) => a.app).join(", "))
-export const PRIVACY_MENU = { class: "privacy-menu", height: 260 }
+export const PRIVACY_MENU = { class: "privacy-menu" }
 
-// who uses what, and the mic's switch: for the popover below or a panel of the menu bar (status/corner.ts)
+// who uses what, and the mic's switch: its panel on the menu bar (status/corner.ts)
 export const privacyModules = () => [
   <box class="cc-mod cc-card" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
     <For each={privacy.as((p) => p.apps)}>
@@ -50,21 +49,3 @@ export const privacyModules = () => [
     onClick={toggleMicMute}
   />,
 ]
-
-export default function Privacy() {
-  return (
-    <menubutton
-      class={privacy.as((p) => `privacy ${p.level}${p.micMuted ? " muted" : ""}`)}
-      visible={privacy.as((p) => p.level !== "none")}
-      tooltipText={usedBy}
-    >
-      <box spacing={4}>
-        <box class="rec-dot pulse" valign={Gtk.Align.CENTER} />
-        {privacyIcons()}
-      </box>
-      <ModulePopover {...PRIVACY_MENU}>
-        {privacyModules()}
-      </ModulePopover>
-    </menubutton>
-  )
-}

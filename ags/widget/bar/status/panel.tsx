@@ -3,8 +3,8 @@ import { createRoot } from "ags"
 import { FlatModules } from "../../common/modules"
 import type { MenuHost, Panel } from "../menu/types"
 
-// Panels in the menu bar's host (bar.menubar): the old bar's popovers' content on one dark card, the same
-// surface as the menus (_barpanel.scss). The engine puts them under their title.
+// Panels in the menu bar's host (bar.menubar): one dark card each, the same surface as
+// the menus (_barpanel.scss). The engine puts them under their title.
 
 export function panel({ content, class: cls = "", onKey, onKeyUp, onOpen, onClose }: {
   content: () => JSX.Element
@@ -37,7 +37,7 @@ export function panel({ content, class: cls = "", onKey, onKeyUp, onOpen, onClos
   }
 }
 
-/** A panel of modules (core.modules), as ModulePopover is for the glass pills. `tiles`: each module on a tile of its own. */
+/** A panel of modules (core.modules). `tiles`: each module on a tile of its own. */
 export const modulePanel = (
   { class: cls, onVisible }: { class: string; onVisible?: (visible: boolean) => void },
   modules: () => JSX.Element | JSX.Element[],
