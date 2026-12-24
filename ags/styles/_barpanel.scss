@@ -1,0 +1,33 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// Glass panels in the menu bar's host (bar/status/panel.tsx): the old popovers' content, whose own partials
+// style it. Here is only its place under the title, and that nothing in it moves.
+
+// 8px off the bar as the popovers were, and the modules' right edge on the clock's text
+.mb-panel {
+  padding: $spacing-2 10px $spacing-3 $spacing-3;
+  font-family: $font;
+
+  .bloom.large.cc.cc-live {
+    padding: 0;
+  }
+
+  // the panel as a whole is held back until its ink is known (glassPopover.ts › holdUntilInked)
+  .glass-surface.live .glass-shape.glass-pending {
+    opacity: 1;
+  }
+}
+
+// the classes are repeated to outrank the module kit's own transitions (GTK has no !important)
+window.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel * {
+  transition: none;
+  animation: none;
+}
+
+// the clock's date is ink like the rest of the bar (_bar.scss mutes it on the pills)
+window.MenuBar .clock .date {
+  margin-right: 6px;
+  color: $mb-ink;
+}

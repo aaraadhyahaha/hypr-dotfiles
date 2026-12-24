@@ -21,16 +21,18 @@ export const [dateMenuOpen, setDateMenuOpen] = createState(false)
 
 const nowSec = () => Math.floor(Date.now() / 1000)
 
-// Clock and bell in one bar item; the popover pairs grouped notifications with a calendar, as
-// glass modules on the Control Center's grid (core.modules).
-export default function DateMenu() {
+export const DATE_MENU = { class: "datemenu-panel", width: 8, height: 400 }
+
+// Grouped notifications beside a calendar, as glass modules on the Control Center's grid (core.modules):
+// for the popover below or a panel of the menu bar (status/corner.ts)
+export function dateModules() {
   const notifd = AstalNotifd.get_default()
   const list = createBinding(notifd, "notifications")
   const dnd = createBinding(notifd, "dontDisturb")
   const groups = list.as((l) => groupByApp(l))
   const some = list.as((l) => l.length > 0)
   const [now, setNow] = createState(nowSec())
-  let calendar: { reset: () => void }
+  let calendar: { reset: () => void } | undefined // the panel is told it shows before it is built
   let ticker: { cancel: () => void } | null = null
 
   const onVisible = (visible: boolean) => {
@@ -41,7 +43,7 @@ export default function DateMenu() {
     // ages only tick while someone can see them
     setNow(nowSec())
     ticker = interval(30_000, () => setNow(nowSec()))
-    calendar.reset()
+    calendar?.reset()
   }
 
   // what is waiting, and Clear
@@ -114,6 +116,34 @@ export default function DateMenu() {
     </box>
   )
 
+  const modules = () => (
+    <box spacing={GAP}>
+      <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
+        <box spacing={GAP}>
+          {head()}
+          <Round
+            icon="do_not_disturb_on"
+            label="Do Not Disturb"
+            on={dnd}
+            onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)}
+          />
+        </box>
+        {notifications()}
+      </box>
+      <DateCalendar onReady={(api) => (calendar = api)} />
+    </box>
+  )
+  return { onVisible, modules }
+}
+
+// clock and bell in one bar item
+export default function DateMenu() {
+  const notifd = AstalNotifd.get_default()
+  const list = createBinding(notifd, "notifications")
+  const dnd = createBinding(notifd, "dontDisturb")
+  const some = list.as((l) => l.length > 0)
+  const { onVisible, modules } = dateModules()
+
   return (
     <menubutton
       class="datemenu"
@@ -139,22 +169,8 @@ export default function DateMenu() {
           />
         </box>
       </box>
-      <ModulePopover class="datemenu-panel" width={8} height={400} onVisible={onVisible}>
-        <box spacing={GAP}>
-          <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP}>
-            <box spacing={GAP}>
-              {head()}
-              <Round
-                icon="do_not_disturb_on"
-                label="Do Not Disturb"
-                on={dnd}
-                onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)}
-              />
-            </box>
-            {notifications()}
-          </box>
-          <DateCalendar onReady={(api) => (calendar = api)} />
-        </box>
+      <ModulePopover {...DATE_MENU} onVisible={onVisible}>
+        {modules()}
       </ModulePopover>
     </menubutton>
   )

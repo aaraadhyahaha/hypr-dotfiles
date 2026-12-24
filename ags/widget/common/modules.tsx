@@ -229,6 +229,25 @@ export function ModuleGlass({ mode, children }: { mode: Val<GlassMode>; children
 // the class of the box around a ModuleGlass
 export const moduleClass = (cls: string) => `bloom large cc ${glassAvailable() ? "cc-live " : ""}${cls}`
 
+// `width` cells of modules in their glass: what a popover (below) or a panel of the menu bar
+// (bar/status/panel.tsx) shows
+export function ModuleBody({ class: cls, width = 4, mode, children }: {
+  class: string
+  width?: number // cells
+  mode: Val<GlassMode>
+  children: JSX.Element | JSX.Element[]
+}) {
+  return (
+    <box class={moduleClass(cls)}>
+      <ModuleGlass mode={mode}>
+        <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP} widthRequest={cells(width)}>
+          {children}
+        </box>
+      </ModuleGlass>
+    </box>
+  )
+}
+
 // A popover of modules under a bar item, `width` cells wide: glass mode, entrance and shader
 // warm-up, or one solid Bloom panel without glass. `height` is roughly how far down it reaches,
 // to ask what is under it.
@@ -271,13 +290,9 @@ export function ModulePopover({ class: cls, width = 4, height, onVisible, setup,
       }}
     >
       <Motion origin="top" $={(self) => (motion = self)}>
-        <box class={moduleClass(cls)}>
-          <ModuleGlass mode={mode}>
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={GAP} widthRequest={w}>
-              {children}
-            </box>
-          </ModuleGlass>
-        </box>
+        <ModuleBody class={cls} width={width} mode={mode}>
+          {children}
+        </ModuleBody>
       </Motion>
     </popover>
   )

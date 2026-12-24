@@ -24,21 +24,25 @@ export const CARD_RADIUS = 24
 // popover visibility: parts poll and refresh only while it is open
 export const [open, setOpen] = createState(false)
 
-let pop: Gtk.Popover | null = null
-export const setPopover = (p: Gtk.Popover) => (pop = p)
-export const closeCC = () => pop?.popdown()
-export const toggleCC = () => (pop?.visible ? pop.popdown() : pop?.popup())
+// what holds the Control Center: a popover of the glass pills, or a panel of the menu bar
+export type Holder = { shown: () => boolean; show: () => void; hide: () => void }
+let holder: Holder | null = null
+export const setHolder = (h: Holder) => (holder = h)
+export const setPopover = (p: Gtk.Popover) =>
+  setHolder({ shown: () => p.visible, show: () => p.popup(), hide: () => p.popdown() })
+export const closeCC = () => holder?.hide()
+export const toggleCC = () => (holder?.shown() ? holder.hide() : holder?.show())
 // open straight on a page; again closes it
 export function togglePage(p: Page) {
-  if (pop?.visible && page.get() === p) return pop.popdown()
+  if (holder?.shown() && page.get() === p) return holder.hide()
   setPage(p)
-  if (!pop?.visible) pop?.popup()
+  if (!holder?.shown()) holder?.show()
 }
 
 // which glass the popover wears, picked as it shows (ccModel.ts). Asked over Hyprland's socket:
 // synchronous and spawns nothing, so the first frame already has it.
 export const [glassMode, setGlassMode] = createState<GlassMode>("regular")
-export const pickGlassMode = () => setGlassMode(glassModeUnder())
+export const pickGlassMode = (column?: Column) => setGlassMode(glassModeUnder(column))
 
 // the same for any popover under the bar, given the column it covers
 export function glassModeUnder(column?: Column): GlassMode {

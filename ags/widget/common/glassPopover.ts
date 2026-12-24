@@ -52,11 +52,47 @@ export function enterWhenInked(pop: Gtk.Popover, motion: Motion, from: From = "t
   })
 }
 
+// A panel in the menu bar's host appears whole and in place: it is held back only until every glass shape in
+// it that shows has its ink, which is usually before its first frame is painted.
+export function holdUntilInked(panel: Gtk.Widget) {
+  // every shape starts out pending (glass.ts › track), so this finds them all
+  const shapes: Gtk.Widget[] = []
+  const walk = (w: Gtk.Widget) => {
+    if (w.has_css_class("glass-pending")) shapes.push(w)
+    for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c)
+  }
+  walk(panel)
+  if (!shapes.length) return
+  let stop = () => {}
+  panel.connect("unmap", () => stop())
+  panel.connect("map", () => {
+    stop()
+    const clock = panel.get_frame_clock()
+    if (!clock) return
+    panel.opacity = 0
+    const show = () => {
+      stop()
+      panel.opacity = 1
+    }
+    // after the glass's own handler, which judges the ink: that one connects at realize, before this
+    const id = clock.connect_after("layout", () => {
+      if (!shapes.some((w) => w.get_mapped() && w.has_css_class("glass-pending"))) show()
+    })
+    // never stay invisible if a shape doesn't report
+    const fallback = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MOTION.enter, () => (show(), GLib.SOURCE_REMOVE))
+    stop = () => {
+      stop = () => {}
+      clock.disconnect(id)
+      GLib.source_remove(fallback)
+    }
+  })
+}
+
 // Realizing a glass area creates its GL context and compiles its shader: 80-190ms of blocked main
 // loop, which used to land on the first click that opened a glass popover. Do it ahead of time,
 // once the bar is up: one area per step across every popover, so no single stall adds up.
 const WARM_STEP = 1000 // ms between areas (not a motion duration)
-let cold: { pop: Gtk.Popover; area: Gtk.Widget }[] = []
+let cold: { owner: Gtk.Widget; ready: () => boolean; area: Gtk.Widget }[] = []
 let warming = 0
 
 function warmNext() {
@@ -65,22 +101,34 @@ function warmNext() {
     warming = 0
     return GLib.SOURCE_REMOVE
   }
-  if (next.pop.get_parent()?.get_realized()) next.area.realize()
+  if (next.ready()) next.area.realize()
   return GLib.SOURCE_CONTINUE
 }
 
-export function warmGlass(pop: Gtk.Popover) {
-  pop.connect("destroy", () => (cold = cold.filter((c) => c.pop !== pop)))
-  const start = () => {
-    cold = cold.filter((c) => c.pop !== pop)
-    const walk = (w: Gtk.Widget) => {
-      // GlassSurface: the area is the overlay's first child
-      if (w.has_css_class("glass-surface")) cold.push({ pop, area: w.get_first_child()! })
-      else for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c)
-    }
-    walk(pop)
-    warming ||= GLib.timeout_add(GLib.PRIORITY_LOW, WARM_STEP, warmNext)
+function queueWarm(owner: Gtk.Widget, ready: () => boolean) {
+  cold = cold.filter((c) => c.owner !== owner)
+  const walk = (w: Gtk.Widget) => {
+    // GlassSurface: the area is the overlay's first child
+    if (w.has_css_class("glass-surface")) cold.push({ owner, ready, area: w.get_first_child()! })
+    else for (let c = w.get_first_child(); c; c = c.get_next_sibling()) walk(c)
   }
+  walk(owner)
+  warming ||= GLib.timeout_add(GLib.PRIORITY_LOW, WARM_STEP, warmNext)
+}
+const forget = (owner: Gtk.Widget) => owner.connect("destroy", () => (cold = cold.filter((c) => c.owner !== owner)))
+
+// the same for a panel in the menu bar's host, once the engine has put it there
+export function warmPanel(panel: Gtk.Widget) {
+  forget(panel)
+  const id = panel.connect("notify::root", () => {
+    panel.disconnect(id)
+    queueWarm(panel, () => !!panel.get_root())
+  })
+}
+
+export function warmGlass(pop: Gtk.Popover) {
+  forget(pop)
+  const start = () => queueWarm(pop, () => !!pop.get_parent()?.get_realized())
   // JSX builds the popover before its button: warm up once that button is on screen
   const id = pop.connect("notify::parent", () => {
     pop.disconnect(id)

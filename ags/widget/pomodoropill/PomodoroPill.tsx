@@ -157,6 +157,23 @@ function TodayCard() {
   )
 }
 
+export const POMODORO_MENU = { class: "pomo-panel", height: 440, onVisible: (v: boolean) => !v && setEditing(false) }
+
+// for the popover below or a panel of the menu bar (bar/status/corner.ts)
+export const pomodoroModules = () => [
+  <TimerCard />,
+  <box spacing={GAP}>
+    <Task />
+    <Round icon="settings" label="Timer Settings" on={editing} onClick={() => setEditing(!editing.get())} />
+  </box>,
+  <TodayCard />,
+]
+
+export const pomodoroTime = state.as((s) => fmt(s.remaining))
+export const pomodoroTip = state.as((s) => `${PHASE_NAME[s.phase]}${s.task ? " · " + s.task : ""}`)
+// started and not reset: a paused session counts
+export const pomodoroActive = state.as((s) => s.running || s.remaining !== s.total)
+
 export default function PomodoroPill() {
   return (
     <menubutton
@@ -165,7 +182,7 @@ export default function PomodoroPill() {
           `pomo ${s.phase} ${s.running ? "running" : "paused"} ${!s.running && s.remaining === s.total ? "idle" : ""
           }`,
       )}
-      tooltipText={state.as((s) => `${PHASE_NAME[s.phase]}${s.task ? " · " + s.task : ""}`)}
+      tooltipText={pomodoroTip}
       $={contextMenu(() => {
         const running = state.get().running
         return [
@@ -178,16 +195,11 @@ export default function PomodoroPill() {
     >
       <box spacing={6}>
         <Ring size={16} line={2.5} frac={frac} on={state} />
-        <label class="pomo-time" label={state.as((s) => fmt(s.remaining))} />
+        <label class="pomo-time" label={pomodoroTime} />
       </box>
 
-      <ModulePopover class="pomo-panel" height={440} onVisible={(v) => !v && setEditing(false)}>
-        <TimerCard />
-        <box spacing={GAP}>
-          <Task />
-          <Round icon="settings" label="Timer Settings" on={editing} onClick={() => setEditing(!editing.get())} />
-        </box>
-        <TodayCard />
+      <ModulePopover {...POMODORO_MENU}>
+        {pomodoroModules()}
       </ModulePopover>
     </menubutton>
   )

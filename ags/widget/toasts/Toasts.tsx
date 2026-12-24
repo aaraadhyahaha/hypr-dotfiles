@@ -11,6 +11,7 @@ import { dateMenuOpen } from "../bar/modules/DateMenu"
 import { onDesk } from "../../service/desk"
 import { focusMode } from "../../service/focusMode"
 import { prefs } from "../../service/prefs"
+import { MENUBAR } from "../bar/menubar/config"
 
 // after the Desk, only this many held toasts come up; the rest wait in the notification center
 const HELD_MAX = 3
@@ -121,7 +122,10 @@ export default function Toasts() {
   dateMenuOpen.subscribe(() => dateMenuOpen.get() && [...live.values()].forEach((t) => t.leave(true)))
 
   // anchored to the top alone, the layer is centred: under the clock
-  const { TOP } = Astal.WindowAnchor
+  const { TOP, RIGHT } = Astal.WindowAnchor
+  // the menu bar's clock is in the corner. A toast has 12px of room beside it (_toasts.scss), and the
+  // clock's text ends 14px from the edge
+  const corner = MENUBAR.enabled ? { anchor: TOP | RIGHT, marginRight: 2 } : { anchor: TOP }
 
   return (
     <window
@@ -131,7 +135,7 @@ export default function Toasts() {
       namespace="toasts"
       class="Toasts"
       layer={Astal.Layer.OVERLAY}
-      anchor={TOP}
+      {...corner}
       application={app}
     >
       <box $={(self) => (box = self)} orientation={Gtk.Orientation.VERTICAL} />

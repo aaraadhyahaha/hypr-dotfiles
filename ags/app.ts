@@ -24,6 +24,8 @@ import { glasses } from "./widget/bar/glass/glass"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { barDebug } from "./widget/bar/barDebug"
 import { menubarRequest } from "./widget/bar/menubar/request"
+import { MENUBAR } from "./widget/bar/menubar/config"
+import { togglePanel } from "./widget/bar/status/toggle"
 import { dockRequest } from "./widget/dock/debug"
 import Dock from "./widget/dock/Dock"
 import { toggleSettings } from "./widget/settings/Settings"
@@ -65,9 +67,9 @@ app.start({
     if (argv[0] === "toggle-shotmenu") { toggleShotMenu(); return response("ok") }
     if (argv[0] === "toggle-clipboard") { toggleLauncherMode("clips"); return response("ok") }
     if (argv[0] === "toggle-overview") { toggleOverview(); return response("ok") }
-    if (argv[0] === "toggle-datemenu") { withBar(toggleDateMenu); return response("ok") }
-    if (argv[0] === "toggle-cc") { withBar(toggleCC); return response("ok") }
-    if (argv[0] === "toggle-power") { withBar(() => togglePage("power")); return response("ok") }
+    if (argv[0] === "toggle-datemenu") { withBar(MENUBAR.enabled ? () => togglePanel("clock") : toggleDateMenu); return response("ok") }
+    if (argv[0] === "toggle-cc") { withBar(MENUBAR.enabled ? () => togglePanel("cc") : toggleCC); return response("ok") }
+    if (argv[0] === "toggle-power") { withBar(() => (MENUBAR.enabled ? togglePanel("cc", "power") : togglePage("power"))); return response("ok") }
     if (argv[0] === "toggle-widgets") { toggleEditWidgets(); return response("ok") }
     if (argv[0] === "toggle-focus") { toggleFocusMode(); return response("ok") }
     if (argv[0] === "toggle-settings") { argv[1] ? openSettings(argv[1]) : toggleSettings(); return response("ok") }
