@@ -39,3 +39,10 @@ export const LOCK = {
   open: 900, // ms, the block grows to the whole screen
   opening: [0.7, 0, 0.2, 1] as const,
 }
+
+// the end of the session (closing): the wallpaper closes into the mark on LOCK.opening's curve. Picked on a prototype
+export const CLOSING = {
+  close: 640, // ms, the whole screen to the mark's block
+  rest: 200, // ms, the mark before the session ends
+  ask: 1500, // ms apps get to close before the card names them
+}

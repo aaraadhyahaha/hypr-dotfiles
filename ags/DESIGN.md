@@ -93,6 +93,10 @@ The default bar (`bar.menubar`): 28px, flat, white ink only. A shade behind it, 
 
 The clock is one object: large in the serif on the lock screen, small in SF Pro in the bar, and it travels between the two (`LOCK`, `clockPose`). It never covers more than about 50px in a frame, or the eye sees several clocks (tested in `lockModel.test.ts`), and it is drawn as shapes, not text, on the way. It is the one long move in the shell; nothing else may copy it. Everything around it only fades. The desktop is never drawn while the session is locked.
 
+## End of the session
+
+The opening in reverse: the wallpaper closes into the mark's block, the block turns white, and the mark stays until the screen goes dark (`CLOSING`, a second at most). It plays only once every app has closed. The card that names the apps it waits for is the password prompt's, without a veil: the desktop stays usable.
+
 ## Glass
 
 The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, wallpapers, the screenshot toolbar and context menus. The menu bar and its panels don't use it.

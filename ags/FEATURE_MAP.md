@@ -58,6 +58,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
 | `lock.screen` | Tacet's lock screen, a program of its own (`tacet-lock`) | `widget/lock/lock.ts`, `native/lock/` |
 | `auth.prompt` | The admin password prompt: the session's polkit agent and its card | `widget/auth/` |
+| `closing` | End of the session: waits for open apps, then the desktop closes into the mark | `widget/closing/closing.ts` |
 | `boot.quiet` | The mark on black from the boot loader on, no kernel text | `native/boot/` |
 | `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
 | `files` | The file list in memory, opening and showing files (shown by `launcher`) | `widget/files/fileList.ts`, `fileManager.ts` |
@@ -229,7 +230,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 
 ### `lock.screen` — Tacet's lock screen
 - **Started by:** Super+L, idle and sleep, through `loginctl lock-session` and hypridle's `lock_cmd` (`hypr/hypridle.conf` and `service/idleModel.ts`, keep them the same); at login by `hypr/conf/autostart.lua`. hyprlock where it isn't installed.
-- **Code:** `widget/lock/lock.ts`: `Scene` (wallpaper and clock, drawn), `view` (one window per monitor), `check` (password), `flight`/`match`/`leave` (the unlock), `giveUp`. Outside the shell: a crash of either doesn't touch the other. It exits 0 only after the right password.
+- **Code:** `widget/lock/lock.ts`: `Scene` (wallpaper and clock, drawn; `widget/common/wall.ts` has the wallpaper and the mark, shared with `closing`), `view` (one window per monitor), `check` (password), `flight`/`match`/`leave` (the unlock), `giveUp`. Outside the shell: a crash of either doesn't touch the other. It exits 0 only after the right password.
 - **Model:** `lockModel.ts` (`clockPose`, `verdict`). **Test:** `lockModel.test.ts`. Timings: `LOCK` in `motionTokens.ts`.
 - **Install:** `native/lock/rebuild.sh`, after every change here → `~/.local/bin/tacet-lock`, `~/.local/lib/tacet/`. `auth.c` (`tacet-auth`) asks PAM, with the service `tacet-lock` (it opens the keyring too), or hyprlock's where that isn't installed. `tacet-lock` starts hyprlock when Tacet's ends any other way than unlocked. `--preview`: the same on a layer, nothing is locked. `--startup`: begins with the mark on black (`startup`, `openingBox`). `TACET_TRACE=1` prints the ms between frames.
 - **Login:** `native/lock/login/install.sh` (root; `--remove` undoes it) writes `/etc/sddm.conf.d/10-tacet-login.conf` (SDDM opens the session without asking, once per boot) and `/etc/pam.d/tacet-lock`. `hypr/conf/autostart.lua` runs `tacet-lock --login` first: `--startup` unless SDDM's own screen asked (after a logout; logind's `Service`). The shell starts behind the lock, so nothing in it may ask the keyring before it is open (`loginKeyring` in `service/motion.ts`).
@@ -243,12 +244,19 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Fallback:** KDE's agent (`KDE` in `prompt.ts`), started when registering fails. If another agent is registered already, that one stays.
 - **Testing:** `ags request auth [sentence] [command]` in `dock.lab` only ("yes" is the password). Never try wrong passwords for real: three lock the account.
 
+### `closing` — shutdown, restart and log out
+- **Started by:** `runPower` (`svc.power`) for logout, reboot and shutdown. The power button itself is logind's and skips it.
+- **Code:** `widget/closing/closing.ts`: `endSession` (asks every window to close, waits for the dock's `windows` to be empty; a second pick while waiting changes `op`), `showCard` (after `CLOSING.ask`: the apps still open, Show, Cancel, "Anyway"; no keyboard, no veil), `finish` (one `ClosingScene` per monitor, then `POWER[op].cmd`), `holdOn` (ignores SIGTERM so the mark outlives the desktop; the shell ends with Hyprland). Still here `STUCK` ms after the command, or it failed: the desktop comes back with a notification.
+- **Rules:** an app that stays open is never forced; "Anyway" leaves its windows to systemd's SIGTERM.
+- **Model:** `closingModel.ts` (`closingAt`: the scene's frame at a time; `wording`, `appsOf`). **Test:** `closingModel.test.ts`. Timings: `CLOSING` in `motionTokens.ts`, on `LOCK.opening`'s curve. **Style:** `styles/_closing.scss` on top of `_auth.scss`. **Layer rules:** `ags-closing-top`, `ags-no-anim`, `ags-sheets`, `ags-auth` in `hypr/conf/shell.lua` (`closing`, `closing-card`).
+- **Testing:** `ags request closing shutdown|reboot|logout` in `dock.lab` only (`closingDemo`): systemctl is a stub there, logout ends the lab.
+
 ### `boot.quiet` — the mark on black while booting
 - **Install:** `native/boot/install.sh` (root; `--remove` undoes it) changes the `linux` boot image only; `linux-lts` keeps Arch's logo and all the text, as the way back (hold Space at power-on). It builds a test image first and restores the preset if the real build fails. Run it again after changing `/etc/kernel/cmdline`.
 - **Code:** `splash.py` draws the mark as a BMP where `MARK` in `lockModel.ts` puts it, and `tacet-lock --startup` begins with it already there: one scene. It is gone for a moment while Hyprland starts (accepted by the user); `mkinitcpio.conf` is `/etc/mkinitcpio.conf` with systemd hooks: the udev ones print the disk check's result, and the first text on the console takes the mark off the screen.
 
 ### `svc.power` — power actions
-- **Code:** `service/power.ts` — `runPower(op)`, at once. **Model:** `powerModel.ts` (`POWER`: icon, text, key, sub, cmd, `risky`; `pressPower`: a risky one needs a second press between `ARM_GUARD` and `ARM_HOLD`; `opForKey`). **Test:** `powerModel.test.ts`. **Used by:** `cc.power`, `launcher`.
+- **Code:** `service/power.ts` — `runPower(op)`: Lock and Sleep at once, the rest through `endSession` (`closing`). **Model:** `powerModel.ts` (`POWER`: icon, text, key, sub, cmd, `risky`; `pressPower`: a risky one needs a second press between `ARM_GUARD` and `ARM_HOLD`; `opForKey`). **Test:** `powerModel.test.ts`. **Used by:** `cc.power`, `launcher`.
 
 ### `svc.privacy` — apps capturing mic / camera / screen
 - **Code:** `service/privacy.ts` — `privacy` state; `update(gone?)` rebuilds it from `audio.recorders` + `video.recorders` (minus a node being removed) and only sets it when the value changed. Signal-driven, no polling: recorder/source/mic added/removed, per-node `notify::` via `watch`/`unwatch` (recorders `RECORDER`, mics `mute`/`is-default`), `default-microphone`. `targetOf` resolves a stream's target from `targetSerial` or the `target.object` prop (serial or node.name). `audioStream`: a speaker target or `stream.capture.sink` marks desktop-audio `monitor`; otherwise the target mic (else the `isDefault` entry of `microphones`) gives `muted`. `videoStream`: target in `video.sources`, else `guessSource`. The shell's own streams drop out by `ownPid`. `toggleMicMute()`.

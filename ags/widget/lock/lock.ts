@@ -10,10 +10,10 @@ import LayerShell from "gi://Gtk4LayerShell"
 import SessionLock from "gi://Gtk4SessionLock"
 import cairo from "cairo"
 import System from "system"
-import { columnMeans, GLW_HEADER, parseGlwHeader, type Rgb, SAFE_ALPHA, shadeAlpha } from "../bar/menubar/shadeModel.ts"
 import { bezier } from "../common/bezier.ts"
 import { CURVES, DURATIONS, LOCK } from "../common/motionTokens.ts"
-import { type Box, clockPose, MARK, markBox, openingBox, type Size, verdict } from "./lockModel.ts"
+import { paintMark, paintWall, rect, type Wall, wallpaper, white } from "../common/wall.ts"
+import { clockPose, openingBox, type Size, verdict } from "./lockModel.ts"
 
 // The lock screen (lock.screen): a program of its own, so nothing that happens to the shell touches it.
 // native/lock/rebuild.sh bundles and installs it; native/lock/tacet-lock starts it.
@@ -28,8 +28,6 @@ const PREVIEW = ARGV.includes("--preview") // on a layer: nothing is locked
 const STARTUP = ARGV.includes("--startup") // begins with the mark on black
 const TRACE = !!GLib.getenv("TACET_TRACE") // prints the ms between frames
 const LIB = GLib.path_get_dirname(System.programPath ?? "")
-const HOME = GLib.get_home_dir()
-const MIN_DIM = 0.3
 const START_MAX = 3000 // ms to be locked in
 const CHECK_NOTE = 400 // ms before "Checking…" shows
 const PAINT_MAX = 250 // ms to wait for the first frame of the flight's layer
@@ -60,55 +58,9 @@ const safe = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => {
 const sleep = (ms: number) =>
   new Promise<void>((done) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (done(), GLib.SOURCE_REMOVE)))
 
-// ── the wallpaper
-
-type Wall = { texture: Gdk.Texture | null; dim: number; exact: boolean }
-
-const modified = (path: string) => {
-  try {
-    return Gio.File.new_for_path(path).query_info("time::modified", 0, null).get_attribute_uint64("time::modified")
-  } catch {
-    return 0
-  }
-}
-
-function wallpaper(output: string | null): Wall {
-  const last = `${HOME}/.cache/last_wall`
-  // what awww shows, pixel for pixel (bar.glass writes it); older than the last change: not this wallpaper's
-  const glw = `${GLib.get_user_cache_dir()}/ags-glass/${output}.glw`
-  try {
-    if (modified(glw) && modified(glw) >= modified(last)) {
-      const all = GLib.MappedFile.new(glw, false).get_bytes()
-      const head = parseGlwHeader(GLib.Bytes.new_from_bytes(all, 0, GLW_HEADER).toArray())
-      if (head && all.get_size() >= GLW_HEADER + head.width * head.height * 4) {
-        const { width, height } = head
-        const pixels = GLib.Bytes.new_from_bytes(all, GLW_HEADER, width * height * 4)
-        const behind: Rgb[] = [] // the clock and the date
-        for (let y = 0.2; y < 0.52; y += 0.04) {
-          const row = GLib.Bytes.new_from_bytes(pixels, Math.floor(height * y) * width * 4, width * 4).toArray()
-          behind.push(...columnMeans(row, width, 1, 12).slice(3, 9))
-        }
-        const texture = Gdk.MemoryTexture.new(width, height, Gdk.MemoryFormat.R8G8B8A8_PREMULTIPLIED, pixels, width * 4)
-        return { texture, dim: Math.max(MIN_DIM, shadeAlpha(behind)), exact: true }
-      }
-    }
-  } catch (e) {
-    console.warn("tacet-lock: wallpaper cache:", e)
-  }
-  try {
-    const [, text] = GLib.file_get_contents(last)
-    return { texture: Gdk.Texture.new_from_filename(new TextDecoder().decode(text).trim()), dim: SAFE_ALPHA, exact: false }
-  } catch {
-    return { texture: null, dim: 0, exact: false } // black
-  }
-}
-
 // ── what is drawn: the wallpaper and the clock
 
 const now = (format: string) => GLib.DateTime.new_now_local().format(format) ?? ""
-const white = (alpha: number) => new Gdk.RGBA({ red: 1, green: 1, blue: 1, alpha })
-const black = (alpha: number) => new Gdk.RGBA({ red: 0, green: 0, blue: 0, alpha })
-const box = (x: number, y: number, w: number, h: number) => new Graphene.Rect().init(x, y, w, h)
 
 type Face = { layout: Pango.Layout; path: Gsk.Path; size: Size; middle: number } // middle: the digits', from the layout's top
 
@@ -155,27 +107,15 @@ class Scene extends Gtk.Widget {
   vfunc_snapshot(s: Gtk.Snapshot) {
     const w = this.get_width(), h = this.get_height()
     if (!w || !h) return
-    const rect = (b: Box) => box(b.x, b.y, b.w, b.h)
     if (this.start) {
       const { wall, open } = this.start
-      s.append_color(black(1), box(0, 0, w, h))
-      for (const part of [...MARK.bars, MARK.block]) s.append_color(white(1), rect(markBox(part, { w, h })))
+      paintMark(s, w, h)
       s.push_clip(rect(openingBox(open, { w, h })))
       s.push_opacity(wall)
     }
     if (this.cover > 0) {
       s.push_opacity(this.cover)
-      s.append_color(black(1), box(0, 0, w, h))
-      const { texture, dim, exact } = this.wall
-      if (texture) {
-        const [tw, th] = [texture.get_width(), texture.get_height()]
-        const k = Math.max(w / tw, h / th)
-        const at = exact ? box(0, 0, w, h) : box((w - tw * k) / 2, (h - th * k) / 2, tw * k, th * k)
-        s.push_clip(box(0, 0, w, h))
-        s.append_scaled_texture(texture, exact ? Gsk.ScalingFilter.LINEAR : Gsk.ScalingFilter.TRILINEAR, at)
-        s.pop()
-        s.append_color(black(dim), box(0, 0, w, h))
-      }
+      paintWall(s, this.wall, w, h)
       s.pop()
     }
     if (this.start) {

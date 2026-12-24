@@ -36,11 +36,14 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n1 set 5%- && a
 -- "shot" is the region selector: it must vanish instantly before grim captures, and stay unblurred.
 -- "fontbench" is scripts/fontbench: grim captures its cards right after first paint, so no fade.
 -- "tacet-unlock" replaces the lock screen in one frame and fades itself (ags lock.screen).
+-- "closing" is the end of the session (ags closing): it covers everything but a password prompt.
 hl.layer_rule({
     name    = "ags-no-anim",
-    match   = { namespace = "^(shot|fontbench|dock-fx|launcher|launcher-away|tacet-unlock)$" },
+    match   = { namespace = "^(shot|fontbench|dock-fx|launcher|launcher-away|tacet-unlock|closing)$" },
     no_anim = true,
 })
+
+hl.layer_rule({ name = "ags-closing-top", match = { namespace = "^closing$" }, order = -1 })
 
 -- the screenshot session's toolbar stays above the "shot" overlay on the same layer, so its
 -- mode buttons take the pointer (map order alone doesn't hold). Hyprland sorts layers by order
@@ -55,11 +58,12 @@ hl.layer_rule({
 -- toolbar come up from the bottom, and each leaves the way it came
 hl.layer_rule({
     name      = "ags-sheets",
-    match     = { namespace = "^(wallpapers|auth)$" },
+    match     = { namespace = "^(wallpapers|auth|closing-card)$" },
     animation = "slide top",
 })
--- the admin password prompt (ags auth.prompt): the menus' card, blurred as they are, over a veil that only fades
-hl.layer_rule({ name = "ags-auth", match = { namespace = "^auth$" }, blur = true, ignore_alpha = 0.5, order = -2 })
+-- the admin password prompt (ags auth.prompt): the menus' card, blurred as they are, over a veil that only fades.
+-- The card that names the apps a shutdown waits for (ags closing) looks and moves the same
+hl.layer_rule({ name = "ags-auth", match = { namespace = "^(auth|closing-card)$" }, blur = true, ignore_alpha = 0.5, order = -2 })
 
 hl.layer_rule({
     name      = "ags-risers",
