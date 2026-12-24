@@ -19,8 +19,11 @@ scripts/dock-lab/stop.sh             # always, when done
   would open the real profile.
 - dconf is a throwaway copy (`~/.config/dconf/dllab`, removed by `stop.sh`): DND and settings
   written in the lab never reach the real ones.
-- System services are shared (network, Bluetooth, brightness, power, hypridle): never click the Control
-  Center, the power menu or caffeine in the lab. PipeWire is not reachable.
+- System services are shared (network, Bluetooth, power). `guard/` stops the shell's own commands (rfkill, systemctl,
+  loginctl, brightnessctl, powerprofilesctl, hypridle…): they are written to `$DOCKLAB_DIR/guard.log` and not run.
+  It can't stop what goes over D-Bus: Wi-Fi and Bluetooth switches and connections, the charge limit. Never click those,
+  and never send input while Settings or the Control Center is open: a lab run once pressed the real Airplane Mode switch.
+  PipeWire is not reachable.
 - `ags.log` in `$DOCKLAB_DIR` has the shell's errors. AT-SPI, awww and empty-keyring warnings are expected.
 - Stop things by recorded PID; `pkill -f` matches your own command line.
 - `ags quit` without the lab env kills the real shell. Use `shell.sh stop`.

@@ -13,7 +13,7 @@ if [ -s "$pidfile" ]; then
 fi
 [ "${1:-}" = stop ] && exit 0
 repo=${1:-$(cd "$here/../.." && pwd)}
-setsid ags run -d "$repo" >"$DOCKLAB_DIR/ags.log" 2>&1 &
+PATH="$here/guard:$PATH" setsid ags run -d "$repo" >"$DOCKLAB_DIR/ags.log" 2>&1 &
 echo $! >"$pidfile"
 i=0
 # ready = it answers requests and its bar is on screen
