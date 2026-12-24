@@ -51,6 +51,12 @@ The working probe is `~/.claude/plans/menubar-refs/probe-host.js`.
 `privacy`, `recording`, `pomodoro`, `media`, `tray:<item id>`, `sound`, `bluetooth`, `wifi`, `battery`, `cc`, `clock`.
 Right side, left to right: pips · active-only items · tray · sound · Bluetooth · Wi-Fi · battery · Control Center · clock.
 
+## From the strip (B, done)
+- Content goes in a `.lift` box inside `.mb-title`; the highlight is on `.lift`. 6px between a title's children.
+- The logo label needs class `glyph`. A `.mb-pct` label needs `xalign={1}`. Digits: `.mb-num`. Icons: `Icon` (Pane Symbols, 17px).
+- A name missing from Pane Symbols draws nothing: check each bar icon on a screenshot. Menu rows use Material Symbols.
+- `ags request menubar state` gives the open title and every title's x and width: use it to aim the lab's pointer.
+
 ## Working in this checkout
 - Worktree `~/Projects/config-menubar` (`ags/` and `hypr/`), branch `menubar`. **Never touch `~/.config`**: the user's live shell runs from it.
 - Don't commit, stash, switch branch or run formatters over files you don't own: others work here at the same time.
