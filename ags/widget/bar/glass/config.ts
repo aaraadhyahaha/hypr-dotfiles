@@ -74,8 +74,6 @@ export const GLASS = {
   surface: {
     hint: 0.05, // ink hint when no wallpaper is measured yet (dark: light ink)
     selected: 0.12, // highlight alpha of a list's selected row (ink-coloured)
-    platter: 0.075, // a platter's ink tint (the old $glass-card on dark)
-    platterAccent: 0.95, // an accent platter (today): reads as the old solid accent disc
     specular: 0, // no rim light round panels: it read as a border (`rim` keeps the preset's)
     radius: 16, // $radius-lg: panels and cards
   },

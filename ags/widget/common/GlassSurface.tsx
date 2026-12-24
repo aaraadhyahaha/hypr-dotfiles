@@ -2,7 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk } from "ags/gtk4"
 import { type Accessor } from "ags"
 import { GLASS } from "../bar/glass/config"
-import { BarGlass, MAX_SHAPES, type GlassMode, type PlatterKind, type TintSpec } from "../bar/glass/glass"
+import { BarGlass, MAX_SHAPES, type GlassMode, type TintSpec } from "../bar/glass/glass"
 import { glassAvailable } from "../bar/glass/lib"
 
 // GlassSurface (core.glass-surface): Liquid Glass for any panel, card or popover beyond the bar.
@@ -20,8 +20,7 @@ import { glassAvailable } from "../bar/glass/lib"
 //
 // Otherwise the one child is the content and also the glass's shape: its bounds, at `radius`.
 // Its own CSS fill goes transparent (`.glass-surface.live > .glass-content`); its items' hover /
-// open / on / selected states become highlights (glass.ts › wantedSurface); `platters` are
-// static nested glass (cards, tiles) under them. A selected `.glass-keep` row keeps its own
+// open / on / selected states become highlights (glass.ts › wanted). A selected `.glass-keep` row keeps its own
 // highlight; otherwise selection is one droplet that travels. Without glass
 // (GLASS.enabled off, or gi://Glass failed to import) the content is returned untouched, so its
 // existing material CSS is the fallback.
@@ -30,9 +29,6 @@ export type GlassSurfaceProps = {
   mode?: GlassMode | Accessor<GlassMode>
   radius?: number // the content's corner radius, logical px (default $radius-lg)
   itemRadius?: number // highlight corner radius (default concentric with radius)
-  // CSS class → platter: static nested glass on those widgets (cards, tiles, today), tinted
-  // with the content's ink or the accent; their own CSS fill should go under glass
-  platters?: Record<string, PlatterKind>
   // CSS class → corner radius (999 = capsule / circle): every widget under the content with one
   // of these classes is its own shape (at most 8 per surface; a match isn't searched further).
   // They're found once, at construction; a hidden one draws nothing. It may be a button (a
@@ -91,14 +87,14 @@ export function flatSurface(children: JSX.Element, tiles: string[] = []): Gtk.Wi
   return box
 }
 
-export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, platters, shapes, rim = false, params, tintSpec, shapeTint, pressable = false, snapIn = false, class: cls = "", children }: GlassSurfaceProps) {
+export default function GlassSurface({ mode = "regular", radius = GLASS.surface.radius, itemRadius, shapes, rim = false, params, tintSpec, shapeTint, pressable = false, snapIn = false, class: cls = "", children }: GlassSurfaceProps) {
   const content = children as unknown as Gtk.Widget
   if (!glassAvailable()) return content
 
   const initial = typeof mode === "string" ? mode : mode.get()
   const connector = app.get_monitors()[0]?.get_connector() ?? ""
   const glass = new BarGlass(connector, {
-    mode: initial, radius, itemRadius, platters, pressable, snapIn,
+    mode: initial, radius, itemRadius, pressable, snapIn,
     shaped: !!shapes, switches: typeof mode !== "string", rim, params, tintSpec, shapeTints: shapeTint,
   })
   if (!glass.area) return content
