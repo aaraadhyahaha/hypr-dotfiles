@@ -57,6 +57,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `toasts` | Notification popups | `widget/toasts/Toasts.tsx` |
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
 | `lock.screen` | Tacet's lock screen, a program of its own (`tacet-lock`) | `widget/lock/lock.ts`, `native/lock/` |
+| `boot.quiet` | The mark on black from the boot loader on, no kernel text | `native/boot/` |
 | `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
 | `files` | The file list in memory, opening and showing files (shown by `launcher`) | `widget/files/fileList.ts`, `fileManager.ts` |
 | `clipboard` | Clipboard history (shown by `launcher`) | `widget/clipboard/clips.ts` |
@@ -233,6 +234,10 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Login:** `native/lock/login/install.sh` (root; `--remove` undoes it) writes `/etc/sddm.conf.d/10-tacet-login.conf` (SDDM opens the session without asking, once per boot) and `/etc/pam.d/tacet-lock`. `hypr/conf/autostart.lua` runs `tacet-lock --login` first: `--startup` unless SDDM's own screen asked (after a logout; logind's `Service`). The shell starts behind the lock, so nothing in it may ask the keyring before it is open (`loginKeyring` in `service/motion.ts`).
 - **Unlock:** the clock flies on the layer `tacet-unlock` (made before locking: layer-shell refuses surfaces while locked), after the session is open; clicks go through it. The bar's clock steps aside: `ags request menubar clock hide|show` (`hideClock` in `bar/modules/Clock.tsx`).
 - **Testing:** only in `dock.lab`, with `rebuild.sh --test DIR` and password rules in `DIR/pam.d`: three wrong passwords against the real rules lock the account. Put a stub `hyprlock` first in the PATH: the fallback asks the real rules.
+
+### `boot.quiet` — the mark on black while booting
+- **Install:** `native/boot/install.sh` (root; `--remove` undoes it) changes the `linux` boot image only; `linux-lts` keeps Arch's logo and all the text, as the way back (hold Space at power-on). It builds a test image first and restores the preset if the real build fails. Run it again after changing `/etc/kernel/cmdline`.
+- **Code:** `splash.py` draws the mark as a BMP where `MARK` in `lockModel.ts` puts it, and `tacet-lock --startup` begins with it already there: one scene. It is gone for a moment while Hyprland starts (accepted by the user); `mkinitcpio.conf` is `/etc/mkinitcpio.conf` with systemd hooks: the udev ones print the disk check's result, and the first text on the console takes the mark off the screen.
 
 ### `svc.power` — power actions
 - **Code:** `service/power.ts` — `runPower(op)`, at once. **Model:** `powerModel.ts` (`POWER`: icon, text, key, sub, cmd, `risky`; `pressPower`: a risky one needs a second press between `ARM_GUARD` and `ARM_HOLD`; `opForKey`). **Test:** `powerModel.test.ts`. **Used by:** `cc.power`, `launcher`.

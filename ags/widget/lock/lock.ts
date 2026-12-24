@@ -120,7 +120,7 @@ class Scene extends Gtk.Widget {
   t = 0 // the clock's way to the bar
   cover = 1 // the wallpaper's opacity
   clock = 1 // the clock's
-  start: { mark: number; wall: number; open: number } | null = null // the startup scene: two opacities and openingBox's t
+  start: { wall: number; open: number } | null = null // the startup scene: the wallpaper's opacity in the block, openingBox's t
   painted?: () => void
   private key = ""
   private faces?: { serif: Face; plain: Face }
@@ -157,9 +157,9 @@ class Scene extends Gtk.Widget {
     if (!w || !h) return
     const rect = (b: Box) => box(b.x, b.y, b.w, b.h)
     if (this.start) {
-      const { mark, wall, open } = this.start
+      const { wall, open } = this.start
       s.append_color(black(1), box(0, 0, w, h))
-      for (const part of [...MARK.bars, MARK.block]) s.append_color(white(mark), rect(markBox(part, { w, h })))
+      for (const part of [...MARK.bars, MARK.block]) s.append_color(white(1), rect(markBox(part, { w, h })))
       s.push_clip(rect(openingBox(open, { w, h })))
       s.push_opacity(wall)
     }
@@ -301,11 +301,10 @@ function view(monitor: Gdk.Monitor): View {
   return v
 }
 
-/** the mark on black; its block turns into the wallpaper and grows; the clock is there before it is done */
+/** the mark on black, there from the first frame: it is on screen since the boot loader (boot.quiet). Its block turns into the wallpaper and grows; the clock is there before it is done */
 async function startup(scene: Scene) {
   const show = (change: () => void) => (change(), scene.queue_draw())
   const at = scene.start!
-  await animate(scene, LOCK.mark, (t) => show(() => (at.mark = standard(t))))
   await sleep(still ? 0 : LOCK.hold)
   await animate(scene, DURATIONS.base, (t) => show(() => (at.wall = standard(t))))
   const grown = animate(scene, LOCK.open, (t) => show(() => (at.open = opening(t))))
@@ -317,7 +316,7 @@ async function startup(scene: Scene) {
 function arrive(v: View) {
   v.scene.t = STARTUP ? 0 : 1
   if (STARTUP) {
-    v.scene.start = { mark: 0, wall: 0, open: 0 }
+    v.scene.start = { wall: 0, open: 0 }
     v.scene.clock = 0
   }
   v.rest.forEach((w) => w.set_opacity(0)) // hidden to the eye only: typing works from the first frame

@@ -35,8 +35,7 @@ export const LOCK = {
   // clocks instead of one that moves (the first try, 0.5 0 0.1 1 over 560ms, made 83)
   travel: [0.3, 0, 0.2, 1] as const,
   // the start of the session: the mark on black, then its block opens into the wallpaper
-  mark: 320, // ms, the mark fades in
-  hold: 900, // ms, it stays
+  hold: 900, // ms, the mark stays
   open: 900, // ms, the block grows to the whole screen
   opening: [0.7, 0, 0.2, 1] as const,
 }
