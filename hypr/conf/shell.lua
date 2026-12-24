@@ -13,6 +13,7 @@ hl.bind(mod .. " + G",           ags("toggle-widgets")) -- desktop edit mode + g
 hl.bind(mod .. " + F",           ags("toggle-focus")) -- focus mode: only the windows stay
 hl.bind(mod .. " + TAB",         ags("toggle-overview"))
 hl.bind(mod .. " + A",           ags("toggle-cc")) -- Control Center
+hl.bind(mod .. " + SHIFT + M",   ags("menubar toggle")) -- the menu bar from the keyboard
 hl.bind(mod .. " + N",           ags("toggle-datemenu")) -- notifications and calendar
 hl.bind(mod .. " + X",           ags("toggle-power")) -- the Control Center's power page
 hl.bind(mod .. " + comma",       ags("toggle-settings"))
@@ -83,6 +84,11 @@ hl.layer_rule({
     blur_popups = true,
     ignore_alpha = 0.1,
 })
+-- the menu bar (ags bar.menubar): nothing on it or opened from it fades. The host is one full-screen layer
+-- that holds every menu and catches the clicks outside; it lies under the bar (a higher order is nearer the
+-- bottom), so the bar keeps the pointer. Only the menus themselves (0.66) are blurred, not their shadow (0.28)
+hl.layer_rule({ name = "ags-menubar-still", match = { namespace = "^menubar(-host|-shade)?$" }, no_anim = true })
+hl.layer_rule({ name = "ags-menubar-host", match = { namespace = "^menubar-host$" }, order = 1, blur = true, ignore_alpha = 0.5 })
 hl.layer_rule({ name = "ags-desktop-xray", match = { namespace = "^desktop$" }, xray = true })
 
 -- the dock (ags/widget/dock) comes from its own edge

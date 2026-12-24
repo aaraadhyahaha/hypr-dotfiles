@@ -192,3 +192,27 @@ $app-knob: #fff; // knobs and the picked segment, in both modes
   $app-fill: rgba(#fff, 0.08);
   $app-fill-strong: rgba(#fff, 0.16);
 }
+
+// menu bar (bar.menubar, widget/bar/menubar/config.ts has the same numbers). White ink only, menus always
+// dark, whatever the wallpaper or theme (the user's ruling): these never flip. Nothing here is ever animated.
+$mb-ink: #fff;
+$mb-shade: #000; // its alpha comes from the wallpaper (shadeModel.ts)
+$mb-height: 28px;
+$mb-font: $font-size-lg;
+$mb-open: rgba($mb-ink, 0.22); // a title whose menu is open
+$mb-pip-idle: 0.42;
+$mb-alert: #ff5a4d; // the recording dot, a low battery
+$mb-menu-bg: rgba(#222228, 0.66); // over Hyprland's blur (namespace menubar-host)
+$mb-menu-edge: rgba($mb-ink, 0.2);
+$mb-menu-line: rgba($mb-ink, 0.14);
+$mb-menu-shadow: 0 0 0 0.5px rgba(#000, 0.35), 0 10px 30px rgba(#000, 0.28);
+$mb-menu-pad: 5px;
+$mb-menu-radius: 13px;
+$mb-row-h: 24px;
+$mb-row-radius: 8px;
+$mb-sel: rgba($mb-ink, 0.2);
+$mb-dim: rgba($mb-ink, 0.52); // shortcuts
+$mb-off: rgba($mb-ink, 0.38); // unavailable rows
+$mb-soft: rgba($mb-ink, 0.66); // notes, a head's reading
+$mb-track: rgba($mb-ink, 0.22);
+$mb-switch-knob: #2b2b31; // on a switch's white fill
