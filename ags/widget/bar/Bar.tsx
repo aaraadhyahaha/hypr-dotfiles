@@ -69,7 +69,7 @@ function ClassicBar(gdkmonitor: Gdk.Monitor) {
     <window
       visible={barVisible()}
       name="bar"
-      namespace="bar"
+      namespace="bar-material"
       class={editing.as((on) => (on ? "Bar editing" : "Bar"))}
       $={(self) => {
         closeOnFocus(self as Gtk.Window)
@@ -102,6 +102,8 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
   const glass = new BarGlass(gdkmonitor.get_connector() ?? "")
   glasses.push(glass)
+  // live glass takes no layer blur (hypr conf/shell.lua): it would darken the glass's half-covered edge
+  // pixels into an outline at fractional scales. Only `bar-material` is blurred
   const material = glassAvailable() ? "glass" : "material"
 
   // each pill is a capsule the glass draws from its bounds; content stays on top
@@ -119,7 +121,7 @@ function GlassBar(gdkmonitor: Gdk.Monitor) {
     <window
       visible={barVisible()}
       name="bar"
-      namespace="bar"
+      namespace={material === "glass" ? "bar" : "bar-material"}
       class={editing.as((on) => ["Bar", "liquid", material, on && "editing"].filter(Boolean).join(" "))}
       gdkmonitor={gdkmonitor}
       layer={barLayer()}

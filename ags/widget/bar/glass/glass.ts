@@ -141,7 +141,7 @@ export const onBackdrop = (f: () => void) => (backdropListeners.add(f), () => ba
 
 // the bar's exclusive zone: a NORMAL window anchored to the top starts below it
 const topZone = (win: Gtk.Window) =>
-  Gtk.Window.list_toplevels().find((t) => t !== win && (t as Gtk.Window & { namespace?: string }).namespace === "bar")?.get_height() ?? 0
+  Gtk.Window.list_toplevels().find((t) => t !== win && t.name === "bar")?.get_height() ?? 0
 
 // The monitor a window is on. Many layer windows never name one (the desktop, the launcher): the
 // compositor picks it, so ask their surface.
