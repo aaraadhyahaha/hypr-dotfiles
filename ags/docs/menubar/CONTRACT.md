@@ -34,7 +34,7 @@ and put the exact change you want in your report. `$mb-*` tokens and `MENUBAR` h
 | `menubar-host` | full screen, transparent; every menu is a widget in it, and it catches outside clicks | TOP | IGNORE |
 | `menubar-shade` | the wallpaper shade, 52px, empty input region | BOTTOM | IGNORE |
 
-`hypr/conf/shell.lua` already gives them `no_anim`, puts the host under the bar (`order = 1`) and blurs only the menus.
+`hypr/conf/shell.lua` already gives them `no_anim`, puts the bar above the host (`order = -1`) and the host above the dock and blurs only the menus.
 The window must stay named `bar` and 28px tall: `topZone` in `glass/glass.ts` reads its height.
 
 ## Proven in the lab, don't rediscover
@@ -57,6 +57,13 @@ Right side, left to right: pips · active-only items · tray · sound · Bluetoo
 - A name missing from Pane Symbols draws nothing: check each bar icon on a screenshot. Menu rows use Material Symbols.
 - `ags request menubar state` gives the open title and every title's x and width: use it to aim the lab's pointer.
 
+## From the engine (A, done)
+- `act` runs after the menu is gone and Hyprland has given the keyboard back to the app.
+- `rows()` may be called often: it must be cheap, and must not have effects. `watch` calls are merged into one read a frame.
+- A menu never gets narrower while open. Give rows with changing text a stable `id`.
+- `.mb-speck` is needed: an empty GTK window isn't repainted. Don't remove it.
+- Strip and engine were run together in the lab: click, slide, pick, corner pixel, keys, outside press.
+
 ## Working in this checkout
 - Worktree `~/Projects/config-menubar` (`ags/` and `hypr/`), branch `menubar`. **Never touch `~/.config`**: the user's live shell runs from it.
 - Don't commit, stash, switch branch or run formatters over files you don't own: others work here at the same time.
@@ -70,6 +77,8 @@ Right side, left to right: pips · active-only items · tray · sound · Bluetoo
 - Do the code, tests and types first, then take the lab once, and `stop.sh` as soon as you are done.
 - Use this worktree's scripts, by their full path, or you test the wrong checkout. Never run `ags` or `hyprctl` without the lab's `env.sh`.
 - The lab shares the real network, Bluetooth, brightness and power: never toggle or pick those there. Look only.
+- `/tmp/claude-1000/s/657703693232/scratchpad/int-lab/run.sh` is a working lab script (pointer, keys, state, screenshots): copy its shape.
+- Keep commands short: one lab script of about a minute, with every check in it, and fixed sleeps no longer than needed.
 - Screenshots go to your own folder under the session's scratchpad. Look at them yourself, zoomed in, against the prototype.
 
 ## Report (at most 25 lines)

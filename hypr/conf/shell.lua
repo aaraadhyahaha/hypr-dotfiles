@@ -85,10 +85,12 @@ hl.layer_rule({
     ignore_alpha = 0.1,
 })
 -- the menu bar (ags bar.menubar): nothing on it or opened from it fades. The host is one full-screen layer
--- that holds every menu and catches the clicks outside; it lies under the bar (a higher order is nearer the
--- bottom), so the bar keeps the pointer. Only the menus themselves (0.66) are blurred, not their shadow (0.28)
+-- that holds every menu and catches the clicks outside, so it lies over the dock (order 0, mapped later) but
+-- under the bar, which keeps the pointer (a lower order is nearer the top). Only the menus themselves (0.66)
+-- are blurred, not their shadow (0.28)
 hl.layer_rule({ name = "ags-menubar-still", match = { namespace = "^menubar(-host|-shade)?$" }, no_anim = true })
-hl.layer_rule({ name = "ags-menubar-host", match = { namespace = "^menubar-host$" }, order = 1, blur = true, ignore_alpha = 0.5 })
+hl.layer_rule({ name = "ags-menubar-top", match = { namespace = "^menubar$" }, order = -1 })
+hl.layer_rule({ name = "ags-menubar-host", match = { namespace = "^menubar-host$" }, blur = true, ignore_alpha = 0.5 })
 hl.layer_rule({ name = "ags-desktop-xray", match = { namespace = "^desktop$" }, xray = true })
 
 -- the dock (ags/widget/dock) comes from its own edge
