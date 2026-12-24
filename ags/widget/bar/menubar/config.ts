@@ -4,7 +4,7 @@ export const MENUBAR = {
   // On: the flat menu bar. Off: the glass pills (Bar.tsx).
   enabled: true,
   height: 28,
-  shade: 52, // how far down the shade behind the bar fades out
+  shade: 76, // how far down the shade behind the bar fades out
   edge: 4, // a menu keeps this far from the screen's sides
   row: 24,
   inset: 5, // a menu's padding: a submenu's first row lines up with the row that opened it

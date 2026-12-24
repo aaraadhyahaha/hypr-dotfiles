@@ -8,6 +8,7 @@ import { CELL, GAP } from "../quicksettings/cc"
 import Sep from "../common/Sep"
 import { openSettings } from "../../settings/open"
 import { contextMenu } from "../common/barMenu"
+import { Hairline, Head, PanelRow } from "../status/panelParts"
 import Clock from "./Clock"
 import DateCalendar from "./DateCalendar"
 import Icon from "../../common/Icon"
@@ -25,7 +26,7 @@ export const DATE_MENU = { class: "datemenu-panel", width: 8, height: 400 }
 
 // Grouped notifications beside a calendar, as glass modules on the Control Center's grid (core.modules):
 // for the popover below or a panel of the menu bar (status/corner.ts)
-export function dateModules() {
+export function dateModules(closeDate = () => {}) {
   const notifd = AstalNotifd.get_default()
   const list = createBinding(notifd, "notifications")
   const dnd = createBinding(notifd, "dontDisturb")
@@ -133,7 +134,22 @@ export function dateModules() {
       <DateCalendar onReady={(api) => (calendar = api)} />
     </box>
   )
-  return { onVisible, modules }
+  // the same on the menu bar's own card: two columns, laid out like its menus
+  const flat = () => (
+    <box>
+      <box orientation={Gtk.Orientation.VERTICAL} widthRequest={cells(4)}>
+        <Head text="Notifications" note={groups.as((g) => notifSummary(g))} />
+        {notifications()}
+        <Hairline />
+        <PanelRow icon="do_not_disturb_on" text="Do Not Disturb" on={dnd} onClick={() => (notifd.dontDisturb = !notifd.dontDisturb)} />
+        <PanelRow icon="clear_all" text="Clear Notifications" sensitive={some} onClick={() => list.get().forEach((n) => n.dismiss())} />
+        <PanelRow icon="settings" text="Notification Settings…" onClick={() => (closeDate(), openSettings("notifications"))} />
+      </box>
+      <box class="mb-vr" />
+      <DateCalendar flat onReady={(api) => (calendar = api)} />
+    </box>
+  )
+  return { onVisible, modules, flat }
 }
 
 // clock and bell in one bar item

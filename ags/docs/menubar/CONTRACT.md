@@ -32,7 +32,7 @@ and put the exact change you want in your report. `$mb-*` tokens and `MENUBAR` h
 | --- | --- | --- | --- |
 | `menubar` (window `name="bar"`) | the strip, exactly 28px tall | TOP, BOTTOM on the Desk | EXCLUSIVE |
 | `menubar-host` | full screen, transparent; every menu is a widget in it, and it catches outside clicks | TOP | IGNORE |
-| `menubar-shade` | the wallpaper shade, 52px, empty input region | BOTTOM | IGNORE |
+| `menubar-shade` | the wallpaper shade, 76px, empty input region | BOTTOM | IGNORE |
 
 `hypr/conf/shell.lua` already gives them `no_anim`, puts the bar above the host (`order = -1`) and the host above the dock and blurs only the menus.
 The window must stay named `bar` and 28px tall: `topZone` in `glass/glass.ts` reads its height.

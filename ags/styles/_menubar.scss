@@ -25,15 +25,22 @@ window.MenuBar {
   .icon {
     font-size: 17px;
   }
+
+  label {
+    text-shadow: $mb-ink-shadow;
+  }
 }
 
-// full strength here: shade.ts sets the wallpaper's alpha as the box's opacity
+// full strength here: shade.ts sets the wallpaper's alpha as the box's opacity. It fades from the very top along
+// an S-curve, so there is no flat band and no edge to see
 window.MenuBarShade {
   background: transparent;
 
   .shade {
-    min-height: 52px;
-    background: linear-gradient(to bottom, $mb-shade 0, $mb-shade 20px, rgba($mb-shade, 0.55) 34px, rgba($mb-shade, 0) 52px);
+    min-height: $mb-shade-h;
+    background: linear-gradient(to bottom, $mb-shade 0, rgba($mb-shade, 0.96) 12%, rgba($mb-shade, 0.86) 24%,
+      rgba($mb-shade, 0.7) 36%, rgba($mb-shade, 0.5) 48%, rgba($mb-shade, 0.31) 60%, rgba($mb-shade, 0.16) 72%,
+      rgba($mb-shade, 0.05) 86%, rgba($mb-shade, 0) 100%);
   }
 }
 

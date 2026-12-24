@@ -91,7 +91,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 | `settings` | Settings app (Super+comma): sidebar, live search, eleven pages | `widget/settings/Settings.tsx`, `pages/*.ts` |
 | `svc.prefs` | Preferences saved by Settings, also read by Hyprland | `service/prefs.ts`, `~/.config/hypr/conf/prefs.lua` |
 | `ext.hypr.shell` | AGS IPC keybinds + layer rules (blur, no-anim) | `~/.config/hypr/conf/shell.lua` |
-| `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua` |
+| `ext.hypr.binds` | Window, workspace, scratchpad, media binds | `~/.config/hypr/conf/binds.lua`, `conf/float_place.lua`, `conf/float_memory.lua`, `conf/float_top.lua` |
 | `ext.hypr.desk` | The Desk (Super+D): PDF beside one browser window; PDF picker (Super+O) | `~/.config/hypr/conf/desk.lua`, `conf/desk_recent.lua` |
 | `ext.hypr.look` | Gaps, decoration, blur, layouts, animations | `~/.config/hypr/conf/look.lua`, `animations.lua` |
 | `ext.hypr.session` | Monitors, env, autostart, input, window rules, idle/lock | `~/.config/hypr/conf/*.lua`, `hypridle.conf` |
@@ -257,9 +257,9 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 - **Contract:** `docs/menubar/CONTRACT.md` (rulings, surfaces, interfaces). Spec: `~/Projects/menubar-prototype`. Try it live: `scripts/menubar-try.sh` (`back` undoes it).
 - **Strip:** `menubar/MenuBar.tsx` (window `name="bar"`, namespace `menubar`; `bars`), `StripLayout.ts` + `stripModel.ts` (`fitTitles`), `Pips.tsx` + `workspaces.ts`, `request.ts` (`ags request menubar toggle|open|close|state`; Super+Shift+M).
 - **Shade:** `menubar/shade.ts` (own window `menubar-shade`) + `shadeModel.ts` (`shadeAlpha`, `columnMeans`, `gridLuminance`), read from the `.glw` file. It also feeds glass panels: `setWallSource`, `backdropChanged` in `glass/glass.ts`.
-- **Right side:** `status/index.ts` (order); `system.ts` + `statusModel.ts` (sound, Bluetooth, Wi-Fi, battery; `BatteryTitle.tsx`); `tray.ts`, `trayRows.ts`, `trayRowsModel.ts`, `TrayIcon.tsx`; `corner.ts` + `cornerParts.tsx` (active-only items, Control Center, clock); `panel.tsx` + `panelModel.ts` (the old popovers' modules as panels); `toggle.ts` (`togglePanel`, `ccHolder`).
+- **Right side:** `status/index.ts` (order); `system.ts` + `statusModel.ts` (sound, Bluetooth, Wi-Fi, battery; `BatteryTitle.tsx`); `tray.ts`, `trayRows.ts`, `trayRowsModel.ts`, `TrayIcon.tsx`; `corner.ts` + `cornerParts.tsx` (active-only items, Control Center, clock); `TrayIcon.tsx` draws white glyphs with `trayGlyphModel.ts` (`glyphMask`, `inkBox`); `panel.tsx` (`panel`, `modulePanel`: the old popovers' content on the menus' card, through `FlatModules` in `core.modules` and `flatSurface` in `GlassSurface.tsx`), `panelParts.tsx` (`PanelRow`, `Head`, `Hairline`, `PanelButton`); `toggle.ts` (`togglePanel`, `ccHolder`).
 - **Settings page:** `widget/settings/pages/menubar.ts` (`prefs.bar*`).
-- **Tests:** `stripModel`, `shadeModel`, `statusModel`, `trayRowsModel`, `panelModel`.
+- **Tests:** `stripModel`, `shadeModel`, `statusModel`, `trayRowsModel`, `trayGlyphModel`.
 - **Style:** `_menubar.scss`, `_barpanel.scss`, tokens `$mb-*`. **Hyprland:** rules `ags-menubar-*` in `hypr/conf/shell.lua`.
 
 ### `bar.menu` — menu engine
@@ -298,6 +298,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
   - `bar/modules/DateCalendar.tsx` — today capsule (click: back to this month), month card: always six weeks, chevrons, scroll to flip months, `reset()` on open.
 - **Model:** `widget/notifications/model.ts` (`groupByApp`, `notifSummary`, `relTime`); `widget/desktop/dates.ts` (`monthGrid`, `isoDay`).
 - **Uses:** `notif.row`, `core.modules`.
+  - On the menu bar: `dateModules().flat` (two columns on one card) and `DateCalendar`'s `flat`.
 - **Style:** `styles/_datemenu.scss` — all under `.datemenu-panel` (also restyles `.notif` rows there: toasts share `notif.row`), `.notif-card`, `.group-head`, `.empty`, `.cal-disc`, `.cal-day`; clock and `.count` in `_bar.scss`.
 
 ### `bar.media` — media pill & popover
@@ -336,7 +337,7 @@ Name a section ID (e.g. `cc.wifi`, `desktop.frame.resize`) and only those files 
 
 ### `bar.pomodoro` — pomodoro pill & popover
 - **Code:**
-  - `widget/pomodoropill/PomodoroPill.tsx` — `state` bridge from `svc.pomodoro`; `PomodoroPill()` is the pill + `ModulePopover` (`core.modules`): `TimerCard` (time, `status` line, reset/skip, play inside the ring), `Task` capsule, settings round, `TodayCard` (a homogeneous stack: history, or the `Stepper` rows while `editing`).
+  - `widget/pomodoropill/PomodoroPill.tsx` — `state` bridge from `svc.pomodoro`; `PomodoroPill()` is the pill + `ModulePopover` (`core.modules`): `TimerCard` (time, `status` line, reset/skip, play inside the ring), `Task` capsule, settings round, `TodayCard` (a homogeneous stack: history, or the `Stepper` rows while `editing`). `pomodoroFlat` is the menu bar's layout.
   - `widget/pomodoropill/PomodoroStats.tsx` — `Streak`, `GoalBar` (one segment per session), `Heatmap` (18×7 weeks, animated).
 - **Model:** `widget/pomodoropill/model.ts` (`sessionOf`, `HEAT_*`, `heatCell`, `heatAlpha`). **Test:** `model.test.ts`.
 - **Style:** `.bloom.large.cc.pomo-panel` reuses the `.cc` module rules; `styles/_pomodoro.scss` adds the rest. Everything, rings included, is in the glass's ink; glyphs on white buttons are the Control Center's blue (`$glass-on-fg`); phases have no colour. Pill `_bar.scss` (`menubutton.pomo`).
@@ -687,6 +688,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `ext.hypr.binds` — window, workspace & media binds
 - **Code:** `conf/binds.lua`. Apps & session (Super+Q kitty, Super+E Files (Yazi), Super+L lock, Super+T slate, Super+M exit via `hyprshutdown`) · window state: Super+C/P/J close/pseudo/togglesplit.
 - Super+V toggles float. A newly floating window gets the size and spot remembered for its class (or the clear spot nearest it at that size); otherwise it goes in free space beside the other floats on its workspace: 75%, shrinking to 60%/45%/33% of the usable area (monitor minus `reserved` and `gaps_out`), else 33% at the least-overlap spot; existing floats never move. Placement is pure logic in `conf/float_place.lua` (`place(area, others, ratios, gap)`, `restore(area, others, saved, gap)`), tested by `lua conf/float_place.test.lua` from `~/.config/hypr`. Monitor size is in pixels, window size/position logical, so it divides by `scale`.
+- Floats stay below the menu bar: `conf/float_top.lua` (`corrected`, global `keep_below_bar`) moves a float whose top is under the bar's zone, on mouse release, on open and on starting to float. A drag has no event, so it can pass under the bar until the button goes up. Test: `lua conf/float_top.test.lua`.
 - Float memory: `~/.local/state/hypr-float-memory.tsv`, one `class<TAB>x y w h float|tiled` line per class, the rect in fractions of the usable area (`conf/float_memory.lua`, `lua conf/float_memory.test.lua`). Hyprland has no move/resize event, so a float is saved on Super+V to tile, on focus loss and on close, and only if it changed from how Super+V left it. Only windows tagged `float-memory` by Super+V count: dialogs float on their own and share their app's class. The tag is on the window because `hyprctl reload` wipes Lua state. The `float|tiled` flag is the state of the last window of the class to close (`remember_state`; untagged floats don't count). A `window.open` handler floats a tiled-opening window of a `float` class and places it with `settle`, shared with Super+V; windows that open floating on their own are left alone.
 - Focus Super+arrows · Super+Ctrl+arrows resize the active window by `step` (40px, repeating) · Super+LMB/RMB drag move/resize.
 - Workspaces (Super+[0-9] / Super+Shift+[0-9], Super+scroll) · scratchpad `special:magic` (shown by `bar.workspaces`).

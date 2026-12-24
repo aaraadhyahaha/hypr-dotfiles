@@ -6,15 +6,15 @@ test("a dark wallpaper needs no shade", () => {
   assert.equal(shadeAlpha([[0, 0, 0], [68, 21, 60]]), 0)
 })
 
-test("the alpha is the thinnest that reads 4.5:1 on the worst column", () => {
+test("the alpha is the thinnest that reads 3:1 on the worst column", () => {
   const cols: Rgb[] = [[46, 67, 201], [176, 215, 159], [59, 26, 157]]
   const a = shadeAlpha(cols)
-  assert.ok(cols.every((c) => whiteContrast(c, a) >= 4.5))
-  assert.ok(cols.some((c) => whiteContrast(c, a - 0.02) < 4.5))
+  assert.ok(cols.every((c) => whiteContrast(c, a) >= 3))
+  assert.ok(cols.some((c) => whiteContrast(c, a - 0.02) < 3))
 })
 
 test("the safe default reads on white, and so on everything", () => {
-  assert.ok(whiteContrast([255, 255, 255], SAFE_ALPHA) >= 4.5)
+  assert.ok(whiteContrast([255, 255, 255], SAFE_ALPHA) >= 3)
   assert.ok(SAFE_ALPHA < 0.6)
 })
 

@@ -132,6 +132,8 @@ hl.on("window.open", function(win)
     if floated and floated.floating then settle(floated) end
 end)
 
+require("conf.float_top") -- floats stay below the menu bar
+
 -- Moves and resizes have no event, so a float is saved when it loses focus or closes.
 local focused
 hl.on("window.active", function(win)

@@ -2,54 +2,71 @@ import { onCleanup } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
 import type AstalTray from "gi://AstalTray?version=0.1"
 import GdkPixbuf from "gi://GdkPixbuf"
+import Gio from "gi://Gio"
 import GLib from "gi://GLib"
 import { paneAppIcon } from "../../common/appIcon"
+import { glyphMask, inkBox } from "./trayGlyphModel"
 
-const SIZE = 20
+// A tray app on the menu bar, in the bar's white ink like every other icon (bar.tray): the app's own symbolic
+// icon where it has one, else the drawing taken out of its Pane tile or its image (trayGlyphModel.ts).
 
-// Same drawing as modules/Tray.tsx, which doesn't export it (it goes when the glass pills do).
-// An app Pane draws shows its tile, as it does everywhere else. For the rest:
-// pixmap-only items (Electron apps like Claude) send one large edge-to-edge bitmap, which
-// GTK downscales in one linear pass (jagged) and draws louder than the bar's font glyphs.
-// Resample it once at device size, inset it to the glyphs' optical size, and tint
-// single-colour ones with the bar's text colour, as GTK does for symbolic icons.
-const INSET = 0.9
+const SIZE = 17 // the bar's icons
+const WIDE = 22 // a drawing much wider than tall would look small at that width
+const WORK = 128 // px the drawing is found at, before it is scaled once to the screen's px
 
-function renderPixmap(src: GdkPixbuf.Pixbuf, px: number, fg: Gdk.RGBA) {
-  const inner = Math.round(px * INSET)
-  const scaled = src.scale_simple(inner, inner, GdkPixbuf.InterpType.HYPER) ?? src
-  const out = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, px, px)!
+type Image = { px: Uint8Array; n: number }
+
+/** any icon as WORK by WORK RGBA rows */
+function load(icon: Gio.Icon | GdkPixbuf.Pixbuf): Image | null {
+  let src: GdkPixbuf.Pixbuf | null
+  if (icon instanceof GdkPixbuf.Pixbuf) src = icon
+  else {
+    const theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()!)
+    const path = theme.lookup_by_gicon(icon, WORK, 1, Gtk.TextDirection.NONE, 0).get_file()?.get_path()
+    src = path ? GdkPixbuf.Pixbuf.new_from_file_at_size(path, WORK, WORK) : null
+  }
+  if (!src) return null
+  const k = Math.min(WORK / src.get_width(), WORK / src.get_height())
+  const w = Math.max(1, Math.round(src.get_width() * k)), h = Math.max(1, Math.round(src.get_height() * k))
+  const out = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, WORK, WORK)!
   out.fill(0)
-  const off = Math.floor((px - inner) / 2)
-  scaled.composite(out, off, off, inner, inner, off, off, 1, 1, GdkPixbuf.InterpType.NEAREST, 255)
+  const x = (WORK - w) >> 1, y = (WORK - h) >> 1
+  src.composite(out, x, y, w, h, x, y, k, k, GdkPixbuf.InterpType.BILINEAR, 255)
+  return { px: out.get_pixels(), n: WORK }
+}
 
-  const data = out.get_pixels()
-  const stride = out.get_rowstride()
-  let mono = true
-  for (let y = 0; y < px && mono; y++)
-    for (let x = 0; x < px; x++) {
-      const i = y * stride + x * 4
-      const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]]
-      if (a > 0 && (Math.max(r, g, b) - Math.min(r, g, b) > 24 || r < 200)) {
-        mono = false
-        break
-      }
-    }
-  if (!mono) return Gdk.Texture.new_for_pixbuf(out)
+/** the image as white ink on a square `side` logical px wide, its drawing as large as fits */
+function draw({ px, n }: Image, scale: number): { texture: Gdk.Texture; side: number } | null {
+  const mask = glyphMask(px, n)
+  // no drawing to take out: the icon itself, without its colours
+  const shown = mask ?? Uint8Array.from({ length: n * n }, (_, i) => px[i * 4 + 3])
+  const box = inkBox(shown, n)
+  if (!box) return null
+  const side = box.w > box.h * 1.6 ? WIDE : SIZE
+  const size = Math.round(side * scale)
+  const white = new Uint8Array(n * n * 4)
+  for (let i = 0; i < n * n; i++) {
+    const grey = mask ? 255 : Math.round(0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2])
+    white.set([grey, grey, grey, shown[i]], i * 4)
+  }
+  const src = GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(white), GdkPixbuf.Colorspace.RGB, true, 8, n, n, n * 4)
+  const cut = src.new_subpixbuf(box.x, box.y, box.w, box.h)
+  const k = size / Math.max(box.w, box.h)
+  const w = Math.max(1, Math.round(box.w * k)), h = Math.max(1, Math.round(box.h * k))
+  const small = cut.scale_simple(w, h, GdkPixbuf.InterpType.HYPER)
+  if (!small) return null
+  const out = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, size, size)!
+  out.fill(mask ? 0xffffff00 : 0)
+  small.copy_area(0, 0, w, h, out, (size - w) >> 1, (size - h) >> 1)
+  return { texture: Gdk.Texture.new_for_pixbuf(out), side }
+}
 
-  const [fr, fg_, fb] = [fg.red, fg.green, fg.blue].map((c) => Math.round(c * 255))
-  const tinted = new Uint8Array(data)
-  for (let y = 0; y < px; y++)
-    for (let x = 0; x < px; x++) {
-      const i = y * stride + x * 4
-      tinted[i] = fr
-      tinted[i + 1] = fg_
-      tinted[i + 2] = fb
-      tinted[i + 3] = Math.round(tinted[i + 3] * fg.alpha)
-    }
-  return Gdk.Texture.new_for_pixbuf(
-    GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(tinted), GdkPixbuf.Colorspace.RGB, true, 8, px, px, stride),
-  )
+/** the theme's one-colour version of an icon named by the app */
+function symbolic(icon: unknown): Gio.Icon | null {
+  if (!(icon instanceof Gio.ThemedIcon)) return null
+  const theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()!)
+  const name = icon.get_names().map((n) => (n.endsWith("-symbolic") ? n : `${n}-symbolic`)).find((n) => theme.has_icon(n))
+  return name ? new Gio.ThemedIcon({ name }) : null
 }
 
 export default function TrayIcon({ item }: { item: AstalTray.TrayItem }) {
@@ -58,13 +75,24 @@ export default function TrayIcon({ item }: { item: AstalTray.TrayItem }) {
       pixelSize={SIZE}
       $={(self: Gtk.Image) => {
         const sync = () => {
-          // Electron apps have a generic id, but name themselves in the title or tooltip
-          const own = paneAppIcon(item.id, item.title, item.tooltipMarkup)
-          if (own) return self.set_from_gicon(own)
-          const icon = item.gicon
-          if (!(icon instanceof GdkPixbuf.Pixbuf)) return self.set_from_gicon(icon)
+          self.pixelSize = SIZE
+          const icon = item.gicon as Gio.Icon | GdkPixbuf.Pixbuf | null
+          const sign = symbolic(icon)
+          if (sign) return self.set_from_gicon(sign)
           const scale = self.get_native()?.get_surface()?.get_scale() ?? self.get_scale_factor()
-          self.set_from_paintable(renderPixmap(icon, Math.ceil(SIZE * scale), self.get_color()))
+          // Electron apps have a generic id, but name themselves in the title or tooltip
+          for (const from of [paneAppIcon(item.id, item.title, item.tooltipMarkup), icon]) {
+            try {
+              const image = from && load(from)
+              const glyph = image && draw(image, scale)
+              if (!glyph) continue
+              self.pixelSize = glyph.side
+              return self.set_from_paintable(glyph.texture)
+            } catch (e) {
+              console.error(`menubar: drawing the tray icon of ${item.id} failed: ${e}`)
+            }
+          }
+          if (icon) self.set_from_gicon(icon as Gio.Icon)
         }
         const id = item.connect("notify::gicon", sync)
         self.connect("realize", sync)

@@ -1,5 +1,6 @@
-import { type Accessor, createComputed } from "ags"
+import { type Accessor, createBinding, createComputed } from "ags"
 import { Gtk } from "ags/gtk4"
+import AstalNotifd from "gi://AstalNotifd?version=0.1"
 import Gsk from "gi://Gsk"
 import { elapsed, fmtElapsed } from "../../../service/recorder"
 import { prefs } from "../../../service/prefs"
@@ -10,6 +11,8 @@ import Clock from "../modules/Clock"
 import { privacyIcons } from "../modules/Privacy"
 
 // What the corner's titles show on the bar (status/corner.ts). The strip puts 6px between a title's children.
+
+const dnd = createBinding(AstalNotifd.get_default(), "dontDisturb")
 
 // two switches (the approved prototype's drawing); Pane Symbols has no Control Center glyph
 const CC_PATH =
@@ -30,6 +33,10 @@ export const controlCenterIcon = (): Gtk.Widget => {
 
 export const clock = () => (
   <box class="mb-num">
+    {/* before the date: the clock is fixed at the screen's edge, so its digits stay where they are */}
+    <box visible={dnd} tooltipText="Do Not Disturb">
+      <Icon name="nightlight" fill />
+    </box>
     <Clock showDate={prefs.as((p) => p.barDate)} />
   </box>
 ) as Gtk.Widget

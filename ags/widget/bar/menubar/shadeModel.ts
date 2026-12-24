@@ -1,9 +1,10 @@
 // How dark the shade behind the menu bar must be. Pure (no GTK) so it can be unit tested.
-// The ink is always white; the shade is the thinnest black that keeps it readable (WCAG 4.5:1).
+// The ink is always white. The shade gives it WCAG's 3:1 for bold and large marks; the soft shadow under
+// each letter and icon (_menubar.scss) does the rest, so the shade itself can stay almost unseen.
 
 export type Rgb = [number, number, number]
 
-const CONTRAST = 4.5
+const CONTRAST = 3
 const STEPS = 50 // alpha moves in 2% steps, as in the prototype
 
 const linear = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)

@@ -21,7 +21,7 @@ import { openSettings } from "../../settings/open"
 import { awake, setCaffeine, watchCaffeine } from "../../../service/caffeine"
 import { contextMenu } from "../common/barMenu"
 import { bloomEnter, bloomFrame } from "../../common/bloom"
-import GlassSurface from "../../common/GlassSurface"
+import GlassSurface, { flatSurface, type GlassSurfaceProps } from "../../common/GlassSurface"
 import { enterWhenInked, warmGlass, FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "../../common/glassPopover"
 import { glassAvailable } from "../glass/lib"
 
@@ -56,8 +56,11 @@ export function pageKeys() {
   }
 }
 
-// the modules and the pages that replace them, for the popover below or a panel of the menu bar (status/corner.ts)
-export function ControlCenter() {
+// the modules and the pages that replace them, for the popover below or, `flat`, on the menu bar's own
+// card (status/corner.ts)
+export function ControlCenter({ flat = false }: { flat?: boolean }) {
+  const Surface = (props: GlassSurfaceProps) =>
+    flat ? (flatSurface(props.children, props.shapes) as unknown as JSX.Element) : <GlassSurface {...props} />
   return (
     <Gtk.Stack
       class="large"
@@ -69,11 +72,11 @@ export function ControlCenter() {
       <box
         $type="named"
         name="cc"
-        class={glassAvailable() ? "bloom large cc cc-live" : "bloom large cc"}
+        class={flat || glassAvailable() ? "bloom large cc cc-live" : "bloom large cc"}
         orientation={Gtk.Orientation.VERTICAL}
         spacing={GAP}
       >
-        <GlassSurface
+        <Surface
           mode={glassMode}
           shapes={TOP_SHAPES}
           shapeTint={SHAPE_FLOOR}
@@ -91,8 +94,8 @@ export function ControlCenter() {
             </box>
             <MediaMini />
           </box>
-        </GlassSurface>
-        <GlassSurface
+        </Surface>
+        <Surface
           mode={glassMode}
           shapes={SLIDER_SHAPES}
           radius={CARD_RADIUS}
@@ -103,8 +106,8 @@ export function ControlCenter() {
           class="cc-glass"
         >
           <Sliders />
-        </GlassSurface>
-        <GlassSurface
+        </Surface>
+        <Surface
           mode={glassMode}
           shapes={ACTION_SHAPES}
           radius={999}
@@ -124,27 +127,27 @@ export function ControlCenter() {
             </box>
             <Doors />
           </box>
-        </GlassSurface>
+        </Surface>
       </box>
       <box $type="named" name="wifi">
-        <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
           <WifiPanel />
-        </GlassSurface>
+        </Surface>
       </box>
       <box $type="named" name="bt">
-        <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
           <BluetoothPanel />
-        </GlassSurface>
+        </Surface>
       </box>
       <box $type="named" name="audio">
-        <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
           <AudioPanel />
-        </GlassSurface>
+        </Surface>
       </box>
       <box $type="named" name="power">
-        <GlassSurface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
+        <Surface mode={glassMode} radius={PANEL_RADIUS} rim snapIn params={MODULE_PARAMS} tintSpec={LARGE_FLOOR}>
           <PowerPanel />
-        </GlassSurface>
+        </Surface>
       </box>
     </Gtk.Stack>
   )

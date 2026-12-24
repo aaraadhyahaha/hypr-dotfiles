@@ -315,6 +315,10 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   balances light wallpapers), menus always dark, shortcuts as symbols, and nothing on it or opened from it moves. Clock,
   notifications and toasts go to the right (over "Toasts drop from under the clock" in the centre), and sound, Bluetooth,
   Wi-Fi and battery get menus of their own, which loosens "One home each". Ruled on a prototype, 2026-12-24.
+- **The menu bar's panels look like its menus.** Pomodoro, calendar and notifications, and the Control Center share the
+  menus' card instead of floating glass modules, "just like macOS". The shade has to be barely seen, tray icons are
+  white, a moon by the clock means Do Not Disturb, floats can't rest under the bar, and Force Quit doesn't ask.
+  The user, 2026-12-24.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 
 ## Sources we borrow from

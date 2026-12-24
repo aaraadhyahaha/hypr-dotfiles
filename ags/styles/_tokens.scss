@@ -197,6 +197,8 @@ $app-knob: #fff; // knobs and the picked segment, in both modes
 // dark, whatever the wallpaper or theme (the user's ruling): these never flip. Nothing here is ever animated.
 $mb-ink: #fff;
 $mb-shade: #000; // its alpha comes from the wallpaper (shadeModel.ts)
+$mb-shade-h: 76px;
+$mb-ink-shadow: 0 0 3px rgba(#000, 0.34), 0 1px 1px rgba(#000, 0.2);
 $mb-height: 28px;
 $mb-font: $font-size-lg;
 $mb-open: rgba($mb-ink, 0.22); // a title whose menu is open
@@ -216,3 +218,6 @@ $mb-off: rgba($mb-ink, 0.38); // unavailable rows
 $mb-soft: rgba($mb-ink, 0.66); // notes, a head's reading
 $mb-track: rgba($mb-ink, 0.22);
 $mb-switch-knob: #2b2b31; // on a switch's white fill
+$mb-tile: rgba($mb-ink, 0.1); // a module's tile on a panel's card
+$mb-fill: rgba($mb-ink, 0.14); // a small control at rest, a glyph's disc
+$mb-tile-radius: 10px;

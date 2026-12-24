@@ -74,10 +74,12 @@ Every toggle that is **on** — QS tiles, Wi-Fi/BT halves, the Dark/Light segmen
 
 ## Menu bar
 
-The default bar (`bar.menubar`): 28px, flat, white ink only. A shade behind it, taken from the wallpaper, gives 4.5:1. Every number is a `$mb-*` token or in `MENUBAR`.
+The default bar (`bar.menubar`): 28px, flat, white ink only. A shade behind it, as thin as the wallpaper allows, gives 3:1 and fades along an S-curve with no edge; a soft shadow under each letter and icon (`$mb-ink-shadow`) does the rest. Every number is a `$mb-*` token or in `MENUBAR`.
 
 - **Nothing on it or opened from it animates**: no transition, slide, fade, blink or pulse. A title has no hover effect; only an open one has the 24px highlight.
 - Menus are always dark, whatever the theme: 24px rows, 13px corners, 5px inset, selection a neutral white lift. Row icons are Material Symbols at 16px, bar icons Pane Symbols at 17px.
+- **Panels are menus too** (Pomodoro, notifications and calendar, Control Center, media, privacy): the same card, hairlines, rows and white ink, no glass. Lists sit straight on the card; controls (Control Center, media) get `$mb-tile` tiles. On is a white fill with a dark glyph, never blue.
+- Tray icons are white glyphs like the rest, never the app's tile or colours.
 - Titles touch each other, the top edge and both corners. Digits are tabular (`.mb-num`).
 - Apple's wording: verbs, "…" when more input is needed, unavailable rows dimmed and never hidden, submenus one level deep, shortcuts as symbols.
 

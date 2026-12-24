@@ -4,7 +4,7 @@ import Gsk from "gi://Gsk"
 import Pango from "gi://Pango"
 import { Motion } from "./motion"
 import { bloomEnter, bloomFrame } from "./bloom"
-import GlassSurface from "./GlassSurface"
+import GlassSurface, { flatSurface } from "./GlassSurface"
 import { enterWhenInked, warmGlass, FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "./glassPopover"
 import { glassAvailable } from "../bar/glass/lib"
 import type { GlassMode } from "../bar/glass/glass"
@@ -229,8 +229,14 @@ export function ModuleGlass({ mode, children }: { mode: Val<GlassMode>; children
 // the class of the box around a ModuleGlass
 export const moduleClass = (cls: string) => `bloom large cc ${glassAvailable() ? "cc-live " : ""}${cls}`
 
-// `width` cells of modules in their glass: what a popover (below) or a panel of the menu bar
-// (bar/status/panel.tsx) shows
+// modules on the menu bar's own card instead of in glass of their own (bar/status/panel.tsx)
+export const FlatModules = ({ class: cls, children }: { class: string; children: JSX.Element | JSX.Element[] }) => (
+  <box class={`bloom large cc cc-live ${cls}`}>
+    {flatSurface(<box orientation={Gtk.Orientation.VERTICAL}>{children}</box>, SHAPES)}
+  </box>
+)
+
+// `width` cells of modules in their glass: what a popover (below) shows
 export function ModuleBody({ class: cls, width = 4, mode, children }: {
   class: string
   width?: number // cells

@@ -8,6 +8,7 @@ import { GoalBar, Heatmap, Streak } from "./PomodoroStats"
 import Icon from "../common/Icon"
 import { openSettings } from "../settings/open"
 import { contextMenu } from "../bar/common/barMenu"
+import { Hairline, PanelRow } from "../bar/status/panelParts"
 import { sessionOf } from "./model"
 
 const [state, setState] = createState<PomodoroState>({ ...pomodoro.state })
@@ -97,6 +98,23 @@ function TimerCard() {
   )
 }
 
+const TaskEntry = ({ onReady }: { onReady?: (entry: Gtk.Entry) => void }) => (
+  <Gtk.Entry
+    hexpand
+    placeholderText="What are you focusing on?"
+    $={(self: Gtk.Entry) => {
+      onReady?.(self)
+      // the launcher sets the task too
+      const sync = () => self.text !== pomodoro.state.task && self.set_text(pomodoro.state.task)
+      sync()
+      self.connect("changed", () => {
+        if (self.text !== pomodoro.state.task) pomodoro.setTask(self.text)
+      })
+      state.subscribe(sync)
+    }}
+  />
+)
+
 function Task() {
   let entry: Gtk.Entry
   return (
@@ -108,20 +126,7 @@ function Task() {
       </box>
       <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} hexpand>
         <label class="cc-title" xalign={0} label="Task" />
-        <Gtk.Entry
-          hexpand
-          placeholderText="What are you focusing on?"
-          $={(self: Gtk.Entry) => {
-            entry = self
-            // the launcher sets the task too
-            const sync = () => self.text !== pomodoro.state.task && self.set_text(pomodoro.state.task)
-            sync()
-            self.connect("changed", () => {
-              if (self.text !== pomodoro.state.task) pomodoro.setTask(self.text)
-            })
-            state.subscribe(sync)
-          }}
-        />
+        <TaskEntry onReady={(self) => (entry = self)} />
       </box>
     </box>
   )
@@ -167,6 +172,21 @@ export const pomodoroModules = () => [
     <Round icon="settings" label="Timer Settings" on={editing} onClick={() => setEditing(!editing.get())} />
   </box>,
   <TodayCard />,
+]
+
+// the same on the menu bar's own card, laid out like its menus
+export const pomodoroFlat = (close: () => void) => [
+  <TimerCard />,
+  <Hairline />,
+  <box class="mb-field">
+    <label class="mb-i mb-lead" label="edit" />
+    <TaskEntry />
+  </box>,
+  <Hairline />,
+  <TodayCard />,
+  <Hairline />,
+  <PanelRow icon="tune" text="Edit Timer" on={editing} onClick={() => setEditing(!editing.get())} />,
+  <PanelRow icon="settings" text="Focus Settings…" onClick={() => (close(), openSettings("focus"))} />,
 ]
 
 export const pomodoroTime = state.as((s) => fmt(s.remaining))
