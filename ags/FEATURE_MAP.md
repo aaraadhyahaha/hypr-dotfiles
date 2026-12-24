@@ -35,6 +35,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `svc.desk` | `onDesk`: true on the Desk, the quiet PDF + browser workspace | `service/desk.ts` |
 | `svc.focus` | Focus mode (Super+F): hides the bar, dock and desktop widgets | `service/focusMode.ts` |
 | `desk.time` | Time left (Continuum or Pomodoro) in the Desk's corner | `widget/desktime/DeskTime.tsx` |
+| `svc.sound` | Tacet's five sounds, the low battery notice | `service/sound.ts`, `soundModel.ts`, `lowBattery.ts`, `assets/sounds/` |
 | `svc.animations` | One switch for all animations (GNOME `enable-animations`) | `service/animations.ts` |
 | `svc.hypr` | Lua-first `hyprctl dispatch` helper | `service/hypr.ts` |
 | `svc.caffeine` | Keep awake (hypridle) | `service/caffeine.ts` |
@@ -141,7 +142,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Fonts:** `~/Projects/tacet-font/build.py` installs Tacet Serif, Tacet Serif Display (Newsreader at two optical sizes) and Tacet Mark. Without them the stage falls back to SF Pro and the mark is an empty box.
 
 ### `core.appicon` — whose app is this (themed Pane icon)
-- **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name, tidied by `cleanName(name, id)` (versions, packaging words, generic tails; exceptions in `NAMES`), which launcher rows (`readApps`), dock labels (`identify`, the installed map in `dock/service.ts`) and the menu bar (through those) use too; search matches the original name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program; `cleanName`). **Test:** `appIconModel.test.ts`.
+- **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name; `tileIcon`/`tileName`: the tile of an app whose entry names an image file (dock and launcher use them too). Names are tidied by `cleanName(name, id)` (versions, packaging words, generic tails; exceptions in `NAMES`), which launcher rows (`readApps`), dock labels (`identify`, the installed map in `dock/service.ts`) and the menu bar (through those) use too; search matches the original name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program; `cleanName`). **Test:** `appIconModel.test.ts`.
 - **Used by:** `notif.row`/`toasts`, `bar.privacy` rows, `bar.media` cover fallback. Launcher quick actions name app icons directly. Theme: Pane Graphite, `~/Projects/pane-icons/graphite.py` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
 
 ### `core.glass-surface`: Liquid Glass beyond the bar
@@ -190,7 +191,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
   - `class Pomodoro`: getters `settings`/`days`/`today`/`streak`/`fraction`
   - controls `toggle`/`start`/`pause`/`reset`/`skip`/`setTask` · `startFocus(mins?, task?)` (one-off focus length, used by the launcher) · `setSettings`
   - `persist`/`restore` (survives restarts via wall-clock end)
-  - `tick` · `advance` (phase change, day stats, notify-send + paplay)
+  - `tick` · `advance` (phase change, day stats, notify-send + `svc.sound`)
 - **Used by:** `bar.pomodoro`, `launcher` (`pomo`/`focus` actions).
 
 ### `svc.motion` — Motion tasks (read-only, GET only)
@@ -201,7 +202,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Used by:** `desktop.w.motion`.
 
 ### `svc.timer` — countdown timers
-- **Code:** `service/timer.ts` — `timers` state; wall-clock ends persisted to `~/.local/share/ags/timers.json` (`load`, `saveText`), so they survive restarts and suspend; `ring` (notify-send + paplay `complete.oga`, "late" if it ended while ags was down); `addTimer(secs, label)`; `cancelTimer(id)`; `restoreTimers()` (called in `app.ts`).
+- **Code:** `service/timer.ts` — `timers` state; wall-clock ends persisted to `~/.local/share/ags/timers.json` (`load`, `saveText`), so they survive restarts and suspend; `ring` (notify-send + `svc.sound`, "late" if it ended while ags was down); `addTimer(secs, label)`; `cancelTimer(id)`; `restoreTimers()` (called in `app.ts`).
 - **Model:** `service/timerModel.ts` — `Timer` type, `fmtSpan`, `fmtLeft`, `fmtClock`, `splitDue`, `sanitize`, `timerTitle`. **Test:** `timerModel.test.ts`.
 - **Used by:** `launcher` (`timer 10m tea` starts one; bare `timer` lists running ones, Enter cancels).
 
@@ -234,7 +235,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Started by:** Super+L, idle and sleep, through `loginctl lock-session` and hypridle's `lock_cmd` (`hypr/hypridle.conf` and `service/idleModel.ts`, keep them the same); at login by `hypr/conf/autostart.lua`. hyprlock where it isn't installed.
 - **Code:** `widget/lock/lock.ts`: `Scene` (wallpaper and clock, drawn; `widget/common/wall.ts` has the wallpaper and the mark, shared with `closing`), `view` (one window per monitor), `check` (password), `flight`/`match`/`leave` (the unlock), `giveUp`. Outside the shell: a crash of either doesn't touch the other. It exits 0 only after the right password.
 - **Model:** `lockModel.ts` (`clockPose`, `verdict`). **Test:** `lockModel.test.ts`. Timings: `LOCK` in `motionTokens.ts`.
-- **Install:** `native/lock/rebuild.sh`, after every change here → `~/.local/bin/tacet-lock`, `~/.local/lib/tacet/`. `auth.c` (`tacet-auth`) asks PAM, with the service `tacet-lock` (it opens the keyring too), or hyprlock's where that isn't installed. `tacet-lock` starts hyprlock when Tacet's ends any other way than unlocked. `--preview`: the same on a layer, nothing is locked. `--startup`: begins with the mark on black (`startup`, `openingBox`). `TACET_TRACE=1` prints the ms between frames.
+- **Install:** `native/lock/rebuild.sh`, after every change here → `~/.local/bin/tacet-lock`, `~/.local/lib/tacet/` (its two sounds too). `auth.c` (`tacet-auth`) asks PAM, with the service `tacet-lock` (it opens the keyring too), or hyprlock's where that isn't installed. `tacet-lock` starts hyprlock when Tacet's ends any other way than unlocked. `--preview`: the same on a layer, nothing is locked. `--startup`: begins with the mark on black (`startup`, `openingBox`). `TACET_TRACE=1` prints the ms between frames.
 - **Login:** `native/lock/login/install.sh` (root; `--remove` undoes it) writes `/etc/sddm.conf.d/10-tacet-login.conf` (SDDM opens the session without asking, once per boot) and `/etc/pam.d/tacet-lock`. `hypr/conf/autostart.lua` runs `tacet-lock --login` first: `--startup` unless SDDM's own screen asked (after a logout; logind's `Service`). The shell starts behind the lock, so nothing in it may ask the keyring before it is open (`loginKeyring` in `service/motion.ts`).
 - **Unlock:** the clock flies on the layer `tacet-unlock` (made before locking: layer-shell refuses surfaces while locked), after the session is open; clicks go through it. The bar's clock steps aside: `ags request menubar clock hide|show` (`hideClock` in `bar/modules/Clock.tsx`).
 - **Testing:** only in `dock.lab`, with `rebuild.sh --test DIR` and password rules in `DIR/pam.d`: three wrong passwords against the real rules lock the account. Put a stub `hyprlock` first in the PATH: the fallback asks the real rules.
@@ -278,8 +279,15 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 
 ### `svc.adopt` — newly installed apps fit in
 - **Code:** `service/adopt.ts`: `startAdopt` (from `app.ts` `main`; once at idle, then on `Gio.AppInfoMonitor` "changed" after `SETTLE_MS`), `adopt` (one run at a time: `~/Projects/pane-icons/adopt.py` when it exists, then `writeRules`). **Model:** `adoptModel.ts` (`floatsByDefault`, `windowClass`, `namedClasses`: classes `rules.lua`/`shell.lua` already name, `floatData`). **Test:** `adoptModel.test.ts`.
-- **Script contract:** prints one JSON line per newly adopted icon (`{"id", "icon"}`) or nothing, exit 0; a failure is logged once.
+- **Script contract:** prints one JSON line per newly adopted icon (`{"id", "icon"}`) or nothing, exit 0; a failure is logged once. An `Icon=` that is a file path can't be themed: its tile is named after the desktop id, and `tileIcon`/`tileName` (`core.appicon`) use it.
 - **Hyprland:** writes `~/.local/state/ags/apps.lua-data` (one window class per line); `~/.config/hypr/conf/apps.lua` floats and centres them, read when the config loads. Test: `lua conf/apps.test.lua` from `~/.config/hypr`.
+
+### `svc.sound` — Tacet's own sounds
+- **Code:** `service/sound.ts` (`playSound`: through `pw-play`, silent when `prefs.sounds` is off). **Model:** `soundModel.ts` (`soundArgv` with the volume, `noticeDue`: notifications within a second make one sound, `lowMark`). **Test:** `soundModel.test.ts`.
+- **Files:** `assets/sounds/*.wav`, the "felt" set from `~/Projects/tacet-prototype/sound/make.py`, picked by the user.
+- **Played by:** `open`/`close` in `lock.screen` (`play` in `lock.ts`; unlock and lock, nothing for `--startup`'s scene), `close` in `closing`, `notice` in `toasts` (`arrive`: only for a toast that shows, never with the `suppress-sound` hint), `done` in `svc.timer` and `svc.pomodoro`, `warn` in `lowBattery.ts`.
+- **Low battery:** `lowBattery.ts` `watchBattery` (from `app.ts`): a notification once at 20% and once at 10% while discharging.
+- **Switch:** Settings › Sound › System sounds.
 
 ### `svc.animations` — all animations on or off
 - **Code:** `service/animations.ts` — `reduceMotion`, `toggleReduceMotion()`. The only saved state is the gsetting `org.gnome.desktop.interface enable-animations`; a change (from anywhere) is applied to `Gtk.Settings` and to Hyprland (`hyprctl eval`). `conf/animations.lua` reads the gsetting on load, `desk.lua` `go` restores whatever was set, `wallpaper-set.sh` skips its transition.

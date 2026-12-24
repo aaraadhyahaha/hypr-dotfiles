@@ -1,4 +1,5 @@
 import GLib from "gi://GLib"
+import { playSound } from "./sound"
 import { readText, saveText } from "./stateFile"
 
 export type Phase = "focus" | "short" | "long"
@@ -42,7 +43,6 @@ interface Data {
 }
 
 const FILE = `${GLib.get_user_data_dir()}/pomodoro/data.json`
-const SOUND = "/usr/share/sounds/freedesktop/stereo/complete.oga"
 
 const DEFAULTS: Settings = { focus: 25, short: 5, long: 15, longEvery: 4, goal: 8 }
 
@@ -304,8 +304,8 @@ class Pomodoro {
                 phase === "focus"
                     ? `${task ? task + " - " : ""}take a ${s[next]} min break`
                     : "Ready for the next focus session"
-            run(["notify-send", "-a", "Pomodoro", title, body])
-            run(["paplay", SOUND])
+            run(["notify-send", "-a", "Pomodoro", "-h", "boolean:suppress-sound:true", title, body])
+            playSound("done")
         }
     }
 }

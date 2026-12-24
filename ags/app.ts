@@ -18,6 +18,7 @@ import { focusMode, setFocusMode, toggleFocusMode } from "./service/focusMode"
 import { LAYER_GONE } from "./widget/common/motion"
 import { restoreTimers } from "./service/timer"
 import { startAdopt } from "./service/adopt"
+import { watchBattery } from "./service/lowBattery"
 import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { menubarRequest } from "./widget/bar/menubar/request"
 import { togglePanel } from "./widget/bar/status/toggle"
@@ -99,5 +100,6 @@ app.start({
     Dock()
     startAuth()
     startAdopt()
+    watchBattery()
   },
 })

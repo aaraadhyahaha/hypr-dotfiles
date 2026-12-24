@@ -13,6 +13,7 @@ import { dateMenuOpen } from "../bar/modules/DatePanel"
 import { onDesk } from "../../service/desk"
 import { focusMode } from "../../service/focusMode"
 import { prefs } from "../../service/prefs"
+import { playSound } from "../../service/sound"
 
 // after the Desk, only this many held toasts come up; the rest wait in the notification center
 const HELD_MAX = 3
@@ -109,6 +110,11 @@ export default function Toasts() {
     resolved = n.connect("resolved", () => leave())
   }
 
+  const arrive = (n: AstalNotifd.Notification) => {
+    show(n)
+    if (!n.suppressSound) playSound("notice")
+  }
+
   const quiet = () => onDesk.get() || focusMode.get()
 
   notifd.connect("notified", (_, id) => {
@@ -120,7 +126,7 @@ export default function Toasts() {
       held = [...held.filter((h) => h !== id), id]
       return
     }
-    if (!dateMenuOpen.get()) show(n)
+    if (!dateMenuOpen.get()) arrive(n)
   })
 
   const release = () => {
@@ -128,7 +134,7 @@ export default function Toasts() {
     // one dismissed or withdrawn meanwhile is gone from notifd
     const waiting = held.map((id) => notifd.get_notification(id)).filter((n) => n !== null)
     held = []
-    waiting.slice(-HELD_MAX).forEach(show)
+    waiting.slice(-HELD_MAX).forEach(arrive)
   }
   onDesk.subscribe(release)
   focusMode.subscribe(release)

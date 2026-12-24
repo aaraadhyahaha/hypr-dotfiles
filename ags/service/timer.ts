@@ -1,6 +1,7 @@
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { interval } from "ags/time"
+import { playSound } from "./sound"
 import { readText, saveText } from "./stateFile"
 import { type Timer, splitDue, sanitize, timerTitle, fmtClock } from "./timerModel"
 
@@ -9,7 +10,6 @@ import { type Timer, splitDue, sanitize, timerTitle, fmtClock } from "./timerMod
 // timeout would pause while the machine sleeps).
 
 const FILE = `${GLib.get_user_data_dir()}/ags/timers.json`
-const SOUND = "/usr/share/sounds/freedesktop/stereo/complete.oga"
 
 export const [timers, setTimers] = createState<Timer[]>([])
 
@@ -36,8 +36,8 @@ function spawn(argv: string[]) {
 // late: it ended while ags wasn't running
 function ring(t: Timer, late: boolean) {
   const body = late ? `${timerTitle(t)} · ended ${fmtClock(t.endWall)}` : timerTitle(t)
-  spawn(["notify-send", "-a", "Timer", "Timer done", body])
-  if (!late) spawn(["paplay", SOUND])
+  spawn(["notify-send", "-a", "Timer", ...(late ? [] : ["-h", "boolean:suppress-sound:true"]), "Timer done", body])
+  if (!late) playSound("done")
 }
 
 function commit(list: Timer[]) {

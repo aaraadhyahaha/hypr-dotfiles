@@ -10,6 +10,7 @@ export type Prefs = {
   dimAfter: number // idle timers in seconds; 0 = never
   lockAfter: number
   sleepAfter: number
+  sounds: boolean // Tacet's own (svc.sound); the lock screen reads it too
   // what the menu bar shows
   barSound: boolean
   barBluetooth: boolean
@@ -28,6 +29,7 @@ export const DEFAULTS: Prefs = {
   dimAfter: 150,
   lockAfter: 300,
   sleepAfter: 600,
+  sounds: true,
   barSound: true,
   barBluetooth: true,
   barBatteryPercent: true,
@@ -56,6 +58,7 @@ export function normalize(raw: unknown): Prefs {
     dimAfter: num(r.dimAfter, 0, 86400, d.dimAfter),
     lockAfter: num(r.lockAfter, 0, 86400, d.lockAfter),
     sleepAfter: num(r.sleepAfter, 0, 86400, d.sleepAfter),
+    sounds: bool(r.sounds, d.sounds),
     barSound: bool(r.barSound, d.barSound),
     barBluetooth: bool(r.barBluetooth, d.barBluetooth),
     barBatteryPercent: bool(r.barBatteryPercent, d.barBatteryPercent),

@@ -3,7 +3,7 @@ import GioUnix from "gi://GioUnix"
 import GLib from "gi://GLib"
 import GdkPixbuf from "gi://GdkPixbuf"
 import { Gdk, Gtk } from "ags/gtk4"
-import { appIcon } from "../common/appIcon"
+import { appIcon, tileIcon } from "../common/appIcon"
 import { thumbCrop } from "./minimizeModel.ts"
 
 // icon → texture cache. Misses return null at once and load one per low-priority idle,
@@ -114,8 +114,9 @@ export const iconTextureCached = (icon: Gio.Icon, px: number) => cache.get(idOf(
 
 /** an app's icon: its desktop entry's, else a theme icon named like the class, else the fallback */
 export function iconFor(app: { desktopId: string | null; key: string }): Gio.Icon {
+  const own = app.desktopId ? GioUnix.DesktopAppInfo.new(`${app.desktopId.replace(/\.desktop$/, "")}.desktop`)?.get_icon() : null
   return (
-    (app.desktopId ? GioUnix.DesktopAppInfo.new(`${app.desktopId.replace(/\.desktop$/, "")}.desktop`)?.get_icon() : null) ??
+    (own ? tileIcon(app.desktopId, own) : null) ??
     appIcon(app.desktopId, app.key.replace(/^class:/, "")) ??
     new Gio.ThemedIcon({ name: FALLBACK })
   )

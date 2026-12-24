@@ -1,6 +1,7 @@
 import { createBinding, createComputed, createState } from "ags"
 import AstalWp from "gi://AstalWp?version=0.1"
 import { byName, full, outputIcon, shortNames } from "../../bar/quicksettings/audio"
+import { prefs, updatePrefs } from "../../../service/prefs"
 import type { ListItem, Page, Row } from "../types"
 
 const audio = AstalWp.get_default()?.audio
@@ -66,6 +67,15 @@ export const sound: Page = {
   groups: [
     level("Volume", "Mute", audio?.defaultSpeaker, speakers),
     [devices("Output", speakers, outputIcon)],
+    [
+      {
+        kind: "switch",
+        label: "System sounds",
+        hint: "Notifications, timers, low battery, locking and unlocking",
+        value: prefs.as((p) => p.sounds),
+        set: (on) => updatePrefs({ sounds: on }),
+      },
+    ],
     [...level("Microphone level", "Mute microphone", audio?.defaultMicrophone, mics), devices("Input", mics, () => "mic")],
   ],
 }

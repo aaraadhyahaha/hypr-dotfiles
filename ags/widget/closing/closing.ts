@@ -7,6 +7,7 @@ import { Astal, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { POWER } from "../../service/powerModel.ts"
+import { playSound } from "../../service/sound"
 import { appIcon, appName } from "../common/appIcon"
 import { animationsOn, MOTION } from "../common/motion"
 import { CLOSING } from "../common/motionTokens.ts"
@@ -99,6 +100,7 @@ async function finish(op: Ending) {
   })
   const played = Promise.all(scenes.map((s) => s.play()))
   wins.forEach((w) => w.present())
+  playSound("close")
   await Promise.race([played, sleep(LENGTH + LATE)])
 
   let why = ""

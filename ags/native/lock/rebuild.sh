@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build and install the lock screen into ~/.local: bin/tacet-lock, lib/tacet/{lock.js,tacet-auth}.
+# Build and install the lock screen into ~/.local: bin/tacet-lock, lib/tacet/{lock.js,tacet-auth,sounds}.
 # Run it after changing widget/lock/ or this folder. `--test DIR` installs into DIR instead, with a
 # password check that follows DIR/pam.d rather than the system's (scripts/dock-lab).
 set -eu
@@ -16,4 +16,5 @@ grep -q Gtk4SessionLock "$tmp/lock.js" || { echo "ags bundle's format has change
 install -Dm755 tacet-lock "$prefix/bin/tacet-lock"
 install -Dm755 "$tmp/tacet-auth" "$prefix/lib/tacet/tacet-auth"
 install -Dm644 "$tmp/lock.js" "$prefix/lib/tacet/lock.js"
+install -Dm644 -t "$prefix/lib/tacet/sounds" ../../assets/sounds/open.wav ../../assets/sounds/close.wav
 echo "installed into $prefix"

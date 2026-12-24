@@ -12,6 +12,8 @@ import cairo from "cairo"
 import System from "system"
 import { bezier } from "../common/bezier.ts"
 import { CURVES, DURATIONS, LOCK } from "../common/motionTokens.ts"
+import { parse } from "../../service/prefsModel.ts"
+import { type Sound, soundArgv } from "../../service/soundModel.ts"
 import { paintMark, paintWall, rect, type Wall, wallpaper, white } from "../common/wall.ts"
 import { clockPose, openingBox, type Size, verdict } from "./lockModel.ts"
 
@@ -290,6 +292,17 @@ const run = (argv: string[], input: string | null) =>
     })
   })
 
+/** a sound is never worth a lock screen: whatever goes wrong here is only logged */
+function play(name: Sound) {
+  try {
+    const file = `${GLib.get_user_state_dir()}/ags/settings.json`
+    const text = GLib.file_test(file, GLib.FileTest.EXISTS) ? new TextDecoder().decode(GLib.file_get_contents(file)[1]) : null
+    if (parse(text).sounds) launcher.spawnv(soundArgv(`${LIB}/sounds`, name))
+  } catch (e) {
+    console.error("tacet-lock: no sound:", e)
+  }
+}
+
 function check(entry: Gtk.PasswordEntry) {
   const password = entry.get_text()
   if (!password || checking || opened) return
@@ -306,6 +319,7 @@ function check(entry: Gtk.PasswordEntry) {
       else if (v.kind === "broken") giveUp(`tacet-auth ended with ${status}`)
       else {
         opened = true
+        play("open")
         leave().catch((e) => {
           console.error("tacet-lock: the flight failed:", e)
           open()
@@ -414,12 +428,16 @@ function start() {
     arrive(v)
     if (!still) v.flight = flight(v)
     onLayer(v.win, v.monitor, LayerShell.KeyboardMode.EXCLUSIVE)
+    if (!STARTUP) play("close")
     return v.win.present()
   }
   if (!SessionLock.is_supported()) throw Error("the compositor has no session lock")
   session = new SessionLock.Instance()
   let locked = false
-  session.connect("locked", () => (locked = true))
+  session.connect("locked", () => {
+    locked = true
+    if (!STARTUP) play("close") // at login the mark is already there: nothing closes
+  })
   session.connect("failed", () => giveUp("the compositor refused the lock"))
   const monitors = Gdk.Display.get_default()!.get_monitors()
   const first = new Map<Gdk.Monitor, View>()
