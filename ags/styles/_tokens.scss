@@ -111,6 +111,7 @@ $glass-ink-dark: rgba(#000, 0.85);
 
 // desktop edit mode: dims (and, through Hyprland's blur, softens) everything behind
 $edit-scrim: rgba($scrim, 0.35);
+$edit-scrim-from: rgba($scrim, 0.14); // above the layer rules' ignore_alpha (0.1), or there is no blur yet
 
 // semantic text
 $text: $on-surface;

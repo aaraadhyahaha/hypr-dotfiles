@@ -94,9 +94,11 @@ hl.layer_rule({
 -- that holds every menu and catches the clicks outside, so it lies over the dock (order 0, mapped later) but
 -- under the bar, which keeps the pointer (a lower order is nearer the top). Only the menus themselves (0.66)
 -- are blurred, not their shadow (0.28)
-hl.layer_rule({ name = "ags-menubar-still", match = { namespace = "^menubar(-host|-shade)?$" }, no_anim = true })
+hl.layer_rule({ name = "ags-menubar-still", match = { namespace = "^menubar(-host|-shade|-scrim)?$" }, no_anim = true })
 hl.layer_rule({ name = "ags-menubar-top", match = { namespace = "^menubar$" }, order = -1 })
 hl.layer_rule({ name = "ags-menubar-host", match = { namespace = "^menubar-host$" }, blur = true, ignore_alpha = 0.5 })
+-- the strip behind the bar in desktop edit mode: the desktop's own blur (ags-blur, ags-desktop-xray), so no seam
+hl.layer_rule({ name = "ags-menubar-scrim", match = { namespace = "^menubar-scrim$" }, blur = true, xray = true, ignore_alpha = 0.1 })
 hl.layer_rule({ name = "ags-desktop-xray", match = { namespace = "^desktop$" }, xray = true })
 
 -- the dock (ags/widget/dock) comes from its own edge

@@ -17,11 +17,6 @@ window.MenuBar {
     animation: none;
   }
 
-  // the desktop's edit scrim reaches the top edge
-  &.editing {
-    background: $edit-scrim;
-  }
-
   .icon {
     font-size: 17px;
   }
@@ -33,6 +28,10 @@ window.MenuBar {
 
 // full strength here: shade.ts sets the wallpaper's alpha as the box's opacity. It fades from the very top along
 // an S-curve, so there is no flat band and no edge to see
+window.MenuBarScrim {
+  @include edit-scrim;
+}
+
 window.MenuBarShade {
   background: transparent;
 

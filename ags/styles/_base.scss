@@ -2,6 +2,13 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
+// desktop edit mode (edit-scrim in _mixins.scss)
+@keyframes edit-scrim-in {
+  from {
+    background-color: $edit-scrim-from;
+  }
+}
+
 @keyframes pulse {
 
   0%,

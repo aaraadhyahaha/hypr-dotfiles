@@ -38,6 +38,11 @@ $transition: color $dur-fast $ease, background-color $dur-fast $ease, border-col
 }
 
 // strip the theme's default button chrome
+@mixin edit-scrim {
+  background-color: $edit-scrim;
+  animation: edit-scrim-in $dur-enter $ease-out;
+}
+
 @mixin flat-button {
   border: none;
   box-shadow: none;

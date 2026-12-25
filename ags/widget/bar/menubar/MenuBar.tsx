@@ -11,6 +11,7 @@ import type { MenuHost, Title } from "../menu/types"
 import { leftTitles } from "../menus/index"
 import { rightTitles } from "../status/index"
 import Pips from "./Pips"
+import { MENUBAR } from "./config"
 import { createShade } from "./shade"
 import { StripLayout } from "./StripLayout"
 
@@ -57,10 +58,36 @@ function makeEntry(title: Title, host: MenuHost): Entry {
   })
 }
 
+// Desktop edit mode's scrim behind the bar: the desktop starts below the bar's zone. A window of its own,
+// because blur on the bar's would leave a haze round every word. The bar lies over it (conf/shell.lua).
+function createScrim(monitor: Gdk.Monitor) {
+  const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
+  const win = new Astal.Window({
+    application: app,
+    name: "menubar-scrim",
+    namespace: "menubar-scrim",
+    cssClasses: ["MenuBarScrim"],
+    gdkmonitor: monitor,
+    layer: Astal.Layer.TOP,
+    exclusivity: Astal.Exclusivity.IGNORE,
+    anchor: TOP | LEFT | RIGHT,
+    child: new Gtk.Box({ heightRequest: MENUBAR.height }),
+    visible: false,
+  })
+  const sync = () => {
+    win.layer = onDesk.get() ? Astal.Layer.BOTTOM : Astal.Layer.TOP // the bar's own layer
+    win.visible = editing.get()
+  }
+  editing.subscribe(sync)
+  onDesk.subscribe(sync)
+  sync()
+}
+
 export default function MenuBar(monitor: Gdk.Monitor) {
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor
   // mapped before the bar: on the Desk both are on the bottom layer, and the later one is on top
   const shade = createShade(monitor)
+  createScrim(monitor)
   const host = createMenuHost(monitor)
   watchCorner(host)
   const left = leftTitles(host)
@@ -104,7 +131,7 @@ export default function MenuBar(monitor: Gdk.Monitor) {
       visible={false}
       name="bar"
       namespace="menubar"
-      class={editing.as((on) => (on ? "MenuBar editing" : "MenuBar"))}
+      class="MenuBar"
       gdkmonitor={monitor}
       // on the Desk the bar drops below the windows but keeps its zone, so nothing re-tiles
       layer={onDesk.as((on) => (on ? Astal.Layer.BOTTOM : Astal.Layer.TOP))}

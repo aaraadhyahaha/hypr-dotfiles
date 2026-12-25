@@ -305,6 +305,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Contract:** `docs/menubar/CONTRACT.md` (rulings, surfaces, interfaces). Spec: `~/Projects/menubar-prototype`.
 - **Strip:** `menubar/MenuBar.tsx` (window `name="bar"`, namespace `menubar`; `bars`), `StripLayout.ts` + `stripModel.ts` (`fitTitles`), `Pips.tsx` (empty, `used`, `on`, `urgent`) + `workspaces.ts` over `modules/wsSlots.ts` (`slots`, `pruneUrgent`; test `wsSlots.test.ts`), `request.ts` (`ags request menubar toggle|open|close|state`; Super+Shift+M).
 - **Shade:** `menubar/shade.ts` (own window `menubar-shade`) + `shadeModel.ts` (`shadeAlpha`, `columnMeans`, `gridLuminance`), read from the `.glw` file. It also feeds glass panels: `setWallSource`, `backdropChanged` in `glass/glass.ts`.
+- **Edit scrim:** `createScrim` in `menubar/MenuBar.tsx` (own window `menubar-scrim`, shown in desktop edit mode; blur rule in `hypr/conf/shell.lua`), `.MenuBarScrim`, mixin `edit-scrim`.
 - **Right side:** `status/index.ts` (order); `system.ts` + `statusModel.ts` (sound, Bluetooth, Wi-Fi, battery; `BatteryTitle.tsx`); `tray.ts`, `trayRows.ts`, `trayRowsModel.ts`, `TrayIcon.tsx`; `corner.ts` + `cornerParts.tsx` (active-only items, Control Center, clock); `TrayIcon.tsx` draws white glyphs with `trayGlyphModel.ts` (`glyphMask`, `inkBox`); `panel.tsx` (`panel`, `modulePanel`: panel content on the menus' card, through `FlatModules` in `core.modules` and `flatSurface` in `GlassSurface.tsx`), `panelParts.tsx` (`PanelRow`, `Head`, `Hairline`, `PanelButton`); `toggle.ts` (`togglePanel`, `ccHolder`).
 - **Settings page:** `widget/settings/pages/menubar.ts` (`prefs.bar*`).
 - **Tests:** `stripModel`, `shadeModel`, `statusModel`, `trayRowsModel`, `trayGlyphModel`.
@@ -476,7 +477,7 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 
 ### `desktop.state` — edit mode & visibility
 - **Code:** `state.ts` — `editing`/`setEditing`, `uncovered` (no tiled/fullscreen window), `live` = edit mode or uncovered.
-- **Touches:** `bar.menubar` (`.editing` scrim), every ticking widget.
+- **Touches:** `bar.menubar` (`createScrim`), every ticking widget.
 
 ### `desktop.layout` — grid model (pure)
 - **Code:** `layout.ts` — constants `CELL`/`GAP`/`MARGIN`/`SPANS`; `gridFor`/`NOMINAL`; px↔cell `cellToPx`/`pxToCell`; `fits`, `nearestFree`, `firstFree`; `nearestSize`; `reflow`; `adapt` (re-anchor onto another grid on a scale change, touching widgets as groups); `makeId`, `serialize`, `parseExtent`, `parseLayout`.
