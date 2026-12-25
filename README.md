@@ -1,117 +1,52 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
-  <img src=".github/assets/banner-light.svg" alt="Tacet: a calm Hyprland desktop, with a shell written from scratch" width="100%">
-</picture>
+<img src=".github/assets/hero.svg" alt="Tacet: a calm Hyprland desktop, with a shell written from scratch. The desktop with its menu bar, frosted widgets and dock" width="100%">
 
-Hyprland (Lua config) · AGS v3 + GTK4 · TypeScript · matugen · kitty · fish
-
-[Tour](#tour) · [Keys](#keys) · [Install](#install) · [Not included](#not-included) · [Development](#development)
-
-<img src=".github/assets/desktop.webp" alt="The desktop: a flat menu bar, frosted widgets and a dock over a wallpaper of slate, sage and amber waves" width="100%">
+<a href="#tour"><img src=".github/assets/nav-tour.svg" alt="Tour" height="36"></a>&nbsp;<a href="#keys"><img src=".github/assets/nav-keys.svg" alt="Keys" height="36"></a>&nbsp;<a href="#install"><img src=".github/assets/nav-install.svg" alt="Install" height="36"></a>&nbsp;<a href="#not-included"><img src=".github/assets/nav-missing.svg" alt="Not included" height="36"></a>&nbsp;<a href="#development"><img src=".github/assets/nav-dev.svg" alt="Development" height="36"></a>
 
 </div>
 
-*Tacet* is the word in sheet music that tells an instrument to stay silent. That is the brief for this
-desktop: it does a lot, and draws little attention to itself.
+<img src=".github/assets/principles.svg" alt="One shell: bar, dock, launcher, Settings, notifications and lock screen. One ink: the colour is your wallpaper's, and the shell uses colour only for warnings. Start to finish: one mark opens the desktop at login and closes it at shutdown. Motion that explains: a minimized window pours into the dock. Keyboard first: everything opens from a key. No config hunting: a Settings app with twelve pages and live search." width="100%">
 
-<table>
-<tr>
-<td width="33%" valign="top"><img src=".github/assets/icon-shell.svg" alt="" width="28"><br><b>One shell</b><br>Menu bar, dock, launcher, Settings, notifications, screenshots, widgets, lock screen and password prompts.</td>
-<td width="33%" valign="top"><img src=".github/assets/icon-ink.svg" alt="" width="28"><br><b>One ink</b><br>Text and controls are neutral, so the colour is your wallpaper's. The shell keeps colour for warnings.</td>
-<td width="33%" valign="top"><img src=".github/assets/icon-session.svg" alt="" width="28"><br><b>Start to finish</b><br>The same mark opens into the desktop at login and closes it at shutdown.</td>
-</tr>
-<tr>
-<td valign="top"><img src=".github/assets/icon-motion.svg" alt="" width="28"><br><b>Motion that explains</b><br>Windows pour into the dock; menus open at once. One switch turns animations off.</td>
-<td valign="top"><img src=".github/assets/icon-keys.svg" alt="" width="28"><br><b>Keyboard first</b><br>Everything opens from a key. The menu bar and dock can be driven with arrows.</td>
-<td valign="top"><img src=".github/assets/icon-settings.svg" alt="" width="28"><br><b>No config hunting</b><br>A Settings app with twelve pages and live search.</td>
-</tr>
-</table>
+<a name="tour"></a>
+<br>
 
-<img src=".github/assets/divider.svg" alt="" width="100%">
-
-## Tour
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/h-tour-dark.svg">
+  <img src=".github/assets/h-tour-light.svg" alt="Tour" width="100%">
+</picture>
 
 > [!NOTE]
 > The screenshots come from a throwaway demo session. Its files, networks, devices, readings,
 > notifications and music are made up. Only the wallpaper is real.
 
-### Menu bar
+<img src=".github/assets/menubar.svg" alt="Menu bar: six menus, for the logo, Window, Wi-Fi, media player, focus timer and Control Center" width="100%">
 
-A logo menu, menus for the app in focus, workspaces, and a status menu for each thing that has one.
-The microphone, camera, screen recording and focus timer appear only while in use.
+<img src=".github/assets/dock.svg" alt="Dock: magnification, badges, window previews, folder stacks, Trash and per-app sound. Super+H minimizes into it" width="100%">
 
-<img src=".github/assets/menus.webp" alt="Six menus: logo, Window, Wi-Fi, media player, focus timer and Control Center" width="100%">
+<img src=".github/assets/launcher.svg" alt="Launcher, Super+Space: apps and actions" width="50%"><img src=".github/assets/files.svg" alt="File search with previews, Super+Shift+F" width="50%">
+<img src=".github/assets/clipboard.svg" alt="Clipboard history, Super+Shift+V" width="50%"><img src=".github/assets/stack.svg" alt="Folder stacks, opened from the dock" width="50%">
 
-### Dock
+<img src=".github/assets/prefixes.svg" alt="In the launcher, = calculates with units, : finds emoji, > runs a command, / searches files and , searches PDFs. Or type an action: timer 10m tea, vol 30, wifi off, dark, focus 25" width="100%">
 
-Magnification, badges, window previews, folder stacks, Trash, and per-app sound. Drag to reorder, drop
-files on an app, or assign an app to a workspace. `Super + H` minimizes into it with a genie effect.
+<img src=".github/assets/windows.svg" alt="Windows: dwindle tiling with soft blur. Super+V floats, Super+F hides everything but the windows, Super+D opens the Desk" width="100%">
 
-<img src=".github/assets/dock.webp" alt="The dock, magnified under the pointer, with notification badges" width="100%">
+<img src=".github/assets/lock.svg" alt="Lock screen: a program of its own with a large serif clock, with hyprlock as the fallback. Shutting down asks your apps to close first, waits for unsaved work, and never forces them on its own" width="100%">
 
-### Launcher
+<img src=".github/assets/settings.svg" alt="Settings app, Super+comma" width="50%"><img src=".github/assets/notices.svg" alt="Notifications and calendar, Super+N" width="50%">
+<img src=".github/assets/widgets.svg" alt="Desktop widget gallery, Super+G" width="50%"><img src=".github/assets/capture.svg" alt="Screenshots and recording, Print" width="50%">
 
-Apps, files, actions and the clipboard in one field. It forgives typos and learns what you pick.
+<a href="https://github.com/InioX/matugen"><img src=".github/assets/themes.svg" alt="Light and dark: matugen themes the shell, kitty, fish, starship, GTK, Qt and hyprlock from the wallpaper" width="100%"></a>
 
-<table>
-<tr>
-<td width="50%"><img src=".github/assets/launcher.webp" alt="Launcher results: a top hit, apps and actions"><br><sub><b>Everything</b> · <code>Super + Space</code></sub></td>
-<td width="50%"><img src=".github/assets/files.webp" alt="File search with an image preview"><br><sub><b>Files</b>, with previews · <code>Super + Shift + F</code></sub></td>
-</tr>
-<tr>
-<td><img src=".github/assets/clipboard.webp" alt="Clipboard history with a preview"><br><sub><b>Clipboard history</b> · <code>Super + Shift + V</code></sub></td>
-<td><img src=".github/assets/stack.webp" alt="The Downloads folder opened from the dock"><br><sub><b>Folder stack</b>, from the dock</sub></td>
-</tr>
-</table>
-
-Prefixes: `=` calculate with units · `:` emoji · `>` run a command · `/` files · `,` PDFs ·
-or type an action such as `timer 10m tea`, `vol 30`, `wifi off`, `dark` or `focus 25`.
-
-### Windows
-
-Dwindle tiling with soft blur. `Super + V` floats a window into free space and remembers its size and
-place per app. `Super + F` hides everything but the windows. `Super + D` opens the Desk: one PDF beside
-one browser window, with notifications held back.
-
-<img src=".github/assets/tiled.webp" alt="Yazi, the terminal greeting and a code file, tiled" width="100%">
-
-### Lock screen
-
-A program of its own, with hyprlock as the fallback. Shutting down asks your apps to close first, waits
-for unsaved work, and never forces them on its own.
-
-<img src=".github/assets/lock.webp" alt="Lock screen with a large serif clock and a password field" width="100%">
-
-### Panels
-
-<table>
-<tr>
-<td width="50%"><img src=".github/assets/settings.webp" alt="The Settings app on its Dock page"><br><sub><b>Settings</b> · <code>Super + ,</code></sub></td>
-<td width="50%"><img src=".github/assets/datemenu.webp" alt="Notification center beside a calendar"><br><sub><b>Notifications and calendar</b> · <code>Super + N</code></sub></td>
-</tr>
-<tr>
-<td><img src=".github/assets/widgets.webp" alt="Desktop widget gallery"><br><sub><b>Desktop widgets</b> · <code>Super + G</code></sub></td>
-<td><img src=".github/assets/shotmenu.webp" alt="Region selection with the capture toolbar"><br><sub><b>Screenshots and recording</b> · <code>Print</code></sub></td>
-</tr>
-</table>
-
-### Light and dark
-
-[matugen](https://github.com/InioX/matugen) tints the surfaces from the wallpaper and themes the shell,
-kitty, fish, starship, GTK, Qt and hyprlock together.
-
-<img src=".github/assets/themes.webp" alt="The same desktop, dark on the left and light on the right" width="100%">
-
-<img src=".github/assets/divider.svg" alt="" width="100%">
-
-## Keys
+<a name="keys"></a>
+<br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/keys-dark.svg">
-  <img src=".github/assets/keys-light.svg" alt="Main shortcuts. Super+Space launcher, Super+Q terminal, Super+A Control Center, Super+C close; the full list follows" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/h-keys-dark.svg">
+  <img src=".github/assets/h-keys-light.svg" alt="Keys" width="100%">
 </picture>
+
+<img src=".github/assets/keyboard.svg" alt="Keyboard map. With Super: Q terminal, E files, Space launcher, A Control Center, C close, V float, L lock. The full list follows" width="100%">
 
 <details>
 <summary><b>All shortcuts</b></summary>
@@ -148,7 +83,15 @@ kitty, fish, starship, GTK, Qt and hyprlock together.
 
 </details>
 
-## Install
+<a name="install"></a>
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/h-install-dark.svg">
+  <img src=".github/assets/h-install-light.svg" alt="Install" width="100%">
+</picture>
+
+<img src=".github/assets/steps.svg" alt="Packages, config, native parts, first run, then login and boot, which is optional" width="100%">
 
 > [!WARNING]
 > This is one person's setup for an Arch Linux laptop, not an installer. It was built on Hyprland 0.57,
@@ -263,39 +206,37 @@ These change system files, so read them first. Each one takes `--remove` to undo
 
 </details>
 
-## Not included
+<a name="not-included"></a>
+<br>
 
-| Piece | Without it |
-|---|---|
-| **Tacet Serif**, cut from Newsreader | large numerals and titles use SF Pro Display or your serif |
-| **Pane Voice** icons and symbol font | symbols use Material Symbols Rounded if you install it; set your app icon theme in `hypr/scripts/theme-apply.sh` |
-| **SF Pro** (Apple) | your default sans-serif |
-| **MacTahoe** cursors | set your own in `hypr/conf/env.lua` and `hypr/conf/autostart.lua` |
-| `slate`, a todo overlay on `Super + T` | remove the bind from `hypr/conf/binds.lua` |
-| **Motion**, a self-hosted task app | its desktop widget stays signed out |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/h-missing-dark.svg">
+  <img src=".github/assets/h-missing-light.svg" alt="Not included" width="100%">
+</picture>
 
-## Development
+<img src=".github/assets/missing.svg" alt="Tacet Serif, cut from Newsreader: without it titles use SF Pro or your serif. Pane Voice icons: symbols can use Material Symbols Rounded; set app icons in hypr/scripts/theme-apply.sh. SF Pro: your default sans-serif. MacTahoe cursors: set your own in hypr/conf/env.lua and autostart.lua. slate, a todo overlay on Super+T: remove the bind in hypr/conf/binds.lua. Motion, a self-hosted task app: its widget stays signed out" width="100%">
 
-```
-ags/            the shell
-  widget/         one folder per feature
-  service/        system state, timers, preferences
-  styles/         one SCSS partial per widget
-  native/         C and Rust: glass, dock effects, lock screen, boot
-hypr/           Hyprland config in Lua, idle config, theme scripts
-matugen/        colour templates for everything that is themed
-kitty/ fish/ fastfetch/ yazi/   terminal, shell, greeting, files
-```
+<a name="development"></a>
+<br>
 
-| Read | For |
-|---|---|
-| [`ags/FEATURE_MAP.md`](ags/FEATURE_MAP.md) | which files make up each feature |
-| [`ags/PRINCIPLES.md`](ags/PRINCIPLES.md) | why it is designed this way |
-| [`ags/DESIGN.md`](ags/DESIGN.md) | tokens, type, motion and other visual rules |
-| [`ags/scripts/dock-lab/`](ags/scripts/dock-lab/README.md) | trying changes in a nested session, away from the live shell |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/h-dev-dark.svg">
+  <img src=".github/assets/h-dev-light.svg" alt="Development" width="100%">
+</picture>
+
+<img src=".github/assets/tree.svg" alt="ags is the shell: widget, service, styles and native. hypr is the Hyprland config in Lua. matugen holds colour templates. kitty, fish, fastfetch and yazi are the terminal side" width="100%">
+
+<a href="ags/FEATURE_MAP.md"><img src=".github/assets/doc-map.svg" alt="Feature map" width="25%"></a><a href="ags/PRINCIPLES.md"><img src=".github/assets/doc-principles.svg" alt="Principles" width="25%"></a><a href="ags/DESIGN.md"><img src=".github/assets/doc-design.svg" alt="Design rules" width="25%"></a><a href="ags/scripts/dock-lab/README.md"><img src=".github/assets/doc-lab.svg" alt="Test lab" width="25%"></a>
 
 Logic is kept in plain `*Model.ts` files with tests beside them. With Node.js installed:
 
 ```sh
 cd ~/.config/ags && npm test
 ```
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/footer-dark.svg">
+  <img src=".github/assets/footer-light.svg" alt="Tacet is the word in sheet music that tells an instrument to stay silent" width="100%">
+</picture>
