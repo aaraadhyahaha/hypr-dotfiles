@@ -326,6 +326,13 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   for the best layout and picked rows over a strip of four icon buttons on a prototype, 2026-12-24. Each row does one
   thing, so the Wi-Fi and Bluetooth switches are in their side menus, one step further. Replaces the grid, the capsules
   and their chevron rule above.
+- **The player panel lost its tiles too.** It was the last panel of the bar with modules on its card, and the user called it
+  outdated beside the others, 2026-12-25. Same parts, laid out as a menu: hairlines, the Control Center's slider line, and
+  players as checked rows.
+- **The screenshot toolbar and the widget gallery follow the shell's two looks.** The user found both outdated,
+  2026-12-25. What acts on the screen is a menu: the toolbar is one menu card instead of six glass bubbles (over
+  "screenshot surfaces are glass modules" above). What you browse is an app: the gallery has Settings' sidebar, search,
+  title and segments, and its blue selection is gone.
 - **On is ink, everywhere.** Switches were white with a dark knob in the bar, white with a blue one in the dock's popover and
   blue in Settings. P5 (one look per state): the bar's look won, and the blue glyphs of the glass modules went with it. Do Not
   Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the

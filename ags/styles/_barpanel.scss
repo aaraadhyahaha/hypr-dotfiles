@@ -112,42 +112,10 @@ $p: "window.mb-host.mb-host.mb-host.mb-host.mb-host .mb-panel.mb-panel.mb-panel"
     background-color: $mb-sel;
   }
 
-  button.cc-round.on,
-  button.cc-seg.on,
   button.cc-play {
     &,
     &:hover {
       @include on;
-    }
-  }
-
-  button.media-skip {
-    border-radius: $mb-row-radius;
-
-    &:hover {
-      background-color: $mb-sel;
-    }
-  }
-
-  // ── tiles: media is controls, not a list
-  &.tiles {
-    padding: 10px;
-
-    .cc-mod {
-      border-radius: $mb-tile-radius;
-      background-color: $mb-tile;
-    }
-
-    button.cc-round:not(.on):hover {
-      background-color: $mb-sel;
-    }
-
-    button.cc-round.on {
-      background-color: $mb-ink;
-    }
-
-    button.cc-seg {
-      border-radius: $mb-row-radius;
     }
   }
 

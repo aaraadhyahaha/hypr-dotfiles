@@ -121,10 +121,10 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Tokens:** `widget/common/motionTokens.ts` is the single source (`DURATIONS`, `COMPOSITOR`, `CURVES`). `npm run motion` (`scripts/motion.ts` → `motionTokensModel.ts`, tested by `motionTokensModel.test.ts`) generates SCSS `$dur*`/`$ease*` in `styles/_motion.scss` (forwarded by `_tokens.scss`) and `~/.config/hypr/conf/motion.lua`. Rules: `DESIGN.md › Motion`.
 - **Touches:** every popover and layer window.
 
-### `core.modules` — the glass module kit
-- **Code:** `widget/common/modules.tsx` — `FlatModules` (modules on the menu bar's card), `ModuleGlass` (one `GlassSurface` whose shapes are `cc-card` / `cc-capsule` / `cc-round`, at most 8; the screenshot toolbar), `moduleClass`, `cells(n)` (px across n cells), `Action`, `Round`, `Segments`, `Ring`, `onClass` (toggles a class without rebinding `class`, which would wipe the ink classes). `CELL`/`GAP`/`CARD_RADIUS`: `cc.ts`.
-- **Style:** `styles/_quicksettings.scss` (`.cc-mod`, `.cc-card`, `.cc-capsule`, `.cc-round`, `.cc-fill`, `.cc-disc`, `.cc-big`, `.cc-play`, `.cc-seg`, `.cc-gauge`, `.cc-alert`, `.cc-scale`, the `cc-ink` mixin).
-- **Used by:** `bar.datemenu`, `bar.media`, `bar.pomodoro`, `bar.screenshot`, `svc.power`, `bar.privacy`.
+### `core.modules` — the module kit of the bar's panels
+- **Code:** `widget/common/modules.tsx` — `FlatModules` (modules on the menu bar's card), `cells(n)` (px across n cells), `Action`, `Ring`, `onClass` (toggles a class without rebinding `class`, which would wipe the ink classes). `CELL`/`GAP`: `cc.ts`.
+- **Style:** `styles/_quicksettings.scss` (`.cc-mod`, `.cc-card`, `.cc-capsule`, `.cc-fill`, `.cc-disc`, `.cc-big`, `.cc-play`, `.cc-gauge`, `.cc-alert`, the `cc-ink` mixin).
+- **Used by:** `bar.datemenu`, `bar.media`, `bar.pomodoro`, `svc.power`, `bar.privacy`.
 
 ### `core.glass-menu` — context menus on glass
 - **Code:** `widget/common/glassMenu.ts` — `glassMenu({ width, from, position, wrap })` → `{ pop, panel, fill, choose, follow }`: one `GlassSurface` shape (`menu-card`, `MENU_RADIUS`) holding Bloom rows; always regular glass and `MENU_WIDTH` wide unless told otherwise, `wrap` puts something around the card. One per place, refilled with `fill` on every open: each owns a GL context. `menuSep`. Without glass: a solid Bloom panel. **Selection:** `widget/common/menuSelection.ts` — `menuSelection(pop, panel)`: class `selected` on one `bloom-row`, moved by pointer and keys; `choose(act)` blinks the row, closes, acts (every row that closes its menu goes through it); `follow` after a scroll. Rows are `glass-solid` (`ownHighlight`), so the shader draws no droplet for them.
@@ -148,7 +148,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 ### `core.glass-surface`: Liquid Glass beyond the bar
 - **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | hide | show | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` (`wanted`, `judgeRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
 - **Rollout:** `native/glass/HANDOFF.md` › Glass rollout (one element per step).
-- **Used by:** `wallpapers`, `osd`, `toasts`, `shot.*` (toolbar and preview). Popovers are not glass (they are `core.bloom`), except `core.glass-menu`'s, which use `widget/common/glassPopover.ts` (`enterWhenInked`, `warmGlass`, `FLOOR`/`LARGE_FLOOR`, `MODULE_PARAMS`).
+- **Used by:** `wallpapers`, `osd`, `toasts`, `shot.preview`. Popovers are not glass (they are `core.bloom`), except `core.glass-menu`'s, which use `widget/common/glassPopover.ts` (`enterWhenInked`, `warmGlass`, `FLOOR`/`LARGE_FLOOR`, `MODULE_PARAMS`).
 - **Multi-shape surfaces:** `shapes` (class → radius; each match is its own `.glass-shape` pill with its own ink and per-shape hover/open/selected highlights; max 8), `rim` (keep the preset's specular), `params` (shader overrides, e.g. `merge: 0`); `findShapes` in `GlassSurface.tsx`, `BarGlass.track(name, widget, radius)`, pure `capShapes` in `glassModel.ts`. `.glass-keep`: a selected row keeps its own highlight. **In a popover:** `BarGlass.origin`/`placed`/`watch`, `surfaceOrigin` in `glass.ts`; an Accessor `mode` preloads the wallpaper; `BarGlass.unscaled` draws nothing until a full-mode popup has the parent's fractional scale. `tintSpec` (`TintSpec`): per-surface overrides of `GLASS.tint`. Wallpaper prep: `backdrop.ts` `prepare` is queued and cached, so many areas share one file.
 
 ### `core.bloom`: Bloom menus and popovers
@@ -336,17 +336,17 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Uses:** `notif.row`, `status/panelParts.tsx`. **Style:** `_datemenu.scss` (`.datemenu-panel`), `_barpanel.scss`.
 
 ### `bar.media` — player panel
-- **Code:** `widget/media/Media.tsx` — `mediaState()`: the current player (re-picked on status changes), its `controls`, `scroll`, `playPause` and `modules`: `Now` card (cover, title, artist, album, seek), `Transport` (shuffle · previous/play/next · repeat), player segments when there are several. `coverCss.ts` — cover-art background (shared with `cc.media`).
+- **Code:** `widget/media/Media.tsx` — `mediaState()`: the current player (re-picked on status changes), its `controls`, `scroll`, `playPause` and `modules`: `Now` (cover, title, artist, album, seek line between its times), `Transport` (shuffle · previous/play/next · repeat), and a checked `PanelRow` per player when there are several. `coverCss.ts` — cover-art background (shared with `cc.media`).
 - **Model:** `widget/media/model.ts` (`fmtTime`, `pickPlayer`). **Test:** `model.test.ts`. **Style:** `_media.scss` (`.media-panel`), `core.modules`. CC mini player → `cc.menu`.
 
 ### `bar.privacy` — mic / camera / screen in use
 - **Code:** `bar/modules/Privacy.tsx` — `privacyIcons` (one per active kind, on the bar while `svc.privacy` `level !== "none"`), `privacyModules`: a card with one line per app, and an `Action` that mutes the mic. **Style:** `_privacy.scss`, `core.modules`. wf-recorder is ignored here so it doesn't double the recording item.
 
 ### `bar.screenshot` — session toolbar
-- **Code:** opened by the Control Center's Capture (`cc.menu`), Print and the launcher. `widget/screenshot/Toolbar.tsx`: a row of glass modules (`core.modules`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
+- **Code:** opened by the Control Center's Capture (`cc.menu`), Print and the launcher. `widget/screenshot/Toolbar.tsx`: `Key` buttons on one of the menu bar's cards (`.mb-menu`): mode (region/window/screen, exported `mode`/`setMode` state the overlay redraws on), photo/video, mic, fps (video only), timer, Capture. `capture()`: `shotTarget()` → `closeShot()` → delay → `screenshotGeometry` / `startRecording`.
 - **Model:** `widget/screenshot/model.ts` (`TIMERS`, `nextTimer`, `timerLabel`, `FPS`, `nextFps`, `fpsLabel`, plus the session geometry: `hitTest`, `dragRect`, `CURSOR`, `defaultRect`, `geometry`, `windowAt`, `physicalCrop`). **Test:** `model.test.ts`.
 - **Calls into:** `shot.capture` (photo), `svc.recorder` (video).
-- **Style:** `core.modules`; `styles/_screenshot.scss` (`.shot-bar`, `.shot-go`).
+- **Style:** `styles/_screenshot.scss` (`.shot-bar`, `.shot-key`, `.shot-vr`, `.shot-go`) over `_barmenu.scss`.
 
 ### `bar.battery` — battery state and controls
 - **Code:** `bar/modules/battery.ts` — power profiles via `powerprofilesctl` (`PROFILES`, `profile`, `setPowerProfile`), the charge limit over UPower D-Bus (`limitOn`, `hasLimit`, `toggleLimit`), `refresh()`. **Used by:** the battery menu (`status/system.ts`) and Settings' power page.
@@ -369,7 +369,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Opening:** `bar/status/corner.ts` `controlCenter` (its `opens` is the menu, or the power page while `page` says so), `status/toggle.ts` (`togglePanel`, `ccHolder`).
 
 ### `cc.shell` — state shared with other features
-- **Code:** `cc.ts` — `page`/`setPage` (`cc`, `power`), `setHolder`, `closeCC`, `togglePage`, `glassModeUnder(column)` (for popovers of other widgets, over Hyprland IPC), `CELL`/`GAP`/`CARD_RADIUS`, `readSys`/`listDir`, `run()` (safe shell), night light (`setNightK`, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (`planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
+- **Code:** `cc.ts` — `page`/`setPage` (`cc`, `power`), `setHolder`, `closeCC`, `togglePage`, `glassModeUnder(column)` (for popovers of other widgets, over Hyprland IPC), `CELL`/`GAP`/`readSys`/`listDir`, `run()` (safe shell), night light (`setNightK`, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (`planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
 - **Model:** `ccModel.ts` (`glassModeFor`). **Test:** `ccModel.test.ts`.
 
 ### `cc.brightness` — backlight
@@ -508,8 +508,8 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Style:** `_desktop.scss` (`.dw-card`, `.dw-frame`, `.dw-resize`, `.dw-remove`).
 
 ### `desktop.gallery` — widget gallery sheet
-- **Code:** `Gallery.tsx` — `PREVIEW_SCALE`; `Scaled` miniature; `sampleConfig`; `Gallery()`: `tileFor` (size picker, click-to-add & drag), `refresh` (filter), sidebar search + categories, fade while dragging.
-- **Style:** `_desktop.scss` (`.dw-gallery`, `.dw-gal-*`).
+- **Code:** `Gallery.tsx` — `PREVIEW_SCALE`; `Scaled` miniature; `sampleConfig`; `Gallery()`: `tileFor` (size picker, click-to-add & drag), `refresh` (filter), sidebar search + categories, fade while dragging; `cover` says where the sheet is, and `DesktopArea` in `Desktop.tsx` leaves that out (redrawn through `Motion.onPose`).
+- **Style:** `_desktop.scss` (`.dw-gallery`, `.dw-gal-*`), with `app-find`, `app-nav`, `app-segments` from `_mixins.scss`, shared with `settings`.
 
 ### Widgets (`widget/desktop/widgets/`)
 Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring`, `EmptyState`, `onNewDay`), `draw.ts` (GSK paths: `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` (`.dw-head`, `.dw-sub`, `.dw-big`, `.dw-ring`, `.dw-empty-*`); colours are the `$widget-*` tokens in `_tokens.scss`.
@@ -655,7 +655,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `ext.hypr.shell` — AGS keybinds & layer rules
 - **Code:** `conf/shell.lua`. `ags(cmd)` helper → `ags request <cmd>`.
 - **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F launcher in files mode (`toggle-files`) · Super+Shift+V in clipboard mode (`toggle-clipboard`) · Super+W wallpapers · Super+G widgets · Super+F focus mode (`toggle-focus`) · Super+H / Super+Shift+H minimize / hide app into the dock · Super+Shift+D `dock focus` · Super+Alt+D `dock hiding` · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
-- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`; `dock-fx`; `launcher` and `launcher-away`: it opens in one frame) · `ags-dock-catch` (`order = 1`: below the other top layers) · `ags-dock-fx` (the minimize effect: blur, `xray`, `ignore_alpha = 0.6`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-blur` for `bar-material|desktop|launcher|wallpapers|toasts|osd|shotpreview|shotmenu` (never the live-glass `bar`: blur outlines its edge pixels at fractional scales) · `bar-blur-popups` (popup blur, `ignore_alpha = 0.1`) for `bar|bar-material|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
+- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`; `dock-fx`; `launcher` and `launcher-away`: it opens in one frame) · `ags-dock-catch` (`order = 1`: below the other top layers) · `ags-dock-fx` (the minimize effect: blur, `xray`, `ignore_alpha = 0.6`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-shotmenu-blur` (the toolbar's card, not its shadow) · `ags-blur` for `desktop|launcher|wallpapers|toasts|osd|shotpreview` (never the live-glass `bar`: blur outlines its edge pixels at fractional scales) · `bar-blur-popups` (popup blur, `ignore_alpha = 0.1`) for `bar|bar-material|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
 - **Pairs with:** `core.app` (one `if` per IPC command), `core.motion` (Hyprland fades and slides layers, AGS moves the rest).
 
 ### `ext.hypr.binds` — window, workspace & media binds

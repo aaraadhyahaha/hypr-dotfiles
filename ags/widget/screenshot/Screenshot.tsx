@@ -7,6 +7,7 @@ import GLib from "gi://GLib"
 import GdkPixbuf from "gi://GdkPixbuf"
 import GObject from "gi://GObject"
 import Graphene from "gi://Graphene"
+import Gsk from "gi://Gsk"
 import Pango from "gi://Pango"
 import { recording, stopRecording } from "../../service/recorder"
 import GlassSurface from "../common/GlassSurface"
@@ -67,7 +68,8 @@ const rgba = (red: number, green: number, blue: number, alpha: number) =>
 const DIM = rgba(0, 0, 0, 0.4)
 const EDGE = rgba(1, 1, 1, 1)
 const SHADE = rgba(0, 0, 0, 0.4) // a hairline by the white, so it shows on a white page
-const HANDLE = 10
+const HANDLE = 12
+const PLATE = rgba(34 / 255, 34 / 255, 40 / 255, 0.86) // the menus' card, denser: nothing blurs behind it
 
 // The session's dim + selection, painted as GPU render nodes. A cairo DrawingArea
 // rasterised a monitor-sized surface on the CPU every drag frame (and GJS held each one
@@ -86,7 +88,7 @@ const Selection = GObject.registerClass(
             this._rect = null
             this._handles = false
             this._size = this.create_pango_layout("")
-            this._size.set_font_description(Pango.FontDescription.from_string("SF Pro Text Bold 13px"))
+            this._size.set_font_description(Pango.FontDescription.from_string("SF Pro Text Semi-Bold 12px"))
         }
 
         // region: the rect with its size (and handles); window: the hovered window, null = none;
@@ -109,6 +111,12 @@ const Selection = GObject.registerClass(
                 fill(c, x, y + rh - b, rw, b)
                 fill(c, x, y + b, b, rh - 2 * b)
                 fill(c, x + rw - b, y + b, b, rh - 2 * b)
+            }
+            const round = (c: Gdk.RGBA, x: number, y: number, rw: number, rh: number, r: number) => {
+                const rect = new Graphene.Rect().init(x, y, rw, rh)
+                s.push_rounded_clip(new Gsk.RoundedRect().init_from_rect(rect, r))
+                s.append_color(c, rect)
+                s.pop()
             }
             // a 2px outline just inside the rect, and its hairline
             const outline = ({ x, y, w: rw, h: rh }: Rect) => {
@@ -134,15 +142,21 @@ const Selection = GObject.registerClass(
                     for (const hy of [y, y + rh / 2, y + rh])
                         if (hx !== x + rw / 2 || hy !== y + rh / 2) {
                             const [left, top] = [hx - HANDLE / 2, hy - HANDLE / 2]
-                            frame(SHADE, left - 1, top - 1, HANDLE + 2, HANDLE + 2, 1)
-                            fill(EDGE, left, top, HANDLE, HANDLE)
+                            round(SHADE, left - 1, top - 1, HANDLE + 2, HANDLE + 2, HANDLE / 2 + 1)
+                            round(EDGE, left, top, HANDLE, HANDLE, HANDLE / 2)
                         }
             }
 
             this._size.set_text(`${Math.round(rw)} × ${Math.round(rh)}`, -1)
-            const [, th] = this._size.get_pixel_size()
+            const [tw, th] = this._size.get_pixel_size()
+            const [pw, ph] = [tw + 16, th + 8]
+            // above the selection, else under it, else inside its top edge
+            const gap = 4 + HANDLE / 2
+            const top = y >= ph + gap ? y - gap - ph : y + rh + gap + ph <= h ? y + rh + gap : y + gap
+            const left = Math.max(0, Math.min(w - pw, x + (rw - pw) / 2))
+            round(PLATE, left, top, pw, ph, 8)
             s.save()
-            s.translate(new Graphene.Point({ x, y: y > 22 + HANDLE ? y - 6 - HANDLE / 2 - th : y + rh + 6 + HANDLE / 2 }))
+            s.translate(new Graphene.Point({ x: left + 8, y: top + 4 }))
             s.append_layout(this._size, EDGE)
             s.restore()
         }

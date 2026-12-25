@@ -1,17 +1,13 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor, onCleanup } from "ags"
 import Gsk from "gi://Gsk"
-import GlassSurface, { flatSurface } from "./GlassSurface"
-import { FLOOR, LARGE_FLOOR, MODULE_PARAMS } from "./glassPopover"
-import { glassAvailable } from "../bar/glass/lib"
-import type { GlassMode } from "../bar/glass/glass"
-import { CARD_RADIUS, CELL, GAP } from "../bar/quicksettings/cc"
+import { flatSurface } from "./GlassSurface"
+import { CELL, GAP } from "../bar/quicksettings/cc"
 import { arcPath, canvas, fill, circle, shade, stroke, type Paint } from "../desktop/widgets/draw"
 import Icon from "./Icon"
 
-// The module kit (core.modules): what the menu bar's panels and the screenshot toolbar are built from.
-// Modules sit on one grid (CELL px squares, GAP apart); a class makes each its own glass shape:
-// `cc-card` (radius 24), `cc-capsule` and `cc-round` (fully round). Styles: _quicksettings.scss.
+// The module kit (core.modules): what the menu bar's panels are built from. Modules sit on one grid
+// (CELL px squares, GAP apart), straight on the menus' card. Styles: _quicksettings.scss.
 
 type Val<T> = T | Accessor<T>
 
@@ -25,39 +21,6 @@ export const onClass = (on?: Accessor<boolean>, cls = "on") => (self: Gtk.Widget
   const sync = () => (on.get() ? self.add_css_class(cls) : self.remove_css_class(cls))
   sync()
   onCleanup(on.subscribe(sync))
-}
-
-// a one-cell round control: a toggle when it has `on`, otherwise an action. `value` is a short
-// reading under the glyph, for a control that steps through values; `caption` a fixed short name there.
-export function Round({ icon, label, value, caption, on, sensitive = true, onClick }: {
-  icon: Val<string>
-  label: Val<string>
-  value?: Accessor<string>
-  caption?: string
-  on?: Accessor<boolean>
-  sensitive?: Val<boolean>
-  onClick: () => void
-}) {
-  return (
-    <button
-      class={value || caption ? "cc-mod cc-round valued" : "cc-mod cc-round"}
-      $={onClass(on)}
-      widthRequest={CELL}
-      heightRequest={CELL}
-      sensitive={sensitive}
-      tooltipText={label}
-      onClicked={onClick}
-    >
-      {value || caption ? (
-        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER}>
-          <Icon name={icon} fill />
-          <label class="cc-sub" label={value ?? caption!} />
-        </box>
-      ) : (
-        <Icon name={icon} fill />
-      )}
-    </button>
-  )
 }
 
 // a capsule that is one button: a glyph in its disc, a title, and a faint hint at its end (a key)
@@ -79,27 +42,6 @@ export function Action({ icon, title, hint, width = 2, visible = true, onClick }
         {hint ? <label class="cc-sub cc-hint" label={hint} /> : <box visible={false} />}
       </box>
     </button>
-  )
-}
-
-// a capsule of equal segments, glyph over name; the picked one is the white highlight
-export function Segments<T extends string>({ items, value, width, onPick }: {
-  items: { id: T; icon: string; label: string }[]
-  value: Accessor<T>
-  width: number // cells
-  onPick: (id: T) => void
-}) {
-  return (
-    <box class="cc-mod cc-capsule" widthRequest={cells(width)} heightRequest={CELL} homogeneous>
-      {items.map((it) => (
-        <button class="cc-seg" valign={Gtk.Align.CENTER} onClicked={() => onPick(it.id)} $={onClass(value.as((v) => v === it.id))}>
-          <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER}>
-            <Icon name={it.icon} fill />
-            <label label={it.label} />
-          </box>
-        </button>
-      ))}
-    </box>
   )
 }
 
@@ -137,35 +79,9 @@ export function Ring({ size, line, frac, on, mark }: {
   return self
 }
 
-const SHAPES = { "cc-card": CARD_RADIUS, "cc-capsule": 999, "cc-round": 999 }
-const SHAPE_FLOOR = { "cc-card": LARGE_FLOOR }
-
-// the glass around a set of modules. At most 8 of them, all there at construction (they may hide).
-export function ModuleGlass({ mode, children }: { mode: Val<GlassMode>; children: JSX.Element }) {
-  return (
-    <GlassSurface
-      mode={mode}
-      shapes={SHAPES}
-      shapeTint={SHAPE_FLOOR}
-      radius={CARD_RADIUS}
-      itemRadius={999}
-      rim
-      params={MODULE_PARAMS}
-      tintSpec={FLOOR}
-      snapIn
-      class="cc-glass"
-    >
-      {children}
-    </GlassSurface>
-  )
-}
-
-// the class of the box around a ModuleGlass
-export const moduleClass = (cls: string) => `bloom large cc ${glassAvailable() ? "cc-live " : ""}${cls}`
-
-// modules on the menu bar's own card instead of in glass of their own (bar/status/panel.tsx)
+// modules on the menu bar's own card (bar/status/panel.tsx)
 export const FlatModules = ({ class: cls, children }: { class: string; children: JSX.Element | JSX.Element[] }) => (
   <box class={`bloom large cc cc-live ${cls}`}>
-    {flatSurface(<box orientation={Gtk.Orientation.VERTICAL}>{children}</box>, Object.keys(SHAPES))}
+    {flatSurface(<box orientation={Gtk.Orientation.VERTICAL}>{children}</box>, ["cc-card", "cc-capsule"])}
   </box>
 )

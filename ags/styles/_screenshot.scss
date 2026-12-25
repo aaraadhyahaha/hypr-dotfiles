@@ -21,8 +21,66 @@ window.ShotMenu > * {
   border: 1px solid $glass-hairline;
 }
 
-// screenshot / record toolbar (screenshot/Toolbar.tsx): a row of glass modules; everything shared
-// is _quicksettings.scss's `.cc`
-.bloom.large.cc.shot-bar button.shot-go .icon {
-  font-size: 30px;
+// screenshot / record toolbar (screenshot/Toolbar.tsx): the menus' card (_barmenu.scss `.mb-menu`) with
+// their rows side by side
+.shot-bar {
+  // the window is only this big: a shadow that fits in its margin
+  margin: 14px 18px 0;
+  box-shadow: inset 0 0 0 1px $mb-menu-edge, 0 0 0 0.5px rgba($mb-shade, 0.35), 0 3px 14px rgba($mb-shade, 0.28);
+
+  .shot-vr {
+    min-width: 1px;
+    margin: 6px 5px;
+    background: $mb-menu-line;
+  }
+
+  button.shot-key {
+    @include flat-button;
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: $mb-row-radius;
+    font-weight: 400;
+    transition: none;
+
+    .mb-i {
+      font-size: 18px;
+    }
+
+    &:hover {
+      background-color: $mb-sel;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $mb-ink;
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      opacity: 1;
+
+      label {
+        color: $mb-off;
+      }
+    }
+
+    &.on,
+    &.on:hover {
+      background-color: $mb-ink;
+
+      label {
+        color: $mb-switch-knob;
+      }
+    }
+
+    // its value changes in place: the bar keeps its width
+    &.value .shot-text {
+      min-width: 30px;
+      font-feature-settings: "tnum";
+    }
+  }
+
+  button.shot-go {
+    min-width: 58px;
+    font-weight: 600;
+  }
 }

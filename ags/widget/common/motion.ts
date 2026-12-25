@@ -89,6 +89,7 @@ export const Motion = GObject.registerClass(
     declare _origin: string
     declare _pose: Full
     declare _tick: number
+    declare onPose?: () => void // after every change, for what draws around it
 
     constructor(props?: Partial<Gtk.Box.ConstructorProps> & { origin?: string }) {
       super(props)
@@ -145,6 +146,7 @@ export const Motion = GObject.registerClass(
     set(p: Pose) {
       this._pose = full(p)
       this.queue_draw()
+      this.onPose?.()
     }
 
     vfunc_snapshot(s: Gtk.Snapshot) {

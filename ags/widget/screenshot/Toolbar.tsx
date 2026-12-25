@@ -1,8 +1,7 @@
-import { createComputed, createState } from "ags"
+import { createComputed, createState, type Accessor } from "ags"
+import { Gtk } from "ags/gtk4"
 import { timeout } from "ags/time"
-import Icon from "../common/Icon"
-import { ModuleGlass, Round, Segments, moduleClass, onClass } from "../common/modules"
-import { CELL, GAP } from "../bar/quicksettings/cc"
+import { onClass } from "../common/modules"
 import { closeShot, screenshotGeometry, shotTarget } from "./Screenshot"
 import { type Mode, nextTimer, timerLabel, nextFps, fpsLabel } from "./model"
 import { recording, fps, setFps, startRecording, stopRecording } from "../../service/recorder"
@@ -41,54 +40,77 @@ export async function capture() {
   else startRecording({ geometry, audio: mic.get() })
 }
 
-// screenshot / record toolbar (the session's ShotMenu.tsx), a row of glass modules:
-// mode · photo / video · mic · fps · delay · Capture
+const Divider = () => <box class="shot-vr" />
+
+// a button of the bar: a sign and its name or value. White while `on`
+function Key({ icon, text, tip, on, sensitive = true, class: cls = "", onClick }: {
+  icon: string | Accessor<string>
+  text: string | Accessor<string>
+  tip?: string
+  on?: Accessor<boolean>
+  sensitive?: boolean | Accessor<boolean>
+  class?: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      class={`shot-key ${cls}`.trim()}
+      $={onClass(on)}
+      sensitive={sensitive}
+      tooltipText={tip ?? ""}
+      onClicked={onClick}
+    >
+      <box spacing={7} halign={Gtk.Align.CENTER}>
+        <label class="mb-i" label={icon} />
+        <label class="shot-text" xalign={0} label={text} />
+      </box>
+    </button>
+  )
+}
+
+// screenshot / record toolbar (the session's ShotMenu.tsx), one of the menu bar's cards laid on its side:
+// mode · photo / video · mic, fps, delay · Capture
 export default function Toolbar() {
   const video = kind.as((k) => k === "video")
-  const [on] = createState(true) // the one primary action: always the white button
   return (
-    <box class={moduleClass("shot-bar")}>
-      <ModuleGlass mode="regular">
-        <box spacing={GAP}>
-          <Segments items={MODES} value={mode} width={3} onPick={setMode} />
-          <Segments items={KINDS} value={kind} width={2} onPick={setKind} />
-          <Round
-            icon={mic.as((m) => (m ? "mic" : "mic_off"))}
-            label="Record Audio"
-            value={mic.as((m) => (m ? "On" : "Off"))}
-            on={createComputed(() => mic() && video())}
-            sensitive={video}
-            onClick={() => setMic(!mic.get())}
-          />
-          <Round
-            icon="speed"
-            label="Frame Rate"
-            value={fps.as(fpsLabel)}
-            sensitive={video}
-            onClick={() => setFps(nextFps(fps.get()))}
-          />
-          <Round
-            icon={delay.as((d) => (d ? "timer" : "timer_off"))}
-            label="Delay"
-            value={delay.as(timerLabel)}
-            on={delay.as((d) => d > 0)}
-            onClick={() => setDelay(nextTimer(delay.get()))}
-          />
-          <button
-            class="cc-mod cc-round shot-go"
-            widthRequest={CELL}
-            heightRequest={CELL}
-            tooltipText={createComputed(() => (recording() ? "Stop" : video() ? "Record" : "Capture"))}
-            onClicked={() => capture()}
-            $={onClass(on)}
-          >
-            <Icon
-              name={createComputed(() => (recording() ? "stop_circle" : video() ? "radio_button_checked" : "photo_camera"))}
-              fill
-            />
-          </button>
-        </box>
-      </ModuleGlass>
+    <box class="mb-menu shot-bar" spacing={2}>
+      {MODES.map((m) => (
+        <Key icon={m.icon} text={m.label} on={mode.as((v) => v === m.id)} onClick={() => setMode(m.id)} />
+      ))}
+      <Divider />
+      {KINDS.map((k) => (
+        <Key icon={k.icon} text={k.label} on={kind.as((v) => v === k.id)} onClick={() => setKind(k.id)} />
+      ))}
+      <Divider />
+      <Key
+        class="value"
+        icon={mic.as((m) => (m ? "mic" : "mic_off"))}
+        text={mic.as((m) => (m ? "On" : "Off"))}
+        tip="Record Audio"
+        on={createComputed(() => mic() && video())}
+        sensitive={video}
+        onClick={() => setMic(!mic.get())}
+      />
+      <Key
+        class="value"
+        icon="speed"
+        text={fps.as(fpsLabel)}
+        tip="Frame Rate"
+        sensitive={video}
+        onClick={() => setFps(nextFps(fps.get()))}
+      />
+      <Key
+        class="value"
+        icon={delay.as((d) => (d ? "timer" : "timer_off"))}
+        text={delay.as(timerLabel)}
+        tip="Delay"
+        on={delay.as((d) => d > 0)}
+        onClick={() => setDelay(nextTimer(delay.get()))}
+      />
+      <Divider />
+      <button class="shot-key shot-go on" onClicked={() => capture()}>
+        <label label={createComputed(() => (recording() ? "Stop" : video() ? "Record" : "Capture"))} />
+      </button>
     </box>
   )
 }

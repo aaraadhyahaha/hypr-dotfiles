@@ -2,49 +2,99 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// the media panel (Media.tsx); everything shared is _quicksettings.scss's `.cc`
+// the media panel (Media.tsx), straight on the menu's card; what all panels share is in _barpanel.scss
 .bloom.large.cc.media-panel {
-
-  .media-cover {
-    min-width: 72px;
-    min-height: 72px;
-    border-radius: $radius-md;
+  .media-now {
+    padding: 6px 9px 4px;
   }
 
-  .media-title {
-    @include text-size($font-size-2xl);
-    font-weight: 600;
+  .media-cover {
+    min-width: 56px;
+    min-height: 56px;
+    border-radius: $mb-row-radius;
+  }
+
+  .media-seek {
+    margin-top: 6px;
+  }
+
+  .media-time {
+    min-width: 30px;
+    font-feature-settings: "tnum";
+  }
+
+  // the menus' slider line: no knob
+  scale {
+    margin: 0 8px;
+    padding: 0;
+    min-height: 24px;
+
+    trough {
+      min-height: 5px;
+      border-radius: $radius-full;
+      background: $mb-track;
+    }
+
+    highlight {
+      min-height: 5px;
+      border-radius: $radius-full;
+      background: $mb-ink;
+    }
+
+    slider {
+      min-width: 0;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      background: none;
+      border: none;
+      box-shadow: none;
+      outline: none;
+    }
   }
 
   .media-transport {
-    padding: 0 $spacing-1;
+    padding: 4px 9px;
   }
 
-  button.media-skip {
-    min-width: 40px;
-    min-height: 40px;
-    border-radius: $radius-full;
+  button.media-key {
+    @include flat-button;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: $mb-row-radius;
 
     .icon {
-      font-size: 26px;
+      font-size: 24px;
+    }
+
+    &.mode .icon {
+      font-size: 18px;
+    }
+
+    &:hover {
+      background-color: $mb-sel;
     }
 
     &:disabled {
-      opacity: 0.45;
+      opacity: 1;
+
+      label {
+        color: $mb-off;
+      }
+    }
+
+    &.on,
+    &.on:hover {
+      background-color: $mb-ink;
+
+      label {
+        color: $mb-switch-knob;
+      }
     }
   }
 
   button.cc-play .icon {
-    font-size: 28px;
-  }
-
-  // one line of names: lower than a grid row
-  .media-players {
-    padding: $spacing-1;
-
-    button.cc-seg {
-      min-height: 32px;
-      padding: 0 $spacing-2;
-    }
+    font-size: 24px;
   }
 }

@@ -5,6 +5,7 @@ import GObject from "gi://GObject"
 import GLib from "gi://GLib"
 import AstalHyprland from "gi://AstalHyprland"
 import Graphene from "gi://Graphene"
+import Gsk from "gi://Gsk"
 import { execAsync } from "ags/process"
 import { Motion, LIFT, MOTION, EASE } from "../common/motion"
 import { bloomRow, bloomThumb } from "../common/bloom"
@@ -15,7 +16,7 @@ import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { cellToPx, gridFor, pxToCell, sizePx, type Cell, type Size } from "./layout"
 import { SIZE_NAMES } from "./catalog"
 import { createFrame, previewCard, type Frame, type Ghost, type Host } from "./Frame"
-import { Gallery, PREVIEW_SCALE } from "./Gallery"
+import { Gallery, PREVIEW_SCALE, type Cover } from "./Gallery"
 import { editing, setEditing } from "./state"
 import * as store from "./store"
 import { focusMode } from "../../service/focusMode"
@@ -37,6 +38,7 @@ const DesktopArea = GObject.registerClass(
     declare _onSize: (w: number, h: number) => void
     declare _w: number
     declare _h: number
+    declare cover?: () => Cover | null
 
     constructor(child: Gtk.Widget, onSize: (w: number, h: number) => void) {
       super({ overflow: Gtk.Overflow.HIDDEN })
@@ -61,6 +63,20 @@ const DesktopArea = GObject.registerClass(
         if (w === this._w && h === this._h) this._onSize(w, h)
         return GLib.SOURCE_REMOVE
       })
+    }
+
+    // the children, minus what the gallery's sheet covers
+    vfunc_snapshot(s: Gtk.Snapshot) {
+      const c = this.cover?.()
+      if (!c) return this.snapshot_child(this._child, s)
+      const rect = new Graphene.Rect().init(c.x, c.y, c.w, c.h)
+      s.push_mask(Gsk.MaskMode.INVERTED_ALPHA)
+      s.push_rounded_clip(new Gsk.RoundedRect().init_from_rect(rect, c.radius))
+      s.append_color(new Gdk.RGBA({ alpha: c.alpha }), rect)
+      s.pop()
+      s.pop()
+      this.snapshot_child(this._child, s)
+      s.pop()
     }
 
     vfunc_dispose() {
@@ -300,6 +316,9 @@ export default function Desktop() {
       },
     },
   })
+
+  area.cover = () => gallery.cover(area)
+  gallery.onMove(() => area.queue_draw())
 
   const overlay = new Gtk.Overlay({ child: area })
   overlay.add_overlay(gallery.widget)

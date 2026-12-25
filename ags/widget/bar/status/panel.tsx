@@ -37,14 +37,12 @@ export function panel({ content, class: cls = "", onKey, onKeyUp, onOpen, onClos
   }
 }
 
-/** A panel of modules (core.modules). `tiles`: each module on a tile of its own. */
+/** A panel of modules (core.modules). */
 export const modulePanel = (
   { class: cls, onVisible }: { class: string; onVisible?: (visible: boolean) => void },
   modules: () => JSX.Element | JSX.Element[],
-  tiles = false,
 ): Panel =>
   panel({
-    class: tiles ? "tiles" : "",
     onOpen: () => onVisible?.(true),
     onClose: () => onVisible?.(false),
     content: () => <FlatModules class={cls}>{modules()}</FlatModules>,

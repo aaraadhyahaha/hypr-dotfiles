@@ -15,7 +15,6 @@ import * as desktop from "../../desktop/store"
 export const CELL = 72
 export const GAP = 10
 // corner radius of a card: $cc-module-radius in _quicksettings.scss
-export const CARD_RADIUS = 24
 
 // the Control Center is a menu, and the power page takes its place under the same title. Closing always
 // returns to the menu

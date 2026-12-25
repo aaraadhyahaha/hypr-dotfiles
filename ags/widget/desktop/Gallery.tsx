@@ -16,6 +16,10 @@ import type { Config } from "./widgets/types"
 // at the first free spot, or drag it onto the desktop to place it.
 
 export const PREVIEW_SCALE = 0.6
+const RADIUS = 22 // _desktop.scss .dw-gallery
+
+// where the sheet is drawn right now and how solid it is
+export type Cover = { x: number; y: number; w: number; h: number; radius: number; alpha: number }
 
 // draws (and hit-tests) its child at `scale`, laid out at full size: an honest miniature
 const Scaled = GObject.registerClass(
@@ -174,7 +178,7 @@ export function Gallery(opts: {
 
     const name = new Gtk.Label({ label: e.name, xalign: 0 })
     name.add_css_class("dw-gal-name")
-    const desc = new Gtk.Label({ label: e.description, xalign: 0, wrap: true, maxWidthChars: 28 })
+    const desc = new Gtk.Label({ label: e.description, xalign: 0, yalign: 0, wrap: true, widthChars: 21, maxWidthChars: 28 })
     desc.add_css_class("dw-gal-desc")
 
     const tile = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 6, valign: Gtk.Align.END })
@@ -216,21 +220,24 @@ export function Gallery(opts: {
   scroll.add_css_class("dw-gal-scroll")
 
   // ── sidebar: search + categories ─────────────────────────────────────────
-  const entry = new Gtk.SearchEntry({ placeholderText: "Search widgets" })
-  entry.add_css_class("dw-gal-search")
-  entry.connect("search-changed", () => setQuery(entry.text))
+  const entry = new Gtk.Entry({ placeholderText: "Search", hexpand: true })
+  entry.connect("changed", () => setQuery(entry.text))
+  const find = new Gtk.Box({ spacing: 8 })
+  find.add_css_class("dw-gal-find")
+  find.append(new Gtk.Label({ label: "search", cssClasses: ["icon"] }))
+  find.append(entry)
 
-  const cats = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 })
+  const cats = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL })
   const catButtons = new Map<string, Gtk.Button>()
   const syncCats = () => {
     for (const [id, b] of catButtons)
-      if (id === category.get() && !query.get()) b.add_css_class("selected")
-      else b.remove_css_class("selected")
+      if (id === category.get() && !query.get()) b.add_css_class("on")
+      else b.remove_css_class("on")
   }
   for (const c of [{ id: "all" as const, name: "All Widgets", glyph: "" }, ...CATEGORIES]) {
     const b = new Gtk.Button()
     b.add_css_class("dw-gal-cat")
-    const inner = new Gtk.Box({ spacing: 10 })
+    const inner = new Gtk.Box({ spacing: 12 })
     const g = new Gtk.Label({ label: c.glyph })
     g.add_css_class("glyph")
     inner.append(g)
@@ -248,10 +255,10 @@ export function Gallery(opts: {
   syncCats()
 
   // the search entry asks to expand; the sidebar must not take the spare width from the previews
-  const side = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 12, hexpand: false })
+  const side = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: false })
   side.set_hexpand(false)
   side.add_css_class("dw-gal-side")
-  side.append(entry)
+  side.append(find)
   side.append(cats)
 
   const done = new Gtk.Button({ label: "Done", valign: Gtk.Align.START })
@@ -260,14 +267,16 @@ export function Gallery(opts: {
   const title = new Gtk.Label({ label: "Widgets", xalign: 0, hexpand: true })
   title.add_css_class("dw-gal-title")
   const head = new Gtk.Box()
+  head.add_css_class("dw-gal-head")
   head.append(title)
   head.append(done)
 
   const main = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8, hexpand: true })
+  main.add_css_class("dw-gal-main")
   main.append(head)
   main.append(scroll)
 
-  const sheet = new Gtk.Box({ spacing: 20 })
+  const sheet = new Gtk.Box()
   sheet.add_css_class("dw-gallery")
   sheet.append(side)
   sheet.append(main)
@@ -280,6 +289,19 @@ export function Gallery(opts: {
   return {
     widget: motion as Gtk.Widget,
     sheet: sheet as Gtk.Widget,
+    // the desktop leaves out what the sheet covers: both share one window, so the compositor blurs only the
+    // wallpaper behind it, and widgets under see-through glass would show as sharp ghosts
+    cover(area: Gtk.Widget): Cover | null {
+      if (!motion.visible) return null
+      const [ok, r] = sheet.compute_bounds(area)
+      const { y, opacity } = motion.pose
+      if (!ok || opacity <= 0) return null
+      return { x: r.origin.x, y: r.origin.y + y, w: r.size.width, h: r.size.height, radius: RADIUS, alpha: Math.min(1, opacity) }
+    },
+    onMove(f: () => void) {
+      motion.onPose = f
+      motion.connect("notify::visible", f)
+    },
     open() {
       motion.visible = true
       motion.animate({ from: { y: 56, opacity: 0 }, duration: MOTION.enter, ease: EASE.out })

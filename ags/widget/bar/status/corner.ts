@@ -51,7 +51,7 @@ export function activeTitles(host: MenuHost): Title[] {
     },
     {
       id: "media", look: "status", align: "right",
-      content: () => glyph("music_note"), opens: modulePanel(MEDIA_MENU, media.modules, true),
+      content: () => glyph("music_note"), opens: modulePanel(MEDIA_MENU, media.modules),
       visible: media.current.as(Boolean),
       tooltip: media.controls.as((c) => c.track),
       onScroll: media.scroll,

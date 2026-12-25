@@ -4,11 +4,11 @@
 @use "mixins" as *;
 @use "bloom" as *;
 
-// The module kit (core.modules, widget/common/modules.tsx): the menu bar's panels and the screenshot toolbar
-// are a grid of these modules. What only one popover has lives in its own partial.
+// The module kit (core.modules, widget/common/modules.tsx): the menu bar's panels
+// are made of these modules. What only one popover has lives in its own partial.
 
 $cc-pad: $spacing-3;
-$cc-module-radius: $radius-xl + $spacing-1; // cards: media, sliders
+$cc-module-radius: $radius-xl + $spacing-1; // cards
 $cc-well: 40px;
 
 .bloom.large.cc {
@@ -33,15 +33,6 @@ $cc-well: 40px;
     outline: 2px solid $primary;
     outline-offset: -2px;
     border-radius: $radius-full;
-  }
-
-  // on-state toggles keep their fill under the pointer, so the glyph answers too
-  button.cc-round .icon {
-    transition: $transition, transform $dur $ease-out;
-  }
-
-  button.cc-round:hover .icon {
-    transform: scale(1.1);
   }
 
   label {
@@ -127,21 +118,6 @@ $cc-well: 40px;
     }
   }
 
-  // one choice of a capsule
-  button.cc-seg {
-    min-height: 56px;
-    border-radius: $radius-full;
-
-    label:not(.icon) {
-      @include text-size($font-size-sm);
-      font-weight: 600;
-    }
-
-    .icon {
-      font-size: $font-size-5xl;
-    }
-  }
-
   // a capsule that is one button (Action)
   button.cc-action {
     padding: 0 $spacing-5 0 $spacing-4;
@@ -181,54 +157,6 @@ $cc-well: 40px;
   border-radius: $radius-full;
 }
 
-.cc button.cc-round {
-  border-radius: $radius-full;
-
-  .icon {
-    font-size: 24px;
-  }
-
-  // a value under the glyph
-  &.valued .icon {
-    font-size: $font-size-5xl;
-  }
-
-  &:disabled {
-    opacity: 0.45;
-  }
-}
-
-.cc scale.cc-scale {
-  padding: 0;
-  min-height: 28px;
-
-  trough {
-    min-height: 6px;
-    border-radius: $radius-full;
-    background-color: rgba($on-surface, $state-selected);
-  }
-
-  &:hover trough {
-    background-color: rgba($on-surface, $state-selected + $state-pressed);
-  }
-
-  highlight {
-    min-height: 6px;
-    border-radius: $radius-full;
-    background-color: $on-surface;
-  }
-
-  slider {
-    min-width: 20px;
-    min-height: 20px;
-    margin: -7px;
-    border: none;
-    border-radius: $radius-full;
-    background-color: $glass-tint;
-    box-shadow: 0 1px 3px rgba($shadow, 0.4);
-  }
-}
-
 // without glass (GlassSurface returns the bare content): one solid Bloom panel, filled modules,
 // on = the shell's on-state
 .bloom.large.cc:not(.cc-live) {
@@ -236,23 +164,16 @@ $cc-well: 40px;
     background-color: $surface-container-high;
   }
 
-  button.cc-action:hover,
-  button.cc-round:hover {
+  button.cc-action:hover {
     background-color: color.mix($on-surface, $surface-container-high, $state-pressed * 100%);
   }
 
-  button.cc-round.on,
-  button.cc-play.on,
-  button.cc-seg.on {
+  button.cc-play.on {
     @include on-state;
 
     label {
       color: $on-fg;
     }
-  }
-
-  button.cc-seg:not(.on):hover {
-    background-color: rgba($on-surface, $state-hover);
   }
 }
 
@@ -286,20 +207,6 @@ $cc-well: 40px;
     background-color: rgba($ink, $state-selected + $state-pressed);
   }
 
-  scale.cc-scale {
-    trough {
-      background-color: rgba($ink, $state-selected);
-    }
-
-    highlight {
-      background-color: $ink;
-    }
-
-    &:hover trough {
-      background-color: rgba($ink, $state-selected + $state-pressed);
-    }
-  }
-
   // the focus ring in the ink: it contrasts with the glass by construction
   &:focus-visible,
   button:focus-visible,
@@ -318,9 +225,7 @@ $cc-well: 40px;
   }
 
   // the white highlight's glyph is dark (outranks the ink above and GlassSurface's .hl-ink-* rules)
-  button.cc-round.on label,
-  button.cc-play.on label.icon,
-  button.cc-seg.on label {
+  button.cc-play.on label.icon {
     color: $glass-on-fg;
   }
 
