@@ -7,6 +7,14 @@ export function markUrgent(urgent: ReadonlySet<string>, address: string, active:
   return next
 }
 
+/** how long after the user opened something an app's request still answers it (ms) */
+export const ANSWER_WITHIN = 3000
+
+/** does this `urgent` answer what the user just opened? Then its window comes forward */
+export function answersOpening(address: string, active: string | null, sinceOpened: number): boolean {
+  return address !== active && sinceOpened >= 0 && sinceOpened <= ANSWER_WITHIN
+}
+
 /** the window became the active one: it is no longer urgent */
 export function markActive(urgent: ReadonlySet<string>, address: string): Set<string> {
   if (!urgent.has(address)) return urgent as Set<string>

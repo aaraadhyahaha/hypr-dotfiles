@@ -1,6 +1,7 @@
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { execAsync } from "ags/process"
+import { opened } from "../../service/opened"
 import { FileIndex } from "./fileIndexModel.ts"
 
 // Opening files and folders, and the list of everything under the home folder that the launcher
@@ -16,7 +17,10 @@ const yazi = (args: string[], ...env: string[]) =>
 
 export const openPath = (path: string) => {
   if (GLib.file_test(path, GLib.FileTest.IS_DIR)) yazi([path])
-  else execAsync(["xdg-open", path]).catch(console.error)
+  else {
+    opened()
+    execAsync(["xdg-open", path]).catch(console.error)
+  }
 }
 
 export const showInFolder = (path: string) =>

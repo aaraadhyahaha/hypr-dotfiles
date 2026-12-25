@@ -5,6 +5,17 @@ import { glassMenu } from "../common/glassMenu"
 // The desktop's two popovers, one of each for every widget: the right-click menu and the
 // "Edit Widget…" form. Both hang from the desktop's Gtk.Fixed and are refilled on every open.
 
+// the desktop holds the keyboard while one of them is up (Desktop.tsx)
+const pops: Gtk.Popover[] = []
+const watchers: (() => void)[] = []
+export const menuUp = () => pops.some((p) => p.visible)
+export const onMenuUp = (f: () => void) => void watchers.push(f)
+
+function track(pop: Gtk.Popover) {
+  pops.push(pop)
+  pop.connect("notify::visible", () => watchers.forEach((f) => f()))
+}
+
 export type DeskMenu = {
   // at a point of the desktop, in its own coordinates
   open(x: number, y: number, children: Gtk.Widget[]): void
@@ -17,6 +28,7 @@ export function createDeskMenu(fixed: Gtk.Fixed): DeskMenu {
   const { pop, fill, choose } = glassMenu({})
   pop.halign = Gtk.Align.START // its corner at the pointer, not its middle
   pop.set_parent(fixed)
+  track(pop)
   return {
     open(x, y, children) {
       fill(children)
@@ -36,6 +48,7 @@ export function createEditor(fixed: Gtk.Fixed) {
   panel.add_css_class("dw-editor")
   panel.spacing = 10
   pop.set_parent(fixed)
+  track(pop)
   editor = {
     open(anchor, children) {
       const [ok, p] = anchor.compute_point(fixed, new Graphene.Point({ x: 0, y: 0 }))

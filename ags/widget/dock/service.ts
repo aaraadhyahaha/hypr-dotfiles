@@ -8,7 +8,7 @@ import { config } from "./store.ts"
 import { appId, groupWindows, MIN_WORKSPACE, type AppInfo, type RawClient } from "./groupModel.ts"
 import { cleanName, matchApp } from "../common/appIconModel.ts"
 import { composeItems, pushRecent, stableOrder } from "./itemsModel.ts"
-import { keepLive, markActive, markUrgent } from "./urgentModel.ts"
+import { answersOpening, keepLive, markActive, markUrgent } from "./urgentModel.ts"
 import { activeFromEvent, focusedAddress } from "./activeModel.ts"
 import type { Action } from "./clickModel.ts"
 import { ordered, restoreSet } from "./minimizeModel.ts"
@@ -18,6 +18,7 @@ import { coverageOf, type Box, type Coverage, type MonitorBox } from "./overlapM
 import type { AppGroup, Item, Win } from "./types.ts"
 import { trashCount, watchTrash } from "./trash.ts"
 import { hyprDispatch } from "../../service/hypr"
+import { answered, opened, sinceOpened } from "../../service/opened"
 import { readText, saveText } from "../../service/stateFile"
 import { assignTsv, classKeys, loginTargets } from "./assignModel.ts"
 
@@ -328,7 +329,13 @@ hypr.connect("notify::focused-workspace", queue)
 hypr.connect("event", (_h, name: string, args: string) => {
   // the one source of urgency: the raw event carries the address even when the typed signal's client is null
   if (name === "urgent") {
-    urgent = markUrgent(urgent, addr(args.trim()), lastActive || null)
+    const a = addr(args.trim())
+    if (answersOpening(a, lastActive || null, sinceOpened())) {
+      answered()
+      focusWindow(a)
+      return
+    }
+    urgent = markUrgent(urgent, a, lastActive || null)
     queue()
     return
   }
@@ -368,6 +375,7 @@ export function launch(key: string, opts: { newWindow?: boolean; files?: Gio.Fil
   if (key.startsWith("class:")) return
   const info = GioUnix.DesktopAppInfo.new(`${key}.desktop`)
   if (!info) return
+  opened()
   try {
     if (opts.newWindow && info.list_actions().includes("new-window")) info.launch_action("new-window", null)
     else info.launch(opts.files ?? [], Gdk.Display.get_default()?.get_app_launch_context() ?? null)
@@ -397,6 +405,7 @@ export function acceptsFiles(key: string): boolean {
 export function launchAction(key: string, action: string) {
   const info = key.startsWith("class:") ? null : GioUnix.DesktopAppInfo.new(`${key}.desktop`)
   if (!info) return
+  opened()
   try {
     info.launch_action(action, Gdk.Display.get_default()?.get_app_launch_context() ?? null)
   } catch (e) {

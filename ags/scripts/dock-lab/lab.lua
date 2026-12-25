@@ -7,9 +7,12 @@ local mode = os.getenv("DOCKLAB_VISIBLE") == "1" and "preferred" or "1920x1080@6
 hl.monitor({ output = "", mode = mode, position = "auto", scale = os.getenv("DOCKLAB_SCALE") or "1" })
 require("conf.look")
 require("conf.animations")
+require("conf.input") -- focus follows the same rules as in the session
+require("conf.rules")
 require("conf.shell")
 require("conf.dock")
 require("conf.float_blur")
+require("conf.new_focus")
 -- the lab runs Hyprland directly on purpose; keep its warning bar out of captures
 hl.config({ misc = { disable_watchdog_warning = true } })
 

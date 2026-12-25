@@ -4,6 +4,7 @@ import Gio from "gi://Gio"
 import { Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import { timeout } from "ags/time"
+import { opened } from "../../service/opened"
 import { fileIndex, isIndexing, openPath, showInFolder } from "../files/fileList.ts"
 import { type Found } from "../files/fileIndexModel.ts"
 import { clipItems, clipsFailed } from "../clipboard/clips"
@@ -44,7 +45,7 @@ function readApps() {
         .filter((s): s is string => !!s)
         .map(fold),
       kinds: kindWords(a.categories ?? []),
-      item: { key: `app:${a.entry}`, name: cleanName(a.name, a.entry), description: a.description || "Application", get iconName() { return tileName(a.entry, a.iconName) }, launch: () => a.launch() },
+      item: { key: `app:${a.entry}`, name: cleanName(a.name, a.entry), description: a.description || "Application", get iconName() { return tileName(a.entry, a.iconName) }, launch: () => { opened(); a.launch() } },
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }

@@ -16,3 +16,4 @@ require("conf.apps") -- new settings utilities float (list written by AGS)
 require("conf.desk") -- the Desk (mod+D)
 require("conf.dock") -- windows the dock assigned to a workspace
 require("conf.float_blur") -- cheap blur for a floating window with nothing behind it
+require("conf.new_focus") -- a window that opens under the launcher or a menu gets the keyboard after it

@@ -6,6 +6,7 @@ import Icon from "../common/Icon"
 import { appIcon } from "../common/appIcon"
 import { relTime } from "./model"
 import { canOpen } from "./open"
+import { opened } from "../../service/opened"
 
 const CRITICAL = 2
 const BODY_LINES = 2 // in a group; the rest is in its tooltip
@@ -131,6 +132,7 @@ export default function NotifRow({
           {actions.map((a) => (
             <button
               onClicked={() => {
+                opened() // "Reply", "Open": the app may bring its window
                 n.invoke(a.id)
                 onDone?.()
               }}

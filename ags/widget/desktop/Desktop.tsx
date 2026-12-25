@@ -9,7 +9,7 @@ import Gsk from "gi://Gsk"
 import { execAsync } from "ags/process"
 import { Motion, LIFT, MOTION, EASE } from "../common/motion"
 import { bloomRow, bloomThumb } from "../common/bloom"
-import { createDeskMenu, createEditor } from "./menu"
+import { createDeskMenu, createEditor, menuUp, onMenuUp } from "./menu"
 import { MENU_PAD, MENU_WIDTH } from "../common/glassMenu"
 import { parseAwwwQuery } from "../bar/glass/glassModel"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
@@ -329,7 +329,8 @@ export default function Desktop() {
 
   return (
     <window
-      $={(self) => {
+      $={(obj) => {
+        const self = obj as Astal.Window
         const key = new Gtk.EventControllerKey()
         key.connect("key-pressed", (_c, keyval) => {
           if (keyval === Gdk.KEY_Escape && editing.get()) {
@@ -339,31 +340,44 @@ export default function Desktop() {
           return false
         })
         self.add_controller(key)
+        // The desktop asks for the keyboard only while it is typed in or one of its menus is up. A layer that
+        // always may have it takes it from the window in use whenever it maps (every shell restart), and
+        // Hyprland gives no focus to a window that opens while a layer has it.
+        const { NONE, ON_DEMAND, EXCLUSIVE } = Astal.Keymode
+        const typing = () => self.get_focus() instanceof Gtk.TextView || self.get_focus() instanceof Gtk.Text
+        const keys = () => {
+          // Hyprland doesn't hand the keyboard to a mapped layer that turns ON_DEMAND, only to an EXCLUSIVE
+          // one: a note asks that way, and lets the pointer go again as soon as it has the keyboard
+          const mode = editing.get() ? EXCLUSIVE : typing() && !self.is_active ? EXCLUSIVE : typing() || menuUp() ? ON_DEMAND : NONE
+          if (self.keymode !== mode) self.keymode = mode
+        }
         const apply = () => {
           const on = editing.get()
           self.layer = on ? Astal.Layer.TOP : Astal.Layer.BOTTOM
-          self.keymode = on ? Astal.Keymode.EXCLUSIVE : Astal.Keymode.ON_DEMAND
           if (on) self.add_css_class("editing")
           else {
             self.remove_css_class("editing")
             // hand the keyboard back: nothing on the desktop keeps focus after editing
             self.set_focus(null)
           }
+          keys()
         }
         editing.subscribe(apply)
-        apply()
-        // A clicked note leaves the desktop holding the keyboard, so a window that opens afterwards
-        // never gets focus. Bouncing the keymode makes the compositor drop the layer's grab.
-        const hypr = AstalHyprland.get_default()
-        hypr.connect("client-added", () => {
-          if (editing.get()) return
-          self.keymode = Astal.Keymode.NONE
-          self.set_focus(null)
-          GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
-            if (!editing.get()) self.keymode = Astal.Keymode.ON_DEMAND
-            return GLib.SOURCE_REMOVE
-          })
+        self.connect("notify::focus-widget", keys)
+        self.connect("notify::is-active", () => {
+          // the keyboard went elsewhere: stop typing, rather than ask for it back
+          if (!self.is_active && !editing.get() && typing()) self.set_focus(null)
+          keys()
         })
+        // The window in use is still the active one to Hyprland, so neither pointing at it nor a click gives it
+        // the keyboard back: the desktop lets go when the pointer leaves it
+        const pointer = new Gtk.EventControllerMotion()
+        pointer.connect("leave", () => !editing.get() && typing() && self.set_focus(null))
+        self.add_controller(pointer)
+        onMenuUp(keys)
+        apply()
+        // a window that opens while a note is typed in gets the keyboard (hypr/conf/new_focus.lua)
+        AstalHyprland.get_default().connect("client-added", () => !editing.get() && self.set_focus(null))
       }}
       name="desktop"
       namespace="desktop"
@@ -371,7 +385,7 @@ export default function Desktop() {
       layer={Astal.Layer.BOTTOM}
       anchor={TOP | LEFT | RIGHT | BOTTOM}
       exclusivity={Astal.Exclusivity.NORMAL}
-      keymode={Astal.Keymode.ON_DEMAND}
+      keymode={Astal.Keymode.NONE}
       application={app}
       // last: the surface maps with every layer-shell property already set
       visible={shown}
