@@ -548,14 +548,14 @@ def missing():
     p.save("missing")
 
 
-def folder(p, x, y):
-    p.add(f'<path d="M{x} {y + 3}q0-3 3-3h8l4 4h11q3 0 3 3v13q0 3-3 3h-23q-3 0-3-3z" fill="{INK}" fill-opacity=".85"/>')
+def folder(p, x, y, opacity=0.85):
+    p.add(f'<path d="M{x} {y + 3}q0-3 3-3h8l4 4h11q3 0 3 3v13q0 3-3 3h-23q-3 0-3-3z" fill="{INK}" fill-opacity="{opacity}"/>')
 
 
 def tree():
-    p = Panel(W, 448, "Repository layout: ags is the shell, hypr the compositor config, matugen the colour templates, and kitty, fish, fastfetch and yazi the terminal side")
-    p.plate(8, 8, W - 16, 432)
-    p.edge(8, 8, W - 16, 432)
+    p = Panel(W, 490, "Repository layout: ags is the shell, hypr the compositor config, matugen the colour templates, kitty, fish, fastfetch and yazi the terminal side, and todoist-theme gives Todoist Vaultite's colours")
+    p.plate(8, 8, W - 16, 474)
+    p.edge(8, 8, W - 16, 474)
     folder(p, 44, 40)
     p.text(84, 59, "ags", 23, INK, "Adwaita Mono", 700)
     p.text(250, 59, "the shell", 20, MUTED)
@@ -581,6 +581,10 @@ def tree():
         folder(p, 44, y)
         p.text(84, y + 19, name, 21, INK, "Adwaita Mono", 700)
         p.text(84 + max(166, measure(name, 21, "Adwaita Mono", 700) + 28), y + 19, note, 20, MUTED)
+    # an extra, so quieter than the rows above
+    folder(p, 44, 430, 0.35)
+    p.text(84, 448, "todoist-theme", 18, MUTED, "Adwaita Mono")
+    p.text(250, 448, "Todoist in Vaultite's colours", 18, FAINT)
     p.save("tree")
 
 

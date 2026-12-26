@@ -234,7 +234,7 @@ These change system files, so read them first. Each one takes `--remove` to undo
   <img src=".github/assets/h-dev-light.svg" alt="Development" width="100%">
 </picture>
 
-<img src=".github/assets/tree.svg" alt="ags is the shell: widget, service, styles and native. hypr is the Hyprland config in Lua. matugen holds colour templates. kitty, fish, fastfetch and yazi are the terminal side" width="100%">
+<img src=".github/assets/tree.svg" alt="ags is the shell: widget, service, styles and native. hypr is the Hyprland config in Lua. matugen holds colour templates. kitty, fish, fastfetch and yazi are the terminal side. todoist-theme gives Todoist Vaultite's colours" width="100%">
 
 <a href="ags/FEATURE_MAP.md"><img src=".github/assets/doc-map.svg" alt="Feature map" width="25%"></a><a href="ags/PRINCIPLES.md"><img src=".github/assets/doc-principles.svg" alt="Principles" width="25%"></a><a href="ags/DESIGN.md"><img src=".github/assets/doc-design.svg" alt="Design rules" width="25%"></a><a href="ags/scripts/dock-lab/README.md"><img src=".github/assets/doc-lab.svg" alt="Test lab" width="25%"></a>
 
