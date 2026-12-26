@@ -16,6 +16,7 @@
 !/environment.d/
 !/fontconfig/
 !/yazi/
+!/todoist-theme/
 node_modules/
 .claude/
 # except the shell's skills and the runner agent
