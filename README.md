@@ -138,7 +138,7 @@ git clone https://github.com/aaraadhyahaha/hypr-dotfiles
 cd hypr-dotfiles
 
 # back up these folders first if you have them: files with the same name are overwritten
-cp -r ags hypr kitty fish fastfetch matugen qt5ct qt6ct environment.d fontconfig yazi ~/.config/
+cp -r ags hypr kitty fish fastfetch matugen qt5ct qt6ct environment.d fontconfig yazi todoist-theme ~/.config/
 
 # Files (Yazi in its own window): plugins, launcher entry, default for folders
 ya pkg install
@@ -158,6 +158,16 @@ Then edit two files:
 - `~/.config/hypr/conf/monitors.lua`: your display and scale. The scale picker in Settings is written
   for `eDP-1`.
 - `~/.config/qt6ct/qt6ct.conf`: change the absolute home path to yours.
+
+Optional: Todoist in Kanagawa colours and SF Pro Text. It needs `todoist-appimage` (AUR), Python and the
+SF Pro fonts. Make its launcher entry start the themed copy, then set Todoist's own theme to Dark:
+
+```sh
+sed "s#env DESKTOPINTEGRATION=false /usr/bin/todoist#$HOME/.config/todoist-theme/launch.sh#" \
+  /usr/share/applications/todoist.desktop > ~/.local/share/applications/todoist.desktop
+```
+
+The copy takes about 300 MB in `~/.local/share/todoist-themed` and is rebuilt when the package updates.
 
 </details>
 
