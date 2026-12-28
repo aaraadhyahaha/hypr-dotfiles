@@ -14,7 +14,9 @@ window.mb-host {
   background: rgba($mb-shade, 0.01);
 }
 
-.mb-menu {
+// the desktop's Todoist widget wears the same card (widget/desktop/widgets/Todoist.tsx)
+.mb-menu,
+.dw-card.dw-todoist {
   min-width: 200px - 2 * $mb-menu-pad;
   padding: $mb-menu-pad;
   border-radius: $mb-menu-radius;
@@ -78,6 +80,17 @@ window.mb-host {
   &.off,
   &.off .mb-end {
     color: $mb-off;
+  }
+
+  // a task just completed, until it leaves; "Undo" stays readable
+  &.ticked .mb-text {
+    color: $mb-off;
+    text-decoration-line: line-through;
+  }
+
+  // a task past its day
+  &.late .mb-end {
+    color: $mb-alert;
   }
 }
 

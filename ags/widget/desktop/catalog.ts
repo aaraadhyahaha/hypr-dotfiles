@@ -36,6 +36,16 @@ export const CATALOG: Entry[] = [
     defaultSize: "l",
   },
   {
+    kind: "todoist",
+    name: "Todoist",
+    description: "The tasks of any Todoist filter. Add one per filter.",
+    category: "focus",
+    sizes: ["m", "l"],
+    defaultSize: "l",
+    editable: true,
+    defaultConfig: () => ({ title: "Today", filter: "overdue | today" }),
+  },
+  {
     kind: "clock",
     name: "Clock",
     description: "An analog face, or the time and date.",

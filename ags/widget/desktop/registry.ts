@@ -8,6 +8,7 @@ import Goal, { editGoal } from "./widgets/Goal"
 import Motion from "./widgets/Motion"
 import Note from "./widgets/Note"
 import System from "./widgets/System"
+import Todoist, { editTodoist } from "./widgets/Todoist"
 
 // kind → how to draw it (and edit it). What each kind *is* (name, sizes…) lives in catalog.ts.
 
@@ -16,6 +17,7 @@ type Editor = (anchor: Gtk.Widget, config: Config, set: (c: Config) => void) => 
 
 const RENDER: Record<string, Render> = {
   motion: Motion,
+  todoist: Todoist,
   clock: Clock,
   calendar: Calendar,
   system: System,
@@ -27,6 +29,7 @@ const RENDER: Record<string, Render> = {
 const EDIT: Record<string, Editor> = {
   goal: editGoal,
   countdown: editCountdown,
+  todoist: editTodoist,
 }
 
 export function render(kind: string, p: WidgetProps): Gtk.Widget {

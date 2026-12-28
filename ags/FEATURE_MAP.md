@@ -31,6 +31,8 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `svc.recorder` | wf-recorder screen recording | `service/recorder.ts` |
 | `svc.pomodoro` | Pomodoro timer engine + history | `service/pomodoro.ts` |
 | `svc.motion` | Motion tasks, read-only (session id in keyring) | `service/motion.ts`, `motionModel.ts` |
+| `svc.todoist` | Todoist tasks by filter, and completing one (API token in keyring) | `service/todoist.ts`, `todoistModel.ts` |
+| `svc.remote` | A web API with a key from the keyring | `service/remote.ts` |
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
 | `svc.desk` | `onDesk`: true on the Desk, the quiet PDF + browser workspace | `service/desk.ts` |
 | `svc.focus` | Focus mode (Super+F): hides the bar, dock and desktop widgets | `service/focusMode.ts` |
@@ -196,7 +198,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Used by:** `bar.pomodoro`, `launcher` (`pomo`/`focus` actions).
 
 ### `svc.motion` — Motion tasks (read-only, GET only)
-- **Code:** `service/motion.ts` — `motionTasks`, `motionProblem` (`no-token`/`auth`/`offline`/`error`) state. `refreshMotion()` (Soup 3): `GET /api/agenda?days=14` on the deployed worker with the owner's `__Host-sid` cookie from libsecret (`service motion`, generic schema, `DONT_MATCH_NAME`); `useMotion(live)` starts a 5-min refresh that skips while the desktop is hidden and catches up when it shows; `openMotion(path)` → `xdg-open`.
+- **Code:** `service/motion.ts` — `motionTasks`, `motionProblem` (`no-token`/`auth`/`offline`/`error`) state. `refreshMotion()` (`svc.remote`): `GET /api/agenda?days=14` on the deployed worker with the owner's `__Host-sid` cookie from the keyring (`service motion`); `useMotion(live)` starts a 5-min refresh that skips while the desktop is hidden and catches up when it shows; `openMotion(path)` → `xdg-open`.
 - **Sign in:** `scripts/motion-login.sh` posts the password to `/oauth/login` and stores only the session id. Using it keeps it alive (30 d sliding).
 - **Model:** `service/motionModel.ts` — `parseAgenda`, `byFilter` (overdue/today/upcoming against the local day), `dayLabel`, `dueLabel`, `FILTERS`, `AGENDA_DAYS`. **Test:** `motionModel.test.ts`.
 - **API source:** `~/Projects/motion/worker/src/{services/agenda.ts,api/views.ts,auth/session.ts}`.
@@ -273,6 +275,17 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **AstalWp gotchas (0.1):** `Node.state` never leaves CREATING, so running/paused can't be told; `targetSerial` reads 0 when unset and ignores `target.object`; `defaultMicrophone` is a separate object from its `microphones` entry and can lag on `mute`.
 - **Model:** `service/privacyModel.ts` — `Source`/`Stream`/`Privacy` types, `IGNORE` (cava, pavucontrol, easyeffects, wf-recorder), `isCamera` (v4l2/libcamera/role Camera), `guessSource` (the camera, only if every video source is one), `classify` (skips own pid and monitor capture; non-camera video → screen), `summarize` (per-app dedupe, `level` screen > camera > mic, `micMuted` = every mic stream muted), `samePrivacy`. **Test:** `privacyModel.test.ts`.
 - **Used by:** `bar.privacy`.
+
+### `svc.todoist` — Todoist tasks by filter
+- **Code:** `service/todoist.ts` — `watchFilter(query, live, show)` (one `Feed` per filter: `groups` + `problem` `no-token`/`auth`/`query`/`offline`/`error`; read every 2 min while `live` and when the desktop shows again), `savedFilters`/`refreshFilters()`, `openTodoist(id?)` (`todoist://` link). API v1: `GET /tasks/filter`, `POST /sync` for the saved filters only.
+- **Completing:** `tick(id)` and `ticks` (`waiting`/`sending`/`failed`): Todoist is told `UNDO_MS` after the tick, ticking again before that takes it back; then `POST /tasks/{id}/close`, the only write.
+- **Sign in:** `scripts/todoist-login.sh` checks the API token and stores it (`service todoist`).
+- **Model:** `service/todoistModel.ts` — `splitQuery` (the API takes no commas: one request and one group per part), `parsePage`, `plainTitle`, `byDue`, `isLate`, `dueText`, `without`, `parseFilters`. **Test:** `todoistModel.test.ts`.
+- **Used by:** `desktop.w.todoist`.
+
+### `svc.remote` — a web API with a key from the keyring
+- **Code:** `service/remote.ts` — `secret(service)` (waits until the login keyring is open), `fetchText(url, headers, form?)` (Soup 3), `HttpError`.
+- **Used by:** `svc.motion`, `svc.todoist`.
 
 ### `svc.state-file` — saved state and small reads
 - **Code:** `service/stateFile.ts` — `readText` (null when unreadable), `saveText(path, text, owner)` (atomic, creates the folder, logs failures), `backUp` (→ `.bak`), `debounced(write)` (300ms).
@@ -488,12 +501,12 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Test:** `layout.test.ts`.
 
 ### `desktop.catalog` — widget kinds (pure)
-- **Code:** `catalog.ts` — `CATEGORIES`; `CATALOG` (motion, clock, calendar, system, note, goal, countdown: name, category, sizes, default); `entry`/`sizesOf`/`search`; `SIZE_NAMES`; `DEFAULT_LAYOUT`.
+- **Code:** `catalog.ts` — `CATEGORIES`; `CATALOG` (motion, todoist, clock, calendar, system, note, goal, countdown: name, category, sizes, default); `entry`/`sizesOf`/`search`; `SIZE_NAMES`; `DEFAULT_LAYOUT`.
 - **Test:** `catalog.test.ts`.
 - **Adding a widget kind:** entry in `catalog.ts` + render (and optional editor) in `registry.ts` + file in `widgets/` + styles in `_desktop.scss`.
 
 ### `desktop.registry`
-- **Code:** `registry.ts` — `RENDER` (kind → component), `EDIT` (goal, countdown), fallback label.
+- **Code:** `registry.ts` — `RENDER` (kind → component), `EDIT` (goal, countdown, todoist), fallback label.
 
 ### `desktop.store` — persistence
 - **Code:** `store.ts` — `~/.local/state/ags/desktop.json` (widgets + the grid they were arranged on); `load` (corrupt → `.bak` + default); `saved`/`extent` vs shown `items`; `setGrid` adapts without saving; debounced atomic `save`; API `setGrid`, `slotFor`, `add`, `move`, `resize`, `remove`, `setConfig`.
@@ -527,6 +540,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 | `desktop.w.note` | `Note.tsx` | Note under a heading, debounced save into config | `.dw-note*` |
 | `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption; async cover decode; editor with file chooser | `.dw-goal*` |
 | `desktop.w.countdown` | `Countdown.tsx` | Days until a date as the large reading, small ring; editor | `.dw-big`, `.dw-count-title-s` |
+| `desktop.w.todoist` | `Todoist.tsx` | The tasks of one Todoist filter as one of the bar's menus: name and count, a group per comma part, rows (flag = p1, date warns when overdue); a click on the circle (`CIRCLE_W`) completes the task with a moment to undo, on the rest of the row opens it; `editTodoist` with name, filter and the saved filters (`svc.todoist`) | `.dw-todoist` in `_barmenu.scss` and `_desktop.scss`, `.mb-*` |
 | `desktop.w.motion` | `Motion.tsx` | Filter capsule (Overdue / Today / Upcoming = next 13 days) with the picked one's count in the header, scrolling task rows (dot and date warn when overdue); row opens Motion (`svc.motion`) | `.dw-motion*`, `.dw-task-*` |
 | `desktop.editor` | `editor.ts` | "Edit Widget…" popover | `.dw-editor*`, `.dw-field*`, `.dw-button`, `.dw-done` (in `_deskmenu.scss`) |
 

@@ -314,6 +314,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   slimmer, then for this one to be built from the prototype, 2026-12-22.
 - **Toasts drop from under the clock.** P4: they come from where the notification center is. The user liked it in the
   prototype, 2026-12-22.
+- **The Todoist widget looks like the bar's menus.** Over "Desktop widgets are frosted", for this widget only: the user
+  asked for it to match the bar's context menus, 2026-12-28.
 - **A flat, still menu bar replaces the glass pills.** The user wanted macOS's: white ink only (black is banned, a shade
   balances light wallpapers), menus always dark, shortcuts as symbols, and nothing on it or opened from it moves. Clock,
   notifications and toasts go to the right (over "Toasts drop from under the clock" in the centre), and sound, Bluetooth,
