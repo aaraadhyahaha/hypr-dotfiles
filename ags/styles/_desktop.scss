@@ -27,8 +27,17 @@ window.Desktop {
   transition: box-shadow $dur-enter $ease-out;
 }
 
+// Hyprland blurs whatever is above 0.1 alpha here (ags-blur), so over the bare wallpaper a deeper shadow turns into a
+// smudged slab round the card. In edit mode the whole desktop is blurred and it can be deep.
+$lifted: 0 12px 32px rgba($shadow, 0.095);
+$lifted-editing: 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
+
 .dw-frame.lifted .dw-card {
-  box-shadow: $widget-edge, 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
+  box-shadow: $widget-edge, $lifted;
+}
+
+.dw-frame.lifted.editing .dw-card {
+  box-shadow: $widget-edge, $lifted-editing;
 }
 
 // ── affordances: invisible at rest ──────────────────────────────────────────
@@ -86,10 +95,17 @@ window.Desktop {
 .dw-ghost {
   border: 1.5px dashed rgba($outline, 0.9);
   border-radius: $radius-widget;
-  background-color: rgba($on-surface, 0.05);
 
   &.blocked {
     border-color: rgba($error, 0.9);
+  }
+}
+
+// only here: under a lifted card's shadow the fill would add up to a blur (see $lifted)
+window.Desktop.editing .dw-ghost {
+  background-color: rgba($on-surface, 0.05);
+
+  &.blocked {
     background-color: rgba($error, 0.06);
   }
 }
@@ -498,5 +514,5 @@ window.Desktop {
 
 // a widget being dragged out of the gallery
 .dw-proxy .dw-card {
-  box-shadow: $widget-edge, 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
+  box-shadow: $widget-edge, $lifted-editing;
 }

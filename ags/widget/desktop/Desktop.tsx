@@ -100,7 +100,8 @@ function createGhost(fixed: Gtk.Fixed): Ghost {
   let at: Cell | null = null
   let size: Size | null = null
   return {
-    show(cell, s, blocked = false) {
+    show(cell, s, { resizing = false, blocked = false } = {}) {
+      label.visible = resizing // a dragged card lies over the slot, and the name would show through it
       if (blocked) box.add_css_class("blocked")
       else box.remove_css_class("blocked")
       if (at && size === s && at.col === cell.col && at.row === cell.row && motion.visible) return
@@ -366,13 +367,14 @@ export default function Desktop() {
         self.connect("notify::focus-widget", keys)
         self.connect("notify::is-active", () => {
           // the keyboard went elsewhere: stop typing, rather than ask for it back
-          if (!self.is_active && !editing.get() && typing()) self.set_focus(null)
+          if (!self.is_active && !editing.get() && typing() && !menuUp()) self.set_focus(null)
           keys()
         })
         // The window in use is still the active one to Hyprland, so neither pointing at it nor a click gives it
-        // the keyboard back: the desktop lets go when the pointer leaves it
+        // the keyboard back: the desktop lets go when the pointer leaves it. Not for its own "Edit Widget…"
+        // form, a surface apart: pointing at that leaves the desktop too, and nothing could be typed in it
         const pointer = new Gtk.EventControllerMotion()
-        pointer.connect("leave", () => !editing.get() && typing() && self.set_focus(null))
+        pointer.connect("leave", () => !editing.get() && typing() && !menuUp() && self.set_focus(null))
         self.add_controller(pointer)
         onMenuUp(keys)
         apply()

@@ -18,7 +18,7 @@ import type { Config } from "./widgets/types"
 // Dragging never relayouts: the card follows the pointer as a paint-time offset on its <Motion>,
 // and is moved in the Gtk.Fixed once, on drop, with the leftover offset animated back to zero.
 
-export type Ghost = { show(cell: Cell, size: Size, blocked?: boolean): void; hide(): void }
+export type Ghost = { show(cell: Cell, size: Size, how?: { resizing?: boolean; blocked?: boolean }): void; hide(): void }
 export type Host = { fixed: Gtk.Fixed; ghost: Ghost; menu: DeskMenu; raise(w: Gtk.Widget): void }
 
 export type Frame = {
@@ -175,7 +175,7 @@ export function createFrame(host: Host, initial: Item, opts: { animateIn?: boole
       const base = sizePx(item.size, store.getGrid())
       want = nearestSize(sizes, base.w + dx, base.h + dy, store.getGrid())
       const spot = want === item.size ? item : store.slotFor(item.id, want, item)
-      host.ghost.show(spot ?? item, want, !spot)
+      host.ghost.show(spot ?? item, want, { resizing: true, blocked: !spot })
     })
     rs.connect("drag-end", () => {
       host.ghost.hide()

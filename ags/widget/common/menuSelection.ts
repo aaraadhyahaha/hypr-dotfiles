@@ -93,6 +93,7 @@ export function menuSelection(pop: Gtk.Popover, panel: Gtk.Widget): MenuSelectio
     if (blinking) return true
     if (!move && !PICKS.includes(key)) return false
     const at = focus()
+    if (at instanceof Gtk.Text) return false // typing in a form: a space there must not pick the row under the pointer
     if (!selected) {
       // GTK focuses a row as the menu opens, unseen: the first key shows it and does no more
       if (isRow(at)) {
