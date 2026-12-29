@@ -4,11 +4,14 @@ import type AstalTray from "gi://AstalTray?version=0.1"
 import GdkPixbuf from "gi://GdkPixbuf"
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
-import { paneAppIcon } from "../../common/appIcon"
+import Graphene from "gi://Graphene"
+import Gsk from "gi://Gsk"
+import { appName, paneAppIcon } from "../../common/appIcon"
 import { glyphMask, inkBox } from "./trayGlyphModel"
+import { MARK_BOX, trayMark } from "./trayMarks"
 
-// A tray app on the menu bar, in the bar's white ink like every other icon (bar.tray): the app's own symbolic
-// icon where it has one, else the drawing taken out of its Pane tile or its image (trayGlyphModel.ts).
+// A tray app on the menu bar, in the bar's white ink like every other icon (bar.tray): our own drawing of the app
+// (trayMarks.ts), else the app's own symbolic icon where it has one, else the drawing taken out of its Pane tile or its image (trayGlyphModel.ts).
 
 const SIZE = 17 // the bar's icons
 const WIDE = 22 // a drawing much wider than tall would look small at that width
@@ -61,6 +64,18 @@ function draw({ px, n }: Image, scale: number): { texture: Gdk.Texture; side: nu
   return { texture: Gdk.Texture.new_for_pixbuf(out), side }
 }
 
+/** our own drawing of the app, kept as a vector so it is sharp at any scale */
+function drawn(item: AstalTray.TrayItem): Gdk.Paintable | null {
+  const mark = trayMark(appName(item.id, item.title, item.tooltipMarkup), item.title, item.tooltipMarkup)
+  const path = mark && Gsk.Path.parse(mark)
+  if (!path) return null
+  const white = new Gdk.RGBA()
+  white.parse("white")
+  const s = new Gtk.Snapshot()
+  s.append_fill(path, Gsk.FillRule.EVEN_ODD, white)
+  return s.to_paintable(new Graphene.Size({ width: MARK_BOX, height: MARK_BOX }))
+}
+
 /** the theme's one-colour version of an icon named by the app */
 function symbolic(icon: unknown): Gio.Icon | null {
   if (!(icon instanceof Gio.ThemedIcon)) return null
@@ -76,6 +91,8 @@ export default function TrayIcon({ item }: { item: AstalTray.TrayItem }) {
       $={(self: Gtk.Image) => {
         const sync = () => {
           self.pixelSize = SIZE
+          const own = drawn(item)
+          if (own) return self.set_from_paintable(own)
           const icon = item.gicon as Gio.Icon | GdkPixbuf.Pixbuf | null
           const sign = symbolic(icon)
           if (sign) return self.set_from_gicon(sign)

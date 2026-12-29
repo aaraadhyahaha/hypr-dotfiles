@@ -375,7 +375,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Model:** `widget/pomodoropill/model.ts` (`sessionOf`, `HEAT_*`, `heatCell`, `heatAlpha`). **Test:** `model.test.ts`. **Style:** `_pomodoro.scss` (`.pomo-panel`), `_barpanel.scss`; phases have no colour.
 
 ### `bar.tray`
-- **Code:** `bar/status/tray.ts` (hides nm-applet/network/blueman, `HIDDEN`), `trayRows.ts` (the app's dbusmenu as menu rows), `TrayIcon.tsx`. **Pure:** `modules/trayMenuModel.ts` (`plainLabel`, `bareAction`, `tidy`), `trayRowsModel.ts`, `trayGlyphModel.ts`, each with a test. `_traymenu.scss` (`popover.menu`) is only GTK's own text-field menus, in the shape and selection of `core.glass-menu` on a solid panel.
+- **Code:** `bar/status/tray.ts` (hides nm-applet/network/blueman, `HIDDEN`), `trayRows.ts` (the app's dbusmenu as menu rows), `TrayIcon.tsx`, `trayMarks.ts` (`trayMark`: hand-drawn glyphs by app name; an app without one gets its glyph from its tile). **Pure:** `modules/trayMenuModel.ts` (`plainLabel`, `bareAction`, `tidy`), `trayRowsModel.ts`, `trayGlyphModel.ts`, `trayMarks.ts`, each with a test. `_traymenu.scss` (`popover.menu`) is only GTK's own text-field menus, in the shape and selection of `core.glass-menu` on a solid panel.
 
 ---
 
