@@ -38,9 +38,10 @@ function wouldAsk(service: string): boolean {
 
 // At login the shell is up before the password is typed (lock.screen), and a lookup in a locked keyring asks
 // for it a second time. So wait until the lock screen has opened it.
-function readable(service: string): Promise<void> {
+function readable(service: string, locked?: () => void): Promise<void> {
   return new Promise((resolve) => {
     if (!wouldAsk(service)) return resolve()
+    locked?.()
     GLib.timeout_add_seconds(GLib.PRIORITY_LOW, UNLOCK_S, () => {
       if (wouldAsk(service)) return GLib.SOURCE_CONTINUE
       resolve()
@@ -49,9 +50,9 @@ function readable(service: string): Promise<void> {
   })
 }
 
-/** what `secret-tool store … service <service>` put there; null when there is none */
-export async function secret(service: string): Promise<string | null> {
-  await readable(service)
+/** what `secret-tool store … service <service>` put there; null when there is none. `locked` is called when it has to wait for the keyring */
+export async function secret(service: string, locked?: () => void): Promise<string | null> {
+  await readable(service, locked)
   return new Promise((resolve) => {
     Secret.password_lookup(SCHEMA, { service }, null, (_s, res) => {
       try {

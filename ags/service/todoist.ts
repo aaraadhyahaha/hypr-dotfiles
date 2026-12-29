@@ -9,7 +9,7 @@ import { byDue, parseFilters, parsePage, splitQuery, without, type Group, type S
 // thing it changes is completing a task the user ticked (`tick`). The API token is in the keyring (`scripts/todoist-login.sh`).
 // Each filter on screen is read on its own, every 2 minutes and when the desktop shows again.
 
-export type TodoistProblem = "no-token" | "auth" | "query" | "offline" | "error" | null
+export type TodoistProblem = "locked" | "no-token" | "auth" | "query" | "offline" | "error" | null
 /** `groups` is null until the first answer, and keeps the last good one when a later read fails */
 export type Feed = { groups: Group[] | null; problem: TodoistProblem }
 
@@ -73,7 +73,8 @@ async function refresh(query: string, olderThan: number) {
   e.running = true
   let feed: Feed
   try {
-    token ??= await secret("todoist")
+    token ??= await secret("todoist", () => show(e, { ...e.feed, problem: "locked" }))
+    if (e.feed.problem === "locked") show(e, { ...e.feed, problem: null }) // open now: the tasks are on their way
     if (!token) feed = { groups: e.feed.groups, problem: "no-token" }
     else {
       const parts = splitQuery(query)

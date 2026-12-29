@@ -21,6 +21,7 @@ const CIRCLE_W = 28 // the circle and the room round it, from the row's left edg
 const LIST_MAX = 168 // six saved filters, then the form's list scrolls
 
 const PROBLEM: Record<Exclude<Feed["problem"], null>, string> = {
+  locked: "Keyring is locked",
   "no-token": "Connect Todoist: run ~/.config/ags/scripts/todoist-login.sh in a terminal.",
   auth: "Todoist signed this widget out. Run ~/.config/ags/scripts/todoist-login.sh again.",
   query: "Todoist can't read this filter. Right-click and choose Edit Widget… to change it.",

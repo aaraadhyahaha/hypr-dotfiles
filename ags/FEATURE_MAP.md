@@ -277,14 +277,14 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Used by:** `bar.privacy`.
 
 ### `svc.todoist` — Todoist tasks by filter
-- **Code:** `service/todoist.ts` — `watchFilter(query, live, show)` (one `Feed` per filter: `groups` + `problem` `no-token`/`auth`/`query`/`offline`/`error`; read every 2 min while `live` and when the desktop shows again), `savedFilters`/`refreshFilters()`, `openTodoist(id?)` (`todoist://` link). API v1: `GET /tasks/filter`, `POST /sync` for the saved filters only.
+- **Code:** `service/todoist.ts` — `watchFilter(query, live, show)` (one `Feed` per filter: `groups` + `problem` `locked`/`no-token`/`auth`/`query`/`offline`/`error`; read every 2 min while `live` and when the desktop shows again), `savedFilters`/`refreshFilters()`, `openTodoist(id?)` (`todoist://` link). API v1: `GET /tasks/filter`, `POST /sync` for the saved filters only.
 - **Completing:** `tick(id)` and `ticks` (`waiting`/`sending`/`failed`): Todoist is told `UNDO_MS` after the tick, ticking again before that takes it back; then `POST /tasks/{id}/close`, the only write.
 - **Sign in:** `scripts/todoist-login.sh` checks the API token and stores it (`service todoist`).
 - **Model:** `service/todoistModel.ts` — `splitQuery` (the API takes no commas: one request and one group per part), `parsePage`, `plainTitle`, `byDue`, `isLate`, `dueText`, `without`, `parseFilters`. **Test:** `todoistModel.test.ts`.
 - **Used by:** `desktop.w.todoist`.
 
 ### `svc.remote` — a web API with a key from the keyring
-- **Code:** `service/remote.ts` — `secret(service)` (waits while reading the key would ask for a password: `wouldAsk`), `fetchText(url, headers, form?)` (Soup 3), `HttpError`.
+- **Code:** `service/remote.ts` — `secret(service, locked?)` (waits while reading the key would ask for a password: `wouldAsk`; `locked` is called when it has to), `fetchText(url, headers, form?)` (Soup 3), `HttpError`.
 - **Used by:** `svc.motion`, `svc.todoist`.
 
 ### `svc.state-file` — saved state and small reads
