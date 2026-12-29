@@ -7,6 +7,7 @@ import Toasts from "./widget/toasts/Toasts"
 import Launcher, { toggleLauncher, toggleLauncherMode } from "./widget/launcher/Launcher"
 import { launcherBench } from "./widget/launcher/bench"
 import Osd, { showBrightness } from "./widget/osd/Osd"
+import River from "./widget/river/River"
 import DeskTime from "./widget/desktime/DeskTime"
 import Wallpapers, { toggleWallpapers } from "./widget/wallpapers/Wallpapers"
 import { ownFileManager } from "./widget/files/fileManager"
@@ -92,6 +93,7 @@ app.start({
     Toasts()
     Launcher()
     Osd()
+    River()
     DeskTime()
     Wallpapers()
     Screenshot()

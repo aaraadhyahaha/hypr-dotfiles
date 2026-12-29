@@ -73,7 +73,7 @@ hl.layer_rule({
 
 hl.layer_rule({
     name         = "ags-blur",
-    match        = { namespace = "^(desktop|launcher|wallpapers|toasts|osd|shotpreview)$" },
+    match        = { namespace = "^(desktop|launcher|wallpapers|toasts|osd|shotpreview|river)$" },
     blur         = true,
     ignore_alpha = 0.1,
 })

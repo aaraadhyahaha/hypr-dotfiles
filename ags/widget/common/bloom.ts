@@ -64,8 +64,14 @@ const largeEnter = (from: From): Anim => {
   return { ...ENTER.bloomLarge, from: pose }
 }
 
+// menus and popovers on screen, for what has to keep clear of them (river.pill)
+const open = new Set<Gtk.Popover>()
+export const openPopovers = () => [...open]
+
 // a Bloom popover without its entrance: no arrow, and the bleed round its Motion
 export function bloomFrame(pop: Gtk.Popover, motion: Motion) {
+  pop.connect("map", () => open.add(pop))
+  pop.connect("unmap", () => open.delete(pop))
   pop.add_css_class("bloom-pop")
   pop.set_has_arrow(false)
   motion.set_margin_top(BLEED)

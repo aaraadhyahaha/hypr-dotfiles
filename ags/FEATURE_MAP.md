@@ -61,6 +61,8 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `notif.row` | One notification row (shared) | `widget/notifications/NotifRow.tsx` |
 | `toasts` | Notification popups | `widget/toasts/Toasts.tsx` |
 | `osd` | Volume/brightness/mic/caps/kbd OSD | `widget/osd/Osd.tsx` |
+| `river.pill` | The dictation service's pill: level, state, what went wrong | `widget/river/River.tsx`, `riverModel.ts` |
+| `svc.river` | The feed from the dictation service (`~/Projects/river`) | `service/river.ts` |
 | `lock.screen` | Tacet's lock screen, a program of its own (`tacet-lock`) | `widget/lock/lock.ts`, `native/lock/` |
 | `auth.prompt` | The admin password prompt: the session's polkit agent and its card | `widget/auth/` |
 | `lock.sddm` | SDDM's screen after a log out, a copy of the lock screen | `native/lock/sddm/` |
@@ -425,6 +427,13 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Model:** `widget/osd/model.ts` (`ledEvents`). **Test:** `model.test.ts`.
 - **Style:** `styles/_osd.scss`.
 
+### `river.pill` — the dictation pill
+- **Code:** `widget/river/River.tsx` — `draw` (what it shows), `paint` (the voice, a GSK path; it redraws only while there is a level), `shellThings` (toasts, the bar's menus, `openPopovers` of `core.bloom`), `choose`/`put`/`arrive`/`follow` (its place: it fades out in one and in at the next), window (`namespace="river"`, overlay, no focus, empty input region).
+- **Model:** `widget/river/riverModel.ts`: `Message`, `step`/`view` (state), `meter` (the voice above the room's noise, whose floor is kept between dictations), `river` (the shape), `spots`/`place`/`writing` (dodging). **Test:** `riverModel.test.ts`.
+- **Service:** `svc.river` = `service/river.ts` (`listenToRiver`): listens on `$XDG_RUNTIME_DIR/river-pill.sock`, one JSON message per line; River connects and falls back to notifications when nobody listens. The messages are listed in `~/Projects/river/src/pill.rs`.
+- **Style:** `styles/_river.scss` (`$river-*` tokens). Blur: `river` in `ags-blur` (`hypr/conf/shell.lua`).
+- **Try it without speaking:** `~/Projects/river/lab/pill.py` plays states into the dock lab's shell.
+
 ---
 
 ## 7. Search-style cards (launcher family)
@@ -674,7 +683,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring
 ### `ext.hypr.shell` — AGS keybinds & layer rules
 - **Code:** `conf/shell.lua`. `ags(cmd)` helper → `ags request <cmd>`.
 - **Keybinds → IPC:** Super+Space launcher · Super+. launcher in emoji mode (`toggle-launcher :`) · Super+Shift+F launcher in files mode (`toggle-files`) · Super+Shift+V in clipboard mode (`toggle-clipboard`) · Super+W wallpapers · Super+G widgets · Super+F focus mode (`toggle-focus`) · Super+H / Super+Shift+H minimize / hide app into the dock · Super+Shift+D `dock focus` · Super+Alt+D `dock hiding` · Print → `toggle-shotmenu` (screenshot session) / Shift+Print `screenshot-full` · Super+Shift+R restart AGS · brightness keys → `brightnessctl` + `osd-brightness`.
-- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`; `dock-fx`; `launcher` and `launcher-away`: it opens in one frame) · `ags-dock-catch` (`order = 1`: below the other top layers) · `ags-dock-fx` (the minimize effect: blur, `xray`, `ignore_alpha = 0.6`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-shotmenu-blur` (the toolbar's card, not its shadow) · `ags-blur` for `desktop|launcher|wallpapers|toasts|osd|shotpreview` (never the live-glass `bar`: blur outlines its edge pixels at fractional scales) · `bar-blur-popups` (popup blur, `ignore_alpha = 0.1`) for `bar|bar-material|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
+- **Layer rules:** `ags-no-anim` (`shot`, so it vanishes before grim captures; `fontbench`; `dock-fx`; `launcher` and `launcher-away`: it opens in one frame) · `ags-dock-catch` (`order = 1`: below the other top layers) · `ags-dock-fx` (the minimize effect: blur, `xray`, `ignore_alpha = 0.6`) · `ags-shotmenu-top` (`order = -1`: toolbar above the `shot` overlay) · `ags-sheets` (`slide top`: `wallpapers`) · `ags-risers` (`slide bottom`: `osd|shotmenu`) · `ags-shotmenu-blur` (the toolbar's card, not its shadow) · `ags-blur` for `desktop|launcher|wallpapers|toasts|osd|shotpreview|river` (never the live-glass `bar`: blur outlines its edge pixels at fractional scales) · `bar-blur-popups` (popup blur, `ignore_alpha = 0.1`) for `bar|bar-material|desktop`, `ags-desktop-xray` for `desktop` only (the bar's glass popups must blur windows). **A new layer window needs its namespace added to `ags-blur`** (and to `ags-sheets`/`ags-risers` if it slides).
 - **Pairs with:** `core.app` (one `if` per IPC command), `core.motion` (Hyprland fades and slides layers, AGS moves the rest).
 
 ### `ext.hypr.binds` — window, workspace & media binds

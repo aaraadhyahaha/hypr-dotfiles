@@ -1,0 +1,114 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { box, history, hits, IDLE, LATE, meter, noteTime, place, river, SIZE, spots, step, view, writing } from "./riverModel.ts"
+import type { Message, Spot, State, Thing } from "./riverModel.ts"
+
+const screen = { w: 1536, h: 864 }
+const win = { x: 12, y: 40, w: 1512, h: 812 }
+const at = (things: Thing[], now: Spot | null = null, since = Infinity) => place(now, since, spots(screen, 168), things)
+const caret = (y: number) => writing(screen, win, { x: 60, y, w: 2, h: 22 })
+const listen = (more = {}): Message => ({ t: "listen", ms: 0, hands: false, backup: false, muted: false, ...more })
+const run = (...m: [Message, number][]) => m.reduce<State>((s, [x, t]) => step(s, x, t), IDLE)
+
+// loudness of a real recording (dB per 20 ms, fan running): from its start to the end of the first words
+const DB = [
+  -17.7, -15.8, -15.2, -16.8, -16, -17.5, -16.3, -17.7, -17.2, -18.7, -17.3, -15, -16.1, -16, -15.5, -12.3, -13, -12.9, -10.9,
+  -12.9, -11.6, -9.8, -7.6, -7.1, -7.3, -7.3, -9, -8.5, -9.2, -8.5, -7, -5.8, -6, -12.5, -13.7, -16.2, -16.3, -14.1, -6, -4.4,
+  -3.6, -3.9, -5, -8.8,
+]
+
+test("a dictation: listening, waiting, a word when it takes long, then nothing", () => {
+  const s = run([{ t: "start" }, 0], [listen(), 0])
+  assert.deepEqual(view(s, 90_000), { kind: "listen", time: "", backup: false })
+  const w = step(s, { t: "wait", backup: false }, 1000)
+  assert.deepEqual(view(w, 1000), { kind: "wait", late: false, backup: false })
+  assert.deepEqual(view(step(w, { t: "wait", backup: true }, 1500), 1000 + LATE), { kind: "wait", late: true, backup: true })
+  assert.equal(view(step(w, { t: "end" }, 1100), 1100), null)
+})
+
+test("hands-free shows the time since the key went down", () => {
+  const s = run([listen({ ms: 200, hands: true }), 1000])
+  assert.equal((view(s, 75_100) as { time: string }).time, "1:14")
+})
+
+test("a note stays over what goes on, for as long as it takes to read, and a new dictation ends it", () => {
+  const s = run([listen(), 0], [{ t: "note", icon: "lock", text: "River doesn't type passwords", alert: false }, 100], [{ t: "end" }, 100])
+  const until = 100 + noteTime("River doesn't type passwords")
+  assert.equal(view(s, until - 1)?.kind, "note")
+  assert.equal(view(s, until), null)
+  assert.equal(view(step(step(s, { t: "start" }, 200), listen(), 200), 200)?.kind, "listen")
+})
+
+test("a muted mic says so until it is unmuted", () => {
+  const s = run([listen({ muted: true }), 0])
+  assert.deepEqual(view(s, 60_000), { kind: "note", icon: "mic_off", text: "The mic is muted", alert: true })
+  assert.equal(view(step(s, listen(), 60_000), 60_000)?.kind, "listen")
+})
+
+test("fan noise stays flat and speech fills the pill, at either mic level", () => {
+  for (const shift of [0, -20]) {
+    const m = meter()
+    const levels = DB.map((db) => m.push(db + shift))
+    assert.ok(Math.max(...levels.slice(0, 15)) < 0.3, `noise ${levels.slice(0, 15)}`)
+    assert.ok(Math.max(...levels.slice(20, 33)) > 0.7, `speech ${levels.slice(20, 33)}`)
+  }
+})
+
+test("a remembered floor that is far too low is corrected within 4 s", () => {
+  const m = meter(-38)
+  let level = 1
+  for (let i = 0; i < 200; i++) level = m.push(-17 + (i % 3) - 1)
+  assert.ok(level < 0.05, String(level))
+})
+
+test("digital silence is zero", () => assert.equal(meter(-30).push(null), 0))
+
+test("the river is a thread in silence, wide where the voice was, and never leaves its box", () => {
+  const w = 138
+  assert.ok(river([], w, 0).every(([, a]) => a <= 1))
+  const loud = river(Array(history(w)).fill(1), w, 7)
+  assert.ok(loud.every(([x, a]) => x <= w && a <= 11 + 1e-9))
+  assert.equal(loud[0][1], 0) // the running end is closed
+  assert.ok(loud.at(-1)![0] <= 0 && loud.at(-1)![1] > 10.9)
+})
+
+test("it appears at the bottom when nothing is in the way", () => assert.equal(at([]), "bottom"))
+
+test("a prompt at the bottom of a terminal sends it to the top, one in the middle doesn't", () => {
+  assert.equal(at(caret(800)), "top")
+  assert.equal(at(caret(400)), "bottom")
+})
+
+test("an unknown caret counts as the bottom of the window", () => assert.equal(at(writing(screen, win, null)), "top"))
+
+test("a caret outside the window is another surface's", () => {
+  const side = { x: 12, y: 40, w: 400, h: 300 }
+  assert.deepEqual(writing(screen, side, { x: 700, y: 700, w: 2, h: 20 }), [{ kind: "text", x: 0, y: 700, w: 1536, h: 60 }])
+  assert.deepEqual(writing(screen, null, null), [])
+})
+
+test("the dock lifts the bottom spots, and the volume display never meets them", () => {
+  for (const inset of [0, 66]) {
+    const s = spots(screen, 420, inset).bottom
+    assert.equal(s.y + s.h + SIZE.edge + inset, 864)
+    assert.ok(!hits(s, { x: 643, y: 864 - inset - 142, w: 250, h: 42 }))
+  }
+})
+
+test("it doesn't go back when the way is clear, and rests after a move", () => {
+  const menu: Thing = { kind: "menu", x: 700, y: 700, w: 200, h: 160 }
+  assert.equal(at([menu], "bottom"), "top")
+  assert.equal(at([], "top"), "top")
+  assert.equal(at([menu], "bottom", 200), "bottom")
+})
+
+test("nowhere clear: the least bad spot, and no moving between equals", () => {
+  const everywhere: Thing = { kind: "menu", x: 0, y: 0, w: 1536, h: 864 }
+  assert.equal(at([everywhere], "top-left"), "top-left")
+  assert.equal(at([everywhere, ...caret(800)]), "top")
+})
+
+test("boxes from River's lists", () => {
+  assert.deepEqual(box([1, 2, 3, 4]), { x: 1, y: 2, w: 3, h: 4 })
+  assert.equal(box(null), null)
+})

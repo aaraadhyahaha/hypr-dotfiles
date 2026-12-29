@@ -187,6 +187,8 @@ export const ENTER = {
   drop: { from: { fy: -1 }, duration: MOTION.slide, ease: EASE.out },
   // the screenshot preview: arrives from the screen edge, no fade either
   edge: { from: { fx: 1 }, duration: MOTION.slide, ease: EASE.out },
+  // River's pill: a short rise from its edge (`from` turns with the edge), under Hyprland's fade
+  rise: { from: { y: 8 }, duration: MOTION.base, ease: EASE.out },
   // content appearing inside an open panel (it fades itself: no compositor here)
   content: { from: { y: -6, opacity: 0 }, duration: MOTION.enter * 0.8, ease: EASE.out },
   // content replacing itself in place (the launcher's preview pane): fade only, so text never shimmers

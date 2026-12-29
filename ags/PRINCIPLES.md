@@ -349,6 +349,10 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   The user, on a prototype, 2026-12-24.
 - **The admin password prompt is a card, not a stage.** Dimming and blurring the whole screen, like the lock screen, was the other
   choice; the user wanted it subtle, without the whole screen taken over. Picked on a prototype, 2026-12-24.
+- **River's pill dodges, and shows the voice as a river.** The dictation overlay is the menus' dark glass at 80%, white ink. It keeps
+  clear of the text being written and moves by fading, never across the screen; level looks "Rest" and "Meter", a home at the top
+  and a gliding move were shown and not picked. The engine is named only when it is the backup, and colour is only for lost words
+  or a dead mic (P5). The user, on a prototype, 2026-12-29.
 - **The dock hop is allowed to bounce.** An exception to P4's overshoot rule for Apple parity, and the user can switch it off.
 - **App icons carry their app's own colour, and one part gives the light.** Pane Voice replaced the greys-only Graphite tiles.
   Flat marks were "a bit minimalistic"; the detailed One voice drawings were picked over Hung (objects on a rail) and Engraved.

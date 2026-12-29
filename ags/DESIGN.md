@@ -120,6 +120,7 @@ The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, wallpapers, th
 | popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge` / `glass`) |
 | the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu uses the Bloom entrance (`ENTER.bloom`, AGS) |
 | toasts | the clock, where the notification center is | AGS (`ENTER.drop` / `LEAVE.drop`) |
+| River's pill | its spot's edge: fades, with an 8px rise | Hyprland fades, AGS rises (`ENTER.rise`) |
 | screenshot preview | right | AGS (`ENTER.edge` / `LEAVE.edge`) |
 
 Between the two: **Hyprland owns opacity and whole-layer travel, AGS owns geometry inside a surface.**
