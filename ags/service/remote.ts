@@ -12,24 +12,37 @@ const SCHEMA = Secret.Schema.new("org.freedesktop.Secret.Generic", Secret.Schema
   service: Secret.SchemaAttributeType.STRING,
 })
 
-// At login the shell is up before the password is typed (lock.screen), and a lookup in a locked keyring asks
-// for it a second time. So wait until the lock screen has opened the login keyring.
-function loginKeyring(): Promise<void> {
-  const locked = () => {
-    try {
-      const [value] = Gio.DBus.session.call_sync(
-        "org.freedesktop.secrets", "/org/freedesktop/secrets/collection/login", "org.freedesktop.DBus.Properties", "Get",
-        new GLib.Variant("(ss)", ["org.freedesktop.Secret.Collection", "Locked"]), null, Gio.DBusCallFlags.NONE, 1000, null,
-      ).deepUnpack() as [GLib.Variant]
-      return value.unpack() === true
-    } catch {
-      return false // no such keyring: nothing to wait for
-    }
+const SECRETS = "org.freedesktop.secrets"
+const ROOT = "/org/freedesktop/secrets"
+
+function ask(path: string, iface: string, method: string, args: GLib.Variant): unknown[] {
+  return Gio.DBus.session
+    .call_sync(SECRETS, path, iface, method, args, null, Gio.DBusCallFlags.NONE, 1000, null)
+    .deepUnpack() as unknown[]
+}
+
+// Would a lookup now ask for a password? The key may be in another keyring than login, which opens the others
+// with it. So an open login keyring is enough, and so is a key that can be read already: after the keyring
+// service restarts, login stays locked while the user opens only the one that is needed.
+function wouldAsk(service: string): boolean {
+  try {
+    const [open, locked] = ask(ROOT, "org.freedesktop.Secret.Service", "SearchItems", new GLib.Variant("(a{ss})", [{ service }])) as string[][]
+    if (open.length || !locked.length) return false
+    const [login] = ask(`${ROOT}/collection/login`, "org.freedesktop.DBus.Properties", "Get",
+      new GLib.Variant("(ss)", ["org.freedesktop.Secret.Collection", "Locked"])) as [GLib.Variant]
+    return login.unpack() === true
+  } catch {
+    return false // no such keyring: nothing to wait for
   }
+}
+
+// At login the shell is up before the password is typed (lock.screen), and a lookup in a locked keyring asks
+// for it a second time. So wait until the lock screen has opened it.
+function readable(service: string): Promise<void> {
   return new Promise((resolve) => {
-    if (!locked()) return resolve()
+    if (!wouldAsk(service)) return resolve()
     GLib.timeout_add_seconds(GLib.PRIORITY_LOW, UNLOCK_S, () => {
-      if (locked()) return GLib.SOURCE_CONTINUE
+      if (wouldAsk(service)) return GLib.SOURCE_CONTINUE
       resolve()
       return GLib.SOURCE_REMOVE
     })
@@ -38,7 +51,7 @@ function loginKeyring(): Promise<void> {
 
 /** what `secret-tool store … service <service>` put there; null when there is none */
 export async function secret(service: string): Promise<string | null> {
-  await loginKeyring()
+  await readable(service)
   return new Promise((resolve) => {
     Secret.password_lookup(SCHEMA, { service }, null, (_s, res) => {
       try {

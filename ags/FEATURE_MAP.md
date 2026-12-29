@@ -284,7 +284,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Used by:** `desktop.w.todoist`.
 
 ### `svc.remote` — a web API with a key from the keyring
-- **Code:** `service/remote.ts` — `secret(service)` (waits until the login keyring is open), `fetchText(url, headers, form?)` (Soup 3), `HttpError`.
+- **Code:** `service/remote.ts` — `secret(service)` (waits while reading the key would ask for a password: `wouldAsk`), `fetchText(url, headers, form?)` (Soup 3), `HttpError`.
 - **Used by:** `svc.motion`, `svc.todoist`.
 
 ### `svc.state-file` — saved state and small reads
