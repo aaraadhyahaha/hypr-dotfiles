@@ -29,6 +29,8 @@
 
 <img src=".github/assets/prefixes.svg" alt="In the launcher, = calculates with units, : finds emoji, > runs a command, / searches files and , searches PDFs. Or type an action: timer 10m tea, vol 30, wifi off, dark, focus 25" width="100%">
 
+<img src=".github/assets/river.svg" alt="River, on Right Alt: push-to-talk dictation. Your speech is recognised in the cloud, with your own API keys: there is no offline mode. River is a separate program that isn't public yet; this repository has its pill and its key bind. Three drawings of the pill. Hold to talk: a draft shows as you speak. Tap for hands-free, with the time shown: tap again to finish, Esc to cancel. A note if it needs you: a muted mic, or text copied instead" width="100%">
+
 <img src=".github/assets/windows.svg" alt="Windows: dwindle tiling with soft blur. Super+V floats, Super+F hides everything but the windows, Super+D opens the Desk" width="100%">
 
 <img src=".github/assets/lock.svg" alt="Lock screen: a program of its own with a large serif clock, with hyprlock as the fallback. Shutting down asks your apps to close first, waits for unsaved work, and never forces them on its own" width="100%">
@@ -46,7 +48,7 @@
   <img src=".github/assets/h-keys-light.svg" alt="Keys" width="100%">
 </picture>
 
-<img src=".github/assets/keyboard.svg" alt="Keyboard map. With Super: Q terminal, E files, Space launcher, A Control Center, C close, V float, L lock. The full list follows" width="100%">
+<img src=".github/assets/keyboard.svg" alt="Keyboard map. With Super: Q terminal, E files, Space launcher, A Control Center, C close, V float, L lock. Right Alt, without Super, dictates. The full list follows" width="100%">
 
 <details>
 <summary><b>All shortcuts</b></summary>
@@ -58,6 +60,7 @@
 | `Super + Space` / `.` | launcher / emoji |
 | `Super + Shift + F` / `V` | find files / clipboard |
 | `Super + O` | find a PDF |
+| `Right Alt` | dictate with River: hold to talk, or tap for hands-free; `Esc` cancels |
 | **Shell** | |
 | `Super + A` / `N` | Control Center / notifications and calendar |
 | `Super + ,` | Settings |
@@ -159,6 +162,14 @@ Then edit two files:
   for `eDP-1`.
 - `~/.config/qt6ct/qt6ct.conf`: change the absolute home path to yours.
 
+Optional: the Todoist desktop widget, which shows the tasks of any Todoist filter. Sign in with your
+API token (Todoist › Settings › Integrations › Developer), then add the widget from the gallery
+(`Super + G`). The script checks the token and keeps it in your keyring:
+
+```sh
+~/.config/ags/scripts/todoist-login.sh
+```
+
 Optional: Todoist in Kanagawa colours and SF Pro Text. It needs `todoist-appimage` (AUR), Python and the
 SF Pro fonts. Make its launcher entry start the themed copy, then set Todoist's own theme to Dark:
 
@@ -224,7 +235,7 @@ These change system files, so read them first. Each one takes `--remove` to undo
   <img src=".github/assets/h-missing-light.svg" alt="Not included" width="100%">
 </picture>
 
-<img src=".github/assets/missing.svg" alt="Tacet Serif, cut from Newsreader: without it titles use SF Pro or your serif. Pane Voice icons: symbols can use Material Symbols Rounded; set app icons in hypr/scripts/theme-apply.sh. SF Pro: your default sans-serif. MacTahoe cursors: set your own in hypr/conf/env.lua and autostart.lua. slate, a todo overlay on Super+T: remove the bind in hypr/conf/binds.lua. Motion, a self-hosted task app: its widget stays signed out" width="100%">
+<img src=".github/assets/missing.svg" alt="Tacet Serif, cut from Newsreader: without it titles use SF Pro or your serif. Pane Voice icons: symbols can use Material Symbols Rounded; set app icons in hypr/scripts/theme-apply.sh. SF Pro: your default sans-serif. MacTahoe cursors: set your own in hypr/conf/env.lua and autostart.lua. slate, a todo overlay on Super+T: remove the bind in hypr/conf/binds.lua. Motion, a self-hosted task app: its widget stays signed out. River, the dictation service behind Right Alt: a separate program that isn't public yet, and it uses the cloud. Without it the pill never appears and the key does nothing useful; remove the bind in hypr/conf/binds.lua" width="100%">
 
 <a name="development"></a>
 <br>

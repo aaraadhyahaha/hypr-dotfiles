@@ -10,6 +10,7 @@ retaking one.
 """
 
 import base64
+import math
 import re
 import subprocess
 import sys
@@ -379,6 +380,73 @@ def half(name, source, title, line, keys=()):
     p.save(name)
 
 
+def voice_line(p, x, y, w, humps):
+    """River's voice in the pill: a thread that swells where someone spoke, fading in at the left."""
+    n = 90
+    half = [
+        1.2 + sum(h * math.sin(math.pi * (i / n - a) / (b - a)) ** 2 for a, b, h in humps if a < i / n < b)
+        for i in range(n + 1)
+    ]
+    top = [f"{x + w * i / n:.1f} {y - v:.1f}" for i, v in enumerate(half)]
+    bottom = [f"{x + w * i / n:.1f} {y + v:.1f}" for i, v in enumerate(half)]
+    p.add(f'<path d="M{"L".join(top + bottom[::-1])}Z" fill="url(#fade)"/>')
+
+
+def pill(p, cx, y, w):
+    """The pill, 51 high, centred on cx."""
+    p.rect(cx - w / 2, y, w, 51, 25.5, "#2a3039", f'stroke="{EDGE}" stroke-opacity=".22" stroke-width="1.5"')
+    return cx - w / 2
+
+
+def river():
+    title = "River"
+    lines = (
+        "Push-to-talk dictation. Your speech is recognised in the cloud, with your own API keys: there is no offline mode.",
+        "River is a separate program that isn't public yet. This repository has its pill and its key bind.",
+    )
+    p = Panel(W, 410, f"{title}. {' '.join(lines)}")
+    p.plate(8, 8, W - 16, 394)
+    p.edge(8, 8, W - 16, 394)
+    p.title(44, 76, title, 44)
+    for i, line in enumerate(lines):
+        p.text(44, 116 + i * 31, line, 21, MUTED)
+    p.chips(W - 44, 44, ["Right Alt"])
+    p.defs.append(
+        f'<linearGradient id="fade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="{INK}" stop-opacity="0"/>'
+        f'<stop offset=".45" stop-color="{INK}"/><stop offset=".94" stop-color="{INK}"/>'
+        f'<stop offset="1" stop-color="{INK}" stop-opacity="0"/></linearGradient>'
+    )
+    cw, top = 365, 180
+    cards = (
+        ("Hold to talk", "A draft shows as you speak."),
+        ("Tap for hands-free", "Tap again to finish, Esc to cancel."),
+        ("A note if it needs you", "A muted mic, or text copied instead."),
+    )
+    for i, (name, note) in enumerate(cards):
+        x = 36 + i * (cw + 16.5)
+        cx, py = x + cw / 2, top + 30
+        p.rect(x, top, cw, 194, 18, RAISED)
+        if i == 0:
+            left = pill(p, cx, py, 244)
+            voice_line(p, left + 22, py + 25.5, 200, ((.08, .3, 8), (.34, .62, 15), (.66, .76, 6), (.79, .97, 11)))
+        elif i == 1:
+            left = pill(p, cx, py, 268)
+            voice_line(p, left + 22, py + 25.5, 168, ((.05, .24, 13), (.3, .5, 7), (.54, .86, 12)))
+            p.text(left + 246, py + 32, "0:12", 20, INK, SANS, 500, "end")
+        else:
+            left = pill(p, cx, py, 236)
+            mx, my = left + 32, py + 25.5
+            p.add(
+                f'<g fill="none" stroke="{WARN}" stroke-width="2.2" stroke-linecap="round">'
+                f'<rect x="{mx - 4.5}" y="{my - 12}" width="9" height="16" rx="4.5"/>'
+                f'<path d="M{mx - 9} {my - 1}a9 9 0 0 0 18 0M{mx} {my + 8}v4M{mx - 11} {my - 11}l22 22"/></g>'
+            )
+            p.text(left + 56, py + 32, "The mic is muted", 20, INK, SANS, 500)
+        p.title(cx, top + 133, name, 28, INK, "middle")
+        p.text(cx, top + 166, note, 18, MUTED, SANS, 400, "middle")
+    p.save("river")
+
+
 def lock():
     p = Panel(W, 756, "Lock screen: a program of its own, with hyprlock as the fallback")
     p.image(data_uri(ASSETS / "lock.webp"), 8, 8, 1184, 740, 26)
@@ -414,6 +482,7 @@ def tour():
         "Dwindle tiling with soft blur. A floated window remembers its size and place for each app.",
         "The Desk puts one PDF beside one browser window and holds notifications back.",
     ], ["Super", "D"])
+    river()
     lock()
     half("settings", "settings.webp", "Settings", "Twelve pages, searchable.", ["Super", ","])
     half("notices", "datemenu.webp", "Notifications", "Beside the calendar.", ["Super", "N"])
@@ -432,7 +501,7 @@ ROWS = [
     [("Tab", 1.5), *[(k, 1) for k in "QWERTYUIOP"], ("[", 1)],
     [("Caps", 1.75), *[(k, 1) for k in "ASDFGHJKL"], (";", 1), ("'", 0.75)],
     [("Shift", 2.25), *[(k, 1) for k in "ZXCVBNM"], (",", 1), (".", 1), ("Shift ", 1.25)],
-    [("Ctrl", 1.25), ("Super", 1.5), ("Alt", 1.25), ("Space", 3.75), ("Print", 1.75),
+    [("Ctrl", 1.25), ("Super", 1.5), ("Alt", 1.25), ("Space", 2.5), ("Alt ", 1.25), ("Print", 1.75),
      ("←", 0.75), ("↑", 0.75), ("↓", 0.75), ("→", 0.75)],
 ]
 
@@ -450,7 +519,7 @@ BOUND = {
 def keyboard():
     unit, kh, gap = 1136 / 12.5, 84, 8
     H = 8 + 28 + 5 * (kh + gap) + 108
-    p = Panel(W, H, "Keyboard map of the shortcuts, each used with Super. The full list is below.")
+    p = Panel(W, H, "Keyboard map of the shortcuts used with Super, and Right Alt for dictation. The full list is below.")
     p.plate(8, 8, W - 16, H - 16)
     p.edge(8, 8, W - 16, H - 16)
     y = 36
@@ -462,17 +531,20 @@ def keyboard():
             if label == "Super":
                 p.rect(x - 3, y - 3, w + 6, kh + 6, 14, "none", f'stroke="{INK}" stroke-width="2"')
             lit = label in BOUND or label == "Super"
+            talk = key == "Alt "  # River's key: bound, but without Super, so outlined rather than lit
             p.rect(round(x, 1), y, round(w, 1), kh, 11, INK if lit else RAISED)
-            colour = PLATE if lit else FAINT
-            action = "hold" if label == "Super" else BOUND.get(label, "")
+            if talk:
+                p.rect(round(x + 1, 1), y + 1, round(w - 2, 1), kh - 2, 10, "none", f'stroke="{INK}" stroke-width="2"')
+            colour = PLATE if lit else INK if talk else FAINT
+            action = "hold" if label == "Super" else "Dictate" if talk else BOUND.get(label, "")
             if action:
                 p.text(round(x + 11, 1), y + 33, label, 23, colour, SANS, 600)
-                p.text(round(x + 11, 1), y + kh - 15, action, 14, "#3d444e", SANS, 500)
+                p.text(round(x + 11, 1), y + kh - 15, action, 14, MUTED if talk else "#3d444e", SANS, 500)
             else:
                 p.text(round(x + w / 2, 1), y + kh / 2 + 7, label, 19 if lit else 17, colour, SANS, 600 if lit else 400, "middle")
             x += units * unit
         y += kh + gap
-    p.text(44, y + 36, "1 to 0 switch workspace. Arrows move focus.", 21, INK)
+    p.text(44, y + 36, "1 to 0 switch workspace. Arrows move focus. Right Alt, without Super, is for dictation.", 21, INK)
     p.text(44, y + 70, "Add Shift to find files (F), open the clipboard (V), hide an app (H) or reach the menu bar (M) and dock (D).", 19, MUTED)
     p.save("keyboard")
 
@@ -535,7 +607,7 @@ def missing():
         ("Motion", ["A self-hosted task app. Its", "desktop widget stays signed out."], ""),
     )
     cw, ch = 384, 178
-    p = Panel(W, ch * 2 + 32, "Not included")
+    p = Panel(W, ch * 3 + 48, "Not included")
     for i, (name, lines, path) in enumerate(items):
         x, y = 8 + (i % 3) * (cw + 16), 8 + (i // 3) * (ch + 16)
         p.rect(x + 1, y + 1, cw - 2, ch - 2, 22, "none", f'stroke="{FAINT}" stroke-width="2" stroke-dasharray="7 7"')
@@ -545,6 +617,16 @@ def missing():
             p.text(x + 28, y + 96 + n * 27, line, 19, MUTED)
         if path:
             p.text(x + 28, y + 150, path, 18, INK, "Adwaita Mono")
+    x, y = 8, 8 + 2 * (ch + 16)
+    p.rect(x + 1, y + 1, W - 18, ch - 2, 22, "none", f'stroke="{FAINT}" stroke-width="2" stroke-dasharray="7 7"')
+    p.rect(x + 6, y + 6, W - 28, ch - 12, 18, PLATE)
+    p.title(x + 28, y + 56, "River", 30)
+    for n, line in enumerate((
+        "The dictation service behind Right Alt: a separate program that isn't public yet. It uses the cloud.",
+        "Without it the pill never appears and the key does nothing useful. Remove the bind in",
+    )):
+        p.text(x + 28, y + 96 + n * 27, line, 19, MUTED)
+    p.text(x + 28, y + 150, "hypr/conf/binds.lua", 18, INK, "Adwaita Mono")
     p.save("missing")
 
 
