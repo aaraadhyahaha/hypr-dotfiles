@@ -11,6 +11,8 @@ hl.bind(mod .. " + E", hl.dsp.exec_cmd("kitty --class yazi-files yazi")) -- File
 hl.bind(mod .. " + L", hl.dsp.exec_cmd("test -x ~/.local/bin/tacet-lock && exec ~/.local/bin/tacet-lock; pidof hyprlock || exec hyprlock"))
 hl.bind(mod .. " + T", hl.dsp.exec_cmd("slate toggle")) -- slate todo overlay (daemon: systemd slate.service)
 hl.bind(mod .. " + M", hl.dsp.exec_cmd("ags request toggle-power")) -- log out: the power page asks first
+-- River dictation (daemon: systemd river.service). ignore_mods: or Super + Right Alt opens the app's menu
+hl.bind("Alt_R", hl.dsp.global("river:talk"), { ignore_mods = true }) -- hold to talk, tap for hands-free
 
 -- Window state
 hl.bind(mod .. " + C", hl.dsp.window.close())
