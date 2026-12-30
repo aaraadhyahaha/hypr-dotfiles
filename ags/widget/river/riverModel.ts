@@ -9,22 +9,24 @@ type Four = [number, number, number, number]
 export type Message =
   | { t: "start" }
   | { t: "listen"; ms: number; hands: boolean; backup: boolean; muted: boolean }
-  | { t: "wait"; backup: boolean }
+  | { t: "stop"; words?: boolean } // the key has ended the listening; "wait" follows once the audio's tail is in
+  | { t: "wait"; backup: boolean; words?: boolean } // `words`: whether any have been heard yet
   | { t: "end" }
   | { t: "level"; db: number | null }
   | { t: "place"; screen: [number, number]; win: Four | null; caret: Four | null; pointer: [number, number] }
-  | { t: "note"; icon: string; text: string; alert: boolean }
+  | { t: "note"; icon: string; text: string; alert: boolean; empty?: boolean } // `empty`: nothing was said
 
 export type View =
   | { kind: "listen"; time: string; backup: boolean } // `time` is empty while the key is held
-  | { kind: "wait"; late: boolean; backup: boolean }
+  | { kind: "wait"; text: string; backup: boolean } // `text` is empty unless the wait is long
   | { kind: "note"; icon: string; text: string; alert: boolean }
 
 type Listening = { on: "listen"; from: number; hands: boolean; backup: boolean; muted: boolean }
-type Waiting = { on: "wait"; from: number; backup: boolean }
+// `words` as River last said it, `early`: the key has said so, River's "wait" hasn't yet
+type Waiting = { on: "wait"; from: number; backup: boolean; muted: boolean; words?: boolean; early: boolean }
 export type State = {
   now: Listening | Waiting | null
-  note: { icon: string; text: string; alert: boolean; until: number } | null
+  note: { icon: string; text: string; alert: boolean; empty: boolean; until: number } | null
 }
 
 export const IDLE: State = { now: null, note: null }
@@ -33,6 +35,7 @@ export const IDLE: State = { now: null, note: null }
 export const noteTime = (text: string) => 1400 + 45 * text.length
 /** ms of waiting after which it gets a word. The key was let go 0.2 s before the wait begins */
 export const LATE = 580
+const TAIL = 220 // ms River goes on recording after the key: "stop" comes this long before "wait"
 
 /** `at` and every other time here: ms on one clock */
 export function step(s: State, m: Message, at: number): State {
@@ -41,12 +44,21 @@ export function step(s: State, m: Message, at: number): State {
       return IDLE // speaking again: what was said about the last one is over
     case "listen":
       return { ...s, now: { on: "listen", from: at - m.ms, hands: m.hands, backup: m.backup, muted: m.muted } }
-    case "wait":
-      return { ...s, now: { on: "wait", from: s.now?.on === "wait" ? s.now.from : at, backup: m.backup } }
+    case "stop": {
+      // a muted mic goes on saying so
+      if (s.now?.on !== "listen") return s
+      const { backup, muted } = s.now
+      return { ...s, now: { on: "wait", from: at + TAIL, backup, muted, words: m.words, early: true } }
+    }
+    case "wait": {
+      const was = s.now?.on === "wait" ? s.now : null
+      const muted = s.now?.muted ?? false
+      return { ...s, now: { on: "wait", from: was?.from ?? at, backup: m.backup, muted, words: m.words ?? was?.words, early: false } }
+    }
     case "end":
       return { ...s, now: null }
     case "note":
-      return { ...s, note: { icon: m.icon, text: m.text, alert: m.alert, until: at + noteTime(m.text) } }
+      return { ...s, note: { icon: m.icon, text: m.text, alert: m.alert, empty: m.empty ?? false, until: at + noteTime(m.text) } }
     default:
       return s
   }
@@ -57,36 +69,67 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
-/** what the pill shows, or null for no pill */
-export function view({ now, note }: State, at: number): View | null {
-  if (note && at < note.until) return { kind: "note", icon: note.icon, text: note.text, alert: note.alert }
+/**
+ * What the pill shows, or null for no pill. `voiced`: the meter has seen someone speak in this dictation.
+ * Without a voice and without words there is nothing to wait for: the pill goes at the key, and River's
+ * "nothing heard" isn't brought back for it. It claims nothing, and text that comes after all brings it back.
+ */
+export function view({ now, note }: State, at: number, voiced = true): View | null {
+  // a note about nothing is news only to someone who spoke, and never while the next one is being said
+  if (note && at < note.until && !(note.empty && (!voiced || now?.on === "listen")))
+    return { kind: "note", icon: note.icon, text: note.text, alert: note.alert }
   if (!now) return null
-  if (now.on === "wait") return { kind: "wait", late: at - now.from >= LATE, backup: now.backup }
   if (now.muted) return { kind: "note", icon: "mic_off", text: "The mic is muted", alert: true }
-  return { kind: "listen", time: now.hands ? clock(at - now.from) : "", backup: now.backup }
+  if (now.on === "listen") return { kind: "listen", time: now.hands ? clock(at - now.from) : "", backup: now.backup }
+  if (!voiced && (now.words === false || (now.words === undefined && now.early))) return null
+  // "Finishing" promises text: only when there is some, or (River not saying) someone spoke
+  const text = at - now.from >= LATE && (now.words ?? voiced) ? "Finishing" : ""
+  return { kind: "wait", text, backup: now.backup }
+}
+
+// ---- how wide it is -----------------------------------------------------------------------------------------
+const RIVER = { listen: 138, spare: 104, wait: 56 } // px: `spare` makes room for the other engine's name
+const NOTE = 138 // the least a note or a word takes, so a short one isn't a stub
+
+/** how much of the pill's inside is river, and the least it is wide without one */
+export function widths(v: View): { river: number; least: number } {
+  if (v.kind === "note" || (v.kind === "wait" && v.text)) return { river: 0, least: NOTE }
+  if (v.kind === "wait") return { river: RIVER.wait, least: 0 }
+  return { river: v.backup ? RIVER.spare : RIVER.listen, least: 0 }
 }
 
 // ---- level: how far the voice is above the room, 0..1 ----------------------------------------------------
 // With a fan on, the room is only about 11 dB below the voice, so a plain meter would sit half full all the time.
 // The floor follows the quiet gaps: down fast, up slowly, and quickly once it is clearly wrong (a fan came on,
 // the mic was turned up). The top follows the voice, so a quiet room or another mic volume fills the pill the same way.
+// someone spoke: this many pieces this loud, in all. A key's click is one or two
+const VOICE = { over: 0.4, pieces: 8 }
 const LEVEL = { gate: 5, span: 8, floorDown: 0.12, floorUp: 0.03, lost: 75, catchUp: 0.3, topDown: 0.04, rise: 0.6, fall: 0.3, curve: 0.55 }
 
 export function meter(floor: number | null = null) {
   let top: number | null = null
   let shown = 0
   let above = 0
+  let spoke = 0
+  let sound = false
   return {
     /** one 20 ms piece of audio, in dB below full scale; null is digital silence */
     push(db: number | null): number {
       if (db === null) return (shown = 0)
+      sound = true
       floor ??= db
       above = db < floor + LEVEL.gate ? 0 : above + 1
       floor += db < floor ? (db - floor) * LEVEL.floorDown : above > LEVEL.lost ? LEVEL.catchUp : LEVEL.floorUp
       const from = floor + LEVEL.gate
       top = Math.max(top === null ? from + LEVEL.span : top - LEVEL.topDown, db, from + LEVEL.span)
       const v = Math.min(1, Math.max(0, (db - from) / (top - from))) ** LEVEL.curve
-      return (shown += (v - shown) * (v > shown ? LEVEL.rise : LEVEL.fall))
+      shown += (v - shown) * (v > shown ? LEVEL.rise : LEVEL.fall)
+      if (shown > VOICE.over) spoke++
+      return shown
+    },
+    /** whether someone spoke. A mic that gives nothing can't say no: River says what is wrong with it next */
+    get voiced() {
+      return !sound || spoke >= VOICE.pieces
     },
     /** kept for the next dictation, so its first word is measured against the right room */
     get floor() {

@@ -205,6 +205,9 @@ export const settle = (from: Pose): Anim => ({ from, duration: MOTION.enter, eas
 export const LIFT = 1.03
 
 export const LEAVE = {
+  // River's pill sinking back towards its edge (`to` turns with the edge), before it hides: Hyprland's fade-out
+  // eases in, so by itself nothing is seen to happen for 50ms
+  sink: { to: { y: 6, scale: 0.92 }, duration: MOTION.base, ease: EASE.standard },
   drop: { to: { fy: -1 }, duration: MOTION.exit + 60, ease: EASE.in },
   edge: { to: { fx: 1 }, duration: MOTION.exit + 60, ease: EASE.in },
   content: { to: { opacity: 0 }, duration: MOTION.exit * 0.7, ease: EASE.in },

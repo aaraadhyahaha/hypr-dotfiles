@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { box, history, hits, IDLE, LATE, meter, noteTime, place, river, SIZE, spots, step, view, writing } from "./riverModel.ts"
+import { box, history, hits, IDLE, LATE, meter, noteTime, place, river, SIZE, spots, step, view, widths, writing } from "./riverModel.ts"
 import type { Message, Spot, State, Thing } from "./riverModel.ts"
 
 const screen = { w: 1536, h: 864 }
@@ -21,9 +21,91 @@ test("a dictation: listening, waiting, a word when it takes long, then nothing",
   const s = run([{ t: "start" }, 0], [listen(), 0])
   assert.deepEqual(view(s, 90_000), { kind: "listen", time: "", backup: false })
   const w = step(s, { t: "wait", backup: false }, 1000)
-  assert.deepEqual(view(w, 1000), { kind: "wait", late: false, backup: false })
-  assert.deepEqual(view(step(w, { t: "wait", backup: true }, 1500), 1000 + LATE), { kind: "wait", late: true, backup: true })
+  assert.deepEqual(view(w, 1000), { kind: "wait", text: "", backup: false })
+  assert.deepEqual(view(step(w, { t: "wait", backup: true }, 1500), 1000 + LATE), { kind: "wait", text: "Finishing", backup: true })
   assert.equal(view(step(w, { t: "end" }, 1100), 1100), null)
+})
+
+// River's order at a key: "stop", then "wait" once the tail is in, then what came of it
+const stopped = run([{ t: "start" }, 0], [listen({ hands: true }), 0], [{ t: "stop" }, 2000])
+const empty: Message = { t: "note", icon: "mic", text: "No words heard", alert: false, empty: true }
+
+test("the key ends the listening at once, and the word is due when it was before", () => {
+  assert.equal(view(stopped, 2000)?.kind, "wait")
+  const w = step(stopped, { t: "wait", backup: false, words: true }, 2220)
+  assert.equal((view(w, 2220 + LATE - 1) as { text: string }).text, "")
+  assert.equal((view(w, 2220 + LATE) as { text: string }).text, "Finishing")
+  assert.equal((view(stopped, 2220 + LATE) as { text: string }).text, "Finishing")
+})
+
+test("nobody spoke: the pill goes at the key, and no note brings it back", () => {
+  assert.equal(view(stopped, 2000, false), null)
+  const w = step(stopped, { t: "wait", backup: false, words: false }, 2220)
+  assert.equal(view(w, 2220, false), null)
+  assert.equal(view(step(step(w, empty, 3500), { t: "end" }, 3500), 3500, false), null)
+})
+
+test("words River did hear bring it back, though the meter saw no voice", () => {
+  const w = step(stopped, { t: "wait", backup: false, words: false }, 2220)
+  const again = step(w, { t: "wait", backup: false, words: true }, 2600)
+  assert.equal((view(again, 2220 + LATE, false) as { text: string }).text, "Finishing")
+})
+
+test("words River had already heard keep it at the key, though the voice was too quiet for the meter", () => {
+  const s = run([{ t: "start" }, 0], [listen(), 0])
+  assert.equal(view(step(s, { t: "stop", words: true }, 2000), 2000, false)?.kind, "wait")
+  assert.equal(view(step(s, { t: "stop", words: false }, 2000), 2000, false), null)
+})
+
+test("someone spoke and nothing came of it: no promise, and the note says so", () => {
+  const w = step(stopped, { t: "wait", backup: true, words: false }, 2220)
+  assert.deepEqual(view(w, 9000), { kind: "wait", text: "", backup: true })
+  assert.equal(view(step(step(w, empty, 3500), { t: "end" }, 3500), 3500)?.kind, "note")
+})
+
+test("a River that doesn't say about words: a silent wait promises nothing and keeps the pill", () => {
+  const s = run([listen(), 0], [{ t: "wait", backup: false }, 1000])
+  assert.deepEqual(view(s, 1000 + LATE, false), { kind: "wait", text: "", backup: false })
+  // its note has no flag, so it is said as before
+  assert.equal(view(step(s, { t: "note", icon: "mic", text: "No words heard", alert: false }, 2000), 2000, false)?.kind, "note")
+})
+
+test("an old dictation's empty note doesn't cover the next one", () => {
+  assert.equal(view(run([listen(), 0], [empty, 100]), 100)?.kind, "listen")
+})
+
+test("a muted mic says so through the key too", () => {
+  const s = run([listen({ muted: true }), 0], [{ t: "stop" }, 500])
+  assert.equal(view(s, 500, false)?.kind, "note")
+  assert.equal(view(step(s, { t: "wait", backup: false, words: false }, 720), 720, false)?.kind, "note")
+})
+
+test("the river shortens to wait, and makes way for a word or a note", () => {
+  const listening = widths({ kind: "listen", time: "", backup: false }).river
+  assert.ok(widths({ kind: "wait", text: "", backup: false }).river < listening)
+  assert.equal(widths({ kind: "wait", text: "Finishing", backup: false }).river, 0)
+  assert.equal(widths({ kind: "note", icon: "mic", text: "x", alert: false }).river, 0)
+})
+
+test("the meter knows that someone spoke, and fan noise or a key's click is no one", () => {
+  for (const shift of [0, -20]) {
+    const m = meter()
+    for (let i = 0; i < 250; i++) m.push(-17 + shift + (i % 3) - 1)
+    m.push(shift)
+    for (let i = 0; i < 50; i++) m.push(-17 + shift + (i % 3) - 1)
+    assert.equal(m.voiced, false)
+    for (const db of DB) m.push(db + shift)
+    assert.equal(m.voiced, true)
+  }
+})
+
+test("a mic that gives nothing isn't taken for nobody speaking", () => {
+  const m = meter(-30)
+  assert.equal(m.voiced, true)
+  m.push(null)
+  assert.equal(m.voiced, true)
+  m.push(-30)
+  assert.equal(m.voiced, false)
 })
 
 test("hands-free shows the time since the key went down", () => {
