@@ -8,6 +8,7 @@ import type { Rect } from "./types.ts"
 import { thumbRects } from "./minimizeModel.ts"
 import { badgeMetrics, barInset, barRect, fillRect } from "./badgeModel.ts"
 import { discRect, glyphPx } from "./audioModel.ts"
+import { clamp } from "../../service/values"
 
 // The dock's one custom widget. It paints the DockFrame it was given and computes nothing.
 
@@ -370,8 +371,8 @@ export const DockStrip = GObject.registerClass(
       const x = l.anchor.x + l.anchor.w / 2 - w / 2
       const y0 = f.position === "bottom" ? l.anchor.y - 8 - h : l.anchor.y + l.anchor.h / 2 - h / 2
       const x0 = f.position === "left" ? l.anchor.x + l.anchor.w + 8 : f.position === "right" ? l.anchor.x - 8 - w : x
-      const px = Math.max(0, Math.min(this._w - w, x0))
-      const y = Math.max(0, Math.min(this._h - h, y0))
+      const px = clamp(x0, 0, this._w - w)
+      const y = clamp(y0, 0, this._h - h)
       const pill: Rect = { x: px, y, w, h }
       if (l.opacity < 1) s.push_opacity(l.opacity)
       s.push_rounded_clip(RR.init_from_rect(rect(pill), h / 2))

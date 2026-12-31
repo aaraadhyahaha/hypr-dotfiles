@@ -1,6 +1,8 @@
 // Preferences set in the Settings app that belong to no widget of their own. Every field is one plain
 // value, and hypr/conf/prefs.lua reads some of them by name: keep the file flat.
 
+import { bool, num } from "./values.ts"
+
 export type Prefs = {
   toastSeconds: number // how long a toast stays
   nightK: number // Night Light's warmth
@@ -42,9 +44,6 @@ export const SCALES = [1, 1.2, 1.25, 1.5]
 export const NIGHT_MIN = 2500
 export const NIGHT_MAX = 6000
 
-const num = (v: unknown, lo: number, hi: number, or: number) =>
-  typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or
-const bool = (v: unknown, or: boolean) => (typeof v === "boolean" ? v : or)
 
 export function normalize(raw: unknown): Prefs {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>

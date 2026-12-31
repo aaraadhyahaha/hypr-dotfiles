@@ -1,6 +1,7 @@
 import type { Plan } from "./dropModel.ts"
 import type { Ease } from "./rampModel.ts"
 import type { Position, Rect } from "./types.ts"
+import { clamp01 } from "../../service/values.ts"
 
 // Numbers of the drop feedback, as designed in the plan's reference/trash-drop.html.
 
@@ -44,7 +45,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
  * down into it (`into` ms; the can is drawn over it). Without: it shrinks into the icon and fades.
  */
 export function fallAt(f: Fall, to: Rect, now: number, out: Ease, inn: Ease): { rect: Rect; opacity: number } {
-  const part = (start: number, d: number) => (d > 0 ? Math.min(1, Math.max(0, (now - start) / d)) : 1)
+  const part = (start: number, d: number) => (d > 0 ? clamp01((now - start) / d) : 1)
   const cx = to.x + to.w / 2
   const at = (x: number, y: number, k: number) => ({ x: x - (f.from.w * k) / 2, y: y - (f.from.h * k) / 2, w: f.from.w * k, h: f.from.h * k })
   const x0 = f.from.x + f.from.w / 2

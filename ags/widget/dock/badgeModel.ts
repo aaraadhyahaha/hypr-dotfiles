@@ -2,6 +2,7 @@
 // their own count/progress) and unseen notifications (everything else).
 
 import type { Rect } from "./types.ts"
+import { clamp01 } from "../../service/values.ts"
 
 export type Entry = { count: number; countVisible: boolean; progress: number; progressVisible: boolean; urgent: boolean }
 export const EMPTY_ENTRY: Entry = { count: 0, countVisible: false, progress: 0, progressVisible: false, urgent: false }
@@ -16,7 +17,7 @@ export function mergeEntry(prev: Entry | undefined, props: Record<string, unknow
   return {
     count: num("count", p.count),
     countVisible: bool("count-visible", p.countVisible),
-    progress: Math.min(1, Math.max(0, num("progress", p.progress))),
+    progress: clamp01(num("progress", p.progress)),
     progressVisible: bool("progress-visible", p.progressVisible),
     urgent: bool("urgent", p.urgent),
   }

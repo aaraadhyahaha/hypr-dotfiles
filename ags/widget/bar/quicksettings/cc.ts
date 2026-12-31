@@ -86,8 +86,6 @@ export function setNight(on: boolean) {
   run(["sh", "-c", on ? `setsid hyprsunset -t ${prefs.get().nightK} >/dev/null 2>&1 &` : "pkill -x hyprsunset"])
 }
 
-export const toggleNight = () => setNight(!nightOn.get())
-
 // a running hyprsunset takes the new warmth over its socket, so the screen never flashes back
 export function setNightK(k: number) {
   updatePrefs({ nightK: k })
@@ -113,8 +111,6 @@ export function setGray(on: boolean) {
   GLib.file_set_contents(GRAY_FILE, on ? "1" : "0")
   run(["hyprctl", "eval", `hl.config({ decoration = { screen_shader = '${on ? GRAY_SHADER : ""}' } })`])
 }
-
-export const toggleGray = () => setGray(!grayOn.get())
 
 checkGray()
 

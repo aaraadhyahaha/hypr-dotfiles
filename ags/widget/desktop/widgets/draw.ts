@@ -3,6 +3,7 @@ import GObject from "gi://GObject"
 import Graphene from "gi://Graphene"
 import Gsk from "gi://Gsk"
 import { animationsOn, EASE, MOTION } from "../../common/motion"
+import { clamp01 } from "../../../service/values"
 
 // Drawing helpers shared by desktop widgets (and the pomodoro ring, heatmap and stat graph). They
 // build GSK paths into a Gtk.Snapshot, so the GPU renders them; no cairo surface is rasterised on
@@ -67,7 +68,7 @@ export const fill = (s: Gtk.Snapshot, path: Gsk.Path, c: Gdk.RGBA) => s.append_f
 export function ring(s: Gtk.Snapshot, cx: number, cy: number, r: number, width: number, frac: number, c: RGBA) {
   const line = stroke(width, Gsk.LineCap.ROUND)
   s.append_stroke(arcPath(cx, cy, r, 0, 2 * Math.PI), line, ink(c, 0.16))
-  const f = Math.max(0, Math.min(1, frac))
+  const f = clamp01(frac)
   if (f <= 0) return
   s.append_stroke(arcPath(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI), line, ink(c))
 }

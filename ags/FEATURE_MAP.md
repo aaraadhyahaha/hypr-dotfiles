@@ -44,6 +44,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `svc.power` | Power actions and their second press | `service/power.ts`, `powerModel.ts` |
 | `svc.privacy` | Which apps capture mic/camera/screen (AstalWp) | `service/privacy.ts` |
 | `svc.state-file` | Read and save small text files (saved state, /proc, /sys) | `service/stateFile.ts` |
+| `svc.values` | Clamp, and saved numbers and switches with a default | `service/values.ts` |
 | `svc.opened` | An app that was already running comes forward when the user opens it | `service/opened.ts`, `widget/dock/urgentModel.ts` |
 | `svc.adopt` | New apps fit in: icon tile trigger, float rules for settings utilities | `service/adopt.ts`, `adoptModel.ts`, `~/.config/hypr/conf/apps.lua` |
 | `bar.menubar` | Menu bar: strip, pips, wallpaper shade, right-side titles | `widget/bar/menubar/`, `widget/bar/status/` |
@@ -291,7 +292,11 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 
 ### `svc.state-file` — saved state and small reads
 - **Code:** `service/stateFile.ts` — `readText` (null when unreadable), `saveText(path, text, owner)` (atomic, creates the folder, logs failures), `backUp` (→ `.bak`), `debounced(write)` (300ms).
-- **Used by:** `svc.system`, `svc.pomodoro`, `svc.timer`, `desktop.store`, `dock.store`, `widget/dock/service.ts` (session), `widget/dock/minimize.ts`, `readSys` in `cc.ts`.
+- **Used by:** `svc.system`, `svc.pomodoro`, `svc.timer`, `desktop.store`, `dock.store`, `widget/dock/service.ts` (session), `widget/dock/minimize.ts`, `readSys` in `cc.ts`, `readFileOr` in `theme.ts`, `osd`, `dock.audio`, `auth.prompt`.
+
+### `svc.values` — number and saved-value checks
+- **Code:** `service/values.ts` — `clamp(v, lo, hi)` (`lo` wins when the range is empty), `clamp01`, `num`/`bool` (a saved value, or its default). Pure. **Test:** `values.test.ts`.
+- **Used by:** most `*Model.ts` files, sliders and scrollers. `widget/screenshot/model.ts` keeps its own `clamp`: there `hi` wins.
 
 ### `svc.opened` — a running app comes forward when the user opens it
 - **Code:** `service/opened.ts` (`opened`, `sinceOpened`, `answered`). `opened()` is called by the launcher's app rows (`sources.ts`), `openPath` (`fileList.ts`), the dock's `launch` and `launchAction`, and a notification's buttons (`NotifRow.tsx`). `widget/dock/service.ts` then focuses the first window that asks (`urgent`) within `ANSWER_WITHIN` (`answersOpening` in `urgentModel.ts`, test beside it); any other request only marks it urgent, since Hyprland's `focus_on_activate` is off.
@@ -389,14 +394,14 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Opening:** `bar/status/corner.ts` `controlCenter` (its `opens` is the menu, or the power page while `page` says so), `status/toggle.ts` (`togglePanel`, `ccHolder`).
 
 ### `cc.shell` — state shared with other features
-- **Code:** `cc.ts` — `page`/`setPage` (`cc`, `power`), `setHolder`, `closeCC`, `togglePage`, `glassModeUnder(column)` (for popovers of other widgets, over Hyprland IPC), `CELL`/`GAP`/`readSys`/`listDir`, `run()` (safe shell), night light (`setNightK`, `setNight`/`toggleNight`), grayscale (`setGray`/`toggleGray`, see `cc.theme`), airplane (`planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
+- **Code:** `cc.ts` — `page`/`setPage` (`cc`, `power`), `setHolder`, `closeCC`, `togglePage`, `glassModeUnder(column)` (for popovers of other widgets, over Hyprland IPC), `CELL`/`GAP`/`readSys`/`listDir`, `run()` (safe shell), night light (`setNightK`, `setNight`), grayscale (`setGray`, see `cc.theme`), airplane (`planeOn`/`checkPlane`/`setPlane`). `setNight`/`setPlane` are also called by launcher actions.
 - **Model:** `ccModel.ts` (`glassModeFor`). **Test:** `ccModel.test.ts`.
 
 ### `cc.brightness` — backlight
 - **Code:** `brightness.ts` — `brightness`, `hasBacklight`, `refreshBrightness`, `changeBrightness` (shared with `settings`; read from sysfs, set with `brightnessctl`, hidden without a backlight), `readBrightness()` (null without backlight or brightnessctl) / `setBrightness(pct)` (clamped 1–100, one brightnessctl at a time; callers pop the OSD themselves via `showBrightness`), shared with the launcher.
 
 ### `cc.theme` — dark mode, grayscale
-- **Code:** `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. The controls are launcher actions (`grayOn`/`toggleGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open).
+- **Code:** `theme.ts` holds state/paths (`MODE_FILE`, `IDX_FILE`, `WALL_FILE`, `readFileOr`, `themeMode`) and `setTheme(mode)` (writes `~/.cache/theme_mode`, runs `~/.config/hypr/scripts/theme-apply.sh`), shared with the launcher `dark`/`light` actions. The controls are launcher actions (`grayOn`/`setGray` in `cc.ts`: Hyprland `decoration:screen_shader` = `~/.config/hypr/shaders/grayscale.frag` via `hyprctl eval`; the choice persists in `~/.cache/grayscale`, which `conf/look.lua` reads so reloads and reboots keep it; the live state is re-read on open).
 
 ### `cc.power` — power page (Super+X, Super+M; Log Out, Restart and Shut Down lead here)
 - **Code:** `PowerPanel.tsx` — a `Row` per `POWER` op; `armed`, `press`, `pageKeys` (L/S/E/R/P; Esc takes back a press, then goes back to the menu). `Panel.tsx`: `Panel`, `Row`. **Model:** `svc.power`. **Style:** `_panels.scss` (`.armed`, `$arm-hold`, `.pnl-back`, `.pnl-key`), `_barpanel.scss`.

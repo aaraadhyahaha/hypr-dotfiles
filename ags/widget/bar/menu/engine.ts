@@ -10,6 +10,7 @@ import {
 } from "./menuTrackModel"
 import { HostLayout, MenuView, naturalSize } from "./view"
 import type { Item, Menu, MenuHost, Panel, Row, Slot, Title } from "./types"
+import { clamp01 } from "../../../service/values"
 
 // The menu engine (bar.menu). Every menu is a widget in one full-screen transparent layer under the bar,
 // which also catches the clicks outside: a Gtk.Popover would swallow the pointer and Hyprland would fade it.
@@ -345,7 +346,7 @@ export function createMenuHost(monitor: Gdk.Monitor): MenuHost {
 
   function slide(x: number) {
     if (!drag?.slider) return
-    const v = Math.max(0, Math.min(1, (x - drag.x) / drag.w)), { slider } = drag
+    const v = clamp01((x - drag.x) / drag.w), { slider } = drag
     slider.show(v)
     guard("a slider", () => slider.set(v), undefined)
   }

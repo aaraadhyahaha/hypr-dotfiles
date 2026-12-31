@@ -3,12 +3,13 @@ import { Astal, Gtk } from "ags/gtk4"
 import { timeout } from "ags/time"
 import { animationsOn, MOTION, EASE } from "../common/motion"
 import { execAsync } from "ags/process"
-import { readFile } from "ags/file"
 import GLib from "gi://GLib"
 import AstalWp from "gi://AstalWp"
 import { ledEvents, type Leds } from "./model"
 import GlassSurface from "../common/GlassSurface"
 import { dockInset } from "../dock/visibility"
+import { readText } from "../../service/stateFile"
+import { clamp01 } from "../../service/values"
 
 // Material Symbols names (filled), see widget/common/Icon.tsx
 const G = {
@@ -27,8 +28,8 @@ function ledDir(suffix: string): string | null {
 }
 
 const readInt = (path: string | null) => {
-  if (!path) return null
-  try { return parseInt(readFile(path).trim()) } catch { return null }
+  const text = path && readText(path)
+  return text ? parseInt(text) : null
 }
 
 let showBrightnessFn = () => {}
@@ -70,7 +71,7 @@ export default function Osd() {
   const hide = () => (win.visible = false)
 
   const show = (glyph: string, value: number, dim = false) => {
-    value = Math.max(0, Math.min(1, value))
+    value = clamp01(value)
     icon.label = glyph
     // muted: the level stays visible but greyed, the value reads as a dash
     pct.label = dim ? "—" : `${Math.round(value * 100)}`

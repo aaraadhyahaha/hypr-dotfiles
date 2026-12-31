@@ -2,6 +2,8 @@
 // Hyprland re-tiles tiled windows when a layer's exclusive zone returns, but leaves floating
 // windows where they were (so one placed at y=12 during focus mode stays behind the bar).
 
+import { clamp } from "./values.ts"
+
 export type Gaps = { top: number; right: number; bottom: number; left: number }
 export type Rect = { x: number; y: number; w: number; h: number }
 
@@ -59,8 +61,6 @@ export type RestorePlan = {
 const MIN_WORKSPACE = "special:dockmin"
 // Tolerate minor fractional-scale rounding (e.g. 1.5x snapping exact logical coords by 1px).
 const MATCH_TOL = 2
-
-const clamp = (v: number, lo: number, hi: number) => (hi < lo ? lo : Math.max(lo, Math.min(v, hi)))
 
 const isFiniteNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
 

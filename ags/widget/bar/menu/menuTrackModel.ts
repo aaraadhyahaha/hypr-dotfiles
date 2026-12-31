@@ -1,4 +1,5 @@
 import type { Row } from "./types"
+import { clamp } from "../../../service/values.ts"
 
 // What the pointer and the keys mean on the menu bar (bar.menu), without GTK. The rules are the approved
 // prototype's (~/Projects/menubar-prototype/app.js): its hit(), aiming(), track(), step().
@@ -120,7 +121,7 @@ const fit = (s: Size, scr: Screen): Size => ({ w: Math.min(s.w, scr.w - 2 * scr.
 export function placeMenu(title: { x: number; w: number }, align: "left" | "right", size: Size, scr: Screen): Rect {
   const { w, h } = fit(size, scr)
   const x = align === "right" ? title.x + title.w - w : title.x
-  return { x: snap(Math.max(scr.edge, Math.min(x, scr.w - w - scr.edge)), scr.scale), y: snap(scr.top, scr.scale), w, h }
+  return { x: snap(clamp(x, scr.edge, scr.w - w - scr.edge), scr.scale), y: snap(scr.top, scr.scale), w, h }
 }
 
 /** beside the menu, its first row level with the row that opened it; on the left when the right has no room */
@@ -128,7 +129,7 @@ export function placeSub(menu: Rect, rowTop: number, size: Size, scr: Screen, in
   const { w, h } = fit(size, scr)
   const right = menu.x + menu.w - overlap
   const x = right + w > scr.w - scr.edge ? menu.x - w + overlap : right
-  const y = Math.max(scr.top, Math.min(rowTop - inset, scr.h - scr.edge - h))
+  const y = clamp(rowTop - inset, scr.top, scr.h - scr.edge - h)
   return { x: snap(Math.max(scr.edge, x), scr.scale), y: snap(y, scr.scale), w, h }
 }
 

@@ -2,7 +2,7 @@ import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { timeout } from "ags/time"
 import GlassSurface from "../common/GlassSurface"
-import { readFile } from "ags/file"
+import { readFileOr, WALL_FILE } from "../bar/quicksettings/theme"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
 import GdkPixbuf from "gi://GdkPixbuf"
@@ -65,8 +65,7 @@ export default function Wallpapers() {
     let c
     while ((c = flow.get_first_child())) flow.remove(c)
 
-    let current = ""
-    try { current = readFile(`${HOME}/.cache/last_wall`).trim() } catch { }
+    const current = readFileOr(WALL_FILE, "")
 
     paths = listImages()
     currentIdx = Math.max(0, paths.indexOf(current))

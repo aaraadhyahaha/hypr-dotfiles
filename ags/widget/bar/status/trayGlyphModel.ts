@@ -1,6 +1,8 @@
 // Any app's tray icon as a one-colour glyph (bar.tray). Pure (no GTK) so it can be unit tested.
 // Images are RGBA8 rows, `n` by `n`; a glyph is one alpha value per pixel.
 
+import { clamp01 } from "../../../service/values.ts"
+
 const TILE = 0.72 // an icon that fills this much of its own box is a tile with a drawing on it
 const RIM = 0.1 // a tile's edge, where its border and highlight are
 const LOW = 0.3, HIGH = 0.62 // how unlike the tile a pixel is (1: the most unlike) before it counts, and counts in full
@@ -9,7 +11,7 @@ const INK_MIN = 0.02, INK_MAX = 0.62 // less isn't a drawing, more is a blob
 export type Box = { x: number; y: number; w: number; h: number }
 
 const smooth = (v: number) => {
-  const t = Math.max(0, Math.min(1, (v - LOW) / (HIGH - LOW)))
+  const t = clamp01((v - LOW) / (HIGH - LOW))
   return t * t * (3 - 2 * t)
 }
 

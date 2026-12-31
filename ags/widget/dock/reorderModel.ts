@@ -1,4 +1,5 @@
 import { evenSize, ICON_MAX, ICON_MIN } from "./configModel.ts"
+import { clamp } from "../../service/values.ts"
 
 /** a press has to move this far before it is a drag */
 export const DRAG_SLOP = 8
@@ -9,7 +10,7 @@ export const dropIndex = (centres: number[], pointer: number) => centres.filter(
 /** `key` at `index` among the other entries (adds it if it was not there) */
 export function placeAt(list: string[], key: string, index: number): string[] {
   const others = list.filter((k) => k !== key)
-  const i = Math.max(0, Math.min(index, others.length))
+  const i = clamp(index, 0, others.length)
   return [...others.slice(0, i), key, ...others.slice(i)]
 }
 
@@ -29,7 +30,7 @@ export function pinnedAfterDrop(pinned: string[], apps: string[], key: string, i
   if (key.startsWith("class:")) return null
   const isPinned = new Set(pinned)
   const others = apps.filter((k) => k !== key)
-  const at = Math.max(0, Math.min(index, others.length))
+  const at = clamp(index, 0, others.length)
   const before = others.slice(0, at).filter((k) => isPinned.has(k) || !k.startsWith("class:"))
   const after = others.slice(at).filter((k) => isPinned.has(k))
   const next = placeAt([...before, ...after], key, before.length)
@@ -80,4 +81,4 @@ export function placeGaps(section: boolean[], skip: number, gaps: number[]): Pla
 
 /** the icon size for a drag that moved `outward` px away from the screen edge (negative: toward it) */
 export const resizedSize = (start: number, outward: number) =>
-  evenSize(Math.min(ICON_MAX, Math.max(ICON_MIN, start + outward)))
+  evenSize(clamp(start + outward, ICON_MIN, ICON_MAX))

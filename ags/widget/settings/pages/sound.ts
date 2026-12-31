@@ -3,6 +3,7 @@ import AstalWp from "gi://AstalWp?version=0.1"
 import { byName, full, outputIcon, shortNames } from "../../bar/quicksettings/audio"
 import { prefs, updatePrefs } from "../../../service/prefs"
 import type { ListItem, Page, Row } from "../types"
+import { clamp } from "../../../service/values"
 
 const audio = AstalWp.get_default()?.audio
 const none = createState<AstalWp.Endpoint[]>([])[0]
@@ -47,7 +48,7 @@ function level(label: string, mute: string, endpoint: AstalWp.Endpoint | null | 
       min: 0,
       max: 100,
       step: 1,
-      snap: (v) => Math.max(0, Math.min(100, Math.round(v))),
+      snap: (v) => clamp(Math.round(v), 0, 100),
       text: (v) => `${v}%`,
     },
     {

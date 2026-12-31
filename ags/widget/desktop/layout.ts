@@ -1,6 +1,8 @@
 // Desktop widget grid: sizes, snapping, placement and the saved-layout format.
 // Pure (no GTK) so it can be unit tested.
 
+import { clamp } from "../../service/values.ts"
+
 export type Size = "s" | "m" | "l" | "xl"
 
 export type Item = {
@@ -39,7 +41,7 @@ const VERSION = 1
 // widened, made every widget taller than wide
 export function gridFor(width: number, height: number): Grid {
   const span = (px: number) => px - 2 * MARGIN + GAP
-  const pitch = Math.max(MIN_PITCH, Math.min(PITCH, span(height) / MIN_ROWS))
+  const pitch = clamp(span(height) / MIN_ROWS, MIN_PITCH, PITCH)
   const n = (px: number) => Math.max(1, Math.floor(span(px) / pitch + 1e-6)) // nine rows, not 8.999
   const cols = n(width)
   const rows = n(height)
@@ -123,8 +125,8 @@ export function reflow(items: Item[], grid: Grid): Item[] {
   for (const it of pending) {
     const s = SPANS[it.size]
     const clamped = {
-      col: Math.max(0, Math.min(it.col, grid.cols - s.w)),
-      row: Math.max(0, Math.min(it.row, grid.rows - s.h)),
+      col: clamp(it.col, 0, grid.cols - s.w),
+      row: clamp(it.row, 0, grid.rows - s.h),
     }
     const spot = nearestFree([...out.values()], null, it.size, clamped, grid) ?? clamped
     out.set(it.id, { ...it, ...spot })
@@ -146,7 +148,7 @@ function anchor(start: number, span: number, from: number, to: number) {
   const centre = start + span / 2
   const at =
     centre < from / 3 ? start : centre > (2 * from) / 3 ? to - (from - start) : Math.round((centre / from) * to - span / 2)
-  return Math.max(0, Math.min(at, to - span))
+  return clamp(at, 0, to - span)
 }
 
 const box = (it: Item) => {

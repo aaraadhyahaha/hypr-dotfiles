@@ -1,8 +1,7 @@
 // What the minimize effects need to know about a window (Effect.ts). The pour itself is drawn and
 // computed by native/dockfx.
 import type { Rect } from "./types.ts"
-
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+import { clamp01 } from "../../service/values.ts"
 
 /**
  * The device px a window covers on its monitor, the way Hyprland rounds it: each edge on its own.

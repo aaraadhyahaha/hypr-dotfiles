@@ -8,6 +8,7 @@ import { rowIds, sameRows, type Level, type Pick, type Rect, type Size } from ".
 import { MENUBAR } from "../menubar/config"
 import { coverCss } from "../../media/coverCss"
 import type { Item, Player, Row, Toggle } from "./types"
+import { clamp, clamp01 } from "../../../service/values"
 
 // Rows as widgets (bar.menu). They take no input of their own: the engine finds what is under the pointer
 // from coordinates and calls in here. Heights come from measuring, not from the last layout, so a menu
@@ -173,7 +174,7 @@ function sliderPart(r: Extract<Row, { kind: "slider" }>): Part {
   const w = pair ? row("mb-slider", icon(pair[0]), track, icon(pair[1])) : row("mb-slider", lead, track, reading)
   if (!pair) w.add_css_class("lean")
   const show = (v: number) => {
-    layout.value = Math.max(0, Math.min(1, v || 0))
+    layout.value = clamp01(v || 0)
     reading.set_label(`${Math.round(layout.value * 100)}%`)
     track.queue_allocate()
   }
@@ -332,7 +333,7 @@ export class MenuView {
     const pad = MENUBAR.inset, w = box.w - 2 * pad
     const view = { x: box.x + pad, y: box.y + pad, w, h: box.h - 2 * pad }
     const { tops, height } = this.tops(w)
-    this.scroll = Math.max(0, Math.min(this.scroll, height - view.h))
+    this.scroll = clamp(this.scroll, 0, height - view.h)
     const rows = tops.filter((_, i) => this.rows[i].kind === "item").map((t) => ({ x: view.x, y: view.y + t.top - this.scroll, w, h: t.h }))
     return { box, view, rows }
   }
@@ -358,7 +359,7 @@ export class MenuView {
   /** true when it moved */
   scrollTo(v: number, box: Rect): boolean {
     const max = Math.max(0, this.tops(box.w - 2 * MENUBAR.inset).height - (box.h - 2 * MENUBAR.inset))
-    const next = Math.round(Math.max(0, Math.min(max, v)))
+    const next = Math.round(clamp(v, 0, max))
     if (next === this.scroll) return false
     this.scroll = next
     this.port.vadjustment.value = next

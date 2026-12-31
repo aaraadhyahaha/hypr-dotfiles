@@ -1,4 +1,5 @@
 import type { Mode, Position } from "./types.ts"
+import { bool, num } from "../../service/values.ts"
 
 export const ICON_MIN = 32
 export const ICON_MAX = 96
@@ -74,9 +75,6 @@ export const DEFAULTS: DockConfig = {
 
 const oneOf = <T extends string>(v: unknown, all: readonly T[], or: T): T =>
   all.includes(v as T) ? (v as T) : or
-const bool = (v: unknown, or: boolean) => (typeof v === "boolean" ? v : or)
-const num = (v: unknown, lo: number, hi: number, or: number) =>
-  typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or
 
 /** icons sit on even logical px, so they stay sharp at scale 1.5 (DESIGN.md › Bar) */
 export const evenSize = (v: number) => 2 * Math.round(v / 2)

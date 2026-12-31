@@ -5,6 +5,7 @@ import { createState } from "ags"
 import { execAsync } from "ags/process"
 import { appKeyOf, items, windows } from "./service.ts"
 import { TIMING } from "./configModel.ts"
+import { readText } from "../../service/stateFile"
 import { ancestors, fired, hintsOf, hold, IDLE, isShell, matchStream, muteNext, pidOf, ppidOfStat, soundOf, type Hold, type Sound, type StreamState } from "./audioModel.ts"
 
 // Which apps make sound, from WirePlumber's playback streams. Signals only; no volume is read.
@@ -28,13 +29,7 @@ let sig = "{}"
 let asked = false
 let started = false
 
-const parentOf = (pid: number) => {
-  try {
-    return ppidOfStat(new TextDecoder().decode(GLib.file_get_contents(`/proc/${pid}/stat`)[1]))
-  } catch {
-    return null // it has exited
-  }
-}
+const parentOf = (pid: number) => ppidOfStat(readText(`/proc/${pid}/stat`) ?? "") // null once it has exited
 
 // AstalWp reports a state only once it changes (0 until then): the snapshot's stands in
 const stateOf = (e: Entry): StreamState => ({ running: ((e.stream.state as number) || e.found!.state) === AstalWp.NodeState.RUNNING, muted: e.stream.mute })

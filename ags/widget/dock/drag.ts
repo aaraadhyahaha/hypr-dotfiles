@@ -5,6 +5,7 @@ import { LABEL_SPACE, metricsFor, thickness, toAxes } from "./layoutModel.ts"
 import type { Slot } from "./layoutModel.ts"
 import { dropIndex, isRemoval, placeGaps, resizedSize } from "./reorderModel.ts"
 import type { Item, Position, Rect } from "./types.ts"
+import { clamp, clamp01 } from "../../service/values"
 
 // What the dock remembers while one of its icons or separators is being dragged. The controller
 // owns the gestures and the frame; this holds the drag's state and answers geometry questions
@@ -27,7 +28,6 @@ export type Ghost = { rect: Rect; scale: number; opacity: number }
 const SIDE_ROOM = 100
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
 
 export class DockDrag {
   /** what is being dragged; null while nothing is */
@@ -199,7 +199,7 @@ export class DockDrag {
     }
     const s = this.settle
     if (!s) return null
-    const t = s.dur > 0 ? Math.min(1, Math.max(0, (now - s.t0) / s.dur)) : 1
+    const t = s.dur > 0 ? clamp01((now - s.t0) / s.dur) : 1
     if (!s.to) return { rect: s.from, scale: s.fromScale, opacity: 1 - EASE.in(t) }
     const e = EASE.out(t)
     const r = s.to

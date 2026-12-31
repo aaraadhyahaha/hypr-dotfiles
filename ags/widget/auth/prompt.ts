@@ -6,6 +6,7 @@ import { Astal, Gdk, Gtk } from "ags/gtk4"
 import { execAsync } from "ags/process"
 import AstalHyprland from "gi://AstalHyprland"
 import { appIcon, appName } from "../common/appIcon"
+import { readText } from "../../service/stateFile"
 import { ancestors, ppidOfStat } from "../dock/audioModel.ts"
 import { type Ask, startAgent } from "./agent"
 import { askerOf, plain, wording } from "./authModel.ts"
@@ -21,13 +22,7 @@ const TOP = 40 // the card's top edge
 const WIDTH = 380
 const LONG = 400 // characters: some ten lines
 
-const read = (path: string) => {
-  try {
-    return new TextDecoder().decode(GLib.file_get_contents(path)[1])
-  } catch {
-    return "" // the process is gone, or not ours to read
-  }
-}
+const read = (path: string) => readText(path) ?? "" // empty: the process is gone, or not ours to read
 
 function askerFor(details: Record<string, string>) {
   const self = Number(new Gio.Credentials().get_unix_pid())

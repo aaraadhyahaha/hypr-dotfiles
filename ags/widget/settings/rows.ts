@@ -3,6 +3,7 @@ import { Gtk } from "ags/gtk4"
 import { follow, icon } from "../common/bloom"
 import { commitScale } from "../common/commitScale"
 import type { ListItem, Row } from "./types"
+import { clamp } from "../../service/values"
 
 // Rows of the Settings app as plain Gtk widgets. They follow their state only while mapped, so a
 // closed window costs nothing. The look is styles/_settings.scss.
@@ -89,7 +90,7 @@ function stepperRow(row: Extract<Row, { kind: "stepper" }>): Gtk.Widget {
   const button = (name: string, tip: string, by: number) => {
     const b = new Gtk.Button({ child: icon(name), tooltipText: tip, valign: Gtk.Align.CENTER })
     b.add_css_class("set-round")
-    b.connect("clicked", () => row.set(Math.max(row.min, Math.min(row.max, row.value.get() + by))))
+    b.connect("clicked", () => row.set(clamp(row.value.get() + by, row.min, row.max)))
     return b
   }
   const less = button("remove", "Less", -row.step)

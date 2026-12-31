@@ -1,5 +1,6 @@
 import { evenSize, ICON_MAX, ICON_MIN, MAG_MAX } from "./configModel.ts"
 import type { DockConfig } from "./configModel.ts"
+import { clamp } from "../../service/values.ts"
 
 // The dock's settings, one row each: the popover (Settings.tsx) shows them in this order, the Settings app
 // (settings/pages/dock.ts) in groups of its own.
@@ -39,8 +40,8 @@ export const ROWS: Row[] = [
 
 /** the value a slider position means: icon sizes on even px, magnification in 0.05 steps, both clamped */
 export function sliderValue(key: SliderKey, raw: number): number {
-  if (key === "iconSize") return evenSize(Math.min(ICON_MAX, Math.max(ICON_MIN, raw)))
-  return Math.round(Math.min(MAG_MAX, Math.max(1, raw)) * 20) / 20
+  if (key === "iconSize") return evenSize(clamp(raw, ICON_MIN, ICON_MAX))
+  return Math.round(clamp(raw, 1, MAG_MAX) * 20) / 20
 }
 
 export const sliderText = (key: SliderKey, v: number) => (key === "iconSize" ? `${v}` : `${Math.round(v * 100)}%`)

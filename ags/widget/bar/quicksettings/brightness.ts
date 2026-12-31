@@ -1,6 +1,7 @@
 import GLib from "gi://GLib"
 import { createState } from "ags"
 import { run, readSys, listDir } from "./cc"
+import { clamp } from "../../../service/values"
 
 // The backlight, shared by the Control Center's slider, the Settings app and the launcher.
 
@@ -20,7 +21,7 @@ export const readBrightness = async (): Promise<number | null> => {
 let wanted: number | null = null
 let writing: Promise<void> | null = null
 export function setBrightness(pct: number): Promise<void> {
-  wanted = Math.max(1, Math.min(100, Math.round(pct)))
+  wanted = clamp(Math.round(pct), 1, 100)
   writing ??= (async () => {
     while (wanted !== null) {
       const v = wanted

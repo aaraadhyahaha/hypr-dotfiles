@@ -9,6 +9,7 @@ import Icon from "../common/Icon"
 import { openSettings } from "../settings/open"
 import { Hairline, PanelRow } from "../bar/status/panelParts"
 import { sessionOf } from "./model"
+import { clamp } from "../../service/values"
 
 const [state, setState] = createState<PomodoroState>({ ...pomodoro.state })
 pomodoro.subscribe(() => setState({ ...pomodoro.state }))
@@ -34,7 +35,7 @@ function Stepper({ label, field, max, unit = "" }: {
   unit?: string
 }) {
   const step = (d: number) => {
-    const next = Math.min(max, Math.max(1, pomodoro.settings[field] + d))
+    const next = clamp(pomodoro.settings[field] + d, 1, max)
     pomodoro.setSettings({ [field]: next } as Partial<Settings>)
   }
   return (

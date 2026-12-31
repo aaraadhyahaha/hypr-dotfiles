@@ -1,5 +1,7 @@
 // Calendar maths for the Calendar and Countdown widgets. Pure, so it can be unit tested.
 
+import { clamp01 } from "../../service/values.ts"
+
 const DAY = 86400000
 
 // "YYYY-MM-DD" → a UTC day number; local dates compared this way ignore DST and time of day
@@ -38,7 +40,7 @@ export function progressBetween(from: string, to: string, now = new Date()) {
   const b = dayNumber(to)
   if (a === null || b === null) return 0
   if (b <= a) return today(now) >= b ? 1 : 0
-  return Math.max(0, Math.min(1, (today(now) - a) / (b - a)))
+  return clamp01((today(now) - a) / (b - a))
 }
 
 export type DayCell = { day: number; inMonth: boolean; iso: string }

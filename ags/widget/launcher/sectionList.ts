@@ -4,6 +4,7 @@ import { timeout } from "ags/time"
 import { GridCell, Row, type RowHandlers } from "./rows"
 import { linesOf, moveLine, type Section } from "./searchModel"
 import { type Item } from "./model"
+import { clamp } from "../../service/values"
 
 // The results: sections of rows or of grid cells, one selection across all of them. Every widget
 // is reused, so a whole new set of results lands in one frame.
@@ -167,7 +168,7 @@ export class SectionList {
 
   // to the cell beside it
   step(by: 1 | -1) {
-    this.select(Math.max(0, Math.min(this.items.length - 1, this.sel + by)))
+    this.select(clamp(this.sel + by, 0, this.items.length - 1))
     this.reveal()
   }
 

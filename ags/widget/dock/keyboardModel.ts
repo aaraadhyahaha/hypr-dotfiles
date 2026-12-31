@@ -1,4 +1,5 @@
 import type { Position } from "./types.ts"
+import { clamp } from "../../service/values.ts"
 
 // Pure decisions of the dock's keyboard mode (keyboard.ts).
 
@@ -24,7 +25,7 @@ export function keyCommand(position: Position, name: string): KeyCommand | null 
 /** the row ends: a held arrow stops there */
 export function move(count: number, at: number, to: "prev" | "next" | "first" | "last"): number {
   const n = to === "first" ? 0 : to === "last" ? count - 1 : at + (to === "next" ? 1 : -1)
-  return Math.max(0, Math.min(count - 1, n))
+  return clamp(n, 0, count - 1)
 }
 
 /** the selection after the items changed: the same one, else whoever took its place; null: nothing to select */

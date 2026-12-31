@@ -10,6 +10,7 @@ import { previewCard } from "./Frame"
 import { sizePx, type Size } from "./layout"
 import { readFileOr, WALL_FILE } from "../bar/quicksettings/theme"
 import type { Config } from "./widgets/types"
+import { clamp01 } from "../../service/values"
 
 // The Widget Gallery: a sheet along the bottom of the desktop in edit mode. Categories on the
 // left, search, and a live preview of every kind at the size you pick. Click a preview to add it
@@ -144,7 +145,7 @@ export function Gallery(opts: {
         const bh = h * PREVIEW_SCALE
         // the preview sits at the bottom-left of its box
         const top = preview.get_height() - bh
-        opts.drag.begin(e.kind, size, sampleConfig(e), p.x, p.y, Math.max(0, Math.min(1, gx / bw)), Math.max(0, Math.min(1, (gy - top) / bh)))
+        opts.drag.begin(e.kind, size, sampleConfig(e), p.x, p.y, clamp01(gx / bw), clamp01((gy - top) / bh))
       }
       opts.drag.move(p.x, p.y)
     })

@@ -1,6 +1,8 @@
 // River's pill (river.pill), the pure part: what it shows, how loud the voice is, and where it may be.
 // From the approved prototype (~/Projects/river/prototype/model.js); the numbers were tuned there.
 
+import { clamp01 } from "../../service/values.ts"
+
 // ---- what River says (one JSON line each, ~/Projects/river/src/pill.rs) ----------------------------------
 
 export type Box = { x: number; y: number; w: number; h: number }
@@ -122,7 +124,7 @@ export function meter(floor: number | null = null) {
       floor += db < floor ? (db - floor) * LEVEL.floorDown : above > LEVEL.lost ? LEVEL.catchUp : LEVEL.floorUp
       const from = floor + LEVEL.gate
       top = Math.max(top === null ? from + LEVEL.span : top - LEVEL.topDown, db, from + LEVEL.span)
-      const v = Math.min(1, Math.max(0, (db - from) / (top - from))) ** LEVEL.curve
+      const v = clamp01((db - from) / (top - from)) ** LEVEL.curve
       shown += (v - shown) * (v > shown ? LEVEL.rise : LEVEL.fall)
       if (shown > VOICE.over) spoke++
       return shown
@@ -155,7 +157,7 @@ export function river(levels: number[], w: number, late: number): [number, numbe
   const n = levels.length
   const soft = (i: number) => KERNEL.reduce((sum, k, j) => sum + k * (levels[Math.min(n - 1, i + j - 3)] ?? 0), 0) / 24
   // between two levels it keeps running, so it doesn't step at 50 Hz
-  const drift = Math.min(1, Math.max(0, late / PIECE)) * STEP
+  const drift = clamp01(late / PIECE) * STEP
   const points: [number, number][] = []
   for (let x = w + STEP, i = n - 1; x > -STEP; x -= STEP, i--) {
     const px = Math.min(w, x - drift)

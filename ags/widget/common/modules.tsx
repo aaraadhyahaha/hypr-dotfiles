@@ -5,6 +5,7 @@ import { flatSurface } from "./GlassSurface"
 import { CELL, GAP } from "../bar/quicksettings/cc"
 import { arcPath, canvas, fill, circle, shade, stroke, type Paint } from "../desktop/widgets/draw"
 import Icon from "./Icon"
+import { clamp01 } from "../../service/values"
 
 // The module kit (core.modules): what the menu bar's panels are built from. Modules sit on one grid
 // (CELL px squares, GAP apart), straight on the menus' card. Styles: _quicksettings.scss.
@@ -57,7 +58,7 @@ export function Ring({ size, line, frac, on, mark }: {
   const paint: Paint = (s, w, h, c) => {
     const r = Math.min(w, h) / 2 - line
     const start = -Math.PI / 2
-    const f = Math.max(0, Math.min(1, frac()))
+    const f = clamp01(frac())
     s.append_stroke(arcPath(w / 2, h / 2, r, 0, 2 * Math.PI), stroke(line), shade(c, 0.18))
     if (f > 0)
       s.append_stroke(arcPath(w / 2, h / 2, r, start, start + 2 * Math.PI * f), stroke(line, Gsk.LineCap.ROUND), shade(c, c.alpha))
