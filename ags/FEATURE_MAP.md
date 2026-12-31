@@ -69,7 +69,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `closing` | End of the session: waits for open apps, then the desktop closes into the mark | `widget/closing/closing.ts` |
 | `boot.quiet` | The mark on black from the boot loader on, no kernel text | `native/boot/` |
 | `launcher` | Search: apps, actions, files, sums, emoji, commands | `widget/launcher/Launcher.tsx`, `sources.ts` |
-| `files` | The file list in memory, opening and showing files (shown by `launcher`) | `widget/files/fileList.ts`, `fileManager.ts` |
+| `files` | The file list in memory, opening and showing files (shown by `launcher`) | `widget/files/fileList.ts`, `fileManager.ts`, `staleTrash.ts` |
 | `clipboard` | Clipboard history (shown by `launcher`) | `widget/clipboard/clips.ts` |
 | `wallpapers` | Wallpaper picker | `widget/wallpapers/Wallpapers.tsx` |
 | `shot.*` | Screenshot session (overlay + toolbar), capture, preview toast | `widget/screenshot/Screenshot.tsx`, `ShotMenu.tsx` |
@@ -463,6 +463,7 @@ The launcher is the one search window; files and the clipboard are modes of it (
 
 ### `files` — the file list
 - **Code:** `widget/files/fileList.ts` — `openPath` (Yazi for dirs, `xdg-open` for files), `showInFolder`, `openTrash` (all through `yazi()`: kitty with class `yazi-files`, env read by `~/.config/yazi/init.lua`); the list in memory: `fileIndex()`, `isIndexing`, `indexFiles()` (one `fd` run over `$HOME` → `~/.cache/ags-files.txt`, shared by concurrent callers, loaded in idle steps), `warmIndex()` (startup). Pure: `fileIndexModel.ts` `FileIndex` (`build`, `search`), test `fileIndexModel.test.ts`.
+- **Opening the Trash:** `openTrash` first runs `dropStaleRecords` (`widget/files/staleTrash.ts`): home Trash records without an item, older than a minute, are deleted, because Yazi 26.9.1 hangs on "Loading…" over them. Pure: `staleTrashModel.ts` `staleRecords`, test `staleTrashModel.test.ts`.
 - **Show in folder from other apps:** `widget/files/fileManager.ts` `ownFileManager()` (called from `app.ts` `main()`) owns `org.freedesktop.FileManager1` on the session bus (`ShowFolders`, `ShowItems`, `ShowItemProperties`); with the shell down, D-Bus starts Nautilus instead.
 - **Files app:** `~/.config/yazi/` (config, theme, `applications/yazi-files.desktop` linked into `~/.local/share/applications`). Right-click menu, double click to open: `plugins/context-menu.yazi/main.lua` (`main_menu` and `sub` build the items, `run` holds the actions, `setup` wraps the mouse functions). Super+E in `ext.hypr.binds`, `kitty-glass` and `scroll-kitty` rules cover its class.
 

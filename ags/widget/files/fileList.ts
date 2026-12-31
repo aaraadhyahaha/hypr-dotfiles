@@ -3,6 +3,7 @@ import Gio from "gi://Gio"
 import { execAsync } from "ags/process"
 import { opened } from "../../service/opened"
 import { FileIndex } from "./fileIndexModel.ts"
+import { dropStaleRecords } from "./staleTrash.ts"
 
 // Opening files and folders, and the list of everything under the home folder that the launcher
 // searches. The list is kept in memory; `fd` refreshes it in the background.
@@ -26,7 +27,8 @@ export const openPath = (path: string) => {
 export const showInFolder = (path: string) =>
   yazi([GLib.path_get_dirname(path)], `YAZI_REVEAL=${path}`)
 
-export const openTrash = () => yazi([], "YAZI_TRASH=1")
+export const openTrash = () =>
+  dropStaleRecords().catch(console.error).then(() => yazi([], "YAZI_TRASH=1"))
 
 // ---- the list ----
 
