@@ -14,7 +14,7 @@ export type Message =
   | { t: "listen"; ms: number; hands: boolean; backup: boolean; muted: boolean }
   | { t: "stop"; words?: boolean } // the key has ended the listening; "wait" follows once the audio's tail is in
   | { t: "wait"; backup: boolean; words?: boolean } // `words`: whether any have been heard yet
-  | { t: "end" }
+  | { t: "end"; cancelled?: boolean } // `cancelled`: Esc ended it
   | { t: "level"; db: number | null }
   | { t: "place"; screen: [number, number]; win: Four | null; caret: Four | null; pointer: [number, number] }
   | { t: "note"; icon: string; text: string; alert: boolean; empty?: boolean } // `empty`: nothing was said
@@ -30,9 +30,10 @@ type Waiting = { on: "wait"; from: number; backup: boolean; muted: boolean; word
 export type State = {
   now: Listening | Waiting | null
   note: { icon: string; text: string; alert: boolean; empty: boolean; until: number } | null
+  cancelled: boolean // Esc ended the last one
 }
 
-export const IDLE: State = { now: null, note: null }
+export const IDLE: State = { now: null, note: null, cancelled: false }
 
 /** how long a note stays, ms: time to notice it, and to read it */
 export const noteTime = (text: string) => 1400 + 45 * text.length
@@ -59,7 +60,7 @@ export function step(s: State, m: Message, at: number): State {
       return { ...s, now: { on: "wait", from: was?.from ?? at, backup: m.backup, muted, words: m.words ?? was?.words, early: false } }
     }
     case "end":
-      return { ...s, now: null }
+      return { ...s, now: null, cancelled: m.cancelled ?? false }
     case "note":
       return { ...s, note: { icon: m.icon, text: m.text, alert: m.alert, empty: m.empty ?? false, until: at + noteTime(m.text) } }
     default:
@@ -90,12 +91,12 @@ export function view({ now, note }: State, at: number, voiced = true): View | nu
   return { kind: "wait", text, backup: now.backup }
 }
 
-/** why it goes: the text is in ("done"), Esc, nobody spoke, or a note has been read. River only says "end": a dictation
- *  that ends before its key did was cancelled. */
+/** why it goes: the text is in ("done"), Esc, nobody spoke, or a note has been read. An older River doesn't say that it
+ *  was Esc: a dictation that ends before its key did was cancelled too. */
 export function parting(was: View, before: State, after: State): Reason {
   if (was.kind === "note") return "note"
   if (after.now) return "empty"
-  if (before.now?.on === "listen") return "cancel"
+  if (after.cancelled || before.now?.on === "listen") return "cancel"
   return before.now?.words === false ? "empty" : "done"
 }
 

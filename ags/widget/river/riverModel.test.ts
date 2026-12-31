@@ -86,6 +86,7 @@ test("why it goes: Esc while listening, the text while waiting, nobody spoke, or
   assert.equal(parting(river, listening, step(listening, { t: "stop", words: false }, 900)), "empty")
   const w = step(stopped, { t: "wait", backup: false, words: true }, 2220)
   assert.equal(parting(view(w, 2220)!, w, step(w, { t: "end" }, 2400)), "done")
+  assert.equal(parting(view(w, 2220)!, w, step(w, { t: "end", cancelled: true }, 2400)), "cancel")
   const none = step(w, { t: "wait", backup: false, words: false }, 2220)
   assert.equal(parting(river, none, step(none, { t: "end" }, 2400)), "empty")
   const note = step(w, { t: "note", icon: "lock", text: "x", alert: false }, 2300)

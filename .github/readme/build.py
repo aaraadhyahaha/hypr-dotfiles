@@ -10,6 +10,7 @@ retaking one.
 """
 
 import base64
+import json
 import math
 import re
 import subprocess
@@ -33,6 +34,11 @@ INK = "#eef0f3"
 MUTED = "#98a1ad"
 FAINT = "#5b636e"
 WARN = "#d99a3d"
+
+# River's pill: its text at scale 1, and what pill.mjs doesn't say
+PILL_TEXT = 13
+WATER_BANK = "#10211f"
+WATER_ALERT = "#e8785a"
 
 W = 1200
 
@@ -380,22 +386,54 @@ def half(name, source, title, line, keys=()):
     p.save(name)
 
 
-def voice_line(p, x, y, w, humps):
-    """River's voice in the pill: a thread that swells where someone spoke, fading in at the left."""
-    n = 90
-    half = [
-        1.2 + sum(h * math.sin(math.pi * (i / n - a) / (b - a)) ** 2 for a, b, h in humps if a < i / n < b)
-        for i in range(n + 1)
-    ]
-    top = [f"{x + w * i / n:.1f} {y - v:.1f}" for i, v in enumerate(half)]
-    bottom = [f"{x + w * i / n:.1f} {y + v:.1f}" for i, v in enumerate(half)]
-    p.add(f'<path d="M{"L".join(top + bottom[::-1])}Z" fill="url(#fade)"/>')
+def water():
+    """River's pill in its states, drawn by the shell's own code (pill.mjs)."""
+    chars = sorted(set("0:12DeepgramYou switched windows. Text copiedThe mic is muted"))
+    beside = measure("HH", PILL_TEXT, SANS, 500)
+    widths = {c: measure(f"H{c}H", PILL_TEXT, SANS, 500) - beside for c in chars}
+    out = subprocess.run(["node", Path(__file__).with_name("pill.mjs"), json.dumps(widths)], capture_output=True, check=True)
+    return json.loads(out.stdout)
 
 
-def pill(p, cx, y, w):
-    """The pill, 51 high, centred on cx."""
-    p.rect(cx - w / 2, y, w, 51, 25.5, "#2a3039", f'stroke="{EDGE}" stroke-opacity=".22" stroke-width="1.5"')
-    return cx - w / 2
+def rounded(points, k):
+    """A closed outline, rounded off between its points, k times as large."""
+    P = [(x * k, y * k) for x, y in points]
+    mid = lambda a, b: f"{(a[0] + b[0]) / 2:.1f} {(a[1] + b[1]) / 2:.1f}"
+    curves = (f"Q{p[0]:.1f} {p[1]:.1f} {mid(p, q)}" for p, q in zip(P, P[1:] + P[:1]))
+    return f"M{mid(P[-1], P[0])}{''.join(curves)}Z"
+
+
+def pill(p, scene, cx, bottom, k):
+    """The pill, k times as large, centred on cx."""
+    colour = lambda c: "#%02x%02x%02x" % tuple(c)
+    p.add(f'<g transform="translate({cx} {bottom})">')
+    p.add(f'<path d="{rounded(scene["bank"], k)}" fill="{WATER_BANK}" stroke="{INK}" stroke-opacity=".2"/>')
+    for f in scene["water"]:
+        p.add(f'<path d="{rounded(f["points"], k)}" fill="{colour(f["colour"])}"/>')
+    for part in scene["stem"]["parts"]:
+        p.add(f'<path d="{rounded(part, k)}" fill="{colour(scene["stem"]["colour"])}"/>')
+    if scene["cut"]:
+        x, y = scene["cut"]["x"] * k, scene["cut"]["y"] * k
+        p.add(f'<rect x="{x - 2:.1f}" y="{y - 5:.1f}" width="4" height="10" rx="2" fill="{WATER_ALERT}"/>')
+    if scene["ring"]:
+        x, y, r = (scene["ring"][v] * k for v in ("x", "y", "r"))
+        p.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{WATER_BANK}" stroke="{INK}" stroke-width="{2 * k:.1f}"/>')
+    p.add("</g>")
+    for l in scene["letters"]:
+        # outlined where it lies, then leant with the water under it
+        x, y = cx + l["x"] * k, bottom + l["y"] * k
+        letter = outline([text_element(x, y + 4.7 * k, l["c"], PILL_TEXT * k, colour(l["colour"]), SANS, 500, "middle")], W, 410)
+        p.add(f'<g transform="rotate({math.degrees(l["angle"]):.1f} {x:.1f} {y:.1f})">{letter}</g>')
+    if scene["note"]:
+        n = scene["note"]
+        x, y = cx + n["x"] * k, bottom + n["y"] * k
+        mx, my = x + 7 * k, y - 5 * k
+        p.add(
+            f'<g fill="none" stroke="{WATER_ALERT}" stroke-width="2" stroke-linecap="round">'
+            f'<rect x="{mx - 4:.1f}" y="{my - 10:.1f}" width="8" height="14" rx="4"/>'
+            f'<path d="M{mx - 8:.1f} {my:.1f}a8 8 0 0 0 16 0M{mx:.1f} {my + 8:.1f}v3M{mx - 9:.1f} {my - 9:.1f}l19 19"/></g>'
+        )
+        p.text(round(x + 24 * k, 1), round(y + .2 * k, 1), n["text"], PILL_TEXT * k, INK, SANS, 500)
 
 
 def river():
@@ -411,11 +449,7 @@ def river():
     for i, line in enumerate(lines):
         p.text(44, 116 + i * 31, line, 21, MUTED)
     p.chips(W - 44, 44, ["Right Alt"])
-    p.defs.append(
-        f'<linearGradient id="fade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="{INK}" stop-opacity="0"/>'
-        f'<stop offset=".45" stop-color="{INK}"/><stop offset=".94" stop-color="{INK}"/>'
-        f'<stop offset="1" stop-color="{INK}" stop-opacity="0"/></linearGradient>'
-    )
+    scenes = water()
     cw, top = 365, 180
     cards = (
         ("Hold to talk", "A draft shows as you speak."),
@@ -426,22 +460,7 @@ def river():
         x = 36 + i * (cw + 16.5)
         cx, py = x + cw / 2, top + 30
         p.rect(x, top, cw, 194, 18, RAISED)
-        if i == 0:
-            left = pill(p, cx, py, 244)
-            voice_line(p, left + 22, py + 25.5, 200, ((.08, .3, 8), (.34, .62, 15), (.66, .76, 6), (.79, .97, 11)))
-        elif i == 1:
-            left = pill(p, cx, py, 268)
-            voice_line(p, left + 22, py + 25.5, 168, ((.05, .24, 13), (.3, .5, 7), (.54, .86, 12)))
-            p.text(left + 246, py + 32, "0:12", 20, INK, SANS, 500, "end")
-        else:
-            left = pill(p, cx, py, 236)
-            mx, my = left + 32, py + 25.5
-            p.add(
-                f'<g fill="none" stroke="{WARN}" stroke-width="2.2" stroke-linecap="round">'
-                f'<rect x="{mx - 4.5}" y="{my - 12}" width="9" height="16" rx="4.5"/>'
-                f'<path d="M{mx - 9} {my - 1}a9 9 0 0 0 18 0M{mx} {my + 8}v4M{mx - 11} {my - 11}l22 22"/></g>'
-            )
-            p.text(left + 56, py + 32, "The mic is muted", 20, INK, SANS, 500)
+        pill(p, (scenes["loop"][0], scenes["hands"], scenes["muted"])[i], cx, py + 57, 1.4)
         p.title(cx, top + 133, name, 28, INK, "middle")
         p.text(cx, top + 166, note, 18, MUTED, SANS, 400, "middle")
     p.save("river")
