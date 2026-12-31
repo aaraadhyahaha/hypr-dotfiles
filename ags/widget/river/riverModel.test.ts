@@ -1,11 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { box, history, hits, IDLE, LATE, meter, noteTime, place, river, SIZE, spots, step, view, widths, writing } from "./riverModel.ts"
+import { box, hits, IDLE, LATE, meter, noteTime, parting, place, SIZE, spots, step, view, writing } from "./riverModel.ts"
 import type { Message, Spot, State, Thing } from "./riverModel.ts"
 
 const screen = { w: 1536, h: 864 }
 const win = { x: 12, y: 40, w: 1512, h: 812 }
-const at = (things: Thing[], now: Spot | null = null, since = Infinity) => place(now, since, spots(screen, 168), things)
+const at = (things: Thing[], now: Spot | null = null, since = Infinity) => place(now, since, spots(screen, 216), things)
 const caret = (y: number) => writing(screen, win, { x: 60, y, w: 2, h: 22 })
 const listen = (more = {}): Message => ({ t: "listen", ms: 0, hands: false, backup: false, muted: false, ...more })
 const run = (...m: [Message, number][]) => m.reduce<State>((s, [x, t]) => step(s, x, t), IDLE)
@@ -80,11 +80,16 @@ test("a muted mic says so through the key too", () => {
   assert.equal(view(step(s, { t: "wait", backup: false, words: false }, 720), 720, false)?.kind, "note")
 })
 
-test("the river shortens to wait, and makes way for a word or a note", () => {
-  const listening = widths({ kind: "listen", time: "", backup: false }).river
-  assert.ok(widths({ kind: "wait", text: "", backup: false }).river < listening)
-  assert.equal(widths({ kind: "wait", text: "Finishing", backup: false }).river, 0)
-  assert.equal(widths({ kind: "note", icon: "mic", text: "x", alert: false }).river, 0)
+test("why it goes: Esc while listening, the text while waiting, nobody spoke, or a note was read", () => {
+  const listening = run([{ t: "start" }, 0], [listen(), 0]), river = view(listening, 0)!
+  assert.equal(parting(river, listening, step(listening, { t: "end" }, 900)), "cancel")
+  assert.equal(parting(river, listening, step(listening, { t: "stop", words: false }, 900)), "empty")
+  const w = step(stopped, { t: "wait", backup: false, words: true }, 2220)
+  assert.equal(parting(view(w, 2220)!, w, step(w, { t: "end" }, 2400)), "done")
+  const none = step(w, { t: "wait", backup: false, words: false }, 2220)
+  assert.equal(parting(river, none, step(none, { t: "end" }, 2400)), "empty")
+  const note = step(w, { t: "note", icon: "lock", text: "x", alert: false }, 2300)
+  assert.equal(parting(view(note, 2300)!, note, step(note, { t: "end" }, 2300)), "note")
 })
 
 test("the meter knows that someone spoke, and fan noise or a key's click is no one", () => {
@@ -144,15 +149,6 @@ test("a remembered floor that is far too low is corrected within 4 s", () => {
 })
 
 test("digital silence is zero", () => assert.equal(meter(-30).push(null), 0))
-
-test("the river is a thread in silence, wide where the voice was, and never leaves its box", () => {
-  const w = 138
-  assert.ok(river([], w, 0).every(([, a]) => a <= 1))
-  const loud = river(Array(history(w)).fill(1), w, 7)
-  assert.ok(loud.every(([x, a]) => x <= w && a <= 11 + 1e-9))
-  assert.equal(loud[0][1], 0) // the running end is closed
-  assert.ok(loud.at(-1)![0] <= 0 && loud.at(-1)![1] > 10.9)
-})
 
 test("it appears at the bottom when nothing is in the way", () => assert.equal(at([]), "bottom"))
 

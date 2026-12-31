@@ -2,6 +2,7 @@
 // From the approved prototype (~/Projects/river/prototype/model.js); the numbers were tuned there.
 
 import { clamp01 } from "../../service/values.ts"
+import type { Reason } from "./meanderModel.ts"
 
 // ---- what River says (one JSON line each, ~/Projects/river/src/pill.rs) ----------------------------------
 
@@ -89,15 +90,13 @@ export function view({ now, note }: State, at: number, voiced = true): View | nu
   return { kind: "wait", text, backup: now.backup }
 }
 
-// ---- how wide it is -----------------------------------------------------------------------------------------
-const RIVER = { listen: 138, spare: 104, wait: 56 } // px: `spare` makes room for the other engine's name
-const NOTE = 138 // the least a note or a word takes, so a short one isn't a stub
-
-/** how much of the pill's inside is river, and the least it is wide without one */
-export function widths(v: View): { river: number; least: number } {
-  if (v.kind === "note" || (v.kind === "wait" && v.text)) return { river: 0, least: NOTE }
-  if (v.kind === "wait") return { river: RIVER.wait, least: 0 }
-  return { river: v.backup ? RIVER.spare : RIVER.listen, least: 0 }
+/** why it goes: the text is in ("done"), Esc, nobody spoke, or a note has been read. River only says "end": a dictation
+ *  that ends before its key did was cancelled. */
+export function parting(was: View, before: State, after: State): Reason {
+  if (was.kind === "note") return "note"
+  if (after.now) return "empty"
+  if (before.now?.on === "listen") return "cancel"
+  return before.now?.words === false ? "empty" : "done"
 }
 
 // ---- level: how far the voice is above the room, 0..1 ----------------------------------------------------
@@ -140,36 +139,8 @@ export function meter(floor: number | null = null) {
   }
 }
 
-// ---- the river: the last second and a half of the voice, as half its height along the pill -----------------
-export const PIECE = 20 // ms of audio per level
-const SPEED = 80 // px a second
-const HALF = 11 // px, half the river at full voice
-const THREAD = 1 // px, half of it in silence
-const STEP = (SPEED * PIECE) / 1000
-// syllables flow into each other instead of making beads
-const KERNEL = [1, 3, 5, 6, 5, 3, 1]
-
-/** how many levels a river `w` px wide can show */
-export const history = (w: number) => Math.ceil(w / STEP) + KERNEL.length
-
-/** its upper edge from the right end (now) to the left, as [x, half height]. `late`: ms since the last level came */
-export function river(levels: number[], w: number, late: number): [number, number][] {
-  const n = levels.length
-  const soft = (i: number) => KERNEL.reduce((sum, k, j) => sum + k * (levels[Math.min(n - 1, i + j - 3)] ?? 0), 0) / 24
-  // between two levels it keeps running, so it doesn't step at 50 Hz
-  const drift = clamp01(late / PIECE) * STEP
-  const points: [number, number][] = []
-  for (let x = w + STEP, i = n - 1; x > -STEP; x -= STEP, i--) {
-    const px = Math.min(w, x - drift)
-    const half = THREAD + (HALF - THREAD) * soft(i)
-    const cap = Math.min(1, (w - px) / half) // the running end is a half circle
-    points.push([px, half * Math.sqrt(1 - (1 - cap) ** 2)])
-  }
-  return points
-}
-
 // ---- dodging -----------------------------------------------------------------------------------------------
-export const SIZE = { h: 34, edge: 24, bar: 28 }
+export const SIZE = { h: 44, edge: 24, bar: 28 }
 // what covering it costs. The text being written matters most; the pointer only breaks ties
 const COST = { text: 100, menu: 90, toast: 80, pointer: 40 }
 const NEAR = 10 // px kept free around each of them

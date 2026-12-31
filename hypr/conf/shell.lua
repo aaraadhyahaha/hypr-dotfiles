@@ -39,7 +39,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n1 set 5%- && a
 -- "closing" is the end of the session (ags closing): it covers everything but a password prompt.
 hl.layer_rule({
     name    = "ags-no-anim",
-    match   = { namespace = "^(shot|fontbench|dock-fx|launcher|launcher-away|tacet-unlock|closing)$" },
+    match   = { namespace = "^(shot|fontbench|dock-fx|launcher|launcher-away|tacet-unlock|closing|river)$" },
     no_anim = true,
 })
 
@@ -73,7 +73,7 @@ hl.layer_rule({
 
 hl.layer_rule({
     name         = "ags-blur",
-    match        = { namespace = "^(desktop|launcher|wallpapers|toasts|osd|shotpreview|river)$" },
+    match        = { namespace = "^(desktop|launcher|wallpapers|toasts|osd|shotpreview)$" },
     blur         = true,
     ignore_alpha = 0.1,
 })
