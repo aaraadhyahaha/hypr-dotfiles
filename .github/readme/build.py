@@ -440,7 +440,7 @@ def river():
     title = "River"
     lines = (
         "Push-to-talk dictation. Your speech is recognised in the cloud, with your own API keys: there is no offline mode.",
-        "River is a separate program that isn't public yet. This repository has its pill and its key bind.",
+        "River is a separate program: github.com/aaraadhyahaha/river. This repository has its pill and its key bind.",
     )
     p = Panel(W, 410, f"{title}. {' '.join(lines)}")
     p.plate(8, 8, W - 16, 394)
@@ -641,7 +641,7 @@ def missing():
     p.rect(x + 6, y + 6, W - 28, ch - 12, 18, PLATE)
     p.title(x + 28, y + 56, "River", 30)
     for n, line in enumerate((
-        "The dictation service behind Right Alt: a separate program that isn't public yet. It uses the cloud.",
+        "The dictation service behind Right Alt: a separate program, github.com/aaraadhyahaha/river. It uses the cloud.",
         "Without it the pill never appears and the key does nothing useful. Remove the bind in",
     )):
         p.text(x + 28, y + 96 + n * 27, line, 19, MUTED)

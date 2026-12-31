@@ -29,7 +29,7 @@
 
 <img src=".github/assets/prefixes.svg" alt="In the launcher, = calculates with units, : finds emoji, > runs a command, / searches files and , searches PDFs. Or type an action: timer 10m tea, vol 30, wifi off, dark, focus 25" width="100%">
 
-<img src=".github/assets/river.svg" alt="River, on Right Alt: push-to-talk dictation. Your speech is recognised in the cloud, with your own API keys: there is no offline mode. River is a separate program that isn't public yet; this repository has its pill and its key bind. Three drawings of the pill, a short stretch of river: a white line that winds with your voice, over the coloured courses it has left. Hold to talk: a draft shows as you speak. Tap for hands-free, with a ring at the source and the time riding on the water: tap again to finish, Esc to cancel. A note in a still pool if it needs you: a muted mic, or text copied instead" width="100%">
+<a href="https://github.com/aaraadhyahaha/river"><img src=".github/assets/river.svg" alt="River, on Right Alt: push-to-talk dictation. Your speech is recognised in the cloud, with your own API keys: there is no offline mode. River is a separate program, github.com/aaraadhyahaha/river; this repository has its pill and its key bind. Three drawings of the pill, a short stretch of river: a white line that winds with your voice, over the coloured courses it has left. Hold to talk: a draft shows as you speak. Tap for hands-free, with a ring at the source and the time riding on the water: tap again to finish, Esc to cancel. A note in a still pool if it needs you: a muted mic, or text copied instead" width="100%"></a>
 
 <img src=".github/assets/windows.svg" alt="Windows: dwindle tiling with soft blur. Super+V floats, Super+F hides everything but the windows, Super+D opens the Desk" width="100%">
 
@@ -235,7 +235,7 @@ These change system files, so read them first. Each one takes `--remove` to undo
   <img src=".github/assets/h-missing-light.svg" alt="Not included" width="100%">
 </picture>
 
-<img src=".github/assets/missing.svg" alt="Tacet Serif, cut from Newsreader: without it titles use SF Pro or your serif. Pane Voice icons: symbols can use Material Symbols Rounded; set app icons in hypr/scripts/theme-apply.sh. SF Pro: your default sans-serif. MacTahoe cursors: set your own in hypr/conf/env.lua and autostart.lua. slate, a todo overlay on Super+T: remove the bind in hypr/conf/binds.lua. Motion, a self-hosted task app: its widget stays signed out. River, the dictation service behind Right Alt: a separate program that isn't public yet, and it uses the cloud. Without it the pill never appears and the key does nothing useful; remove the bind in hypr/conf/binds.lua" width="100%">
+<img src=".github/assets/missing.svg" alt="Tacet Serif, cut from Newsreader: without it titles use SF Pro or your serif. Pane Voice icons: symbols can use Material Symbols Rounded; set app icons in hypr/scripts/theme-apply.sh. SF Pro: your default sans-serif. MacTahoe cursors: set your own in hypr/conf/env.lua and autostart.lua. slate, a todo overlay on Super+T: remove the bind in hypr/conf/binds.lua. Motion, a self-hosted task app: its widget stays signed out. River, the dictation service behind Right Alt: a separate program, github.com/aaraadhyahaha/river, and it uses the cloud. Without it the pill never appears and the key does nothing useful; remove the bind in hypr/conf/binds.lua" width="100%">
 
 <a name="development"></a>
 <br>
