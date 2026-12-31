@@ -6,7 +6,7 @@ import GdkPixbuf from "gi://GdkPixbuf"
 import Pango from "gi://Pango"
 import { sizePx } from "../layout"
 import { getGrid } from "../store"
-import { EmptyState, box, label } from "./common"
+import { EmptyState, box, head, label } from "./common"
 import { editorPopover, field } from "./editor"
 import type { Config, WidgetProps } from "./types"
 
@@ -49,39 +49,54 @@ export default function Goal(p: WidgetProps) {
   const pic = new Gtk.Picture({ contentFit: Gtk.ContentFit.COVER, hexpand: true, vexpand: true })
   pic.add_css_class("dw-goal-pic")
   const hint = p.preview || p.size === "s" ? "" : "Right-click → Edit Widget…"
-  const empty = box("dw-goal-empty", true, 0, [EmptyState("", "Add a picture", hint)], { hexpand: true, vexpand: true })
+  // without a picture it is a card like the rest: its name in the head, and its caption as a note where there is room
+  const top = head("")
+  const roomy = p.size === "l" || p.size === "xl"
+  const note = label("", "mb-note", { wrap: true, lines: 2, ellipsize: Pango.EllipsizeMode.END, maxWidthChars: 18 })
+  const empty = box("dw-goal-empty", true, 0, [...top.parts, EmptyState("", "Add a picture", hint), note], { hexpand: true, vexpand: true })
 
   const title = label("", "dw-goal-title", { wrap: true, lines: 2, ellipsize: Pango.EllipsizeMode.END })
   const caption = label("", "dw-goal-caption", { wrap: true, lines: 2, ellipsize: Pango.EllipsizeMode.END })
   const scrim = box("dw-goal-scrim", true, 2, [title, caption], { valign: Gtk.Align.END, hexpand: true })
 
-  const stack = new Gtk.Stack({ transitionType: Gtk.StackTransitionType.CROSSFADE, transitionDuration: 300, hexpand: true, vexpand: true })
+  // vhomogeneous off: the hidden page must not make the card taller than its slot
+  const stack = new Gtk.Stack({ transitionType: Gtk.StackTransitionType.CROSSFADE, transitionDuration: 300, hexpand: true, vexpand: true, vhomogeneous: false })
   // first, so shown until sync() decides: a picture still decoding is not a missing one
   stack.add_named(new Gtk.Box(), "loading")
   stack.add_named(empty, "empty")
   stack.add_named(pic, "pic")
 
   const { w, h } = sizePx(p.size, getGrid())
-  let shown = ""
+  let shown: string | null = null // null: "" is no picture, and has to be shown as that
+  let missing = false
+  // the fade and the text on it belong to a picture
+  const show = (name: "empty" | "pic") => {
+    stack.set_visible_child_name(name)
+    missing = name === "empty"
+    scrim.visible = !missing && (title.visible || caption.visible)
+  }
   const sync = () => {
     const c = p.config.get()
     title.label = str(c.title)
     caption.label = str(c.caption)
+    top.title.label = title.label || "Goal"
+    note.label = caption.label
+    note.visible = roomy && !!caption.label
     title.visible = !!title.label
     caption.visible = !!caption.label
-    scrim.visible = title.visible || caption.visible
+    scrim.visible = !missing && (title.visible || caption.visible)
     const path = str(c.image)
     if (path === shown) return
     shown = path
     if (!path || !GLib.file_test(path, GLib.FileTest.EXISTS)) {
-      stack.set_visible_child_name("empty")
+      show("empty")
       return
     }
     // 2x for the 1.25 fractional scale (GTK renders at the next integer scale)
     loadCover(path, w * 2, h * 2, (t) => {
       if (shown !== path) return
       pic.set_paintable(t)
-      stack.set_visible_child_name(t ? "pic" : "empty")
+      show(t ? "pic" : "empty")
     })
   }
   onCleanup(p.config.subscribe(sync))

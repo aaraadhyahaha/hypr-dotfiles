@@ -1,5 +1,6 @@
 import { Gtk } from "ags/gtk4"
 import GLib from "gi://GLib"
+import Pango from "gi://Pango"
 import { onCleanup, type Accessor } from "ags"
 import { canvas, ring, tween } from "./draw"
 import { isoDay } from "../dates"
@@ -22,6 +23,30 @@ export const box = (cls: string, vertical = false, spacing = 0, children: Gtk.Wi
   for (const c of cls.split(" ").filter(Boolean)) b.add_css_class(c)
   for (const c of children) b.append(c)
   return b
+}
+
+// only a name that is cut off has more to say
+export function tellIfCut(l: Gtk.Label) {
+  l.hasTooltip = true
+  l.connect("query-tooltip", (_l, _x, _y, _k, tip: Gtk.Tooltip) => {
+    tip.set_text(l.label)
+    return l.get_layout().is_ellipsized()
+  })
+  return l
+}
+
+// the bar menus' head, as the Todoist widget has it: a name, a quiet reading, a hairline
+export function head(name: string | Accessor<string>, reading: Gtk.Widget[] = [], props: Partial<Gtk.Label.ConstructorProps> = {}) {
+  const title = tellIfCut(label(name, "mb-text", { hexpand: true, ellipsize: Pango.EllipsizeMode.END, ...props }))
+  return { title, parts: [box("mb-head", false, 0, [title, ...reading]), box("mb-hr")] }
+}
+
+// how the menus say there's nothing, or what's wrong: a row, and a note under it
+export function notice(title: string, sub = "", off = false) {
+  const kids: Gtk.Widget[] = [box(off ? "mb-row off" : "mb-row", false, 0, [label(title, "mb-text", { ellipsize: Pango.EllipsizeMode.END })])]
+  // a path has no spaces to wrap at, and an unwrapped one would widen the card
+  if (sub) kids.push(label(sub, "mb-note", { wrap: true, wrapMode: Pango.WrapMode.WORD_CHAR, maxWidthChars: 24 }))
+  return box("", true, 0, kids, { valign: Gtk.Align.START })
 }
 
 // a ring that fills to `frac` (eased), with widgets stacked in its middle

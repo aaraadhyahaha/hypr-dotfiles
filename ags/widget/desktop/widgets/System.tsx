@@ -1,7 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor, onCleanup } from "ags"
 import { cpu, ram, disk, temp } from "../../../service/system"
-import { Ring, box, label } from "./common"
+import { Ring, box, head, label } from "./common"
 import type { WidgetProps } from "./types"
 
 // CPU, memory, disk and temperature. S: four small rings. M: a row of larger ones.
@@ -46,15 +46,16 @@ function Gauge(small: boolean, name: string, source: Accessor<number>, fmt: (v: 
   const val = label(source.as(fmt), "dw-sys-val", { xalign: 0.5 })
   const caption = label(name, "dw-sys-name", { xalign: 0.5 })
   const ring = Ring({
-    size: small ? 62 : 66,
-    width: small ? 6 : 7,
+    size: small ? 54 : 56,
+    width: 5,
     frac: source,
     center: small ? [val, caption] : [val],
   })
   const area = ring.get_child()!
   const sync = () => {
-    if (source.get() >= hot) area.add_css_class("hot")
-    else area.remove_css_class("hot")
+    for (const w of [area, val])
+      if (source.get() >= hot) w.add_css_class("hot")
+      else w.remove_css_class("hot")
   }
   onCleanup(source.subscribe(sync))
   sync()
@@ -75,8 +76,6 @@ export default function System(p: WidgetProps) {
     gauges.forEach((w, i) => g.attach(w, i % 2, Math.floor(i / 2), 1, 1))
     return g
   }
-  return box("", true, 0, [
-    label("System", "dw-head"),
-    box("", false, 0, gauges, { homogeneous: true, vexpand: true, valign: Gtk.Align.END }),
-  ], { hexpand: true, vexpand: true })
+  const row = box("dw-body", false, 0, gauges, { homogeneous: true, vexpand: true, valign: Gtk.Align.CENTER })
+  return box("", true, 0, [...head("System").parts, row], { hexpand: true, vexpand: true })
 }

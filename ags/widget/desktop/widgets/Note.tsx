@@ -1,7 +1,7 @@
 import { Gtk, Gdk } from "ags/gtk4"
 import { onCleanup } from "ags"
 import GLib from "gi://GLib"
-import { box, label } from "./common"
+import { box, head, label } from "./common"
 import type { WidgetProps } from "./types"
 
 // A note you type into. Typing saves (debounced) into the
@@ -66,10 +66,11 @@ export default function Note(p: WidgetProps) {
     })
   }
 
+  // a long note scrolls without a bar, as the task lists do
   const scroll = new Gtk.ScrolledWindow({
     child: view,
     hscrollbarPolicy: Gtk.PolicyType.NEVER,
-    vscrollbarPolicy: Gtk.PolicyType.AUTOMATIC,
+    vscrollbarPolicy: Gtk.PolicyType.EXTERNAL,
     hexpand: true,
     vexpand: true,
   })
@@ -109,6 +110,7 @@ export default function Note(p: WidgetProps) {
   syncHint()
 
   const o = new Gtk.Overlay({ child: scroll, hexpand: true, vexpand: true })
+  o.add_css_class("dw-body")
   o.add_overlay(hint)
-  return box("", true, 8, [label("Note", "dw-head"), o], { hexpand: true, vexpand: true })
+  return box("", true, 0, [...head("Note").parts, o], { hexpand: true, vexpand: true })
 }

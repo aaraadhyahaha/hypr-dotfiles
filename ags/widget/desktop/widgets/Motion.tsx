@@ -6,7 +6,7 @@ import { FILTERS, byFilter, dueLabel, type Filter, type MotionTask } from "../..
 import { MOTION } from "../../common/motion"
 import { isoDay } from "../dates"
 import { editing } from "../state"
-import { EmptyState, box, label, onNewDay } from "./common"
+import { box, head, label, notice, onNewDay, tellIfCut } from "./common"
 import type { WidgetProps } from "./types"
 
 // Your open Motion tasks behind three filters: Overdue, Today, Upcoming. The list scrolls.
@@ -27,8 +27,8 @@ export default function Motion(p: WidgetProps) {
   let today = isoDay(new Date())
   const [filter, setFilter] = createState<Filter>("today")
 
-  const count = label("", "dw-motion-count", { xalign: 1 })
-  const header = box("", false, 8, [label("Motion", "dw-head", { hexpand: true, valign: Gtk.Align.START }), count])
+  const count = label("", "mb-reading")
+  const top = head("Motion", [count])
 
   // ── filters ───────────────────────────────────────────────────────────────
   const chips = FILTERS.map((f) => {
@@ -42,10 +42,11 @@ export default function Motion(p: WidgetProps) {
 
   // ── list ──────────────────────────────────────────────────────────────────
   const list = box("dw-task-list", true, 0, [], { valign: Gtk.Align.START })
+  // no bar, as Todoist's list: its smallest height alone made the medium card taller than its slot
   const scroll = new Gtk.ScrolledWindow({
     child: list,
     hscrollbarPolicy: Gtk.PolicyType.NEVER,
-    vscrollbarPolicy: Gtk.PolicyType.AUTOMATIC,
+    vscrollbarPolicy: Gtk.PolicyType.EXTERNAL,
     vexpand: true,
   })
   scroll.focusable = false
@@ -53,23 +54,23 @@ export default function Motion(p: WidgetProps) {
 
   const stack = new Gtk.Stack({ transitionType: Gtk.StackTransitionType.CROSSFADE, transitionDuration: MOTION.base, vexpand: true })
   const clear = new Gtk.Stack()
-  for (const f of FILTERS) clear.add_named(EmptyState("", ...CLEAR[f.id]), f.id)
+  for (const f of FILTERS) clear.add_named(notice(...CLEAR[f.id], true), f.id)
   stack.add_named(scroll, "list")
   stack.add_named(clear, "clear")
-  stack.add_named(EmptyState("", "Connect Motion", "Run ~/.config/ags/scripts/motion-login.sh"), "no-token")
-  stack.add_named(EmptyState("", "Signed out", "Run scripts/motion-login.sh again."), "auth")
-  stack.add_named(EmptyState("\u{f05aa}", "Can't reach Motion", "Will try again shortly."), "offline")
-  stack.add_named(EmptyState("", "Motion didn't answer", "Will try again shortly."), "error")
-  stack.add_named(EmptyState("", "Loading…"), "loading")
+  stack.add_named(notice("Connect Motion", "Run ~/.config/ags/scripts/motion-login.sh"), "no-token")
+  stack.add_named(notice("Signed out", "Run scripts/motion-login.sh again."), "auth")
+  stack.add_named(notice("Can't reach Motion", "Will try again shortly."), "offline")
+  stack.add_named(notice("Motion didn't answer", "Will try again shortly."), "error")
+  stack.add_named(notice("Loading…", "", true), "loading")
 
   // the right column says when it's due; that and the dot warn when it's overdue
   const Row = (t: MotionTask) => {
-    const row = box(t.dueDate < today ? "dw-task-row late" : "dw-task-row", false, 10, [
+    const row = box(t.dueDate < today ? "mb-row dw-task-row late" : "mb-row dw-task-row", false, 0, [
       box("dw-task-dot", false, 0, [], { valign: Gtk.Align.CENTER }),
-      label(t.title, "dw-task-title", { ellipsize: Pango.EllipsizeMode.END, hexpand: true }),
-      label(dueLabel(t, today), "dw-task-due", { xalign: 1 }),
+      tellIfCut(label(t.title, "mb-text", { ellipsize: Pango.EllipsizeMode.END, hexpand: true })),
     ])
-    row.tooltipText = t.title
+    const due = dueLabel(t, today)
+    if (due) row.append(label(due, "mb-end"))
     row.cursor = Gdk.Cursor.new_from_name("pointer", null)
     const click = new Gtk.GestureClick()
     click.connect("released", act(() => openMotion(filter.get() === "upcoming" ? "/upcoming" : "/")))
@@ -120,5 +121,5 @@ export default function Motion(p: WidgetProps) {
   })
   render()
 
-  return box(`dw-tasks dw-motion dw-motion-${p.size}`, true, p.size === "l" ? 6 : 4, [header, filters, stack], { hexpand: true, vexpand: true })
+  return box("dw-motion", true, 0, [...top.parts, filters, stack], { hexpand: true, vexpand: true })
 }

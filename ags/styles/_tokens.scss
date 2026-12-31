@@ -42,7 +42,6 @@ $radius-sm: 8px;
 $radius-md: 12px;
 $radius-lg: 16px;
 $radius-xl: 20px;
-$radius-widget: 24px; // a desktop widget's card, as the Control Center's
 $radius-full: 999px;
 
 // type scale
@@ -219,6 +218,7 @@ $mb-menu-pad: 5px;
 $mb-menu-radius: 13px;
 $mb-row-h: 24px;
 $mb-row-radius: 8px;
+$mb-inset: 9px; // a head's, hairline's and note's side room; desktop widgets line their content up on it
 $mb-sel: rgba($mb-ink, 0.2);
 $mb-dim: rgba($mb-ink, 0.52); // shortcuts
 $mb-off: rgba($mb-ink, 0.38); // unavailable rows

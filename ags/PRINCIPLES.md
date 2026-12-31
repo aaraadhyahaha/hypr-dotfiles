@@ -304,7 +304,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   Ruled 2026-12-15, `cc` review.
 - **Desktop widgets are frosted, not Liquid Glass, and in one ink.** The user wanted them close to macOS and iPadOS 26 but
   "not completely glassy": neutral frost and a bright edge, no lens. One fixed colour per widget was mocked up and
-  rejected ("I've always restricted against many colors"), so colour is only for a warning. Ruled 2026-12-16.
+  rejected ("I've always restricted against many colors"), so colour is only for a warning. Ruled 2026-12-16. On
+  2026-12-31 the user asked for the widgets to line up with the Todoist widget and confirmed that the frost stays: they
+  share its corner, head, hairline, type and rows, not its dark material.
 - **The dock answers a dragged file by itself, not with a box.** The grey square behind the target looked poor; the icon
   swells, a label says what letting go does and the Trash opens its lid. Dimming the other icons was shown and not
   picked. Ruled by the user, 2026-12-17.

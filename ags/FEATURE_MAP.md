@@ -540,18 +540,18 @@ Architecture & rules: `DESIGN.md › Desktop widgets`. Style: `styles/_desktop.s
 - **Style:** `_desktop.scss` (`.dw-gallery`, `.dw-gal-*`), with `app-find`, `app-nav`, `app-segments` from `_mixins.scss`, shared with `settings`.
 
 ### Widgets (`widget/desktop/widgets/`)
-Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `Ring`, `EmptyState`, `onNewDay`), `draw.ts` (GSK paths: `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` (`.dw-head`, `.dw-sub`, `.dw-big`, `.dw-ring`, `.dw-empty-*`); colours are the `$widget-*` tokens in `_tokens.scss`.
+Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `head` = name, quiet reading and hairline, `tellIfCut`, `notice` = empty or problem state, `Ring`, `EmptyState` for Goal, `onNewDay`), `draw.ts` (GSK paths: `roundRect`/`ring`/`bars`, `canvas`, `tickWhile`, `tween`), `editor.ts` (`editorPopover`, `field`). Shared styles `_desktop.scss` (`.dw-card`, `.dw-body`, `.dw-sub`, `.dw-big`, `.dw-ring`, `.dw-empty-*`, and the `$widget-*` inks over `.mb-head`/`.mb-hr`/`.mb-row`/`.mb-note`, whose geometry is in `_barmenu.scss`); colours are the `$widget-*` tokens in `_tokens.scss`.
 
 | ID | File | What | Style (`_desktop.scss`) |
 |---|---|---|---|
 | `desktop.w.clock` | `Clock.tsx` | S analog (sweeping second hand, `tickWhile`), M digital | `.dw-clock*` |
 | `desktop.w.calendar` | `Calendar.tsx` | S date tile, L month grid (uses `dates.ts`) | `.dw-cal-*` |
 | `desktop.w.system` | `System.tsx` (`Gauge`) | S four rings, M a row of larger ones; polls only while `live` | `.dw-system`, `.dw-sys-*` |
-| `desktop.w.note` | `Note.tsx` | Note under a heading, debounced save into config | `.dw-note*` |
-| `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption; async cover decode; editor with file chooser | `.dw-goal*` |
-| `desktop.w.countdown` | `Countdown.tsx` | Days until a date as the large reading, small ring; editor | `.dw-big`, `.dw-count-title-s` |
+| `desktop.w.note` | `Note.tsx` | Note under its head, debounced save into config | `.dw-note*` |
+| `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption (without a picture: head, `EmptyState`, caption as a note); async cover decode; editor with file chooser | `.dw-goal*` |
+| `desktop.w.countdown` | `Countdown.tsx` | Days until a date as the large reading; its ring is the head's reading (S) or beside the number (M); editor | `.dw-big`, `.dw-countdown` |
 | `desktop.w.todoist` | `Todoist.tsx` | The tasks of one Todoist filter as one of the bar's menus: name and count, a group per comma part, rows (flag = p1, date warns when overdue); a click on the circle (`CIRCLE_W`) completes the task with a moment to undo, on the rest of the row opens it; `editTodoist` with name, filter and the saved filters (`svc.todoist`) | `.dw-todoist` in `_barmenu.scss` and `_desktop.scss`, `.mb-*` |
-| `desktop.w.motion` | `Motion.tsx` | Filter capsule (Overdue / Today / Upcoming = next 13 days) with the picked one's count in the header, scrolling task rows (dot and date warn when overdue); row opens Motion (`svc.motion`) | `.dw-motion*`, `.dw-task-*` |
+| `desktop.w.motion` | `Motion.tsx` | Filter capsule (Overdue / Today / Upcoming = next 13 days) with the picked one's count in the head, scrolling menu rows (dot and date warn when overdue); row opens Motion (`svc.motion`) | `.dw-motion*`, `.dw-task-*` |
 | `desktop.editor` | `editor.ts` | "Edit Widget…" popover | `.dw-editor*`, `.dw-field*`, `.dw-button`, `.dw-done` (in `_deskmenu.scss`) |
 
 - **Dates model:** `widget/desktop/dates.ts` (`isoDay`, `daysUntil`, `countdownWords`, `progressBetween`, `monthGrid`). **Test:** `dates.test.ts`. Also used by `bar.datemenu`.

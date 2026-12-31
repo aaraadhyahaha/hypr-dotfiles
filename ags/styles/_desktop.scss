@@ -18,11 +18,15 @@ window.Desktop {
 
 // ── the card ────────────────────────────────────────────────────────────────
 
+// Todoist's menu card in every way but the material: its corner, its 5px pad, its type (frost, not the menu's dark)
 .dw-card {
   background: $widget-frost;
   color: $widget-ink;
-  border-radius: $radius-widget;
-  padding: $spacing-4;
+  border-radius: $mb-menu-radius;
+  padding: $mb-menu-pad;
+  font-family: $font;
+  font-weight: 400;
+  @include text-size($mb-font);
   box-shadow: $widget-edge, 0 2px 10px rgba($shadow, 0.16);
   transition: box-shadow $dur-enter $ease-out;
 }
@@ -46,12 +50,17 @@ $lifted-editing: 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
 .dw-resize {
   min-width: 14px;
   min-height: 14px;
-  margin: 17px; // 10px frame bleed + 7px inside the card
+  margin: 14px; // 10px frame bleed + 4px inside the card
   border-right: 2.5px solid rgba($on-surface, 0.55);
   border-bottom: 2.5px solid rgba($on-surface, 0.55);
-  border-bottom-right-radius: 14px;
+  border-bottom-right-radius: $mb-menu-radius - 4px;
   opacity: 0;
   transition: opacity $dur-fast $ease;
+}
+
+// the Todoist card is dark in light mode too
+.dw-card.dw-todoist ~ .dw-resize {
+  border-color: $mb-dim;
 }
 
 .dw-frame:hover .dw-resize,
@@ -94,7 +103,7 @@ $lifted-editing: 0 18px 40px rgba($shadow, 0.34), 0 2px 6px rgba($shadow, 0.2);
 // the slot a dragged or resized widget will land in
 .dw-ghost {
   border: 1.5px dashed rgba($outline, 0.9);
-  border-radius: $radius-widget;
+  border-radius: $mb-menu-radius;
 
   &.blocked {
     border-color: rgba($error, 0.9);
@@ -119,14 +128,32 @@ window.Desktop.editing .dw-ghost {
 // ── shared type ─────────────────────────────────────────────────────────────
 // One ink for everything; $widget-alert is the only colour (overdue, a reading past its limit).
 
-.dw-head {
-  @include text-size($font-size-2xl);
-  font-weight: 600;
+// Todoist's head, hairline, rows and notes (_barmenu.scss) give every card its rhythm; on frost they take the
+// card's own ink in place of the menu's white
+.dw-card:not(.dw-todoist) {
+  .mb-hr {
+    background: $widget-line;
+  }
+
+  .mb-head .mb-reading,
+  .mb-note,
+  .mb-row .mb-end,
+  .mb-row.off {
+    color: $widget-ink-muted;
+  }
+
+  .mb-row.late .mb-end {
+    color: $widget-alert;
+  }
+}
+
+// content that isn't rows lines up with the head's text
+.dw-body {
+  padding: 0 $mb-inset $spacing-1;
 }
 
 .dw-sub {
   color: $widget-ink-muted;
-  @include text-size($font-size-lg);
 }
 
 // a widget's one large reading, set tight so it sits on the card's bottom line
@@ -140,6 +167,11 @@ window.Desktop.editing .dw-ghost {
   @include stage(64px);
 }
 
+// a small card is about 134px at scale 1.5: this leaves room for a two-line head
+.size-s .dw-big:not(.word) {
+  @include stage(44px);
+}
+
 // ── clock ───────────────────────────────────────────────────────────────────
 
 .dw-clock-face,
@@ -149,6 +181,10 @@ window.Desktop.editing .dw-ghost {
 
 .dw-clock-second {
   color: $widget-ink-muted;
+}
+
+.dw-clock-analog {
+  margin: $mb-inset;
 }
 
 // ── shared pieces ───────────────────────────────────────────────────────────
@@ -174,26 +210,16 @@ window.Desktop.editing .dw-ghost {
 
 // ── calendar ────────────────────────────────────────────────────────────────
 
-.dw-cal-month {
-  @include text-size(17px);
-  font-weight: 600;
-}
-
-.dw-cal-year {
-  @include text-size($font-size-2xl);
-}
-
 .dw-cal-weekday {
-  color: $widget-ink-faint;
-  @include text-size($font-size-sm);
+  color: $widget-ink-muted;
   font-weight: 600;
+  @include text-size($font-size-sm);
 }
 
 .dw-cal-cell {
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 28px;
+  min-height: 28px;
   border-radius: $radius-full;
-  @include text-size($font-size-lg);
   font-feature-settings: "tnum";
 
   &.weekend {
@@ -202,7 +228,6 @@ window.Desktop.editing .dw-ghost {
 
   &.out {
     color: $widget-ink-faint;
-    opacity: 0.6;
   }
 
   &.today {
@@ -214,29 +239,19 @@ window.Desktop.editing .dw-ghost {
 
 // ── motion ──────────────────────────────────────────────────────────────────
 
-.dw-motion-count {
-  @include text-size(22px);
-  font-weight: 600;
-  font-feature-settings: "tnum";
-  line-height: 1em;
-
-  .dw-motion-l & {
-    @include text-size(34px);
-  }
-}
-
-// the filter: one capsule of three, the picked one white
+// the filter: three in one track a row high, the picked one white
 .dw-motion-filters {
+  margin: 0 $mb-inset $spacing-1;
   padding: 2px;
-  border-radius: $radius-full;
+  border-radius: $mb-row-radius;
   background-color: $widget-fill;
 }
 
 .dw-motion-chip {
   @include flat-button;
-  min-height: 26px;
+  min-height: $mb-row-h - 4px;
   padding: 0 $spacing-2;
-  border-radius: $radius-full;
+  border-radius: $mb-row-radius - 2px;
   color: $widget-ink-muted;
   @include text-size($font-size-base);
   font-weight: 600;
@@ -257,53 +272,25 @@ window.Desktop.editing .dw-ghost {
   }
 }
 
-// the medium card has no height to spare
-.dw-motion-m .dw-empty-glyph {
-  margin-bottom: 0;
-}
-
 .dw-motion-scroll {
   background: transparent;
 }
 
-.dw-task-row {
-  min-height: 35px;
-  border-bottom: 1px solid $widget-line;
-
-  &:last-child {
-    border-bottom-color: transparent;
-  }
+.dw-task-row:hover {
+  background-color: $widget-fill;
 }
 
+// in the menus' 16px sign column
 .dw-task-dot {
-  min-width: 8px;
-  min-height: 8px;
+  min-width: 6px;
+  min-height: 6px;
+  margin: 0 13px 0 5px;
   border-radius: $radius-full;
   background-color: $widget-ink-faint;
 }
 
-.dw-task-title {
-  @include text-size($font-size-xl);
-}
-
-.dw-task-due {
-  color: $widget-ink-muted;
-  @include text-size($font-size-base);
-  font-feature-settings: "tnum";
-}
-
-.dw-task-row:hover .dw-task-dot {
-  background-color: $widget-ink;
-}
-
-.dw-task-row.late {
-  .dw-task-dot {
-    background-color: $widget-alert;
-  }
-
-  .dw-task-due {
-    color: $widget-alert;
-  }
+.dw-task-row.late .dw-task-dot {
+  background-color: $widget-alert;
 }
 
 // ── todoist: one of the bar's menus, see _barmenu.scss ─────────────────────
@@ -323,30 +310,22 @@ window.Desktop.editing .dw-ghost {
 
 // ── system ──────────────────────────────────────────────────────────────────
 
-.dw-card.dw-system.size-s {
-  padding: $spacing-3;
-}
-
 .dw-sys-val {
-  @include text-size($font-size-2xl);
   font-weight: 600;
   font-feature-settings: "tnum";
-
-  .size-s & {
-    @include text-size($font-size-lg);
-  }
 }
 
 .dw-sys-name {
   color: $widget-ink-muted;
-  @include text-size($font-size-base);
+  @include text-size($font-size-sm);
 
   .size-s & {
     @include text-size($font-size-xs);
   }
 }
 
-.dw-ring.hot {
+.dw-ring.hot,
+.dw-sys-val.hot {
   color: $widget-alert;
 }
 
@@ -359,17 +338,12 @@ window.Desktop.editing .dw-ghost {
   color: inherit;
 }
 
-.dw-note-text,
-.dw-note-hint {
-  @include text-size(17px);
-}
-
 .dw-note-text {
   caret-color: $widget-ink;
 }
 
 .dw-note-hint {
-  color: $widget-ink-faint;
+  color: $widget-ink-muted;
 }
 
 // ── vision ──────────────────────────────────────────────────────────────────
@@ -380,29 +354,33 @@ window.Desktop.editing .dw-ghost {
 
 // the picture covers the card, so its edge is drawn again on top
 .dw-goal-edge {
-  border-radius: $radius-widget;
+  border-radius: $mb-menu-radius;
   box-shadow: $widget-edge;
+}
+
+// its picture covers the card, so the head of one without a picture brings the card's pad itself
+.dw-goal-empty {
+  padding: $mb-menu-pad;
 }
 
 // a dark fade under white text, whatever the picture or mode
 .dw-goal-scrim {
-  padding: 56px 18px $spacing-4;
+  padding: 56px $mb-menu-pad + $mb-inset $spacing-3; // the text on the head's line
   background-image: linear-gradient(to bottom, rgba($widget-photo-shade, 0), rgba($widget-photo-shade, 0.72));
   color: $widget-photo-ink;
 }
 
 .dw-goal-title {
-  @include text-size($font-size-5xl);
+  @include text-size($font-size-3xl);
   font-weight: 700;
 
   .size-s & {
-    @include text-size($font-size-3xl);
+    @include text-size($mb-font);
   }
 }
 
 .dw-goal-caption {
   color: rgba($widget-photo-ink, 0.85);
-  @include text-size($font-size-lg);
 
   .size-s & {
     @include text-size($font-size-base);
@@ -411,9 +389,11 @@ window.Desktop.editing .dw-ghost {
 
 // ── countdown ───────────────────────────────────────────────────────────────
 
-.dw-count-title-s {
-  @include text-size($font-size-lg);
-  font-weight: 600;
+// its small head may run to two lines: padded, so the first stays on the other heads' line
+.dw-card.dw-countdown.size-s .mb-head {
+  min-height: $mb-row-h - 8px;
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
 
 // "Today" in place of the number

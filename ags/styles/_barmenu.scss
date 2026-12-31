@@ -96,7 +96,7 @@ window.mb-host {
 
 .mb-hr {
   min-height: 1px;
-  margin: 5px 9px;
+  margin: 5px $mb-inset;
   background: $mb-menu-line;
 }
 
@@ -110,7 +110,7 @@ window.mb-host {
 
 .mb-head {
   min-height: 30px;
-  padding: 0 9px;
+  padding: 0 $mb-inset;
   font-weight: 700;
 
   .mb-reading {
@@ -122,7 +122,7 @@ window.mb-host {
 }
 
 .mb-note {
-  padding: 2px 9px 6px;
+  padding: 2px $mb-inset 6px;
   line-height: 1.35;
   color: $mb-soft;
   @include text-size($font-size-base);

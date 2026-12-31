@@ -4,6 +4,7 @@ import { createPoll } from "ags/time"
 import GLib from "gi://GLib"
 import Gsk from "gi://Gsk"
 import Pango from "gi://Pango"
+import { box, head, label } from "./common"
 import { canvas, circle, fill, ink, point, stroke, tickWhile } from "./draw"
 import type { WidgetProps } from "./types"
 
@@ -102,13 +103,9 @@ function Analog({ live }: WidgetProps) {
 
 function Digital(_: WidgetProps) {
   const now = createPoll(GLib.DateTime.new_now_local(), 1000, () => GLib.DateTime.new_now_local())
-  return (
-    <box class="dw-clock-digital" orientation={Gtk.Orientation.VERTICAL} spacing={6} hexpand>
-      <label class="dw-head" xalign={0} label={now.as((d) => d.format("%A") ?? "")} />
-      <label class="dw-big xl" xalign={0} vexpand valign={Gtk.Align.END} label={now.as((d) => d.format("%H:%M") ?? "")} />
-      <label class="dw-sub" xalign={0} label={now.as((d) => d.format("%-d %B %Y") ?? "")} />
-    </box>
-  )
+  const part = (f: string) => now.as((d) => d.format(f) ?? "")
+  const time = label(part("%H:%M"), "dw-big xl dw-body", { vexpand: true, valign: Gtk.Align.END })
+  return box("", true, 0, [...head(part("%A"), [label(part("%-d %B %Y"), "mb-reading")]).parts, time], { hexpand: true, vexpand: true })
 }
 
 export default function Clock(p: WidgetProps) {

@@ -21,6 +21,8 @@ export const CELL = 72
 export const GAP = 12
 export const MARGIN = 24
 export const PITCH = CELL + GAP
+const MIN_ROWS = 9 // a small widget is never more than about a fifth of the height
+const MIN_PITCH = 60 + GAP // the smallest cell the widgets' content fits
 
 export const SIZES: Size[] = ["s", "m", "l", "xl"]
 export const SPANS: Record<Size, { w: number; h: number }> = {
@@ -33,13 +35,15 @@ export const SPANS: Record<Size, { w: number; h: number }> = {
 const VERSION = 1
 
 // as many whole cells as fit, then widened to share out the remainder: no dead strip on the
-// right or bottom
+// right or bottom. A short desktop (scale 1.5) gets smaller cells: seven rows of full ones,
+// widened, made every widget taller than wide
 export function gridFor(width: number, height: number): Grid {
   const span = (px: number) => px - 2 * MARGIN + GAP
-  const n = (px: number) => Math.max(1, Math.floor(span(px) / PITCH))
+  const pitch = Math.max(MIN_PITCH, Math.min(PITCH, span(height) / MIN_ROWS))
+  const n = (px: number) => Math.max(1, Math.floor(span(px) / pitch + 1e-6)) // nine rows, not 8.999
   const cols = n(width)
   const rows = n(height)
-  return { cols, rows, px: Math.max(PITCH, span(width) / cols), py: Math.max(PITCH, span(height) / rows) }
+  return { cols, rows, px: Math.max(pitch, span(width) / cols), py: Math.max(pitch, span(height) / rows) }
 }
 
 // unstretched cells: the gallery's miniatures, and the grid until the surface is measured

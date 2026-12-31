@@ -51,7 +51,23 @@ test("stretched cells reach the right and bottom margins", () => {
 })
 
 test("a tiny area still has one cell", () => {
-  assert.deepEqual(gridFor(10, 10), { cols: 1, rows: 1, px: PITCH, py: PITCH })
+  const g = gridFor(10, 10)
+  assert.deepEqual([g.cols, g.rows], [1, 1])
+  assert.ok(g.px > GAP && g.py > GAP)
+})
+
+test("scale 1.5 has the rows of 1.25, and its small widget is square", () => {
+  const g = gridFor(1280, 692) // 1920x1080 at 1.5, minus the bar
+  assert.deepEqual([g.cols, g.rows], [17, 9])
+  const { w, h } = sizePx("s", g)
+  assert.ok(Math.abs(w - h) <= 2, `${w}x${h}`)
+  assert.ok(h < 692 / 5)
+})
+
+test("a tall desktop keeps full cells", () => {
+  const g = gridFor(1920, 1052) // scale 1
+  assert.deepEqual([g.cols, g.rows], [22, 12])
+  assert.ok(g.px >= PITCH && g.py >= PITCH)
 })
 
 test("sizes span whole cells and the gaps between them", () => {

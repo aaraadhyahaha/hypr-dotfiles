@@ -3,7 +3,7 @@ import { createComputed, createState, onCleanup } from "ags"
 import GLib from "gi://GLib"
 import Pango from "gi://Pango"
 import { countdownWords, daysUntil, progressBetween } from "../dates"
-import { Ring, box, label, onNewDay } from "./common"
+import { Ring, box, head, label, onNewDay } from "./common"
 import { editorPopover, field } from "./editor"
 import type { Config, WidgetProps } from "./types"
 
@@ -34,14 +34,9 @@ export default function Countdown(p: WidgetProps) {
   const small = p.size === "s"
   const big = label("", "dw-big")
   const when = label("", "dw-sub")
-  const ring = Ring({ size: small ? 30 : 86, width: small ? 5 : 11, frac: now.as((s) => s.frac) })
-  const title = label("", small ? "dw-count-title-s" : "dw-head", {
-    hexpand: true,
-    wrap: small,
-    lines: small ? 2 : 1,
-    ellipsize: Pango.EllipsizeMode.END,
-    valign: Gtk.Align.START,
-  })
+  const ring = Ring({ size: small ? 16 : 64, width: small ? 3 : 5, frac: now.as((s) => s.frac) })
+  // small: the ring is the head's reading, and a long name may take a second line
+  const top = head("", small ? [ring] : [], small ? { wrap: true, lines: 2, wrapMode: Pango.WrapMode.WORD_CHAR } : {})
 
   const sync = () => {
     const s = now.get()
@@ -49,19 +44,16 @@ export default function Countdown(p: WidgetProps) {
     big.label = number
     if (s.days === 0) big.add_css_class("word")
     else big.remove_css_class("word")
-    title.label = str(p.config.get().title) || "Untitled"
+    top.title.label = str(p.config.get().title) || "Untitled"
     when.label = [unit, prettyDate(s.target, small ? "%-d %b" : "%a %-d %B")].filter(Boolean).join(" · ")
   }
   onCleanup(now.subscribe(sync))
   sync()
 
-  const reading = box("", true, 4, [big, when], { hexpand: true, vexpand: true, valign: Gtk.Align.END })
-  if (small) {
-    ring.valign = Gtk.Align.START
-    return box("", true, 4, [box("", false, 6, [title, ring]), reading], { hexpand: true, vexpand: true })
-  }
-  ring.valign = Gtk.Align.END
-  return box("", true, 0, [title, box("", false, 12, [reading, ring], { vexpand: true })], { hexpand: true, vexpand: true })
+  const reading = box("", true, 0, [big, when], { hexpand: true, vexpand: true, valign: Gtk.Align.END })
+  if (!small) ring.valign = Gtk.Align.END
+  const body = box("dw-body", false, 12, small ? [reading] : [reading, ring], { vexpand: true })
+  return box("", true, 0, [...top.parts, body], { hexpand: true, vexpand: true })
 }
 
 export function editCountdown(anchor: Gtk.Widget, config: Config, set: (c: Config) => void) {
