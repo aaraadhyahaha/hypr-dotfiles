@@ -99,7 +99,7 @@ The opening in reverse: the wallpaper closes into the mark's block, the block tu
 
 ## Glass
 
-There is none: the Liquid Glass shader left the shell on 2027-01-01 (git tag `liquid-glass-v1` has it). What acts on the screen is the menus' card, what you browse has Settings' ground, and both are a tint over Hyprland's blur.
+There is none: the Liquid Glass shader left the shell on 2027-01-01 (its last version is in commit `1c4c183`). What acts on the screen is the menus' card, what you browse has Settings' ground, and both are a tint over Hyprland's blur.
 
 - At a fractional scale text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: check with a capture.
 
