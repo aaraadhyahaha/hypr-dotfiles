@@ -1,6 +1,6 @@
-// Pure logic of the Control Center: which glass it may use, from Hyprland's IPC replies.
-// "full" refracts the wallpaper, so it is only right over bare desktop: no window and no desktop
-// widget under the column (it would paint wallpaper over them).
+// Which of its two tints the launcher wears, from Hyprland's IPC replies: "full", the clearer one, only over bare
+// desktop, with no window and no desktop widget under the column.
+export type GlassMode = "regular" | "full"
 
 // the parts of `j/clients` and `j/monitors` the decision reads
 export type HyprClient = {
@@ -46,12 +46,11 @@ export function glassModeFor(
   widgets: Rect[] = [], // the desktop widgets, relative to the desktop layer
   layers: HyprLayers = {},
   column = CC_COLUMN,
-): "regular" | "full" {
+): GlassMode {
   const m = monitors.find((m) => m.focused)
   if (!m || m.specialWorkspace.name !== "") return "regular"
 
-  // the glass finds the desktop layer's place from the bar alone: next to another reserved edge (an
-  // always-visible dock) it would refract the wrong part of the wallpaper
+  // next to another reserved edge (an always-visible dock) the desktop layer's place isn't known from the bar alone
   const [rl, , rr, rb] = m.reserved
   if (column.top !== undefined && (rl || rr || rb)) return "regular"
 

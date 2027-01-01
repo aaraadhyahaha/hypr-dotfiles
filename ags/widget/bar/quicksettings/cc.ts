@@ -4,8 +4,7 @@ import AstalHyprland from "gi://AstalHyprland"
 import { execAsync } from "ags/process"
 import { readText } from "../../../service/stateFile"
 import { prefs, updatePrefs } from "../../../service/prefs"
-import type { GlassMode } from "../glass/glass"
-import { glassModeFor, type Column } from "./ccModel"
+import { glassModeFor, type Column, type GlassMode } from "./ccModel"
 import { cellToPx, sizePx } from "../../desktop/layout"
 import * as desktop from "../../desktop/store"
 
@@ -29,7 +28,7 @@ export const closeCC = () => holder?.hide()
 // open on a page; again closes it
 export const togglePage = (p: Page) => holder?.toggle(p)
 
-// Which glass something wears, given the column it covers (ccModel.ts). Asked over Hyprland's socket:
+// How clear the launcher may be, given the column it covers (ccModel.ts). Asked over Hyprland's socket:
 // synchronous and spawns nothing, so the first frame already has it.
 export function glassModeUnder(column?: Column): GlassMode {
   try {

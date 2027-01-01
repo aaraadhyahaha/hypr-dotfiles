@@ -20,7 +20,6 @@ import { LAYER_GONE } from "./widget/common/motion"
 import { restoreTimers } from "./service/timer"
 import { startAdopt } from "./service/adopt"
 import { watchBattery } from "./service/lowBattery"
-import { glassSurfaceRequest } from "./widget/common/GlassSurface"
 import { menubarRequest } from "./widget/bar/menubar/request"
 import { togglePanel } from "./widget/bar/status/toggle"
 import { dockRequest } from "./widget/dock/debug"
@@ -79,7 +78,6 @@ app.start({
     if (argv[0] === "auth") return response(authDemo(argv.slice(1)))
     if (argv[0] === "menubar") return response(menubarRequest(argv.slice(1)))
     if (argv[0] === "dock") return response(dockRequest(argv.slice(1)))
-    if (argv[0] === "glass-surface") return response(glassSurfaceRequest(argv.slice(1)))
     response("unknown request")
   },
   main() {

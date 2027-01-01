@@ -66,7 +66,7 @@ Outside apps follow the same rule: the matugen templates for GTK, Qt, kitty, fis
 - Spacing: 4px grid, `$spacing-1` (4) … `$spacing-8` (40).
 - Radii: `$radius-xs` 4, `-sm` 8 (bar items, menu items), `-md` 12 (bar body, rows), `-lg` 16 (panels, tiles), `-xl` 20, `-full` 999 (pills, dots, badges).
   Nested radius = outer radius − padding (a card with `-lg` and 8px padding gets `-sm` children).
-- Panels have no border: no CSS `border` and no shader rim (`GLASS.surface.specular: 0`). Only state gets an edge (a critical toast's `$mb-alert`). The bar capsules keep their lit rim.
+- Panels have no border: no CSS `border`. Only state gets an edge (a critical toast's `$mb-alert`). The bar capsules keep their lit rim.
 - Type: `$font-size-base` 12 for secondary, `-lg` 13 for bar/UI, `-2xl` 15 for titles and entries.
 - Text sizes: always `@include text-size($size)`, never a bare `font-size`, so text gets macOS's type at that size:
   - From 20px up (`$display-from`) it switches to SF Pro **Display** (`$font-display`); Text's spacing reads loose at clock and heading sizes.
@@ -99,12 +99,9 @@ The opening in reverse: the wallpaper closes into the mark's block, the block tu
 
 ## Glass
 
-The engine (`bar.glass`) under `core.glass-surface`. Nothing in the shell wears it since 2027-01-01 (only `ags request glass-surface demo`).
+There is none: the Liquid Glass shader left the shell on 2027-01-01 (git tag `liquid-glass-v1` has it). What acts on the screen is the menus' card, what you browse has Settings' ground, and both are a tint over Hyprland's blur.
 
-- Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - At a fractional scale text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: check with a capture.
-- Every glass tunable lives in `widget/bar/glass/config.ts`; colours come from tokens (`.glass-area { color: $glass-tint }` is the tint: light glass, white). The content flips instead of the glass darkening: each shape gets `ink-light` or `ink-dark` from the backdrop under it.
-- **Highlights on glass are glass, not CSS fills.** Hover, open, selected and on are shapes nested in their surface, drawn by the shader, alphas in `GLASS.highlight`; the CSS fills go transparent (`_glasssurface.scss`). A highlight moving to a new item travels as a droplet: leading edge `MOTION.base`, trailing edge `MOTION.slide`, both critically damped.
 
 ## Motion
 
@@ -117,7 +114,7 @@ The engine (`bar.glass`) under `core.glass-surface`. Nothing in the shell wears 
 | wallpapers | top | Hyprland (layer rule `ags-sheets`) |
 | launcher | none: opens, changes and closes in one frame | nothing (layer rule `ags-no-anim`) |
 | OSD, screenshot toolbar | bottom | Hyprland (layer rule `ags-risers`) |
-| popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge` / `glass`) |
+| popovers and menus | what opened them (in only; they leave by fading) | AGS (`ENTER.bloom` / `bloomLarge` / `menu`) |
 | the dock | its edge (bottom, left or right) | Hyprland slides the layer (`ags-dock-<edge>`); its menu uses the Bloom entrance (`ENTER.bloom`, AGS) |
 | toasts | the clock, where the notification center is | AGS (`ENTER.drop` / `LEAVE.drop`) |
 | River's pill | none: water runs in from its source and out at its mouth | AGS (`meanderModel.ts`); layer rule `ags-no-anim` |
@@ -149,8 +146,8 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 `ENTER` presets (call `motion.animate(preset)` *before* showing; `onShow(popover, motion, preset)` wires a popover):
 
 - `bloom`: Bloom menus and popovers (`core.bloom`, set up by `bloomEnter`): scale .86 → 1 on `EASE.pop`, pivoting on the edge they open from (`Motion` origins `top`, `top-left`, `top-right`, `bottom`, `left`, `right`). The panel keeps 6px of transparent bleed so the overshoot isn't clipped by the popup surface. Small panels only.
-- `bloomLarge`: large Bloom panels (the Control Center and the module popovers, only without glass; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
-- `glass`: the live-glass Control Center, its panels and the module popovers: a 12px slide with its own fade. The glass is at full strength from the start (`snapIn`, no lens ramp) and is held invisible until its glyphs' ink is judged (`enterWhenInked`), so glass and content always arrive as one piece.
+- `bloomLarge`: large Bloom panels (the Control Center and the module popovers; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
+- `menu`: the right-click menus: a 12px slide from the side they open on, under Hyprland's own fade.
 - `edge`: the screenshot preview slides in from past the screen edge; `drop`: toasts drop out from under the bar. There's no fade, so the blur travels with the card. Their `LEAVE` twins take them back, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.
 - `add` / `LEAVE.remove`: a desktop widget appearing on the grid (0.9 → 1, fading) or removed where it stands. Like `content`, they fade themselves.
@@ -169,8 +166,6 @@ Window titles cross-fade with no travel, so text never shimmers. Never hard-code
 Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`). What hangs from the menu bar is not a popover: it follows the menus (Menu bar, above) and is built from `core.modules` (`FlatModules`) and `status/panelParts.tsx`. The screenshot toolbar is the menus' card (`.mb-menu`) with its rows side by side: sign and name, white while on. The OSD is the same card with one row: sign, slider line, value. Toasts and the screenshot preview are that card too, with a notification as the notification center draws it.
 - **Module popovers**: four cells wide (the date menu eight, in two columns); lists scroll inside their card. One large reading per card (`.cc-big`). A picked segment, a toggle that is on and the one primary action are white with a dark glyph (`$glass-on-fg`). Readings are ink; only `.cc-alert` has colour.
 - **Module grid**: four 72px cells, 10px apart (`CELL`, `GAP`). Capsules and round buttons are fully round; cards have radius 24. Dark Mode is a half-filled circle (`contrast`), Night Light a low sun (`wb_twilight`): a moon means Do Not Disturb. Panels are one shape each with `shadow: 0` too (a shadow is cut off flat at the area's edge and shows as square patches outside the corners).
-- **Control Center ink floor** (history: the Control Center is a menu now): white at 4.5:1 on a module's mean backdrop and 3:1 on its brightest tenth, dimming the glass up to 85%. Large glass (cards via `shapeTint`, and the three panels) asks 6 on the brightest tenth: its mean says little about one line of text, and sub lines are drawn at 82% ink. The cost is panels that go near-solid dark over a wallpaper with a bright stripe. Over a window or a desktop widget the popover is tinted (`regular`), not full. Two areas, at most 8 shapes each, `merge` and `shadow` 0 (neighbours must not fuse; a shadow is cut off at the area's edge).
-- **Glass mode** is picked as the popover shows (`ccModel.ts`): `full` (refracts the wallpaper) only over bare desktop, else `regular`. Ink follows each shape's backdrop, not the theme.
 - **Colour comes from the thing clicked** (solid panels only): an app's icon, a Control Center panel. Seven fixed tones (`$bloom-*`, never wallpaper-derived); `tone-<name>` sets `--tone`, `--tone-tint`, `--tone-wash`, `--tone-ink`. Text on a filled tone is always `$bloom-ink`. App tones come from `toneFromPixels` (`bloomModel.ts`).
 - **Clickable looks clickable at rest**: every row, tile and pill has an icon or a control, and hover fills it with its tone. Headers and read-outs are centred or large and never react to hover. Disabled is dimmed with no hover.
 - Panel `$bloom-bg`, radius 20, padding 6, no box-shadow (Hyprland blurs a popup's shadow room into a halo). Rows are 36px pills; toggles show a real switch.
@@ -183,7 +178,7 @@ Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.t
 One panel for everything: apps, files, actions and the clipboard are modes of it, not windows of their own. Ruled by the user on a prototype (PRINCIPLES.md › Precedents, "The launcher is clear glass and doesn't move").
 
 - **Nothing in it animates.** It opens, searches, selects, switches mode and changes height in one frame: no slide, fade, transition or travelling droplet. `_launcher.scss` has no `transition`, and the window no AGS entrance.
-- **Clear glass, in CSS:** `$launcher-glass` over the wallpaper, `$launcher-glass-windows` (`.over-windows`) over windows and widgets, so names keep their contrast; `$launcher-rim`, no shadow. Not `GlassSurface`.
+- **Clear glass, in CSS:** `$launcher-glass` over the wallpaper, `$launcher-glass-windows` (`.over-windows`) over windows and widgets, so names keep their contrast; `$launcher-rim`, no shadow.
 - **The field never moves** and its leading icon names the mode (its symbol, or the character typed). The window keeps its full height; only the panel grows.
 - **Selection** is a flat `$select` fill that jumps. Late results never move the row the user is on.
 - **Grouped results:** one boxed top hit, then short sections with a quiet heading; "Show N more" opens that mode with the query kept. Restart, Shut down and Log out are never the top hit, and ask for a second Enter.

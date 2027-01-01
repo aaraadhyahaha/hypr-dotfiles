@@ -189,14 +189,15 @@ The copy takes about 300 MB in `~/.local/share/todoist-themed` and is rebuilt wh
 
 ```sh
 # AGS wrapper: sets the blur, font and library paths. ~/.local/bin must come before /usr/bin in PATH.
-install -Dm755 ~/.config/ags/native/glass/ags-launcher.sh ~/.local/bin/ags
+install -Dm755 ~/.config/ags/native/ags-launcher.sh ~/.local/bin/ags
 
-~/.config/ags/native/glass/rebuild.sh    # glass surfaces
+~/.config/ags/native/wallprep/rebuild.sh # reads the wallpaper, for the shade behind the menu bar
 ~/.config/ags/native/dockfx/rebuild.sh   # the dock's genie and scale effects
 ~/.config/ags/native/lock/rebuild.sh     # the lock screen
 ```
 
-Each is optional. Without them you get solid surfaces, no minimize effect, and hyprlock.
+Each is optional. Without them the shade behind the menu bar stays at one strength, windows minimize without
+an effect, and hyprlock locks the screen.
 
 </details>
 

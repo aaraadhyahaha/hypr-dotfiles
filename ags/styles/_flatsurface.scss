@@ -1,0 +1,51 @@
+@use "../colors" as *;
+@use "tokens" as *;
+@use "mixins" as *;
+
+// flatSurface (widget/common/flatSurface.ts): what stands on the menu bar's card draws no material of its own, and
+// its ink is white. The panels' own partials add their muted text.
+
+.flat-surface.live > .flat-content {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.flat-surface.live .flat-shape {
+  &,
+  &:hover,
+  &:active,
+  &:checked,
+  &:selected {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+// `.flat-solid` controls (a play button) keep their own fills
+.flat-surface.live .flat-content {
+  button:not(.flat-solid),
+  row {
+    &:hover,
+    &:active,
+    &:checked,
+    &:selected {
+      background-color: transparent;
+    }
+  }
+}
+
+.flat-surface.live > .flat-content.ink-light,
+.flat-surface.live .flat-shape.ink-light {
+  color: $glass-ink-light;
+
+  label,
+  image {
+    color: $glass-ink-light;
+  }
+
+  popover {
+    color: $text;
+  }
+}

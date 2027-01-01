@@ -22,7 +22,7 @@ A change no principle supports is a matter of taste: it goes to the user, not in
 
 **Why.** People come for their apps, not for the bar. If chrome competes with content, the whole desktop feels cheap and noisy.
 
-**Here.** The glass bar takes its colour from the wallpaper. Panels have no borders. Only urgent workspaces and critical
+**Here.** The bar's shade is only as dark as the wallpaper needs. Panels have no borders. Only urgent workspaces and critical
 toasts carry `$mb-alert`. Desktop widgets stop ticking while windows cover them. Surfaces close the moment they're dismissed.
 
 **Test.** In a screenshot of ordinary work, the eye goes to the window, not the shell. Nothing moves while the user is idle.
@@ -347,6 +347,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **Right-click menus are the menu bar's card.** Over "Context menus, power and privacy are glass too" and its shader: the user asked
   for them to follow the rest, 2027-01-01. Same dark card, ink, outline signs and selection; they keep the dock menu's measure, as
   ruled 2026-12-24.
+- **The glass shader is gone.** With nothing left wearing it, the user had the engine removed, 2027-01-01. The glass rulings above
+  are history. "Glass" for the launcher means a tint over Hyprland's blur.
 - **On is ink, everywhere.** Switches were white with a dark knob in the bar, white with a blue one in the dock's popover and
   blue in Settings. P5 (one look per state): the bar's look won, and the blue glyphs of the glass modules went with it. Do Not
   Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the

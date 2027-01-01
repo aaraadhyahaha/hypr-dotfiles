@@ -1,7 +1,7 @@
 import { Gtk } from "ags/gtk4"
 import { Accessor, onCleanup } from "ags"
 import Gsk from "gi://Gsk"
-import { flatSurface } from "./GlassSurface"
+import { flatSurface } from "./flatSurface"
 import { CELL, GAP } from "../bar/quicksettings/cc"
 import { arcPath, canvas, fill, circle, shade, stroke, type Paint } from "../desktop/widgets/draw"
 import Icon from "./Icon"
@@ -15,8 +15,8 @@ type Val<T> = T | Accessor<T>
 // px across `n` cells
 export const cells = (n: number) => CELL * n + GAP * (n - 1)
 
-// `$` of a widget that wears `cls` while its state is on. The glass adds its own classes (ink-*,
-// hl-ink-*) to shapes and buttons, and a reactive `class` would replace them all.
+// `$` of a widget that wears `cls` while its state is on. flatSurface adds classes of its own
+// (ink-light) to modules, and a reactive `class` would replace them all.
 export const onClass = (on?: Accessor<boolean>, cls = "on") => (self: Gtk.Widget) => {
   if (!on) return
   const sync = () => (on.get() ? self.add_css_class(cls) : self.remove_css_class(cls))

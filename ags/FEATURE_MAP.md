@@ -18,7 +18,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 |---|---|---|
 | `core.app` | Startup, IPC requests, window list | `app.ts` |
 | `core.motion` | `<Motion>`, `ENTER`/`LEAVE` presets, easing; motion token source | `widget/common/motion.ts`, `motionTokens.ts` |
-| `core.glass-surface` | Liquid Glass wrapper for any panel or card (regular/full) | `widget/common/GlassSurface.tsx` |
+| `core.flat-surface` | White ink for content on the menus' card (the bar's panels) | `widget/common/flatSurface.ts` |
 | `core.bloom` | Bloom kit: solid toned popovers/menus (rows, tiles, pills, header, badge, app tones) | `widget/common/bloom.ts`, `bloomModel.ts`, `styles/_bloom.scss` |
 | `core.modules` | Module kit: capsules, rounds, segments, rings | `widget/common/modules.tsx`, `styles/_quicksettings.scss` |
 | `core.context-menu` | Right-click menus: the menu bar's card around Bloom rows | `widget/common/contextMenu.ts`, `styles/_contextmenu.scss` |
@@ -49,7 +49,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `bar.menubar` | Menu bar: strip, pips, wallpaper shade, right-side titles | `widget/bar/menubar/`, `widget/bar/status/` |
 | `bar.menu` | Menu engine: host layer, pointer and key tracking, submenus, panels | `widget/bar/menu/` |
 | `bar.appmenus` | Logo, app and Window menus, per-app shortcuts | `widget/bar/menus/` |
-| `bar.glass` | Liquid Glass engine (native shader, wallpaper backdrop) | `widget/bar/glass/glass.ts`, `native/glass/` |
+| `bar.backdrop` | The wallpaper as shown, for the bar's shade and the lock screen | `widget/bar/menubar/backdrop.ts`, `native/wallprep/` |
 | `bar.datemenu` | Clock, notification center, calendar | `bar/modules/DatePanel.tsx` |
 | `bar.media` | Player panel | `widget/media/Media.tsx` |
 | `bar.privacy` | Mic/camera/screen in use | `bar/modules/Privacy.tsx` |
@@ -109,7 +109,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 
 ### `core.app` — startup & IPC
 - **Code:** `app.ts`. `requestHandler` maps `ags request <cmd>` → toggle functions; `main()` moves to `$HOME` (launched apps inherit the folder), calls `restoreTimers()` (`svc.timer`) and creates every window once (Desktop, one Bar per monitor, Toasts, Launcher, OSD, Wallpapers, Screenshot, ShotPreview, ShotMenu, Dock). Hyprland starts and restarts it through `~/.config/hypr/scripts/ags-run.sh`.
-- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `toggle-settings`, `settings-bench [warm runs]` (`settings`; lab only), `auth` (`auth.prompt`; lab only), `glass-surface demo on|off | hide | show | stats` (`core.glass-surface`).
+- **IPC commands:** `toggle-launcher [prefill]`, `toggle-files` and `toggle-clipboard` (the launcher in that mode), `launcher-bench [query…]` (`launcher`; lab only), `osd-brightness`, `toggle-wallpapers`, `screenshot`, `screenshot-full`, `toggle-shotmenu`, `toggle-datemenu`, `toggle-cc`, `toggle-power`, `toggle-widgets`, `toggle-focus`, `toggle-settings`, `settings-bench [warm runs]` (`settings`; lab only), `auth` (`auth.prompt`; lab only).
 - **Pattern for a new IPC command:** export `toggleX` from the widget (module-level `let toggleFn`), add one `if` in `app.ts`, bind it in `ext.hypr.shell`.
 - **Also:** `style.scss` (only `@use` lines — add new partials here), `env.d.ts` (module typings), `tsconfig.json`, `package.json` (`npm test`).
 - **Driving the live shell (what works for testing, Hyprland's Lua config):**
@@ -150,11 +150,10 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Code:** `widget/common/appIcon.ts` — `appIcon(...hints): Gio.Icon | null`: the matching desktop entry's icon, else a theme icon named like a hint, else null (caller shows its fallback); `appName(...hints)`: its display name; `tileIcon`/`tileName`: the tile of an app whose entry names an image file (dock and launcher use them too). Names are tidied by `cleanName(name, id)` (versions, packaging words, generic tails; exceptions in `NAMES`), which launcher rows (`readApps`), dock labels (`identify`, the installed map in `dock/service.ts`) and the menu bar (through those) use too; search matches the original name. Anything that shows an app's identity goes through it. **Model:** `appIconModel.ts` (`matchApp`: id, WM class, name, program; `cleanName`). **Test:** `appIconModel.test.ts`.
 - **Used by:** `notif.row`/`toasts`, `bar.privacy` rows, `bar.media` cover fallback. Launcher quick actions name app icons directly. Theme: Pane Voice, `~/Projects/pane-icons/voice.py` (set by `theme-apply.sh`); `bar.tray` uses `paneAppIcon` (Pane tiles only). File-type icons come from the theme itself.
 
-### `core.glass-surface`: Liquid Glass beyond the bar
-- **Code:** `widget/common/GlassSurface.tsx` (`<GlassSurface mode="regular"|"full">`, `glassSurfaceRequest`: `ags request glass-surface demo on|off | hide | show | stats`). The engine is `BarGlass` in `widget/bar/glass/glass.ts` (`wanted`, `judgeRegular`, `setMode`, `reset`, `layerOrigin`, `wallHint`). The guarded import is `widget/bar/glass/lib.ts`. Pure logic: `glassModel.ts` (`itemHighlight`, `surfaceHighlightRect`, `nestedRadius`, `regularGlass`). Config: `GLASS.surface`. Shader param `refract` (0 = regular). Styles: `styles/_glasssurface.scss`.
-- **Rollout:** `native/glass/HANDOFF.md` › Glass rollout (one element per step).
-- **Used by:** nothing but its demo since 2027-01-01 (`flatSurface`, the plain box in the same file, serves `core.modules` and `bar/status/corner.ts`).
-- **Multi-shape surfaces:** `shapes` (class → radius; each match is its own `.glass-shape` pill with its own ink and per-shape hover/open/selected highlights; max 8), `rim` (keep the preset's specular), `params` (shader overrides, e.g. `merge: 0`); `findShapes` in `GlassSurface.tsx`, `BarGlass.track(name, widget, radius)`, pure `capShapes` in `glassModel.ts`. `.glass-keep`: a selected row keeps its own highlight. **In a popover:** `BarGlass.origin`/`placed`/`watch`, `surfaceOrigin` in `glass.ts`; an Accessor `mode` preloads the wallpaper; `BarGlass.unscaled` draws nothing until a full-mode popup has the parent's fractional scale. `tintSpec` (`TintSpec`): per-surface overrides of `GLASS.tint`. Wallpaper prep: `backdrop.ts` `prepare` is queued and cached, so many areas share one file.
+### `core.flat-surface`: the bar panels' ground
+- **Code:** `widget/common/flatSurface.ts` — `flatSurface(content, tiles)`: a plain box that gives content on the menus' card its white ink (classes `flat-surface live`, `flat-content`, `flat-shape`, `ink-light`; `flat-solid` on a button keeps its own fill).
+- **Style:** `styles/_flatsurface.scss`; each panel's muted text in its own partial, the power page's in `_panels.scss` (`pnl-ink`).
+- **Used by:** `core.modules` (`FlatModules`), the power page (`bar/status/corner.ts`).
 
 ### `core.bloom`: Bloom menus and popovers
 - **Code:** `widget/common/bloom.ts` — `bloomEnter` (TSX popover: class `bloom-pop`, 6px `BLEED`, `ENTER.bloom` or `ENTER.bloomLarge` for a `large` panel), `bloomFrame` (the same frame with no entrance, for glass popovers), `bloomPopover` (imperative), factories `bloomRow`, `bloomSwitchRow`, `bloomPills`, `bloomHead`, `bloomBadge`, `bloomThumb`, `icon`; `setTone`; app tones `toneOfIcon`/`toneOfFile` (cached, sampled at 24px). Accessor props are followed while mapped (`follow`).
@@ -320,7 +319,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 ### `bar.menubar` — the menu bar (sizes: `MENUBAR` in `widget/bar/menubar/config.ts`)
 - **Contract:** `docs/menubar/CONTRACT.md` (rulings, surfaces, interfaces). Spec: `~/Projects/menubar-prototype`.
 - **Strip:** `menubar/MenuBar.tsx` (window `name="bar"`, namespace `menubar`; `bars`), `StripLayout.ts` + `stripModel.ts` (`fitTitles`), `Pips.tsx` (empty, `used`, `on`, `urgent`) + `workspaces.ts` over `modules/wsSlots.ts` (`slots`, `pruneUrgent`; test `wsSlots.test.ts`), `request.ts` (`ags request menubar toggle|open|close|state`; Super+Shift+M).
-- **Shade:** `menubar/shade.ts` (own window `menubar-shade`) + `shadeModel.ts` (`shadeAlpha`, `columnMeans`, `gridLuminance`), read from the `.glw` file. It also feeds glass panels: `setWallSource`, `backdropChanged` in `glass/glass.ts`.
+- **Shade:** `menubar/shade.ts` (own window `menubar-shade`) + `shadeModel.ts` (`shadeAlpha`, `columnMeans`), read from the `.glw` file.
 - **Edit scrim:** `createScrim` in `menubar/MenuBar.tsx` (own window `menubar-scrim`, shown in desktop edit mode; blur rule in `hypr/conf/shell.lua`), `.MenuBarScrim`, mixin `edit-scrim`.
 - **Right side:** `status/index.ts` (order); `system.ts` + `statusModel.ts` (sound, Bluetooth, Wi-Fi, battery; `BatteryTitle.tsx`); `tray.ts`, `trayRows.ts`, `trayRowsModel.ts`, `TrayIcon.tsx`; `corner.ts` + `cornerParts.tsx` (active-only items, Control Center, clock); `TrayIcon.tsx` draws white glyphs with `trayGlyphModel.ts` (`glyphMask`, `inkBox`); `panel.tsx` (`panel`, `modulePanel`: panel content on the menus' card, through `FlatModules` in `core.modules` and `flatSurface` in `GlassSurface.tsx`), `panelParts.tsx` (`PanelRow`, `Head`, `Hairline`, `PanelButton`); `toggle.ts` (`togglePanel`, `ccHolder`).
 - **Settings page:** `widget/settings/pages/menubar.ts` (`prefs.bar*`).
@@ -337,15 +336,12 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Model:** `appMenuModel.ts` (`CURATED` apps and their shortcuts, `menusFor`, `sendable`). **Test:** `appMenuModel.test.ts`.
 - **Hyprland:** `toggle_float` in `hypr/conf/binds.lua` (Super+V and Toggle Floating).
 
-### `bar.glass` — the Liquid Glass engine (under `core.glass-surface`, tag `liquid-glass-v1`)
-- **Flag:** `GLASS.enabled` in `glass/config.ts`. Off: no `gi://Glass` import, no `BarGlass`, no wallprep. Install steps: `native/glass/HANDOFF.md` › How to verify. Launcher copy: `native/glass/ags-launcher.sh` (→ `~/.local/bin/ags`).
-- **Native helper** `native/glass/` (C, `gi://Glass`, installed to `~/.local` by `rebuild.sh`; the `~/.local/bin/ags` wrapper sets `GI_TYPELIB_PATH`/`LD_LIBRARY_PATH`): `glass-area.c` — `Glass.Area`, a GtkWidget with its own GdkGLContext rendering at true physical px (fractional scale). `FRAG_SRC`: smooth-min union of squircle SDFs, bezel height h(t)=(1−(1−t)⁴)^¼, Snell refraction (IOR, thickness), inward displacement, chroma, adaptive tint, clear-variant dim, inner edge shade, thin directional specular rim, outer shadow; opaque near pills (composited against the known backdrop), transparent elsewhere. `PARAM_NAMES` = the tunable names. Renders only when a setter changed a value. Debug: `pattern` param, `debug` property gates `texture`, `GLASS_TRACE=1` logs dirty reasons.
-- `native/glass/wallprep/` (Rust, awww's Cargo.lock) — `glass-wallprep` writes `~/.cache/ags-glass/<output>.glw`: the exact pixels awww shows (decode + crop/fit/no/stretch + its filter).
-- **TS:** `widget/bar/glass/config.ts` — `GLASS`, every tunable (shader params, tint, motion, wallpaper timing), `PRESETS`. `glass.ts` — `BarGlass`: `track(name, widget)`, rects read on the frame clock's `layout` (after), content resizes snap (one render), springs only for appear/press, lens ramp-in; `scan()` finds each shape's buttons and wires their state, `wanted()` maps state → highlight (on, hover, open, selected), `refreshHighlights()` retargets them; `request()` = `ags request glass-surface hide|show|stats`.
-- **Model:** `glass/glassModel.ts` (`parseAwwwQuery`, `physicalDim`, `parseAwwwCache`, `lightGlass`, `busyFrost`, `stepSpring`, `settleDelay`, `highlightInk`, `stepDroplet`/`edgesOf`/`rectOfEdges`, `dropletShape`)` sends one shape per group, flowing pills stay solo). **Test:** `glassModel.test.ts`.
-- **Style:** `_glasssurface.scss` (`.glass-area`, `.glass-accent`, `.glass-fill` are read by the shader).
-- **Live checks:** `native/glass/tests/live/` — `smoke.sh` (pixel-exact pattern; `smoke.js`, `smoke_both.js`, `check.py`), `testwall.sh` (stripes/text wallpaper).
-- **Build files:** `glass-area.h`, `meson.build`, `rebuild.sh`; `wallprep/Cargo.toml` + `wallprep/src/main.rs`; typings for `gi://Glass` in `widget/bar/glass/gi-glass.d.ts`.
+### `bar.backdrop` — the wallpaper as awww shows it
+- **Code:** `widget/bar/menubar/backdrop.ts` — `watchBackdrop` (now and after each change, once awww's transition is done), `prepare` (queued, an unchanged wallpaper is decoded once), `TIMING`. Writes `~/.cache/ags-glass/<output>.glw`.
+- **Model:** `awwwModel.ts` (`parseAwwwQuery`, `physicalDim`, `parseAwwwCache`, `settleDelay`). **Test:** `awwwModel.test.ts`.
+- **Native:** `native/wallprep/` (Rust, awww's Cargo.lock; `rebuild.sh`) — `glass-wallprep`: the exact pixels awww shows (decode + crop/fit/no/stretch + its filter).
+- **Used by:** the bar's shade (`menubar/shade.ts`), `lock.screen` and `closing` (`common/wall.ts` reads the file), the desktop's menu (`parseAwwwQuery`).
+- **Launcher script:** `native/ags-launcher.sh` (→ `~/.local/bin/ags`): blur, font and `gi://DockFx` paths.
 
 ### `bar.datemenu` — clock, notification center, calendar
 - **Code:** `bar/modules/DatePanel.tsx` — `datePanel(close)`: the clock's panel, two columns: notifications (groups via `<For>`, scrolls in place, empty state) over rows for Do Not Disturb, Clear and settings, and the calendar. `dateMenuOpen` (toasts wait for it). Relative times tick only while open (`onVisible`). `DateCalendar.tsx` — always six weeks, chevrons, scroll to flip months, `reset()` on open. `Clock.tsx` — wakes once a minute (`schedule`) and catches up after suspend.
@@ -736,7 +732,7 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `head
 | `~/.cache/grayscale` | `cc.theme` (read by `ext.hypr.look`) |
 | `~/.cache/ags-launcher.json`, `ags-launcher-recall.json` | `launcher` (use counts; picks per query) |
 | `~/.cache/ags-pdf/` | `launcher` previews (first pages, dropped after a month) |
-| `~/.cache/ags-glass/` | `bar.glass` wallpaper backdrop |
+| `~/.cache/ags-glass/` | the wallpaper as shown (`bar.backdrop`) |
 | `~/.local/state/hypr-float-memory.tsv` | `ext.hypr.binds` |
 | `~/.local/state/ags/dock-assign.tsv` | `dock.spaces` (read by `hypr/conf/dock.lua`) |
 | `~/.cache/ags-files.txt` | `files` |
@@ -749,4 +745,3 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `head
 - `DESIGN.md` — design system & rules.
 - `PRINCIPLES.md` — the why behind the design, and the user's rulings.
 - `docs/superpowers/plans/2026-12-12-dock/` — dock plan (local only, gitignored; T13 onwards is open).
-- `native/glass/HANDOFF.md` — glass build, verification and rollout.

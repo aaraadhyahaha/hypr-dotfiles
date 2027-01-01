@@ -611,7 +611,7 @@ def steps():
     items = (
         ("Packages", "pacman and AUR"),
         ("Config", "copy into ~/.config"),
-        ("Native parts", "glass, dock, lock"),
+        ("Native parts", "wallpaper, dock, lock"),
         ("First run", "colours, then log in"),
         ("Login and boot", "optional"),
     )
@@ -699,7 +699,7 @@ def tree():
         ("widget", "one folder per feature"),
         ("service", "system state, timers, preferences"),
         ("styles", "one SCSS partial per widget"),
-        ("native", "C and Rust: glass, dock effects, lock screen, boot"),
+        ("native", "C and Rust: dock effects, lock screen, wallpaper, boot"),
     )
     p.rect(58, 72, 2, 3 * 46 + 36, 1, FAINT)
     for i, (name, note) in enumerate(children):

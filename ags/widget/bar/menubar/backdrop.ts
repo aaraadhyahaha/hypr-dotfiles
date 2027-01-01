@@ -2,16 +2,23 @@ import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import { execAsync } from "ags/process"
 import { readFile } from "ags/file"
-import { GLASS } from "./config"
-import { parseAwwwCache, parseAwwwQuery, physicalDim, settleDelay } from "./glassModel"
+import { MOTION } from "../../common/motion"
+import { parseAwwwCache, parseAwwwQuery, physicalDim, settleDelay } from "./awwwModel"
 
-// The wallpaper exactly as awww shows it on an output, for Glass.Area.load_backdrop.
-// glass-wallprep (native/glass/wallprep) decodes the image at native resolution and applies
+// The wallpaper exactly as awww shows it on an output, for the bar's shade (shade.ts) and the lock screen, which
+// reads the same file (common/wall.ts). glass-wallprep (native/wallprep; the name is from the glass it was made for) decodes the image at native resolution and applies
 // awww's resize (crop/cover, centred, Lanczos3 by default) with awww's own crates, so the file
 // holds the very pixels on screen, in physical px.
 
 const CACHE = `${GLib.get_user_cache_dir()}/ags-glass`
 const AWWW = `${GLib.get_user_cache_dir()}/awww`
+const TIMING = {
+  // awww's --transition-duration in ~/.config/hypr/scripts/wallpaper-set.sh: a new wallpaper counts only once
+  // the transition has finished drawing it
+  transition: 1600,
+  margin: 50, // a few frames of slack at awww's --transition-fps 60, plus scheduling noise
+  debounce: MOTION.fast, // one cache write fires several file events
+}
 const PREP = `${GLib.get_home_dir()}/.local/bin/glass-wallprep`
 
 // awww keeps one cache dir per version (~/.cache/awww/0.12.1/<output>); the newest is live
@@ -41,9 +48,7 @@ function mtimeMs(path: string): number | null {
 
 export type Prepared = { path: string; image: string; width: number; height: number }
 
-// Every glass area on an output (the bar, each popover surface) reads the same file, so
-// prepares run one at a time (two writing it at once fail) and an unchanged wallpaper is
-// decoded only once.
+// Prepares run one at a time (two writing a file at once fail), and an unchanged wallpaper is decoded only once.
 let queue: Promise<unknown> = Promise.resolve()
 const written = new Map<string, string>() // output → the arguments of the file on disk
 
@@ -82,7 +87,7 @@ export function remainingTransition(output: string): number {
   const dir = awwwCacheDir()
   const t = dir ? mtimeMs(`${dir}/${output}`) : null
   if (t === null) return 0
-  return settleDelay(Date.now() - t, GLASS.wallpaper.transition, GLASS.wallpaper.margin)
+  return settleDelay(Date.now() - t, TIMING.transition, TIMING.margin)
 }
 
 // Calls `ready(prepared)` with the wallpaper of `output` now, and again after each change,
@@ -96,7 +101,7 @@ export function watchBackdrop(output: string, ready: (p: Prepared | null) => voi
     try {
       p = await prepare(output) // runs while the transition is still drawing
     } catch (e) {
-      console.error(`glass: preparing the wallpaper failed: ${e}`)
+      console.error(`menubar: preparing the wallpaper failed: ${e}`)
     }
     const fire = () => mine === gen && ready(p)
     // measured from awww's cache write, so prepare()'s own time is already counted
@@ -113,7 +118,7 @@ export function watchBackdrop(output: string, ready: (p: Prepared | null) => voi
     if (file.get_basename() !== output) return
     // one write = several events; take the burst as one change
     if (pending) GLib.source_remove(pending)
-    pending = GLib.timeout_add(GLib.PRIORITY_DEFAULT, GLASS.wallpaper.debounce, () => {
+    pending = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TIMING.debounce, () => {
       pending = 0
       run()
       return GLib.SOURCE_REMOVE

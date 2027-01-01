@@ -41,11 +41,11 @@ function Stepper({ label, field, max, unit = "" }: {
   return (
     <box spacing={8} vexpand>
       <label class="cc-title" label={label} xalign={0} hexpand />
-      <button class="cc-fill glass-solid" valign={Gtk.Align.CENTER} tooltipText="Less" onClicked={() => step(-1)}>
+      <button class="cc-fill flat-solid" valign={Gtk.Align.CENTER} tooltipText="Less" onClicked={() => step(-1)}>
         <Icon name="remove" />
       </button>
       <label class="pomo-step-val" label={state.as(() => `${pomodoro.settings[field]}${unit}`)} />
-      <button class="cc-fill glass-solid" valign={Gtk.Align.CENTER} tooltipText="More" onClicked={() => step(1)}>
+      <button class="cc-fill flat-solid" valign={Gtk.Align.CENTER} tooltipText="More" onClicked={() => step(1)}>
         <Icon name="add" />
       </button>
     </box>
@@ -70,10 +70,10 @@ function TimerCard() {
         <label class="cc-big" xalign={0} label={state.as((s) => fmt(s.remaining))} />
         <label class="cc-sub" xalign={0} label={state.as(status)} />
         <box spacing={8} vexpand valign={Gtk.Align.END}>
-          <button class="cc-fill glass-solid cc-ctl" tooltipText="Reset" onClicked={() => pomodoro.reset()}>
+          <button class="cc-fill flat-solid cc-ctl" tooltipText="Reset" onClicked={() => pomodoro.reset()}>
             <Icon name="replay" />
           </button>
-          <button class="cc-fill glass-solid cc-ctl" tooltipText="Skip" onClicked={() => pomodoro.skip()}>
+          <button class="cc-fill flat-solid cc-ctl" tooltipText="Skip" onClicked={() => pomodoro.skip()}>
             <Icon name="skip_next" fill />
           </button>
         </box>

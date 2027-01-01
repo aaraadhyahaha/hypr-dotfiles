@@ -96,7 +96,7 @@ $arm-hold: 3s; // ARM_HOLD in service/powerModel.ts
   }
 }
 
-// ── in ink (the context menus, _contextmenu.scss) ───────────────────────────
+// ── in ink (the power page below, and the context menus, _contextmenu.scss) ──
 // $other is the opposite ink: the knob of a switch that is on.
 
 $pnl-muted: 0.82; // alpha of sub lines, section titles, trailing text
@@ -246,4 +246,9 @@ $pnl-trough: 0.26; // slider trough and switch-off track
       outline-offset: 2px;
     }
   }
+}
+
+// the power page on the menu bar's card (flatSurface)
+.flat-surface.live > .flat-content.pnl.ink-light {
+  @include pnl-ink($glass-ink-light, $glass-ink-dark);
 }

@@ -51,19 +51,3 @@ export function columnMeans(px: Uint8Array, width: number, rows: number, cols = 
     return [r / count, g / count, b / count]
   })
 }
-
-export type LumGrid = { cols: number; rows: number; cells: number[] } // mean luminance, row by row
-
-/** Mean luminance of the cells a rect touches; `w`, `h`: the monitor in the rect's px. null rect: the whole wallpaper. */
-export function gridLuminance(g: LumGrid, r: { x: number; y: number; w: number; h: number } | null, w: number, h: number): number {
-  const clamp = (v: number, n: number) => Math.max(0, Math.min(n - 1, v))
-  const all = !r || r.w <= 0 || r.h <= 0
-  const x0 = all ? 0 : clamp(Math.floor((r.x / w) * g.cols), g.cols)
-  const x1 = all ? g.cols - 1 : clamp(Math.ceil(((r.x + r.w) / w) * g.cols) - 1, g.cols)
-  const y0 = all ? 0 : clamp(Math.floor((r.y / h) * g.rows), g.rows)
-  const y1 = all ? g.rows - 1 : clamp(Math.ceil(((r.y + r.h) / h) * g.rows) - 1, g.rows)
-  let sum = 0, n = 0
-  for (let y = y0; y <= Math.max(y0, y1); y++)
-    for (let x = x0; x <= Math.max(x0, x1); x++, n++) sum += g.cells[y * g.cols + x]
-  return sum / n
-}

@@ -126,16 +126,12 @@
   }
 }
 
-.bloom.large.cc.datemenu-panel .glass-surface.live {
+.bloom.large.cc.datemenu-panel .flat-surface.live {
   .ink-light {
     @include datemenu-ink($glass-ink-light);
   }
 
-  .ink-dark {
-    @include datemenu-ink($glass-ink-dark);
-  }
-
-  .glass-shape .notif.critical .notif-tile:not(.bare) {
+  .flat-shape .notif.critical .notif-tile:not(.bare) {
     background-color: $bloom-coral;
 
     label.icon {
@@ -143,7 +139,7 @@
     }
   }
 
-  .glass-shape label.cal-day.today {
+  .flat-shape label.cal-day.today {
     background-color: $glass-tint;
     color: $glass-on-fg;
   }

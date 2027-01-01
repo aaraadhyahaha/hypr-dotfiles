@@ -2,6 +2,5 @@ node_modules/
 @girs/
 .impeccable/
 docs/superpowers/plans/
-native/glass/build/
-native/glass/wallprep/target/
+native/wallprep/target/
 native/dockfx/build/

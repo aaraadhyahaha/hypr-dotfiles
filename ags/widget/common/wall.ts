@@ -31,7 +31,7 @@ const modified = (path: string) => {
 /** what `output` shows, and how much the lock screen darkens it */
 export function wallpaper(output: string | null): Wall {
   const last = `${HOME}/.cache/last_wall`
-  // what awww shows, pixel for pixel (bar.glass writes it); older than the last change: not this wallpaper's
+  // what awww shows, pixel for pixel (menubar/backdrop.ts writes it); older than the last change: not this wallpaper's
   const glw = `${GLib.get_user_cache_dir()}/ags-glass/${output}.glw`
   try {
     if (modified(glw) && modified(glw) >= modified(last)) {

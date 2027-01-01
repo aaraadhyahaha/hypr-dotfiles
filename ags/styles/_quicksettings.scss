@@ -157,37 +157,12 @@ $cc-well: 40px;
   border-radius: $radius-full;
 }
 
-// without glass (GlassSurface returns the bare content): one solid Bloom panel, filled modules,
-// on = the shell's on-state
-.bloom.large.cc:not(.cc-live) {
-  .cc-mod {
-    background-color: $surface-container-high;
-  }
-
-  button.cc-action:hover {
-    background-color: color.mix($on-surface, $surface-container-high, $state-pressed * 100%);
-  }
-
-  button.cc-play.on {
-    @include on-state;
-
-    label {
-      color: $on-fg;
-    }
-  }
-}
-
-// live glass: no panel; the modules are drawn by GlassSurface (two of them, .cc-glass)
+// no panel of its own: the menus' card is behind it (flatSurface)
 .bloom.large.cc.cc-live {
   background-color: transparent;
 }
 
-// the shader's accent: an on-state is a white circle (a round) or a white well
-.cc-glass .glass-accent {
-  color: $glass-tint;
-}
-
-// ink and translucent fills follow each shape's backdrop (.ink-* on the shape, set by the glass)
+// ink and translucent fills
 @mixin cc-ink($ink) {
   label,
   image {
@@ -215,16 +190,12 @@ $cc-well: 40px;
   }
 }
 
-.bloom.large.cc .glass-surface.live {
+.bloom.large.cc .flat-surface.live {
   .ink-light {
     @include cc-ink($glass-ink-light);
   }
 
-  .ink-dark {
-    @include cc-ink($glass-ink-dark);
-  }
-
-  // the white highlight's glyph is dark (outranks the ink above and GlassSurface's .hl-ink-* rules)
+  // the white highlight's glyph is dark (outranks the ink above)
   button.cc-play.on label.icon {
     color: $glass-on-fg;
   }
@@ -232,10 +203,5 @@ $cc-well: 40px;
   .ink-light .cc-alert,
   .ink-light .cc-alert label.icon {
     color: $glass-alert-light;
-  }
-
-  .ink-dark .cc-alert,
-  .ink-dark .cc-alert label.icon {
-    color: $glass-alert-dark;
   }
 }

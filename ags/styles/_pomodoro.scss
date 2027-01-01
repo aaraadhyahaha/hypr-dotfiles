@@ -54,12 +54,8 @@
   }
 }
 
-.bloom.large.cc.pomo-panel .glass-surface.live {
+.bloom.large.cc.pomo-panel .flat-surface.live {
   .ink-light {
     @include pomo-ink($glass-ink-light);
-  }
-
-  .ink-dark {
-    @include pomo-ink($glass-ink-dark);
   }
 }

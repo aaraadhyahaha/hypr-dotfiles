@@ -1,5 +1,5 @@
-# glass-wallprep: reproduces exactly the pixels awww puts on an output, so the bar's
-# Liquid Glass shader can sample the wallpaper 1:1 (identity = pixel-exact).
+# glass-wallprep: reproduces exactly the pixels awww puts on an output, so the menu bar's
+# shade and the lock screen read the very wallpaper on screen. (Named for the glass shader it was made for.)
 # Cargo.lock is copied from awww v0.12.1 so image / zune-jpeg / fast_image_resize
 # are the same versions awww decodes and resizes with. Update both together.
 [package]

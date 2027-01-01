@@ -8,8 +8,8 @@ export GDK_WAYLAND_DISABLE="${GDK_WAYLAND_DISABLE:+$GDK_WAYLAND_DISABLE,}ext_bac
 # environment.d/60-font-render.conf and hypr env.lua; here so manual runs from an
 # older terminal get it too.
 export FREETYPE_PROPERTIES="${FREETYPE_PROPERTIES:-cff:no-stem-darkening=0 autofitter:no-stem-darkening=0}"
-# Liquid Glass helper (gi://Glass, ~/.config/ags/native/glass, installed by its
-# rebuild.sh). Without these the bar falls back to the regular material.
+# The dock effects' renderer (gi://DockFx, ~/.config/ags/native/dockfx, installed by its
+# rebuild.sh). Without these windows minimize without an effect.
 export GI_TYPELIB_PATH="$HOME/.local/lib/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
 export LD_LIBRARY_PATH="$HOME/.local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec /usr/bin/ags "$@"

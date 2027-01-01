@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { columnMeans, gridLuminance, parseGlwHeader, SAFE_ALPHA, shadeAlpha, whiteContrast, type Rgb } from "./shadeModel.ts"
+import { columnMeans, parseGlwHeader, SAFE_ALPHA, shadeAlpha, whiteContrast, type Rgb } from "./shadeModel.ts"
 
 test("a dark wallpaper needs no shade", () => {
   assert.equal(shadeAlpha([[0, 0, 0], [68, 21, 60]]), 0)
@@ -40,13 +40,4 @@ test("columns cover a width that doesn't divide evenly", () => {
   const means = columnMeans(px, 50, 1)
   assert.equal(means.length, 24)
   assert.ok(means.every((c) => c.every((v) => v === 80)))
-})
-
-test("gridLuminance averages the cells a rect touches", () => {
-  const g = { cols: 2, rows: 2, cells: [0, 1, 0.2, 0.6] }
-  assert.equal(gridLuminance(g, { x: 60, y: 0, w: 30, h: 40 }, 100, 100), 1)
-  assert.equal(gridLuminance(g, { x: 10, y: 10, w: 80, h: 20 }, 100, 100), 0.5)
-  assert.ok(Math.abs(gridLuminance(g, null, 100, 100) - 0.45) < 1e-9)
-  // past the screen's edge: the nearest cell
-  assert.equal(gridLuminance(g, { x: 120, y: 120, w: 10, h: 10 }, 100, 100), 0.6)
 })
