@@ -2,7 +2,8 @@
 // that draws it (build.py here, docs/draw/figures.py in the river repository):
 //   node pill.mjs '{"a": 6.1, ...}'     the width in px of every character the words on it have
 // It prints, for each state, what meanderModel's `scene` says to draw with the pill's lowest edge at 0, 0, centred.
-// `loop` is a list of them, 100 ms apart, whose end meets its start.
+// `loop` is a list of them, 20 ms apart, whose end meets its start: drawn in straight lines between shapes that are
+// further apart, the waves would flatten and swell again on the way from each to the next.
 import { Meander } from "../../ags/widget/river/meanderModel.ts"
 
 const widths = JSON.parse(process.argv[2])
@@ -51,7 +52,7 @@ for (let i = 0; i < 40; i++) {
 }
 const m = speaking(listen(), LOOP, loud), loop = []
 for (let i = 0; i < LOOP; i++) {
-  if (i % 5 === 0) loop.push(m.scene(AT))
+  loop.push(m.scene(AT))
   m.level(voice(i, loud))
   m.step(PIECE)
 }
