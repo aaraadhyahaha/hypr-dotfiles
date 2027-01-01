@@ -2,14 +2,13 @@ import app from "ags/gtk4/app"
 import { Gdk, Gtk } from "ags/gtk4"
 import GObject from "gi://GObject"
 import GdkWayland from "gi://GdkWayland?version=4.0"
-import { icon } from "../common/bloom"
 import { timeout } from "ags/time"
 import { MOTION } from "../common/motion"
 import { hyprDispatch } from "../../service/hypr"
 import { setOpener } from "./open"
-import { PAGES } from "./pages"
+import { PAGES, SECTIONS } from "./pages"
 import type { Page } from "./types"
-import { buildGroup, text } from "./rows"
+import { buildGroup, hairline, sign, text } from "./rows"
 import { search } from "./settingsModel"
 
 // The Settings app: an ordinary window of the running shell, so opening it starts no process. It is
@@ -22,7 +21,7 @@ const { VERTICAL } = Gtk.Orientation
 let win: Gtk.Window | null = null
 let goTo: (id: string) => void = () => {}
 
-const COLUMN = 660 // the rows and the padding beside them (_settings.scss .set-body)
+const COLUMN = 600 // the rows and the padding beside them (_settings.scss .set-body)
 
 // holds `body` in the middle, as wide as COLUMN where there is room, whatever is in it. A bare widget:
 // GTK asks a layout manager for the size instead of these, so a Box can't do it.
@@ -100,10 +99,15 @@ function build(): Gtk.Window {
     const hits = search(PAGES, q)
     if (!hits) return showPage(current)
     const box = new Gtk.Box({ orientation: VERTICAL })
-    for (const { page, rows } of hits) {
-      box.append(text(page.title, "set-head"))
-      box.append(buildGroup(rows))
-    }
+    box.add_css_class("set-hits")
+    hits.forEach(({ page, rows }) => {
+      const block = new Gtk.Box({ orientation: VERTICAL })
+      block.add_css_class("set-hit")
+      block.append(text(page.title, "set-head"))
+      // two lists of one page look alike without their names
+      block.append(buildGroup(rows, rows.filter((r) => r.kind === "list").length > 1))
+      box.append(block)
+    })
     if (!hits.length) {
       const none = text(`No setting matches “${q.trim()}”`, "set-none")
       none.set_xalign(0.5)
@@ -117,14 +121,14 @@ function build(): Gtk.Window {
   entry.connect("changed", () => showHits(entry.get_text()))
   const find = new Gtk.Box({ spacing: 8 })
   find.add_css_class("set-find")
-  find.append(icon("search"))
+  find.append(sign("search"))
   find.append(entry)
 
-  const side = new Gtk.Box({ orientation: VERTICAL })
+  const side = new Gtk.Box({ orientation: VERTICAL, spacing: 4 }) // so a hovered page never touches the current one
   side.append(find)
-  for (const page of PAGES) {
-    const inner = new Gtk.Box({ spacing: 12 })
-    inner.append(icon(page.icon))
+  const link = (page: Page) => {
+    const inner = new Gtk.Box({ spacing: 8 })
+    inner.append(sign(page.icon))
     inner.append(text(page.title, "set-nav-text"))
     const b = new Gtk.Button({ child: inner })
     b.add_css_class("set-nav")
@@ -135,8 +139,12 @@ function build(): Gtk.Window {
     nav.set(page.id, b)
     side.append(b)
   }
+  SECTIONS.forEach((pages, i) => {
+    if (i) side.append(hairline())
+    pages.forEach(link)
+  })
 
-  const close = new Gtk.Button({ child: icon("close"), halign: Gtk.Align.END, valign: Gtk.Align.START, tooltipText: "Close" })
+  const close = new Gtk.Button({ child: sign("close"), halign: Gtk.Align.END, valign: Gtk.Align.START, tooltipText: "Close" })
   close.add_css_class("set-close")
   const over = new Gtk.Overlay({ child: main })
   over.add_overlay(close)

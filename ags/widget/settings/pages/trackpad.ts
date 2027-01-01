@@ -5,7 +5,7 @@ import type { Page } from "../types"
 export const trackpad: Page = {
   id: "trackpad",
   title: "Trackpad",
-  icon: "mouse",
+  icon: "trackpad_input",
   groups: [
     [
       {

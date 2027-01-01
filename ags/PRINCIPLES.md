@@ -373,6 +373,11 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **App icons carry their app's own colour, and one part gives the light.** Pane Voice replaced the greys-only Graphite tiles.
   Flat marks were "a bit minimalistic"; the detailed One voice drawings were picked over Hung (objects on a rail) and Engraved.
   Colour stays inside the icon: the shell's own surfaces and symbols are still ink (P8, P11). The user, 2026-12-24.
+- **Settings is a menu at a window's size.** The user called it "a random stock GNOME window" beside the rest, 2027-01-01, and picked
+  "Menu" on a prototype: the menus' card, hairlines, outline signs, switches and knobless sliders, no boxes. "Stage", with an icon rail
+  and large serif readings, was rejected whole, so page titles here are SF Pro, over "page titles" in the Tacet ruling above; only
+  About's name keeps the serif. Seen live, the user had the lines between a page's sections removed, then the gaps they left, and the Wi-Fi switch moved from
+  the title back to the rows, where all switches line up. The gallery and the wallpaper picker still have the old ground, not yet ruled on.
 
 ## Sources we borrow from
 

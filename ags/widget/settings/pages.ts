@@ -13,4 +13,13 @@ import { focus } from "./pages/focus"
 import { trackpad } from "./pages/trackpad"
 import { about } from "./pages/about"
 
-export const PAGES: Page[] = [wifi, bluetooth, sound, display, appearance, notifications, menubar, dock, power, focus, trackpad, about]
+// a hairline between each in the sidebar
+export const SECTIONS: Page[][] = [
+  [wifi, bluetooth],
+  [sound, display, appearance],
+  [notifications, menubar, dock],
+  [power, focus, trackpad],
+  [about],
+]
+
+export const PAGES = SECTIONS.flat()

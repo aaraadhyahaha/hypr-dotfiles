@@ -5,7 +5,7 @@ import type { PageOf } from "./settingsModel"
 // A row reads through `value` and writes through `set`; changes apply at once. rows.ts draws them.
 
 type Base = {
-  label: string // also what search matches; a list doesn't show it
+  label: string // also what search matches; over a list it is the heading
   hint?: string
   needs?: Accessor<boolean> // dimmed and off while false
   visible?: Accessor<boolean> // gone while false (missing hardware or tool)
@@ -15,11 +15,11 @@ export type ListItem = {
   id: string // keeps the row in place when the list changes
   label: string
   sub?: string
-  icon?: string // a Pane symbol
+  icon?: string // a Material Symbols name, like every icon here
   end?: string // short text before the check mark
   on: boolean // shows the check mark
   onClick: () => void
-  ask?: { placeholder: string; submit: (text: string) => void } // a click asks for a password first
+  ask?: { placeholder: string; submit: (text: string) => void } // a click asks for a password first; shows the lock
 }
 
 export type Row = Base &

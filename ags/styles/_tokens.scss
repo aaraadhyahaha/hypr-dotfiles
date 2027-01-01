@@ -169,7 +169,7 @@ $widget-alert: $glass-alert-dark;
 $widget-photo-ink: #fff;
 $widget-photo-shade: #000;
 
-// the Settings app (_settings.scss): a frosted window (kitty's 0.8 over Hyprland's blur) in one ink
+// what you browse (widget gallery, wallpaper picker): a frosted window (kitty's 0.8 over Hyprland's blur) in one ink
 $app-bg: rgba(#f3f3f7, 0.8);
 $app-ink: $glass-ink-dark;
 $app-ink-muted: rgba(#000, 0.66);
@@ -184,6 +184,32 @@ $app-on-knob: #fff; // on a switch that is on, whose fill is $app-ink
   $app-ink-muted: rgba(#fff, 0.72);
   $app-fill: rgba(#fff, 0.08);
   $app-fill-strong: rgba(#fff, 0.16);
+}
+
+// Settings itself (_settings.scss): the bar's menu card as a window, in the app's ink. The light mode is its own, $mb-* never flip
+$set-bg: rgba(#f4f4f7, 0.8);
+$set-soft: rgba(#000, 0.66);
+$set-line: rgba(#000, 0.11);
+$set-edge: rgba(#fff, 0.55);
+$set-hover: rgba(#000, 0.05);
+$set-sel: rgba(#000, 0.09);
+$set-press: rgba(#000, 0.13);
+$set-fill: rgba(#000, 0.07);
+$set-track: rgba(#000, 0.14);
+$set-switch-off: rgba(#000, 0.2);
+$set-ring: rgba(#000, 0.6);
+@if $is-dark {
+  $set-bg: rgba(#222228, 0.74); // $mb-menu-bg, denser: a window is read for longer
+  $set-soft: rgba(#fff, 0.78); // 4.5:1 even over a white wallpaper
+  $set-line: rgba(#fff, 0.14);
+  $set-edge: rgba(#fff, 0.18);
+  $set-hover: rgba(#fff, 0.09);
+  $set-sel: rgba(#fff, 0.16);
+  $set-press: rgba(#fff, 0.22);
+  $set-fill: rgba(#fff, 0.14);
+  $set-track: rgba(#fff, 0.22);
+  $set-switch-off: rgba(#fff, 0.24);
+  $set-ring: rgba(#fff, 0.7);
 }
 
 // menu bar (bar.menubar, widget/bar/menubar/config.ts has the same numbers). White ink only, menus always

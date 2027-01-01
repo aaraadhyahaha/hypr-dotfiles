@@ -2,205 +2,335 @@
 @use "tokens" as *;
 @use "mixins" as *;
 
-// The Settings app (widget/settings): a frosted window, one ink, fills for grouping. Sizes are the
-// prototype's (~/Projects/shell-layout-prototype, `#set`).
+// The Settings app (widget/settings): the bar's menu card as a window. Rows sit straight on it, evenly:
+// no lines, gaps or boxes between sections, only a list has a heading. Sizes are the approved prototype's (~/Projects/tacet-settings-prototype, direction A).
+
+@mixin set-ring {
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px $set-ring;
+  }
+}
 
 window.Settings {
-  background-color: $app-bg;
+  border-radius: 10px; // Hyprland's, so the edge follows its corners
+  background-color: $set-bg;
+  box-shadow: inset 0 0 0 1px $set-edge;
   color: $app-ink;
   @include text-size($font-size-lg);
 
+  label {
+    transition: none;
+  }
+
   button {
     @include flat-button;
-    font-weight: normal;
     padding: 0;
-    transition: $transition;
+    font-weight: normal;
+    transition: none;
+  }
+
+  .set-i {
+    @include outline-sign;
+  }
+
+  .set-hr {
+    min-height: 1px;
+    margin: 2px $mb-inset;
+    background-color: $set-line;
   }
 
   .set-side {
-    min-width: 232px;
-    background-color: $app-fill;
+    min-width: 195px; // and its hairline
+    border-right: 1px solid $set-line;
 
     > viewport > box {
-      padding: 14px $spacing-3;
+      padding: 8px 5px;
     }
   }
 
   .set-find {
-    @include app-find;
+    min-height: 32px;
+    margin: 0 $mb-inset 2px;
+    border-bottom: 1px solid $set-line;
+    color: $set-soft;
+
+    &:focus-within {
+      border-bottom-color: $set-ring;
+    }
+  }
+
+  entry {
+    min-height: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    background: none;
+    color: $app-ink;
+    caret-color: $app-ink;
+
+    placeholder,
+    text placeholder {
+      color: $set-soft;
+      opacity: 1;
+    }
   }
 
   button.set-nav {
-    @include app-nav;
+    min-height: 28px;
+    padding: 0 $mb-inset;
+    border-radius: $mb-row-radius;
+    @include set-ring;
+
+    &:hover {
+      background-color: $set-hover;
+    }
+
+    &.on {
+      background-color: $set-sel;
+    }
+
+    &:active {
+      background-color: $set-press;
+    }
   }
 
   .set-body {
-    padding: 26px $spacing-5;
+    padding: 0 $spacing-4 $spacing-5;
   }
 
   button.set-close {
-    margin: 14px;
-  }
-
-  button.set-close,
-  button.set-round {
-    min-width: 32px;
-    min-height: 32px;
-    border-radius: $radius-full;
-    background-color: $app-fill;
-    @include focus-ring(2px);
+    min-width: 24px;
+    min-height: 24px;
+    margin: 10px;
+    border-radius: $mb-row-radius;
+    color: $set-soft;
+    @include set-ring;
 
     &:hover {
-      background-color: $app-fill-strong;
+      background-color: $set-sel;
+      color: $app-ink;
+    }
+
+    &:active {
+      background-color: $set-press;
     }
   }
 
+  // level with the close button
   .set-title {
-    @include stage($font-size-6xl);
-    margin-bottom: $spacing-4;
+    min-height: 24px;
+    padding: 10px 34px 10px $mb-inset;
+    font-weight: 600;
+    @include text-size($font-size-2xl);
   }
 
+  // the name of a list, or of a page in the search
   .set-head {
-    color: $app-ink-muted;
+    min-height: 13px;
+    padding: 10px $mb-inset 3px;
     font-weight: 600;
-    margin: $spacing-4 0 $spacing-2;
+    color: $set-soft;
+    @include text-size($font-size-sm);
+  }
+
+  .set-hits {
+    padding-top: 44px;
   }
 
   .set-none {
-    color: $app-ink-muted;
     margin-top: 80px;
-  }
-
-  .set-group {
-    padding: $spacing-1;
-    margin-bottom: $spacing-3;
-    border-radius: 18px;
-    background-color: $app-fill;
-
-    &.empty {
-      padding: 0;
-      margin: 0;
-    }
+    color: $set-soft;
   }
 
   .set-row {
-    min-height: 36px;
-    padding: 6px $spacing-3;
-    border-radius: 14px;
-    @include focus-ring;
+    min-height: 30px;
+    padding: 0 $mb-inset;
+    border-radius: $mb-row-radius;
 
     &:disabled {
-      opacity: 0.42;
+      opacity: 0.4;
     }
   }
 
-  button.set-row:hover {
-    background-color: $app-fill;
+  .tall {
+    min-height: 34px;
+    padding: 5px 0;
   }
 
-  .set-label {
-    font-weight: 600;
+  .set-row.tall {
+    padding: 5px $mb-inset;
   }
 
-  // the mark and the name, over About's rows
-  .set-brand {
-    margin-bottom: $spacing-5;
+  button.set-row {
+    @include set-ring;
 
-    .mark {
-      font-family: $font-mark;
-      font-size: 64px; // four times the mark's 16px grid
+    &:hover {
+      background-color: $set-hover;
     }
 
-    .wordmark {
-      @include stage(56px);
+    &:active {
+      background-color: $set-press;
     }
   }
 
   .set-hint {
+    color: $set-soft;
     @include text-size($font-size-base);
-    color: $app-ink-muted;
   }
 
-  // 42×26, a 20px knob inset 3px
+  .set-soft,
+  .set-value {
+    color: $set-soft;
+    font-feature-settings: "tnum";
+  }
+
+  .set-value {
+    min-width: 48px;
+  }
+
+  // the mark and the name, over About's rows
+  .set-brand {
+    padding: 10px $mb-inset 14px;
+
+    .mark {
+      font-family: $font-mark;
+      font-size: 48px; // three times the mark's 16px grid
+    }
+
+    .wordmark {
+      @include stage(40px);
+    }
+  }
+
+  // the menus' switch; its knob is the one thing here that moves
   .set-switch {
-    min-width: 42px - 6px;
-    min-height: 26px - 6px;
-    padding: 3px;
-    border-radius: $radius-full;
-    background-color: $app-fill-strong;
-    transition: $transition;
+    min-width: 32px;
+    min-height: 19px;
+    border-radius: 10px;
+    background-color: $set-switch-off;
 
     .knob {
-      min-width: 20px;
-      min-height: 20px;
-      border-radius: $radius-full;
+      min-width: 15px;
+      min-height: 15px;
+      margin-left: 2px;
+      border-radius: 9px;
       background-color: $app-knob;
+      box-shadow: 0 0 2px rgba($shadow, 0.3);
+      transition: margin-left $dur-fast $ease;
     }
 
     &.on {
       background-color: $app-ink;
 
       .knob {
+        margin-left: 15px;
         background-color: $app-on-knob;
       }
     }
   }
 
-  .set-segments {
-    @include app-segments;
+  .set-segments button {
+    min-width: 16px;
+    min-height: 22px;
+    padding: 0 $mb-inset;
+    border-radius: 6px;
+    color: $set-soft;
+    font-feature-settings: "tnum";
+    @include text-size($font-size-base);
+    @include set-ring;
+
+    &:hover {
+      background-color: $set-hover;
+      color: $app-ink;
+    }
+
+    &:active {
+      background-color: $set-press;
+    }
+
+    &.on {
+      background-color: $app-ink;
+      color: $app-on-knob;
+      font-weight: 600;
+
+      &:focus-visible {
+        box-shadow: inset 0 0 0 2px $app-on-knob;
+      }
+    }
+  }
+
+  button.set-round {
+    min-width: 22px;
+    min-height: 22px;
+    border-radius: 11px;
+    background-color: $set-fill;
+    @include set-ring;
+
+    &:hover {
+      background-color: $set-press;
+    }
+
+    &:active {
+      background-color: $app-ink;
+      color: $app-on-knob;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+    }
   }
 
   .set-step-value {
-    min-width: 84px;
-    font-weight: 600;
+    min-width: 76px;
     font-feature-settings: "tnum";
   }
 
   entry.set-field {
-    min-height: 36px;
-    margin: $spacing-1 $spacing-3 $spacing-2;
-    padding: 0 $spacing-3;
-    border: none;
-    box-shadow: none;
-    outline: none;
-    border-radius: $radius-md;
-    background: $app-fill-strong;
-    color: $app-ink;
-    caret-color: $app-ink;
+    min-height: 28px;
+    margin: 2px $mb-inset 6px 33px; // under the name
+    padding: 0 10px;
+    border-radius: $mb-row-radius;
+    background-color: $set-fill;
+
+    &:focus-within {
+      box-shadow: inset 0 0 0 1px $set-ring;
+    }
   }
 
-  .set-value {
-    min-width: 52px;
-    font-weight: 600;
-    font-feature-settings: "tnum";
-  }
-
+  // the menus' line, without a knob. Only the trough takes a click, so it is taller than what it draws
   scale {
     padding: 0;
-    min-height: 28px;
+    border-radius: $mb-row-radius;
+    @include set-ring;
 
     trough {
-      min-height: 6px;
-      border-radius: $radius-full;
-      background-color: $app-fill-strong;
+      min-height: 5px;
+      padding: 6px 0;
+      border: none;
+      outline: none;
+      border-radius: 9px;
+      background-color: $set-track;
+      background-clip: content-box;
     }
 
     highlight {
-      min-height: 6px;
-      border-radius: $radius-full;
+      min-height: 5px;
+      margin: 0;
+      border: none;
+      border-radius: 9px;
       background-color: $app-ink;
     }
 
     slider {
-      min-width: 20px;
-      min-height: 20px;
-      margin: -7px;
+      min-width: 1px;
+      min-height: 5px;
+      margin: 0;
+      padding: 0;
       border: none;
-      border-radius: $radius-full;
-      background-color: $app-knob;
-      box-shadow: 0 1px 3px rgba($shadow, 0.4);
+      outline: none;
+      box-shadow: none;
+      background: none;
     }
-
-    @include focus-ring;
   }
 }

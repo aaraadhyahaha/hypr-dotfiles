@@ -13,7 +13,7 @@ const show = (key: BarKey, label: string): Row => ({
 export const menubar: Page = {
   id: "menubar",
   title: "Menu Bar",
-  icon: "desktop_windows",
+  icon: "web_asset",
   groups: [
     [
       show("barBluetooth", "Bluetooth"),

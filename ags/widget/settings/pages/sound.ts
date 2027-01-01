@@ -22,7 +22,6 @@ const devices = (label: "Output" | "Input", list: typeof speakers, icon: (e: Ast
     return list().map((e) => ({
       id: String(e.id),
       label: names.get(e) ?? full(e),
-      sub: label,
       icon: icon(e),
       on: createBinding(e, "isDefault")(),
       onClick: () => e.set_is_default(true),

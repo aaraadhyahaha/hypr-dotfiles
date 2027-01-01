@@ -37,6 +37,16 @@ $transition: color $dur-fast $ease, background-color $dur-fast $ease, border-col
   letter-spacing: 0;
 }
 
+// Material's outline signs, in the bar's menus and Settings
+@mixin outline-sign {
+  font-family: "Material Symbols Rounded";
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-feature-settings: "liga" 1;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+}
+
 // strip the theme's default button chrome
 @mixin edit-scrim {
   background-color: $edit-scrim;

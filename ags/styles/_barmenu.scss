@@ -33,12 +33,7 @@ window.mb-host {
 
   // Material's own, not Pane's: menus are text with small outline signs
   .mb-i {
-    font-family: "Material Symbols Rounded";
-    font-size: 16px;
-    font-weight: 400;
-    letter-spacing: 0;
-    font-feature-settings: "liga" 1;
-    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+    @include outline-sign;
   }
 }
 

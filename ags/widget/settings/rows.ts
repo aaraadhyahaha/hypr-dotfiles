@@ -1,6 +1,6 @@
 import Pango from "gi://Pango"
 import { Gtk } from "ags/gtk4"
-import { follow, icon } from "../common/bloom"
+import { follow } from "../common/bloom"
 import { commitScale } from "../common/commitScale"
 import type { ListItem, Row } from "./types"
 import { clamp } from "../../service/values"
@@ -16,6 +16,19 @@ export function text(s: string, cls: string): Gtk.Label {
   return l
 }
 
+/** an outline sign, as in the bar's menus */
+export function sign(name: string, cls = "set-i"): Gtk.Label {
+  const l = new Gtk.Label({ label: name })
+  l.add_css_class(cls)
+  return l
+}
+
+export function hairline(): Gtk.Widget {
+  const line = new Gtk.Box()
+  line.add_css_class("set-hr")
+  return line
+}
+
 const toggle = (w: Gtk.Widget, cls: string, on: boolean) => (on ? w.add_css_class(cls) : w.remove_css_class(cls))
 
 // label over an optional hint · the control at the end
@@ -29,6 +42,7 @@ function layout(row: Row, control: Gtk.Widget): Gtk.Box {
     words.append(hint)
   }
   const box = new Gtk.Box({ spacing: 16 })
+  if (row.hint) box.add_css_class("tall")
   box.append(words)
   control.set_valign(Gtk.Align.CENTER)
   box.append(control)
@@ -37,24 +51,22 @@ function layout(row: Row, control: Gtk.Widget): Gtk.Box {
 
 // the whole row toggles
 function switchRow(row: Extract<Row, { kind: "switch" }>): Gtk.Widget {
-  // the knob only moves by halign if it expands; the explicit false stops that reaching the row
-  const knob = new Gtk.Box({ halign: Gtk.Align.START, hexpand: true })
+  const knob = new Gtk.Box({ valign: Gtk.Align.CENTER })
   knob.add_css_class("knob")
-  const track = new Gtk.Box({ hexpand: false })
+  const track = new Gtk.Box({ valign: Gtk.Align.CENTER })
   track.add_css_class("set-switch")
   track.append(knob)
   const b = new Gtk.Button({ child: layout(row, track), accessibleRole: Gtk.AccessibleRole.SWITCH })
   b.connect("clicked", () => row.set(!row.value.get()))
   follow(b, row.value, (on) => {
     toggle(track, "on", on)
-    knob.set_halign(on ? Gtk.Align.END : Gtk.Align.START)
     b.update_state([Gtk.AccessibleState.CHECKED], [on ? Gtk.AccessibleTristate.TRUE : Gtk.AccessibleTristate.FALSE] as any)
   })
   return b
 }
 
 function segmentRow(row: Extract<Row, { kind: "segment" }>): Gtk.Widget {
-  const box = new Gtk.Box()
+  const box = new Gtk.Box({ spacing: 2 })
   box.add_css_class("set-segments")
   const buttons = row.choices.map((c) => {
     const b = new Gtk.Button({ label: c.text })
@@ -73,7 +85,7 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>): Gtk.Widget {
   const val = new Gtk.Label({ xalign: 1 })
   val.add_css_class("set-value")
   const sync = commitScale(scale, { snap: row.snap, show: (v) => val.set_label(row.text(v)), commit: row.set, live: row.live })
-  const box = new Gtk.Box({ spacing: 14 })
+  const box = new Gtk.Box({ spacing: 12 })
   box.append(scale)
   box.append(val)
   follow(box, row.value, sync)
@@ -84,11 +96,11 @@ function sliderRow(row: Extract<Row, { kind: "slider" }>): Gtk.Widget {
 }
 
 function stepperRow(row: Extract<Row, { kind: "stepper" }>): Gtk.Widget {
-  const box = new Gtk.Box({ spacing: 8 })
+  const box = new Gtk.Box({ spacing: 6 })
   const val = new Gtk.Label()
   val.add_css_class("set-step-value")
   const button = (name: string, tip: string, by: number) => {
-    const b = new Gtk.Button({ child: icon(name), tooltipText: tip, valign: Gtk.Align.CENTER })
+    const b = new Gtk.Button({ child: sign(name), tooltipText: tip, valign: Gtk.Align.CENTER })
     b.add_css_class("set-round")
     b.connect("clicked", () => row.set(clamp(row.value.get() + by, row.min, row.max)))
     return b
@@ -107,7 +119,7 @@ function stepperRow(row: Extract<Row, { kind: "stepper" }>): Gtk.Widget {
 }
 
 function infoRow(row: Extract<Row, { kind: "info" }>): Gtk.Widget {
-  const l = text("", "set-hint")
+  const l = text("", "set-soft")
   follow(l, row.value, (v) => l.set_label(v))
   return layout(row, l)
 }
@@ -115,11 +127,11 @@ function infoRow(row: Extract<Row, { kind: "info" }>): Gtk.Widget {
 function goRow(row: Extract<Row, { kind: "go" }>): Gtk.Widget {
   const end = new Gtk.Box({ spacing: 8 })
   if (row.value) {
-    const l = text("", "set-hint")
+    const l = text("", "set-soft")
     follow(l, row.value, (v) => l.set_label(v))
     end.append(l)
   }
-  end.append(icon("chevron_right"))
+  end.append(sign("chevron_right"))
   const b = new Gtk.Button({ child: layout(row, end) })
   b.connect("clicked", row.onClick)
   return b
@@ -128,16 +140,14 @@ function goRow(row: Extract<Row, { kind: "go" }>): Gtk.Widget {
 // one line of a list; `update` changes it in place, so a rescan never takes a half-typed password
 function listItem(first: ListItem) {
   let item = first
-  const glyph = icon("")
+  const glyph = sign("")
   const name = text("", "set-label")
-  const sub = text("", "set-hint")
-  const words = new Gtk.Box({ orientation: VERTICAL, valign: Gtk.Align.CENTER, hexpand: true })
-  words.append(name)
-  words.append(sub)
-  const end = text("", "set-hint")
-  const check = icon("check")
-  const line = new Gtk.Box({ spacing: 12 })
-  for (const w of [glyph, words, end, check]) line.append(w)
+  name.set_hexpand(true)
+  const end = text("", "set-soft")
+  const sub = text("", "set-soft")
+  const mark = sign("") // in use, or locked; no room is kept for it, so the ends line up with the switches
+  const line = new Gtk.Box({ spacing: 8 })
+  for (const w of [glyph, name, end, sub, mark]) line.append(w)
   const b = new Gtk.Button({ child: line })
   b.add_css_class("set-row")
 
@@ -172,7 +182,8 @@ function listItem(first: ListItem) {
     sub.set_label(item.sub ?? "")
     end.set_visible(!!item.end)
     end.set_label(item.end ?? "")
-    check.set_visible(item.on)
+    mark.set_visible(item.on || !!item.ask)
+    mark.set_label(item.on ? "check" : "lock")
     if (item.ask) field.set_placeholder_text(item.ask.placeholder)
     else if (field.visible) closeField()
   }
@@ -180,9 +191,10 @@ function listItem(first: ListItem) {
   return { root, update }
 }
 
-function listRow(row: Extract<Row, { kind: "list" }>): Gtk.Widget {
+function listRow(row: Extract<Row, { kind: "list" }>, heading: boolean): Gtk.Widget {
   const box = new Gtk.Box({ orientation: VERTICAL })
-  const none = text("", "set-hint")
+  if (heading) box.append(text(row.label, "set-head"))
+  const none = text("", "set-soft")
   none.add_css_class("set-row")
   follow(none, row.empty, (s) => none.set_label(s))
   box.append(none)
@@ -211,7 +223,7 @@ function listRow(row: Extract<Row, { kind: "list" }>): Gtk.Widget {
   return box
 }
 
-function draw(row: Row): Gtk.Widget {
+function draw(row: Row, heading: boolean): Gtk.Widget {
   switch (row.kind) {
     case "switch": return switchRow(row)
     case "segment": return segmentRow(row)
@@ -219,22 +231,23 @@ function draw(row: Row): Gtk.Widget {
     case "stepper": return stepperRow(row)
     case "info": return infoRow(row)
     case "go": return goRow(row)
-    case "list": return listRow(row)
+    case "list": return listRow(row, heading)
   }
 }
 
-export function buildRow(row: Row): Gtk.Widget {
-  const w = draw(row)
+function buildRow(row: Row, heading: boolean): Gtk.Widget {
+  const w = draw(row, heading)
   if (row.kind !== "list") w.add_css_class("set-row") // a list's lines are rows themselves
   if (row.needs) follow(w, row.needs, (on) => w.set_sensitive(on))
   return w
 }
 
-export function buildGroup(rows: Row[]): Gtk.Widget {
+/** rows in a block; `headings`: whether its lists say their name */
+export function buildGroup(rows: Row[], headings = true): Gtk.Widget {
   const box = new Gtk.Box({ orientation: VERTICAL })
   box.add_css_class("set-group")
   for (const r of rows) {
-    const w = buildRow(r)
+    const w = buildRow(r, headings)
     box.append(w)
     // followed by the group: a hidden row never maps, so it couldn't follow anything itself
     if (r.visible)

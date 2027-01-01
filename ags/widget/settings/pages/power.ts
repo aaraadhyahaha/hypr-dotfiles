@@ -24,7 +24,7 @@ const timer = (key: "dimAfter" | "lockAfter" | "sleepAfter", label: string, choi
 export const power: Page = {
   id: "power",
   title: "Power and battery",
-  icon: "battery_5_bar",
+  icon: "battery_horiz_075",
   groups: [
     [
       {

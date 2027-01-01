@@ -32,7 +32,7 @@ const row = (key: SegmentKey | SwitchKey | SliderKey, hint?: string): Row => {
 export const dock: Page = {
   id: "dock",
   title: "Dock",
-  icon: "apps",
+  icon: "dock_to_bottom",
   groups: [
     [row("mode", "Dodge hides it under windows"), row("position"), row("iconSize")],
     [row("magnify"), row("magnification")],
