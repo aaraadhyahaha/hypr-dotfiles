@@ -4,7 +4,8 @@
     python3 .github/readme/build.py [wallpaper]
 
 GitHub loads no fonts inside an SVG image, so all text is turned into outlines
-with rsvg-convert. Needs rsvg-convert, ImageMagick, Tacet Serif and Adwaita Sans.
+with rsvg-convert. Needs rsvg-convert, ImageMagick, Tacet Serif, Adwaita Sans
+and Material Symbols Rounded.
 The screenshots (../assets/*.webp) are embedded, so run this again after
 retaking one.
 """
@@ -26,6 +27,7 @@ WALLPAPER = Path(
 
 SERIF = "Tacet Serif Display"
 SANS = "Adwaita Sans"
+SYMBOLS = "Material Symbols Rounded"
 
 PLATE = "#101317"
 RAISED = "#1a1f26"
@@ -466,6 +468,37 @@ def river():
     p.save("river")
 
 
+def osd():
+    """The shell's OSD (ags/styles/_osd.scss), enlarged, in three of its states."""
+    title = "Volume and brightness"
+    lines = (
+        "One small card above the dock, drawn like the menus. It leaves by itself.",
+        "It also answers for the microphone, Caps Lock, the keyboard light and a new sound output.",
+    )
+    p = Panel(W, 290, f"{title}. {' '.join(lines)}")
+    p.plate(8, 8, W - 16, 274)
+    p.edge(8, 8, W - 16, 274)
+    p.title(44, 76, title, 44)
+    for i, line in enumerate(lines):
+        p.text(44, 116 + i * 31, line, 21, MUTED)
+    cw, ch, top = 365, 62, 184
+    for i, (sign, level, value) in enumerate((("light_mode", 0.7, "70%"), ("volume_off", 0.35, "—"), ("mic_off", None, "Mic muted"))):
+        x = 36 + i * (cw + 16.5)
+        mid = top + ch / 2
+        p.rect(x, top, cw, ch, 19, RAISED)
+        p.edge(x, top, cw, ch, 19, 0.2)
+        p.text(x + 20, mid + 13, sign, 26, INK, SYMBOLS)
+        if level is None:
+            p.text(x + 61, mid + 7, value, 19)
+            continue
+        muted = value == "—"
+        line = cw - 61 - 84
+        p.rect(x + 61, mid - 3.5, line, 7, 3.5, INK, 'fill-opacity=".22"')
+        p.rect(x + 61, mid - 3.5, round(line * level), 7, 3.5, INK, 'fill-opacity=".5"' if muted else "")
+        p.text(x + cw - 21, mid + 7, value, 19, MUTED if muted else INK, SANS, 400, "end")
+    p.save("osd")
+
+
 def lock():
     p = Panel(W, 756, "Lock screen: a program of its own, with hyprlock as the fallback")
     p.image(data_uri(ASSETS / "lock.webp"), 8, 8, 1184, 740, 26)
@@ -507,6 +540,7 @@ def tour():
     half("notices", "datemenu.webp", "Notifications", "Beside the calendar.", ["Super", "N"])
     half("widgets", "widgets.webp", "Widgets", "Drag them out of the gallery.", ["Super", "G"])
     half("capture", "shotmenu.webp", "Screenshots", "Region, window or screen, and recording.", ["Print"])
+    osd()
     wide("themes", "themes.webp", "Light and dark", [
         "matugen tints the surfaces from the wallpaper and themes the shell, kitty, fish, starship,",
         "GTK, Qt and hyprlock together.",

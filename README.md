@@ -38,6 +38,8 @@
 <img src=".github/assets/settings.svg" alt="Settings app, Super+comma" width="50%"><img src=".github/assets/notices.svg" alt="Notifications and calendar, Super+N" width="50%">
 <img src=".github/assets/widgets.svg" alt="Desktop widget gallery, Super+G" width="50%"><img src=".github/assets/capture.svg" alt="Screenshots and recording, Print" width="50%">
 
+<img src=".github/assets/osd.svg" alt="Volume and brightness: one small card above the dock, drawn like the menus, that leaves by itself. It also answers for the microphone, Caps Lock, the keyboard light and a new sound output" width="100%">
+
 <a href="https://github.com/InioX/matugen"><img src=".github/assets/themes.svg" alt="Light and dark: matugen themes the shell, kitty, fish, starship, GTK, Qt and hyprlock from the wallpaper" width="100%"></a>
 
 <a name="keys"></a>
