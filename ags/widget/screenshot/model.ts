@@ -33,6 +33,32 @@ export const defaultRect = (b: Rect): Rect => ({
   w: Math.round(b.w / 2), h: Math.round(b.h / 2),
 })
 
+// --- the outline's geometry (Screenshot.tsx `Selection`)
+
+// a rect as it lands in the capture: whole logical pixels (`geometry`), then each edge on a
+// physical one (`physicalCrop`), so the outline is drawn where the cut is made and stays sharp
+export function captured(r: Rect, scale: number): Rect {
+  const px = (v: number) => Math.round(v * scale) / scale
+  const x = px(Math.round(r.x)), y = px(Math.round(r.y))
+  return { x, y, w: px(Math.round(r.x) + Math.round(r.w)) - x, h: px(Math.round(r.y) + Math.round(r.h)) - y }
+}
+
+// a stroke width as a whole number of physical pixels, never none
+export const stroke = (w: number, scale: number) => Math.max(1, Math.round(w * scale)) / scale
+
+// `r` grown by `by` on every side, held inside bounds: an edge on the screen's edge draws inward
+export function frameBox(r: Rect, by: number, b: Rect): Rect {
+  const x = Math.max(b.x, r.x - by), y = Math.max(b.y, r.y - by)
+  return {
+    x, y,
+    w: Math.min(b.x + b.w, r.x + r.w + by) - x,
+    h: Math.min(b.y + b.h, r.y + r.h + by) - y,
+  }
+}
+
+// how far a corner stroke runs along a side: short sides keep a gap between their two corners
+export const armLength = (side: number, max: number) => Math.min(max, side * 0.35)
+
 // what a press at (px, py) grabs: a handle (within `grab` of an edge), the inside, or nothing
 export function hitTest(r: Rect, px: number, py: number, grab = 12): Hit {
   const inX = px >= r.x - grab && px <= r.x + r.w + grab
@@ -133,6 +159,7 @@ export type Client = {
   hidden?: boolean
   mapped?: boolean
   focusHistoryID?: number
+  fullscreen?: number
 }
 
 // the topmost visible client under the global point (x, y): floating above tiled, then most

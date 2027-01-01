@@ -13,7 +13,8 @@ import { recording, stopRecording } from "../../service/recorder"
 import { capture as captureShot, mode, setMode } from "./Toolbar"
 import {
     type Client, type Hit, type Mode, type Rect,
-    CURSOR, defaultRect, dragRect, geometry, hitTest, physicalCrop, windowAt,
+    CURSOR, armLength, captured, defaultRect, dragRect, frameBox, geometry, hitTest, physicalCrop,
+    stroke, windowAt,
 } from "./model"
 
 const HOME = GLib.get_home_dir()
@@ -65,10 +66,16 @@ export const screenshotRegion = () => {
 const rgba = (red: number, green: number, blue: number, alpha: number) =>
     new Gdk.RGBA({ red, green, blue, alpha })
 const DIM = rgba(0, 0, 0, 0.4)
-const EDGE = rgba(1, 1, 1, 1)
-const SHADE = rgba(0, 0, 0, 0.4) // a hairline by the white, so it shows on a white page
-const HANDLE = 12
+const INK = rgba(1, 1, 1, 1)
+const SHADE = rgba(0, 0, 0, 0.45) // flanks the ink, so it shows on a white page
 const PLATE = rgba(34 / 255, 34 / 255, 40 / 255, 0.86) // the menus' card, denser: nothing blurs behind it
+const PLATE_EDGE = rgba(1, 1, 1, 0.2)
+// Engraver's contrast: a fine rule all round, heavy strokes where it can be held
+const RULE = 1.5
+const HEAVY = 5
+const ARM = 12 // a corner stroke along each side: hitTest's grab
+const BAR = 22 // the mid-side handle
+const WINDOW_GAP = 5 // clears a window's rounded corners: the rule passes outside the captured square
 
 // The session's dim + selection, painted as GPU render nodes. A cairo DrawingArea
 // rasterised a monitor-sized surface on the CPU every drag frame (and GJS held each one
@@ -79,6 +86,7 @@ const Selection = GObject.registerClass(
         declare _mode: Mode
         declare _rect: Rect | null
         declare _handles: boolean
+        declare _radius: number
         declare _size: Pango.Layout
 
         constructor() {
@@ -86,77 +94,122 @@ const Selection = GObject.registerClass(
             this._mode = "region"
             this._rect = null
             this._handles = false
+            this._radius = 0
             this._size = this.create_pango_layout("")
             this._size.set_font_description(Pango.FontDescription.from_string("SF Pro Text Semi-Bold 12px"))
+            const figures = Pango.AttrList.new()
+            figures.insert(Pango.attr_font_features_new("tnum"))
+            this._size.set_attributes(figures)
         }
 
-        // region: the rect with its size (and handles); window: the hovered window, null = none;
-        // screen: just an outline
-        paint(mode: Mode, rect: Rect | null, handles = false) {
+        // region: the rect with its size (and mid handles); window: the hovered window and its
+        // corner radius, null = none; screen: just an outline
+        paint(mode: Mode, rect: Rect | null, handles = false, radius = 0) {
             this._mode = mode
             this._rect = rect
             this._handles = handles
+            this._radius = radius
             this.queue_draw()
         }
 
         vfunc_snapshot(s: Gtk.Snapshot) {
             const w = this.get_width()
             const h = this.get_height()
+            const screen = { x: 0, y: 0, w, h }
+            const scale = this.get_native()?.get_surface()?.get_scale() ?? this.get_scale_factor()
+            const box = ({ x, y, w: rw, h: rh }: Rect) => new Graphene.Rect().init(x, y, rw, rh)
+            const rounded = (r: Rect, radius: number) => new Gsk.RoundedRect().init_from_rect(box(r), radius)
             const fill = (c: Gdk.RGBA, x: number, y: number, rw: number, rh: number) => {
-                if (rw > 0 && rh > 0) s.append_color(c, new Graphene.Rect().init(x, y, rw, rh))
+                if (rw > 0 && rh > 0) s.append_color(c, box({ x, y, w: rw, h: rh }))
             }
-            const frame = (c: Gdk.RGBA, x: number, y: number, rw: number, rh: number, b: number) => {
-                fill(c, x, y, rw, b)
-                fill(c, x, y + rh - b, rw, b)
-                fill(c, x, y + b, b, rh - 2 * b)
-                fill(c, x + rw - b, y + b, b, rh - 2 * b)
-            }
-            const round = (c: Gdk.RGBA, x: number, y: number, rw: number, rh: number, r: number) => {
-                const rect = new Graphene.Rect().init(x, y, rw, rh)
-                s.push_rounded_clip(new Gsk.RoundedRect().init_from_rect(rect, r))
-                s.append_color(c, rect)
+            const round = (c: Gdk.RGBA, r: Rect, radius: number) => {
+                s.push_rounded_clip(rounded(r, radius))
+                s.append_color(c, box(r))
                 s.pop()
             }
-            // a 2px outline just inside the rect, and its hairline
-            const outline = ({ x, y, w: rw, h: rh }: Rect) => {
-                const b = Math.min(2, rw / 2, rh / 2)
-                frame(EDGE, x, y, rw, rh, b)
-                if (rw > 6 && rh > 6) frame(SHADE, x + b, y + b, rw - 2 * b, rh - 2 * b, 1)
+            const border = (c: Gdk.RGBA, r: Rect, radius: number, width: number) =>
+                s.append_border(rounded(r, radius), [width, width, width, width], [c, c, c, c])
+
+            const hair = 1 / scale
+            const rule = stroke(RULE, scale)
+            const heavy = stroke(HEAVY, scale)
+            // everything is drawn outward from `r`, so no captured pixel is covered (except
+            // against the screen's edge). radius is the shape's own, at `r`.
+            const outline = (r: Rect, radius: number) => {
+                const ring = (c: Gdk.RGBA, from: number, width: number) =>
+                    border(c, frameBox(r, from + width, screen), radius && radius + from + width, width)
+                ring(SHADE, 0, hair)
+                ring(INK, hair, rule)
+                ring(SHADE, hair + rule, hair)
+
+                // the corners: the same ring, heavy, seen only near each corner
+                const outer = frameBox(r, hair + heavy, screen)
+                const corner = radius && radius + hair + heavy
+                const reach = Math.max(corner, hair + heavy) // past the bend, then the arm
+                const aw = reach + armLength(r.w, ARM)
+                const ah = reach + armLength(r.h, ARM)
+                for (const right of [false, true])
+                    for (const bottom of [false, true]) {
+                        s.push_clip(box({
+                            x: right ? outer.x + outer.w - aw + hair : outer.x - hair,
+                            y: bottom ? outer.y + outer.h - ah + hair : outer.y - hair,
+                            w: aw, h: ah,
+                        }))
+                        ring(SHADE, hair + heavy, hair)
+                        border(INK, outer, corner || 2, heavy)
+                        s.pop()
+                    }
             }
 
-            if (this._mode === "screen") return outline({ x: 0, y: 0, w, h })
-            const r = this._rect
-            if (!r) return fill(DIM, 0, 0, w, h)
+            if (this._mode === "screen") return outline(screen, 0)
+            if (!this._rect) return fill(DIM, 0, 0, w, h)
 
+            // the bright hole is exactly what gets captured
+            const r = captured(this._rect, scale)
             const { x, y, w: rw, h: rh } = r
             fill(DIM, 0, 0, w, y)
             fill(DIM, 0, y + rh, w, h - y - rh)
             fill(DIM, 0, y, x, rh)
             fill(DIM, x + rw, y, w - x - rw, rh)
-            outline(r)
-            if (this._mode !== "region") return
+            if (this._mode === "window") {
+                // a square window has nothing to clear
+                if (!this._radius) return outline(r, 0)
+                return outline(frameBox(r, WINDOW_GAP, screen), this._radius + WINDOW_GAP)
+            }
+            outline(r, 0)
 
             if (this._handles) {
-                for (const hx of [x, x + rw / 2, x + rw])
-                    for (const hy of [y, y + rh / 2, y + rh])
-                        if (hx !== x + rw / 2 || hy !== y + rh / 2) {
-                            const [left, top] = [hx - HANDLE / 2, hy - HANDLE / 2]
-                            round(SHADE, left - 1, top - 1, HANDLE + 2, HANDLE + 2, HANDLE / 2 + 1)
-                            round(EDGE, left, top, HANDLE, HANDLE, HANDLE / 2)
-                        }
+                const out = frameBox(r, hair + heavy, screen)
+                const bar = (b: Rect) => {
+                    round(SHADE, frameBox(b, hair, screen), 2 + hair)
+                    round(INK, b, 2)
+                }
+                // only where a side is long enough to keep them apart from the corners
+                if (rw >= 3 * BAR) {
+                    const left = x + (rw - BAR) / 2
+                    bar({ x: left, y: out.y, w: BAR, h: heavy })
+                    bar({ x: left, y: out.y + out.h - heavy, w: BAR, h: heavy })
+                }
+                if (rh >= 3 * BAR) {
+                    const top = y + (rh - BAR) / 2
+                    bar({ x: out.x, y: top, w: heavy, h: BAR })
+                    bar({ x: out.x + out.w - heavy, y: top, w: heavy, h: BAR })
+                }
             }
 
-            this._size.set_text(`${Math.round(rw)} × ${Math.round(rh)}`, -1)
+            this._size.set_text(`${Math.round(this._rect.w)} × ${Math.round(this._rect.h)}`, -1)
             const [tw, th] = this._size.get_pixel_size()
-            const [pw, ph] = [tw + 16, th + 8]
+            const [pw, ph] = [tw + 20, th + 8]
             // above the selection, else under it, else inside its top edge
-            const gap = 4 + HANDLE / 2
+            const gap = 6 + HEAVY
             const top = y >= ph + gap ? y - gap - ph : y + rh + gap + ph <= h ? y + rh + gap : y + gap
-            const left = Math.max(0, Math.min(w - pw, x + (rw - pw) / 2))
-            round(PLATE, left, top, pw, ph, 8)
+            const left = Math.round(Math.max(0, Math.min(w - pw, x + (rw - pw) / 2)))
+            const plate = captured({ x: left, y: top, w: pw, h: ph }, scale)
+            round(PLATE, plate, 8)
+            border(PLATE_EDGE, plate, 8, stroke(1, scale))
             s.save()
-            s.translate(new Graphene.Point({ x: left + 8, y: top + 4 }))
-            s.append_layout(this._size, EDGE)
+            s.translate(new Graphene.Point({ x: plate.x + 10, y: plate.y + 4 }))
+            s.append_layout(this._size, INK)
             s.restore()
         }
     },
@@ -284,6 +337,7 @@ export default function Screenshot() {
     let clients: Client[] = []
     let shown: number[] = []
     let loaded = false
+    let rounding = 0
     let hover: Client | null = null
     let locked = false
     // the drag in progress
@@ -299,15 +353,19 @@ export default function Screenshot() {
     const draw = () => {
         const m = mode.get()
         if (m === "region") area.paint(m, region, !(dragging && hit === "new"))
-        else area.paint(m, m === "window" ? local(hover) : null)
+        // fullscreen windows and the desk (hypr/conf/desk.lua, workspace 10) have square corners
+        else if (m === "window") area.paint(m, local(hover), false, hover?.fullscreen === 2 || hover?.workspace.id === 10 ? 0 : rounding)
+        else area.paint(m, null)
     }
 
     const loadWindows = async () => {
         try {
-            const [c, m] = await Promise.all([
+            const [c, m, o] = await Promise.all([
                 execAsync(["hyprctl", "clients", "-j"]),
                 execAsync(["hyprctl", "monitors", "-j"]),
+                execAsync(["hyprctl", "getoption", "decoration:rounding", "-j"]),
             ])
+            rounding = JSON.parse(o).int ?? 0
             clients = JSON.parse(c)
             shown = JSON.parse(m)
                 .flatMap((o: any) => [o.activeWorkspace?.id, o.specialWorkspace?.id])

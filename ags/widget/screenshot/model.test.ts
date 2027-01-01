@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import {
   TIMERS, nextTimer, timerLabel, FPS, nextFps, fpsLabel,
   type Client, type Rect, defaultRect, dragRect, geometry, hitTest, windowAt,
-  type Output, physicalCrop,
+  type Output, physicalCrop, captured, stroke, frameBox, armLength,
 } from "./model.ts"
 
 test("nextTimer cycles through the delays and wraps", () => {
@@ -131,4 +131,35 @@ test("physicalCrop gives up on spanning, empty or garbage geometry", () => {
   assert.equal(physicalCrop("1500,0 200x100", [edp, side]), null)
   assert.equal(physicalCrop("10,10 0x50", [edp]), null)
   assert.equal(physicalCrop("nope", [edp]), null)
+})
+
+test("captured lands where physicalCrop cuts, at every scale", () => {
+  const r = { x: 101.4, y: 7, w: 33.3, h: 6 }
+  for (const scale of [1, 1.2, 1.25, 1.5]) {
+    const c = captured(r, scale)
+    const crop = physicalCrop(geometry(r, { x: 0, y: 0 }), [
+      { name: "a", x: 0, y: 0, width: 1920, height: 1200, scale },
+    ])!
+    assert.equal(Math.round(c.x * scale), crop.x)
+    assert.equal(Math.round(c.w * scale), crop.w)
+    assert.equal(Math.round(c.h * scale), crop.h)
+  }
+})
+
+test("stroke is whole physical pixels and never vanishes", () => {
+  assert.equal(stroke(1.5, 1), 2)
+  assert.equal(stroke(1.5, 1.2), 2 / 1.2)
+  assert.equal(stroke(0.1, 1), 1)
+})
+
+test("frameBox grows outward, and stops at the screen's edge", () => {
+  const b = { x: 0, y: 0, w: 100, h: 100 }
+  assert.deepEqual(frameBox({ x: 10, y: 10, w: 20, h: 20 }, 4, b), { x: 6, y: 6, w: 28, h: 28 })
+  assert.deepEqual(frameBox({ x: 0, y: 90, w: 20, h: 10 }, 4, b), { x: 0, y: 86, w: 24, h: 14 })
+  assert.deepEqual(frameBox(b, 4, b), b)
+})
+
+test("armLength shrinks on short sides", () => {
+  assert.equal(armLength(400, 12), 12)
+  assert.equal(armLength(10, 12), 3.5)
 })
