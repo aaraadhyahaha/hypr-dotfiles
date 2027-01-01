@@ -40,7 +40,7 @@
 
 <img src=".github/assets/osd.svg" alt="Volume and brightness: one small card above the dock, drawn like the menus, that leaves by itself. It also answers for the microphone, Caps Lock, the keyboard light and a new sound output" width="100%">
 
-<a href="https://github.com/InioX/matugen"><img src=".github/assets/themes.svg" alt="Light and dark: matugen themes the shell, kitty, fish, starship, GTK, Qt and hyprlock from the wallpaper" width="100%"></a>
+<a href="https://github.com/InioX/matugen"><img src=".github/assets/themes.svg" alt="Light and dark, Super+W: pick a wallpaper from a grid, and matugen themes the shell, kitty, fish, starship, GTK, Qt and hyprlock from it" width="100%"></a>
 
 <a name="keys"></a>
 <br>

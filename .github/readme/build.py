@@ -542,8 +542,8 @@ def tour():
     half("capture", "shotmenu.webp", "Screenshots", "Region, window or screen, then edit or copy. Or record.", ["Print"])
     osd()
     wide("themes", "themes.webp", "Light and dark", [
-        "matugen tints the surfaces from the wallpaper and themes the shell, kitty, fish, starship,",
-        "GTK, Qt and hyprlock together.",
+        "Pick a wallpaper from a grid, with the arrow keys or the mouse. matugen then tints the surfaces",
+        "from it and themes the shell, kitty, fish, starship, GTK, Qt and hyprlock together.",
     ], ["Super", "W"])
 
 
