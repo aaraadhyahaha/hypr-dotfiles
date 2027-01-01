@@ -3,7 +3,7 @@ import GLib from "gi://GLib"
 import { createState } from "ags"
 import { Gdk, Gtk } from "ags/gtk4"
 import { bloomBadge, bloomHead, bloomPills, bloomRow, bloomSwitchRow, setTone, toneOfIcon } from "../common/bloom"
-import { glassMenu, menuSep, type GlassMenu } from "../common/glassMenu"
+import { contextMenu, menuSep, type ContextMenu } from "../common/contextMenu"
 import { openPath, openTrash } from "../files/fileList.ts"
 import { config, update } from "./store.ts"
 import { actionsOf, activeAddress, classesOf, closeApp, focusWindow, gatherApp, hideApp, items, killApp, launchAction, minimize, refresh } from "./service.ts"
@@ -19,7 +19,7 @@ import { emptyQuestion, itemsText } from "./trashModel.ts"
 import type { Stack } from "./configModel.ts"
 import type { Position, Rect } from "./types.ts"
 
-// The dock's context menu (with no app key: the settings page; for a clicked stack: its files): one glass menu (core.glass-menu), refilled on every open. It hangs from a 1px
+// The dock's context menu (with no app key: the settings page; for a clicked stack: its files): one menu (core.context-menu), refilled on every open. It hangs from a 1px
 // anchor box placed in the dock's overlay at the icon's edge (a popover can't parent to the strip).
 
 type Opts = {
@@ -58,7 +58,7 @@ export class DockMenu {
   private anchor: Gtk.Box
   private pop: Gtk.Popover
   private panel: Gtk.Box
-  private fill: GlassMenu["fill"]
+  private fill: ContextMenu["fill"]
   private choose: (act: () => void) => void
   private over = new Gtk.Overlay() // carries the app's badge over the card's edge
   private alt = false
@@ -75,7 +75,7 @@ export class DockMenu {
     this.anchor.set_size_request(1, 1)
     o.overlay.add_overlay(this.anchor)
 
-    const menu = glassMenu({
+    const menu = contextMenu({
       from: o.position,
       position: SIDE[o.position],
       wrap: (card) => {

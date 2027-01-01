@@ -10,7 +10,7 @@ import { execAsync } from "ags/process"
 import { Motion, LIFT, MOTION, EASE } from "../common/motion"
 import { bloomRow, bloomThumb } from "../common/bloom"
 import { createDeskMenu, createEditor, menuUp, onMenuUp } from "./menu"
-import { MENU_PAD, MENU_WIDTH } from "../common/glassMenu"
+import { MENU_PAD, MENU_WIDTH } from "../common/contextMenu"
 import { parseAwwwQuery } from "../bar/glass/glassModel"
 import { toggleWallpapers } from "../wallpapers/Wallpapers"
 import { cellToPx, gridFor, pxToCell, sizePx, type Cell, type Size } from "./layout"
@@ -147,9 +147,7 @@ function desktopRows(fixed: Gtk.Fixed, choose: (act: () => void) => void) {
     const change = run(() => toggleWallpapers())
     wall.heightRequest = path ? WALL_H + WALL_GAP : -1
     if (!path) {
-      const row = bloomRow({ text: "Change Wallpaper", icon: "wallpaper", onClick: change })
-      row.add_css_class("glass-solid") // added after the menu was filled, which marks the others
-      return wall.append(row)
+      return wall.append(bloomRow({ text: "Change Wallpaper", icon: "wallpaper", onClick: change }))
     }
     const overlay = new Gtk.Overlay({ child: bloomThumb(path, MENU_WIDTH - 2 * MENU_PAD, WALL_H) })
     const chip = new Gtk.Label({ label: "Change Wallpaper", halign: Gtk.Align.START, valign: Gtk.Align.END, marginStart: 8, marginBottom: 8 })
@@ -157,7 +155,6 @@ function desktopRows(fixed: Gtk.Fixed, choose: (act: () => void) => void) {
     overlay.add_overlay(chip)
     const b = new Gtk.Button({ child: overlay, heightRequest: WALL_H, marginBottom: WALL_GAP, overflow: Gtk.Overflow.HIDDEN })
     b.add_css_class("bloom-wall")
-    b.add_css_class("glass-solid")
     b.connect("clicked", change)
     wall.append(b)
   }

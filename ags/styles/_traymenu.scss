@@ -1,13 +1,14 @@
+@use "sass:color";
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
 
 // GTK's own menus (GtkPopoverMenu, which tags its popover `.menu`): the right-click menu of text
-// fields. They can't wear the glass, so they take the context menus' shape and selection
-// (_glassmenu.scss) on a solid panel.
+// fields. They take the context menus' shape, ink and selection (_contextmenu.scss) on a solid card: the windows
+// they open from aren't all blurred.
 // Tray menus are the menu bar's own (bar/status/trayRows.ts).
 popover.menu>contents {
-  background: $bloom-bg;
+  background: color.change($mb-menu-bg, $alpha: 1);
   border: none;
   border-radius: 14px; // $menu-radius
   padding: 0; // GTK pads the rows inside by $menu-pad (6px) itself
@@ -15,7 +16,7 @@ popover.menu>contents {
   @include text-size($font-size-lg);
   font-weight: normal;
   // same as .cc: a popup's shadow room would blur into a halo
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px $mb-menu-edge;
 
   label {
     line-height: 1.2em;
@@ -24,7 +25,7 @@ popover.menu>contents {
   separator {
     min-height: 1px;
     margin: $spacing-1 $spacing-3;
-    background: $separator;
+    background: $mb-menu-line;
   }
 }
 
@@ -32,29 +33,29 @@ popover.menu modelbutton {
   min-height: 28px; // $menu-row-h
   border-radius: $radius-sm;
   padding: 0 $spacing-3;
-  font-weight: 500;
+  font-weight: 400;
   transition: none; // the selection changes in one frame
 
   &,
   label {
-    color: $text;
+    color: $mb-ink;
   }
 
   accelerator {
     margin-left: $spacing-3;
     font-family: $font-mono;
     font-size: $font-size-sm;
-    color: $text-faint;
+    color: $mb-dim;
   }
 
   &:hover,
   &:focus {
-    background-color: rgba($on-surface, $menu-select);
+    background-color: $mb-sel;
 
     &,
     label,
     accelerator {
-      color: $on-surface;
+      color: $mb-ink;
     }
   }
 
@@ -64,7 +65,7 @@ popover.menu modelbutton {
     &,
     label,
     accelerator {
-      color: $text-faint;
+      color: $mb-off;
     }
   }
 

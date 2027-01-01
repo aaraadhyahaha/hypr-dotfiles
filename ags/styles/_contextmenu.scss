@@ -1,16 +1,16 @@
 @use "../colors" as *;
 @use "tokens" as *;
 @use "mixins" as *;
-@use "panels" as *; // the pnl-glass mixin; already loaded by style.scss
+@use "panels" as *; // the pnl-ink mixin; already loaded by style.scss
 
-// Context menus on glass (core.glass-menu, widget/common/glassMenu.ts): one card of the bar's glass
-// around Bloom rows. Rows follow the Control Center panels' ink (pnl-glass); what is below is only
-// in menus and their forms. No tones: everything is ink, and an on-state is solid ink.
+// Context menus (core.context-menu, widget/common/contextMenu.ts): the menu bar's card, ink, signs and selection
+// (_barmenu.scss) around Bloom rows, which keep the right-click menus' own measure. Always dark, as the bar's.
+// No tones: everything is ink, and an on-state is solid ink.
 
 $menu-pad: $spacing-1 + 2px;
 $menu-row-h: 28px;
-$menu-row-radius: $radius-sm; // ROW_RADIUS in glassMenu.ts
-$menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the rows
+$menu-row-radius: $radius-sm;
+$menu-radius: $menu-row-radius + $menu-pad; // concentric with the rows
 
 // The selected row (menuSelection.ts), as on macOS but neutral: a lift in the ink, and NO transition on
 // any of it. It changes in one frame and nothing in the row moves; easing it is what feels slow.
@@ -43,7 +43,7 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
       &,
       &:hover,
       &:active {
-        background-color: rgba($ink, $menu-select);
+        background-color: $mb-sel;
       }
 
       label,
@@ -60,35 +60,6 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
 }
 
 .bloom.menu-card {
-  @include menu-rows($on-surface);
-
-  // without live glass the kit inks a hovered row for its tone fill, which menus don't have
-  button.bloom-row:hover .bloom-switch {
-    background-color: rgba($on-surface, $state-selected);
-
-    .knob {
-      background-color: $on-surface-variant;
-    }
-
-    &.on {
-      background-color: $on-bg;
-
-      .knob {
-        background-color: $on-fg;
-      }
-    }
-  }
-
-  button.bloom-row:hover:not(.selected) {
-    label {
-      color: $on-surface;
-    }
-
-    .icon {
-      color: var(--tone-ink);
-    }
-  }
-
   border-radius: $menu-radius;
   padding: $menu-pad;
 
@@ -134,12 +105,44 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
   }
 }
 
-@mixin menu-ink($ink, $other) {
-  @include pnl-glass($ink, $other);
+// the Bloom kit draws solid toned rows, and GTK has no !important: the class is repeated to outrank it
+.bloom.menu-card.menu-card.menu-card.menu-card {
+  @include pnl-ink($mb-ink, $mb-switch-knob);
   padding: $menu-pad;
+  color: $mb-ink;
+  background-color: $mb-menu-bg;
+  // the edge only: Hyprland would blur a popup's shadow into a halo
+  box-shadow: inset 0 0 0 1px $mb-menu-edge;
+
+  label,
+  image {
+    color: $mb-ink;
+  }
+
+  // the bar menus' small outline signs (Material's own, not Pane's)
+  .icon {
+    font-family: "Material Symbols Rounded";
+    font-size: 16px;
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+  }
+
+  .bloom-row-text {
+    font-weight: 400;
+  }
 
   &.dw-editor {
     padding: $spacing-3;
+  }
+
+  .pnl-sep {
+    min-height: 1px;
+    background-color: $mb-menu-line;
+  }
+
+  .bloom-sub,
+  .bloom-muted,
+  .dw-field-name {
+    color: $mb-soft;
   }
 
   .bloom-head {
@@ -148,77 +151,81 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
   }
 
   .bloom-card {
-    background-color: rgba($ink, $state-hover);
+    background-color: $mb-tile;
   }
 
   button.bloom-pill {
-    background-color: rgba($ink, $state-selected);
+    background-color: $mb-fill;
 
-    label {
-      color: $ink;
+    &:hover {
+      background-color: $mb-sel;
     }
 
-    // the white highlight under it is the fill
     &.on {
-      background-color: transparent;
+      background-color: $mb-ink;
 
       label {
-        color: $glass-on-fg;
+        color: $mb-switch-knob;
       }
+    }
+
+    &:focus-visible {
+      outline: 2px solid $mb-ink;
+      outline-offset: 2px;
     }
   }
 
   .dock-menu-thumb,
   button:hover .dock-menu-thumb {
-    border-color: $ink;
+    border-color: $mb-ink;
     background-color: transparent;
   }
 
-  label.bloom-wall-chip {
-    color: $glass-ink-light;
-  }
+  @include menu-rows($mb-ink);
 
-  @include menu-rows($ink);
+  // the row that deletes for good: the one alert colour, until the highlight is on it
+  button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
+    color: $mb-alert;
+  }
 
   // ── the "Edit Widget…" form ──
-  .dw-field-name {
-    color: rgba($ink, $pnl-muted);
-  }
-
   entry.dw-field {
     min-height: 36px - 2 * $spacing-2;
-    border-radius: $menu-row-radius;
-    background-color: rgba($ink, $state-selected);
-    color: $ink;
+    background-color: $mb-fill;
+    color: $mb-ink;
 
     placeholder,
     text placeholder {
-      color: rgba($ink, $pnl-muted);
+      color: $mb-soft;
     }
 
     selection {
-      background-color: rgba($ink, 0.3);
-      color: $ink;
+      background-color: rgba($mb-ink, 0.3);
+      color: $mb-ink;
     }
 
     &:focus-within {
-      outline: 2px solid $ink;
+      outline: 2px solid $mb-ink;
       outline-offset: -2px;
     }
   }
 
   button.bloom-cta {
-    background-color: $glass-tint;
+    background-color: $mb-ink;
+
+    &:hover {
+      background-color: rgba($mb-ink, 0.88);
+    }
 
     label {
-      color: $glass-on-fg;
+      color: $mb-switch-knob;
     }
   }
 
   calendar {
     border: none;
     background-color: transparent;
-    color: $ink;
+    color: $mb-ink;
 
     > header {
       border: none;
@@ -226,7 +233,7 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
     }
 
     label.other-month {
-      color: rgba($ink, 0.5);
+      color: $mb-off;
     }
 
     label.today {
@@ -236,16 +243,8 @@ $menu-radius: $menu-row-radius + $menu-pad; // MENU_RADIUS: concentric with the 
 
     label.day-number:selected {
       border-radius: $radius-full;
-      background-color: $glass-tint;
-      color: $glass-on-fg;
+      background-color: $mb-ink;
+      color: $mb-switch-knob;
     }
   }
-}
-
-.glass-surface.live .glass-shape.menu-card.ink-light {
-  @include menu-ink($glass-ink-light, $glass-ink-dark);
-}
-
-.glass-surface.live .glass-shape.menu-card.ink-dark {
-  @include menu-ink($glass-ink-dark, $glass-ink-light);
 }

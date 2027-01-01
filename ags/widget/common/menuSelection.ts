@@ -2,9 +2,9 @@ import GLib from "gi://GLib"
 import { Gdk, Gtk } from "ags/gtk4"
 import { MOTION } from "./motion"
 
-// The one selected row of a context menu (core.glass-menu), as macOS does it: the pointer and the
+// The one selected row of a context menu (core.context-menu), as macOS does it: the pointer and the
 // arrow keys move the same highlight, and it changes in a single frame. Nothing here or in
-// _glassmenu.scss may animate it: the missing transition is the feel.
+// _contextmenu.scss may animate it: the missing transition is the feel.
 //
 // It is the class `selected`, not :hover, so a resting pointer can't keep a second row lit while
 // the keys move on.

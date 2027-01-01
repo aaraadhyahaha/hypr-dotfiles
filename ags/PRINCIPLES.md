@@ -344,6 +344,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
 - **The wallpaper picker is an app, not a menu.** The user asked for it to leave glass as well, 2027-01-01. You browse it and
   Settings opens it, so by the gallery's ruling above it has Settings' ground and title. The ring is what Enter applies, the
   check is the one in use, both in ink. That it follows Settings and not the menus' card is a default, not yet ruled on.
+- **Right-click menus are the menu bar's card.** Over "Context menus, power and privacy are glass too" and its shader: the user asked
+  for them to follow the rest, 2027-01-01. Same dark card, ink, outline signs and selection; they keep the dock menu's measure, as
+  ruled 2026-12-24.
 - **On is ink, everywhere.** Switches were white with a dark knob in the bar, white with a blue one in the dock's popover and
   blue in Settings. P5 (one look per state): the bar's look won, and the blue glyphs of the glass modules went with it. Do Not
   Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the

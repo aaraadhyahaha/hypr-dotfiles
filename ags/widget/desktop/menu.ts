@@ -1,6 +1,6 @@
 import { Gdk, Gtk } from "ags/gtk4"
 import Graphene from "gi://Graphene"
-import { glassMenu } from "../common/glassMenu"
+import { contextMenu } from "../common/contextMenu"
 
 // The desktop's two popovers, one of each for every widget: the right-click menu and the
 // "Edit Widget…" form. Both hang from the desktop's Gtk.Fixed and are refilled on every open.
@@ -25,7 +25,7 @@ export type DeskMenu = {
 }
 
 export function createDeskMenu(fixed: Gtk.Fixed): DeskMenu {
-  const { pop, fill, choose } = glassMenu({})
+  const { pop, fill, choose } = contextMenu({})
   pop.halign = Gtk.Align.START // its corner at the pointer, not its middle
   pop.set_parent(fixed)
   track(pop)
@@ -44,7 +44,7 @@ let editor: { open(anchor: Gtk.Widget, children: Gtk.Widget[]): void; close(): v
 
 // called once by the desktop; `openEditor` / `closeEditor` are for the widgets' editors
 export function createEditor(fixed: Gtk.Fixed) {
-  const { pop, panel, fill } = glassMenu({ width: 280, from: "left", position: Gtk.PositionType.RIGHT })
+  const { pop, panel, fill } = contextMenu({ width: 280, from: "left", position: Gtk.PositionType.RIGHT })
   panel.add_css_class("dw-editor")
   panel.spacing = 10
   pop.set_parent(fixed)

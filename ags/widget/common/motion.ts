@@ -180,9 +180,8 @@ export const ENTER = {
   // large Bloom panels (Control Center, date menu) only slide: re-rasterizing their glyphs and text at a
   // new fractional scale every frame cost 20–55ms per frame in the Control Center (about 33fps)
   bloomLarge: { from: { y: -24 }, duration: MOTION.enter, ease: EASE.out },
-  // the glass Control Center and its panels: a short slide (a longer one is cut off by the popup's
-  // top edge) that fades itself, since it starts a few frames after Hyprland's own fade
-  glass: { from: { y: -12, opacity: 0 }, duration: MOTION.enter, ease: EASE.out },
+  // context menus: a short slide (a longer one is cut off by the popup's edge) under Hyprland's own fade
+  menu: { from: { y: -12 }, duration: MOTION.enter, ease: EASE.out },
   // toasts: drop out from under the clock (no fade, so the blur travels with the glass)
   drop: { from: { fy: -1 }, duration: MOTION.slide, ease: EASE.out },
   // the screenshot preview: arrives from the screen edge, no fade either

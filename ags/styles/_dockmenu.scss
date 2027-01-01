@@ -19,19 +19,6 @@ popover.dock-menu-pop {
   }
 }
 
-// the row that deletes for good: the one alert colour, until the highlight is on it
-.bloom.menu-card button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
-  color: $error;
-}
-
-.glass-surface.live .glass-shape.menu-card.ink-light button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
-  color: $glass-alert-light;
-}
-
-.glass-surface.live .glass-shape.menu-card.ink-dark button.bloom-row.dock-menu-danger:not(.selected) .bloom-row-text {
-  color: $glass-alert-dark;
-}
-
 // "Assign to Workspace": ten numbers in two rows of five, the card's width unchanged
 .dock-menu label.dock-menu-caption {
   @include text-size($font-size-base);

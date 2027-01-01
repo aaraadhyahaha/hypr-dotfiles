@@ -8,7 +8,6 @@ import { box, label } from "./common"
 export function editorPopover(anchor: Gtk.Widget, title: string, fields: Gtk.Widget[]) {
   const done = new Gtk.Button({ label: "Done", halign: Gtk.Align.END })
   done.add_css_class("bloom-cta")
-  done.add_css_class("glass-solid")
   done.connect("clicked", closeEditor)
   openEditor(anchor, [label(title, "bloom-title"), ...fields, done])
 }

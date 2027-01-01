@@ -5,13 +5,13 @@ import Pango from "gi://Pango"
 import { Gdk, Gtk } from "ags/gtk4"
 import { bloomRow } from "../common/bloom"
 import { attachFileDrag } from "../common/fileDrag"
-import { menuSep } from "../common/glassMenu"
+import { menuSep } from "../common/contextMenu"
 import { openPath } from "../files/fileList.ts"
 import { fitSize } from "../launcher/filesModel"
 import type { Stack } from "./configModel.ts"
 import { countText, pick, type StackFile } from "./stackModel.ts"
 
-// What a folder stack shows when it is clicked: its files as a grid or a list, in the dock menu's glass
+// What a folder stack shows when it is clicked: its files as a grid or a list, in the dock menu's card
 // card (Menu.tsx owns the popover). The folder is read when it opens and watched only while it is open.
 
 const COLUMNS = 4

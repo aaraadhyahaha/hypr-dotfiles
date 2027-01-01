@@ -96,14 +96,13 @@ $arm-hold: 3s; // ARM_HOLD in service/powerModel.ts
   }
 }
 
-// ── on Liquid Glass (GlassSurface) ──────────────────────────────────────────
-// No fills but translucent ink: the shader draws the body and the hover / press / selected
-// highlights. $ink follows the backdrop; $other is the opposite ink.
+// ── in ink (the context menus, _contextmenu.scss) ───────────────────────────
+// $other is the opposite ink: the knob of a switch that is on.
 
 $pnl-muted: 0.82; // alpha of sub lines, section titles, trailing text
 $pnl-trough: 0.26; // slider trough and switch-off track
 
-@mixin pnl-glass($ink, $other) {
+@mixin pnl-ink($ink, $other) {
   padding: $spacing-2; // rows stay clear of the surface's wider corners
   caret-color: $ink;
 
@@ -136,21 +135,9 @@ $pnl-trough: 0.26; // slider trough and switch-off track
       color: rgba($ink, $pnl-muted);
     }
 
-    // the selected row is already lifted off the glass: its sub line goes to full ink
+    // the selected row's sub line goes to full ink
     &.selected .bloom-sub {
       color: $ink;
-    }
-
-    // content on an accent highlight still reads against the highlight
-    @each $name, $c in (light: $glass-ink-light, dark: $glass-ink-dark) {
-      &.hl-ink-#{$name} {
-
-        label,
-        .icon,
-        .bloom-sub {
-          color: $c;
-        }
-      }
     }
   }
 
@@ -259,12 +246,4 @@ $pnl-trough: 0.26; // slider trough and switch-off track
       outline-offset: 2px;
     }
   }
-}
-
-.glass-surface.live > .glass-content.pnl.ink-light {
-  @include pnl-glass($glass-ink-light, $glass-ink-dark);
-}
-
-.glass-surface.live > .glass-content.pnl.ink-dark {
-  @include pnl-glass($glass-ink-dark, $glass-ink-light);
 }
