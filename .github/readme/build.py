@@ -537,9 +537,9 @@ def tour():
     river()
     lock()
     half("settings", "settings.webp", "Settings", "Twelve pages, searchable.", ["Super", ","])
-    half("notices", "datemenu.webp", "Notifications", "Beside the calendar.", ["Super", "N"])
+    half("notices", "datemenu.webp", "Notifications", "Toasts drop from the clock, then wait by the calendar.", ["Super", "N"])
     half("widgets", "widgets.webp", "Widgets", "Drag them out of the gallery.", ["Super", "G"])
-    half("capture", "shotmenu.webp", "Screenshots", "Region, window or screen, and recording.", ["Print"])
+    half("capture", "shotmenu.webp", "Screenshots", "Region, window or screen, then edit or copy. Or record.", ["Print"])
     osd()
     wide("themes", "themes.webp", "Light and dark", [
         "matugen tints the surfaces from the wallpaper and themes the shell, kitty, fish, starship,",

@@ -35,8 +35,8 @@
 
 <img src=".github/assets/lock.svg" alt="Lock screen: a program of its own with a large serif clock, with hyprlock as the fallback. Shutting down asks your apps to close first, waits for unsaved work, and never forces them on its own" width="100%">
 
-<img src=".github/assets/settings.svg" alt="Settings app, Super+comma" width="50%"><img src=".github/assets/notices.svg" alt="Notifications and calendar, Super+N" width="50%">
-<img src=".github/assets/widgets.svg" alt="Desktop widget gallery, Super+G" width="50%"><img src=".github/assets/capture.svg" alt="Screenshots and recording, Print" width="50%">
+<img src=".github/assets/settings.svg" alt="Settings app, Super+comma" width="50%"><img src=".github/assets/notices.svg" alt="Notifications, Super+N: toasts drop from the clock, then wait by the calendar" width="50%">
+<img src=".github/assets/widgets.svg" alt="Desktop widget gallery, Super+G" width="50%"><img src=".github/assets/capture.svg" alt="Screenshots, Print: region, window or screen, then edit or copy. Or record" width="50%">
 
 <img src=".github/assets/osd.svg" alt="Volume and brightness: one small card above the dock, drawn like the menus, that leaves by itself. It also answers for the microphone, Caps Lock, the keyboard light and a new sound output" width="100%">
 
