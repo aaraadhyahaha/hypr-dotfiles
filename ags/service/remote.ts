@@ -3,7 +3,7 @@ import Gio from "gi://Gio"
 import Secret from "gi://Secret"
 import Soup from "gi://Soup?version=3.0"
 
-// Reading a web API with a key from the login keyring (svc.motion, svc.todoist).
+// Reading a web API with a key from the login keyring (svc.todoist).
 
 const UNLOCK_S = 3
 
@@ -53,6 +53,17 @@ function readable(service: string, locked?: () => void): Promise<void> {
 /** what `secret-tool store … service <service>` put there; null when there is none. `locked` is called when it has to wait for the keyring */
 export async function secret(service: string, locked?: () => void): Promise<string | null> {
   await readable(service, locked)
+  const read = last.then(() => lookup(service))
+  last = read
+  return read
+}
+
+// One read at a time. When the key is in a keyring that login opens in turn, the first read opens it, and
+// gnome-keyring-daemon (51.1) can crash when two reads do that at once. It comes back with every keyring locked,
+// and nobody left to give it the password. The gallery's previews read too, so one widget is enough for two.
+let last: Promise<unknown> = Promise.resolve()
+
+function lookup(service: string): Promise<string | null> {
   return new Promise((resolve) => {
     Secret.password_lookup(SCHEMA, { service }, null, (_s, res) => {
       try {
