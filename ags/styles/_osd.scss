@@ -6,48 +6,48 @@ window.Osd {
   background: transparent;
 }
 
-// OSD (osd/Osd.tsx): 250px, padding 10px 16px · 22px icon · 6px track · value 700
+// OSD (osd/Osd.tsx): the menus' card (_barmenu.scss `.mb-menu`) with one row, the Control Center's slider line in
+// the screenshot toolbar's measure. 250 × 42px
 .osd-card {
-  @include glass-panel(0);
-  padding: 10px $spacing-4;
-  margin-bottom: 100px;
-  min-width: 250px - 2 * $spacing-4;
-  @include text-size($font-size-lg);
-  // no shadow room around the glass: it would blur into a halo
-  box-shadow: none;
+  min-width: 250px - 2 * ($mb-menu-pad + $mb-inset);
+  min-height: 32px;
+  padding: $mb-menu-pad ($mb-menu-pad + $mb-inset);
+  // the window is only this big: a shadow that fits in its margin
+  margin: 14px 18px 100px;
+  box-shadow: inset 0 0 0 1px $mb-menu-edge, 0 0 0 0.5px rgba($mb-shade, 0.35), 0 3px 14px rgba($mb-shade, 0.28);
 
-  label:not(.icon) {
-    line-height: 1.2em;
+  .mb-i {
+    min-width: 18px;
+    margin-right: 10px;
+    font-size: 18px;
   }
 }
 
-.osd-icon {
-  font-size: 22px;
-  min-width: 22px;
-  // the symbol font's line box is ~27px at 22px (line-height doesn't shrink it):
-  // trim it so the card holds the mock's 42px
-  margin: -3px $spacing-3 -3px 0;
-}
-
 .osd-pct {
-  @include text-size($font-size-2xl);
-  font-weight: 700;
+  min-width: 40px; // "100%": the line keeps its length
   font-feature-settings: "tnum";
-  margin-left: $spacing-2;
-}
-
-// text mode: a message where the bar and value would be
-.osd-card.text .osd-pct {
-  margin-left: 0;
-  @include text-size($font-size-lg);
-  font-weight: 600;
 }
 
 .osd-bar {
-  @include glass-track(6px);
+  @include track(5px);
+  margin-right: 6px;
+
+  trough {
+    background-color: $mb-track;
+  }
+
+  progress {
+    background-color: $mb-ink;
+  }
 }
 
-// muted: the fill turns to outline and the value to a dash
-.osd-card.dim .osd-bar progress {
-  background-color: $outline;
+// muted: the level stays, greyed, and the value is a dash
+.osd-card.dim {
+  .osd-bar progress {
+    background-color: $mb-off;
+  }
+
+  .osd-pct {
+    color: $mb-dim;
+  }
 }

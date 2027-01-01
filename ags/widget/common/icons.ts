@@ -25,14 +25,13 @@ export function btIcon(bt: AstalBluetooth.Bluetooth) {
   )
 }
 
+export const volumeGlyph = (v: number, mute: boolean) =>
+  mute ? "volume_off" : v === 0 ? "volume_mute" : v < 0.5 ? "volume_down" : "volume_up"
+
 export function volumeIcon(speaker: AstalWp.Endpoint) {
   const mute = createBinding(speaker, "mute")
   const volume = createBinding(speaker, "volume")
-  return createComputed(() => {
-    const v = volume()
-    if (mute()) return "volume_off"
-    return v === 0 ? "volume_mute" : v < 0.5 ? "volume_down" : "volume_up"
-  })
+  return createComputed(() => volumeGlyph(volume(), mute()))
 }
 
 const CHARGING = [20, 30, 50, 60, 80, 90]

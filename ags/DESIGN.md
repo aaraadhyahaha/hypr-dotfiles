@@ -26,7 +26,7 @@ Each partial starts with:
 |-----|-------|
 | Bar background | `$bar-bg` (`rgba($surface, .55)`) |
 | Popovers and menus | `$bloom-bg`, solid (`core.bloom`, below) |
-| Cards, toasts, OSD | `$panel-bg` (`rgba($surface-container, .82)`) via `@include panel` |
+| Cards, toasts | `$panel-bg` (`rgba($surface-container, .82)`) via `@include panel` |
 | Tiles/rows inside a panel | `$card-bg` (`$surface-container-high`) |
 | Slider / progress troughs | `$track-bg` (`$surface-container-highest`) |
 | Primary text | `$text` (`$on-surface`) |
@@ -99,7 +99,7 @@ The opening in reverse: the wallpaper closes into the mark's block, the block tu
 
 ## Glass
 
-The engine (`bar.glass`) under `core.glass-surface`: toasts, OSD, wallpapers, the screenshot preview and context menus. The menu bar and its panels don't use it.
+The engine (`bar.glass`) under `core.glass-surface`: toasts, wallpapers, the screenshot preview and context menus. The menu bar and its panels don't use it.
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - At a fractional scale text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: check with a capture.
@@ -166,7 +166,7 @@ Window titles cross-fade with no travel, so text never shimmers. Never hard-code
 
 **A menu's selected row changes in one frame, as on macOS.** The ink at 24% (`$menu-select`), content in full ink, no transition on any of it, nothing in the row moves, and rows touch so the highlight never drops out between them. Never ease it: the missing tween is the feel. It is a CSS fill (`glass-solid`), the one exception to "highlights on glass are glass". Pointer and keys share one selection (`menuSelection.ts`); separators, headers and disabled rows have none. A picked row blinks once (`MOTION.fast`) before its menu closes.
 
-Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`). What hangs from the menu bar is not a popover: it follows the menus (Menu bar, above) and is built from `core.modules` (`FlatModules`) and `status/panelParts.tsx`. The screenshot toolbar is the menus' card (`.mb-menu`) with its rows side by side: sign and name, white while on.
+Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`). What hangs from the menu bar is not a popover: it follows the menus (Menu bar, above) and is built from `core.modules` (`FlatModules`) and `status/panelParts.tsx`. The screenshot toolbar is the menus' card (`.mb-menu`) with its rows side by side: sign and name, white while on. The OSD is the same card with one row: sign, slider line, value.
 - **Module popovers**: four cells wide (the date menu eight, in two columns); lists scroll inside their card. One large reading per card (`.cc-big`). A picked segment, a toggle that is on and the one primary action are white with a dark glyph (`$glass-on-fg`). Readings are ink; only `.cc-alert` has colour.
 - **Module grid**: four 72px cells, 10px apart (`CELL`, `GAP`). Capsules and round buttons are fully round; cards have radius 24. Dark Mode is a half-filled circle (`contrast`), Night Light a low sun (`wb_twilight`): a moon means Do Not Disturb. Panels are one shape each with `shadow: 0` too (a shadow is cut off flat at the area's edge and shows as square patches outside the corners).
 - **Control Center ink floor** (`FLOOR` in `glassPopover.ts`): white at 4.5:1 on a module's mean backdrop and 3:1 on its brightest tenth, dimming the glass up to 85%. Large glass (cards via `shapeTint`, and the three panels) asks 6 on the brightest tenth: its mean says little about one line of text, and sub lines are drawn at 82% ink. The cost is panels that go near-solid dark over a wallpaper with a bright stripe. Over a window or a desktop widget the popover is tinted (`regular`), not full. Two areas, at most 8 shapes each, `merge` and `shadow` 0 (neighbours must not fuse; a shadow is cut off at the area's edge).

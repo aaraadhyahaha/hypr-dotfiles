@@ -4,16 +4,17 @@ import { timeout } from "ags/time"
 import { animationsOn, MOTION, EASE } from "../common/motion"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
+import Pango from "gi://Pango"
 import AstalWp from "gi://AstalWp"
 import { ledEvents, type Leds } from "./model"
-import GlassSurface from "../common/GlassSurface"
+import { volumeGlyph } from "../common/icons"
 import { dockInset } from "../dock/visibility"
 import { readText } from "../../service/stateFile"
 import { clamp01 } from "../../service/values"
 
-// Material Symbols names (filled), see widget/common/Icon.tsx
+// Material Symbols names, drawn in outline by the menus' `.mb-i` (styles/_barmenu.scss)
 const G = {
-  mute: "volume_off", low: "volume_down", high: "volume_up", sun: "light_mode",
+  speaker: "volume_up", sun: "light_mode",
   mic: "mic", micOff: "mic_off", lock: "lock", unlock: "lock_open", kbd: "keyboard",
 }
 
@@ -74,7 +75,7 @@ export default function Osd() {
     value = clamp01(value)
     icon.label = glyph
     // muted: the level stays visible but greyed, the value reads as a dash
-    pct.label = dim ? "—" : `${Math.round(value * 100)}`
+    pct.label = dim ? "—" : `${Math.round(value * 100)}%`
     dim ? card.add_css_class("dim") : card.remove_css_class("dim")
     bar.visible = true
     pct.xalign = 1
@@ -116,15 +117,14 @@ export default function Osd() {
     const onVol = () => {
       // a device switch also changes volume; keep the device name on screen
       if (!ready || Date.now() - deviceSwitchedAt < MOTION.base) return
-      const glyph = speaker.mute ? G.mute : speaker.volume < 0.4 ? G.low : G.high
-      show(glyph, speaker.volume, speaker.mute)
+      show(volumeGlyph(speaker.volume, speaker.mute), speaker.volume, speaker.mute)
     }
     speaker.connect("notify::volume", onVol)
     speaker.connect("notify::mute", onVol)
     speaker.connect("notify::description", () => {
       if (!ready || !speaker.description) return
       deviceSwitchedAt = Date.now()
-      showText(G.high, speaker.description)
+      showText(G.speaker, speaker.description)
     })
   }
 
@@ -177,13 +177,12 @@ export default function Osd() {
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}
     >
-      <GlassSurface mode="regular">
-        <box $={(self) => (card = self)} class="osd-card">
-          <label $={(self) => (icon = self)} class="icon fill osd-icon" />
-          <Gtk.ProgressBar $={(self) => (bar = self)} class="osd-bar" hexpand valign={Gtk.Align.CENTER} />
-          <label $={(self) => (pct = self)} class="osd-pct" widthChars={3} xalign={1} />
-        </box>
-      </GlassSurface>
+      <box $={(self) => (card = self)} class="mb-menu osd-card">
+        <label $={(self) => (icon = self)} class="mb-i" />
+        <Gtk.ProgressBar $={(self) => (bar = self)} class="osd-bar" hexpand valign={Gtk.Align.CENTER} />
+        {/* a long device name must not stretch the card: the window would never shrink back */}
+        <label $={(self) => (pct = self)} class="osd-pct" ellipsize={Pango.EllipsizeMode.END} maxWidthChars={20} xalign={1} />
+      </box>
     </window>
   )
 }

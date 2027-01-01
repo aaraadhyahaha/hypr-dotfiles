@@ -337,6 +337,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   2026-12-25. What acts on the screen is a menu: the toolbar is one menu card instead of six glass bubbles (over
   "screenshot surfaces are glass modules" above). What you browse is an app: the gallery has Settings' sidebar, search,
   title and segments, and its blue selection is gone.
+- **The OSD is a menu card too.** The user found it out of date beside the rest, 2027-01-01. It acts on the screen, so it
+  follows the toolbar's ruling above: the menus' card, outline signs and the Control Center's slider line, no glass.
 - **On is ink, everywhere.** Switches were white with a dark knob in the bar, white with a blue one in the dock's popover and
   blue in Settings. P5 (one look per state): the bar's look won, and the blue glyphs of the glass modules went with it. Do Not
   Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the
