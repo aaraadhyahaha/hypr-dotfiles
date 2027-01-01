@@ -50,8 +50,7 @@ gtk-4.0/gtk-dark.css
 /gtk-3.0/bookmarks
 /qt5ct/qt5ct.conf
 
-# local only: reference screenshots and Python bytecode
-/ags/native/glass/reference/
+# local only: Python bytecode
 __pycache__/
 fish/functions/lbuild.fish
 fish/functions/lplan.fish
