@@ -13,7 +13,7 @@ import emojiTsv from "./emojiData"
 import { isPdf, kindOf, matchRecent, mergePaths, whenText, type Recent } from "./filesModel"
 import { arithmetic, looksLikeMath, parseEmojiData, rank, searchEmoji, type Emoji, type Item, type Mode } from "./model"
 import { addRecent, listRecent } from "./preview"
-import { fileLean, fold, kindWords, OWN_WORD, scoreAny, sections, speller, SURE, Top, withoutTypos, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
+import { fileLean, fold, kindWords, OWN_WORD, riskyLean, scoreAny, sections, speller, SURE, Top, withoutTypos, type Hit, type Pool, type Ranked, type Section } from "./searchModel"
 import { booster, searches, usedScore, useStore } from "./store"
 import { cleanName } from "../common/appIconModel.ts"
 import { tileName } from "../common/appIcon"
@@ -261,10 +261,12 @@ function everything(q: string, sum: Item | null, changed: () => void): Section<I
     const item = fileItem(h.item.path, h.item.dir)
     return { score: h.score, item, lean: fileLean(fold(q), item.name) }
   })
+  const rivals = [...appHits.hits, ...actionHits.hits]
+  const acts = actionHits.hits.map((h) => ({ ...h, lean: riskyLean(q, h.item, rivals) }))
   const clips = clipItems(q, 2, changed)
   return sections<Item>([
     pool("apps", "Apps", appHits, 3),
-    pool("actions", "Actions", actionHits, 3),
+    pool("actions", "Actions", { ...actionHits, hits: acts }, 3),
     pool("files", "Files", { total: files.total, hits: fileHits }, 3),
     pool("clips", "Clipboard", { total: clips.total, hits: clips.items.map((item) => ({ item, score: 1 })) }, 2, { noTop: true }),
   ], sum)

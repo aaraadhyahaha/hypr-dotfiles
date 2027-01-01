@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  OWN_WORD, SURE, Top, boost, codeLean, completion, fileLean, kindWords, firstSel, fold, keepSel, learn, remember, linesOf, moveLine, score, scoreAny, scoreFile, sections, speller, taught, withoutTypos,
+  OWN_WORD, SURE, Top, boost, codeLean, completion, fileLean, kindWords, firstSel, fold, keepSel, learn, remember, riskyLean, linesOf, moveLine, score, scoreAny, scoreFile, sections, speller, taught, withoutTypos,
   type Picks, type Pool,
 } from "./searchModel.ts"
 
@@ -203,11 +203,23 @@ test("sections: top hit first, then each source without it", () => {
   ])
 })
 
-test("sections: a session-ender is never the top hit", () => {
-  const s = sections([pool("actions", [["Restart", 110, true]]), pool("files", [["restart.sh", 90]], { lean: -6 })])
-  assert.equal(s[0].items[0].name, "restart.sh")
-  const alone = sections([pool("actions", [["Restart", 110, true]])])
-  assert.deepEqual(alone.map((x) => x.head), ["actions"])
+test("top hit: a session-ender beats a file named like it, but not an app until typed in full", () => {
+  const shut = { name: "Shut Down", risky: true, also: ["shutdown", "poweroff"] }
+  const top = (q: string, rival: string, mode: "apps" | "files") => {
+    const own = scoreAny(q, fold(shut.name), shut.also, OWN_WORD)
+    const recent = mode === "files" ? 8 : 0
+    const hits = [{ item: { name: rival }, score: score(q, fold(rival)) + recent, lean: mode === "files" ? fileLean(q, rival) : 0 }]
+    return sections<It>([
+      { ...pool("actions", []), hits: [{ item: shut, score: own, lean: riskyLean(q, shut, mode === "apps" ? hits : []) }] },
+      { ...pool(mode, []), hits },
+    ])[0].items[0].name
+  }
+  for (const q of ["sh", "shut", "shutd", "shutdown", "shut down"]) {
+    for (const file of ["shutdown.js", "Shutdown"]) assert.equal(top(q, file, "files"), "Shut Down", `${q}: ${file}`)
+  }
+  assert.equal(top("sh", "Shotwell", "apps"), "Shotwell")
+  assert.equal(top("shut down", "Shutdown Timer", "apps"), "Shut Down")
+  assert.equal(top("shutdown.js", "shutdown.js", "files"), "shutdown.js")
 })
 
 test("sections: a lead is the top hit and stays in no section", () => {

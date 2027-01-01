@@ -181,7 +181,7 @@ One panel for everything: apps, files, actions and the clipboard are modes of it
 - **Clear glass, in CSS:** `$launcher-glass` over the wallpaper, `$launcher-glass-windows` (`.over-windows`) over windows and widgets, so names keep their contrast; `$launcher-rim`, no shadow.
 - **The field never moves** and its leading icon names the mode (its symbol, or the character typed). The window keeps its full height; only the panel grows.
 - **Selection** is a flat `$select` fill that jumps. Late results never move the row the user is on.
-- **Grouped results:** one boxed top hit, then short sections with a quiet heading; "Show N more" opens that mode with the query kept. Restart, Shut down and Log out are never the top hit, and ask for a second Enter.
+- **Grouped results:** one boxed top hit, then short sections with a quiet heading; "Show N more" opens that mode with the query kept. Restart, Shut down and Log out come before files; an app that fits as well comes before them until they're typed in full. They're selected only then, and ask for a second Enter.
 - **One neutral ink;** switches and levels are in the ink too.
 - **Action footer:** the selected row's actions are named once, in a one-line footer under the list (`.lnch-foot`), never on the rows: name then keys, in key order ↵, ⇧↵, Alt↵, with ↵ at the right end. Keys are `.lnch-key`: a hairline outline, no fill. With no rows there is no footer. Every launchable row names its ↵ action (`hint`, "Open" when unset) and its ⇧↵/Alt↵ ones (`altHint`/`extraHint`); a subtitle never spells out a key.
 - **Messages** (no recent files, no match, indexing) are a centred symbol over two lines of text, in place of the list.

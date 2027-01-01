@@ -188,6 +188,13 @@ export const codeLean = (q: string, name: string): number => (CODE_FILE.test(nam
 /** what a file has to make up for to be the top hit (`codeLean` is already in its score) */
 export const fileLean = (q: string, name: string): number => (typesEnding(q, name) ? 0 : FILE)
 
+// What ends the session competes with files like any action. But until it is typed in full it is not the
+// top hit where an app or another action (`rivals`: those of both) fits too: "lo" isn't yet Log Out
+export function riskyLean(q: string, item: Named, rivals: readonly Hit<Named>[]): number {
+  if (!item.risky || typedInFull(q, item)) return 0
+  return rivals.some((h) => !h.item.risky && h.score >= WORDS) ? -Infinity : 0
+}
+
 // ---- typos ----
 
 // What each slip costs, in letters. Common slips cost less than a wrong letter, so "zne" is nearer
@@ -523,8 +530,8 @@ export type Pool<T> = Ranked<T> & {
 }
 
 // the top hit, then each source's best few. `lead` (a sum, a typed command) is the top hit
-// whatever else matches; a `risky` item never is.
-export function sections<T extends { risky?: boolean }>(pools: Pool<T>[], lead: T | null = null): Section<T>[] {
+// whatever else matches.
+export function sections<T>(pools: Pool<T>[], lead: T | null = null): Section<T>[] {
   let top = lead
   if (!top) {
     let best = 0
@@ -532,7 +539,7 @@ export function sections<T extends { risky?: boolean }>(pools: Pool<T>[], lead: 
       if (p.noTop) continue
       for (const h of p.hits) {
         const s = h.score + (p.lean ?? 0) + (h.lean ?? 0)
-        if (h.item.risky || s <= best) continue
+        if (s <= best) continue
         best = s
         top = h.item
       }
@@ -551,13 +558,18 @@ export function sections<T extends { risky?: boolean }>(pools: Pool<T>[], lead: 
 
 // ---- selection ----
 
+type Named = { name: string; risky?: boolean; also?: readonly string[] }
+
+function typedInFull(q: string, item: Named): boolean {
+  const typed = fold(q.trim())
+  return fold(item.name) === typed || (item.also ?? []).includes(typed)
+}
+
 // The row selected for new results: the first, or none (-1) when that one ends the session and
 // its name wasn't typed in full, so a quick Enter can't fire it.
-export function firstSel(first: { name: string; risky?: boolean; also?: readonly string[] } | undefined, q: string): number {
+export function firstSel(first: Named | undefined, q: string): number {
   if (!first) return -1
-  if (!first.risky) return 0
-  const typed = fold(q.trim())
-  return fold(first.name) === typed || (first.also ?? []).includes(typed) ? 0 : -1
+  return !first.risky || typedInFull(q, first) ? 0 : -1
 }
 
 // Results that arrive late (the clipboard, a conversion) keep the row the user moved to; when it's
