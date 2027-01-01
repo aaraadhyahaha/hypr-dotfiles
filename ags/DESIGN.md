@@ -99,7 +99,7 @@ The opening in reverse: the wallpaper closes into the mark's block, the block tu
 
 ## Glass
 
-The engine (`bar.glass`) under `core.glass-surface`: wallpapers and context menus. The menu bar and its panels don't use it.
+The engine (`bar.glass`) under `core.glass-surface`: context menus. The menu bar and its panels don't use it.
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - At a fractional scale text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: check with a capture.

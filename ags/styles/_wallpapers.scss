@@ -6,64 +6,66 @@ window.Wallpapers {
   background: transparent;
 }
 
+// wallpaper picker (wallpapers/Wallpapers.tsx): something to browse, so it looks like the Settings app that opens it
+// and like the widget gallery (_desktop.scss `.dw-gallery`)
 .wp-card {
-  @include panel($spacing-3);
+  padding: $spacing-5 $spacing-1 $spacing-3 $spacing-4;
+  // the window is only this big: a shadow that fits in its margin
+  margin: 48px;
+  border-radius: 22px;
+  background-color: $app-bg;
+  box-shadow: inset 0 0 0 1px $app-fill-strong, 0 8px 40px rgba($shadow, 0.4);
+  color: $app-ink;
+  @include text-size($font-size-lg);
+
+  flowboxchild {
+    background: transparent;
+    padding: 0;
+    outline: none;
+  }
+
+  // the card's right side room, where the scroll bar runs clear of the ring
+  .wp-grid {
+    margin-right: $spacing-3;
+  }
+
+  .tile {
+    border-radius: $radius-md;
+    padding: 6px;
+    margin: 2px;
+
+    .thumb {
+      border-radius: $radius-sm;
+    }
+  }
+
+  flowboxchild:hover .tile {
+    background-color: $app-fill;
+  }
+
+  // the one Enter applies: instant, it goes with the arrow keys
+  flowboxchild:selected .tile {
+    box-shadow: inset 0 0 0 2px $app-ink;
+  }
+
+  // the wallpaper in use
+  .wp-on {
+    min-width: 22px;
+    min-height: 22px;
+    margin: 6px;
+    border-radius: $radius-full;
+    background-color: $app-ink;
+    color: $app-on-knob;
+    font-size: $font-size-2xl;
+  }
 }
 
 .wp-title {
-  font-weight: 700;
-  margin: 0 $spacing-2 $spacing-3 $spacing-2;
+  @include stage($font-size-6xl);
+  margin: 0 $spacing-2 $spacing-3;
 }
 
 .wp-empty {
-  color: $text-faint;
+  color: $app-ink-muted;
   padding: $spacing-5;
-}
-
-.tile {
-  border: 2px solid transparent;
-  border-radius: $radius-md;
-  padding: $spacing-1;
-  margin: $spacing-1;
-  transition: $transition;
-
-  .thumb {
-    border-radius: $radius-sm;
-  }
-
-  &.current {
-    border-color: $outline;
-  }
-}
-
-flowboxchild {
-  background: transparent;
-  padding: 0;
-  outline: none;
-}
-
-flowboxchild:hover .tile,
-flowboxchild:focus .tile,
-flowboxchild:selected .tile {
-  border-color: $primary;
-}
-
-// Liquid Glass (GlassSurface, rollout step 16): regular glass with the shell's panel fill
-// matched (the solid `panel` stays for glass-off). The selected / focused thumbnail is an ink
-// droplet framing it and hover a second one, instead of the primary border; the current
-// wallpaper keeps its outline. Thumbnails are content above the glass: no tint over them.
-window.Wallpapers .glass-surface.live > .glass-content {
-  flowboxchild:hover .tile,
-  flowboxchild:focus .tile,
-  flowboxchild:selected .tile {
-    border-color: transparent;
-  }
-
-  flowboxchild .tile.current {
-    border-color: $outline;
-  }
-
-  .wp-empty {
-    opacity: 0.5;
-  }
 }

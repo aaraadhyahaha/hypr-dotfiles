@@ -341,6 +341,9 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   follows the toolbar's ruling above: the menus' card, outline signs and the Control Center's slider line, no glass.
 - **Toasts and the screenshot preview are menu cards.** The user asked for them to follow the OSD, 2027-01-01. A toast looks as
   it will in the notification center it drops from; only a critical one has a coloured edge.
+- **The wallpaper picker is an app, not a menu.** The user asked for it to leave glass as well, 2027-01-01. You browse it and
+  Settings opens it, so by the gallery's ruling above it has Settings' ground and title. The ring is what Enter applies, the
+  check is the one in use, both in ink. That it follows Settings and not the menus' card is a default, not yet ruled on.
 - **On is ink, everywhere.** Switches were white with a dark knob in the bar, white with a blue one in the dock's popover and
   blue in Settings. P5 (one look per state): the bar's look won, and the blue glyphs of the glass modules went with it. Do Not
   Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the

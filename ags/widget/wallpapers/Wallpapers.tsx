@@ -1,7 +1,6 @@
 import app from "ags/gtk4/app"
 import { Astal, Gtk, Gdk } from "ags/gtk4"
 import { timeout } from "ags/time"
-import GlassSurface from "../common/GlassSurface"
 import { readFileOr, WALL_FILE } from "../bar/quicksettings/theme"
 import { execAsync } from "ags/process"
 import GLib from "gi://GLib"
@@ -81,7 +80,6 @@ export default function Wallpapers() {
     paths.forEach((path) => {
       const tile = new Gtk.Box()
       tile.add_css_class("tile")
-      if (path === current) tile.add_css_class("current")
 
       const pic = new Gtk.Picture({
         contentFit: Gtk.ContentFit.COVER,
@@ -90,7 +88,10 @@ export default function Wallpapers() {
       })
       pic.overflow = Gtk.Overflow.HIDDEN
       pic.add_css_class("thumb")
-      tile.append(pic)
+      const over = new Gtk.Overlay({ child: pic })
+      if (path === current)
+        over.add_overlay(new Gtk.Label({ label: "check", cssClasses: ["icon", "wp-on"], halign: Gtk.Align.END, valign: Gtk.Align.END }))
+      tile.append(over)
       flow.append(tile)
       const t = hasThumb(path) ? texture(path) : null
       if (t) pic.set_paintable(t)
@@ -149,8 +150,8 @@ export default function Wallpapers() {
           return false
         })
         self.add_controller(key)
-        // arrow keys move focus, not the selection: select what's focused, so the glass
-        // droplet (the selected tile) travels with the keyboard
+        // arrow keys move focus, not the selection: select what's focused, so the ring
+        // (the selected tile) goes with the keyboard
         self.connect("notify::focus-widget", () => {
           const f = self.get_focus()
           if (f instanceof Gtk.FlowBoxChild && f.get_parent() === flow) flow.select_child(f)
@@ -165,9 +166,6 @@ export default function Wallpapers() {
       exclusivity={Astal.Exclusivity.IGNORE}
       application={app}
     >
-      {/* regular glass: the focused/selected thumbnail is the droplet framing it, hover a
-          second one; thumbnails are content above the glass, never tinted */}
-      <GlassSurface mode="regular" itemRadius={12} snapIn>
       <box class="wp-card" orientation={Gtk.Orientation.VERTICAL}>
         <label class="wp-title" label="Wallpapers" xalign={0} />
         <scrolledwindow
@@ -187,7 +185,6 @@ export default function Wallpapers() {
           />
         </scrolledwindow>
       </box>
-      </GlassSurface>
     </window>
   )
 }
