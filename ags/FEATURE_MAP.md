@@ -30,7 +30,6 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 | `svc.system` | CPU/RAM/disk/temp polls | `service/system.ts` |
 | `svc.recorder` | wf-recorder screen recording | `service/recorder.ts` |
 | `svc.pomodoro` | Pomodoro timer engine + history | `service/pomodoro.ts` |
-| `svc.motion` | Motion tasks, read-only (session id in keyring) | `service/motion.ts`, `motionModel.ts` |
 | `svc.todoist` | Todoist tasks by filter, and completing one (API token in keyring) | `service/todoist.ts`, `todoistModel.ts` |
 | `svc.remote` | A web API with a key from the keyring | `service/remote.ts` |
 | `svc.timer` | Countdown timers (launcher `timer 10m`) | `service/timer.ts` |
@@ -200,13 +199,6 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
   - `tick` · `advance` (phase change, day stats, notify-send + `svc.sound`)
 - **Used by:** `bar.pomodoro`, `launcher` (`pomo`/`focus` actions).
 
-### `svc.motion` — Motion tasks (read-only, GET only)
-- **Code:** `service/motion.ts` — `motionTasks`, `motionProblem` (`no-token`/`auth`/`offline`/`error`) state. `refreshMotion()` (`svc.remote`): `GET /api/agenda?days=14` on the deployed worker with the owner's `__Host-sid` cookie from the keyring (`service motion`); `useMotion(live)` starts a 5-min refresh that skips while the desktop is hidden and catches up when it shows; `openMotion(path)` → `xdg-open`.
-- **Sign in:** `scripts/motion-login.sh` posts the password to `/oauth/login` and stores only the session id. Using it keeps it alive (30 d sliding).
-- **Model:** `service/motionModel.ts` — `parseAgenda`, `byFilter` (overdue/today/upcoming against the local day), `dayLabel`, `dueLabel`, `FILTERS`, `AGENDA_DAYS`. **Test:** `motionModel.test.ts`.
-- **API source:** `~/Projects/motion/worker/src/{services/agenda.ts,api/views.ts,auth/session.ts}`.
-- **Used by:** `desktop.w.motion`.
-
 ### `svc.timer` — countdown timers
 - **Code:** `service/timer.ts` — `timers` state; wall-clock ends persisted to `~/.local/share/ags/timers.json` (`load`, `saveText`), so they survive restarts and suspend; `ring` (notify-send + `svc.sound`, "late" if it ended while ags was down); `addTimer(secs, label)`; `cancelTimer(id)`; `restoreTimers()` (called in `app.ts`).
 - **Model:** `service/timerModel.ts` — `Timer` type, `fmtSpan`, `fmtLeft`, `fmtClock`, `splitDue`, `sanitize`, `timerTitle`. **Test:** `timerModel.test.ts`.
@@ -242,7 +234,7 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Code:** `widget/lock/lock.ts`: `Scene` (wallpaper and clock, drawn; `widget/common/wall.ts` has the wallpaper and the mark, shared with `closing`), `view` (one window per monitor), `check` (password), `flight`/`match`/`leave` (the unlock), `giveUp`. Outside the shell: a crash of either doesn't touch the other. It exits 0 only after the right password.
 - **Model:** `lockModel.ts` (`clockPose`, `verdict`). **Test:** `lockModel.test.ts`. Timings: `LOCK` in `motionTokens.ts`.
 - **Install:** `native/lock/rebuild.sh`, after every change here → `~/.local/bin/tacet-lock`, `~/.local/lib/tacet/` (its two sounds too). `auth.c` (`tacet-auth`) asks PAM, with the service `tacet-lock` (it opens the keyring too), or hyprlock's where that isn't installed. `tacet-lock` starts hyprlock when Tacet's ends any other way than unlocked. `--preview`: the same on a layer, nothing is locked. `--startup`: begins with the mark on black (`startup`, `openingBox`). `TACET_TRACE=1` prints the ms between frames.
-- **Login:** `native/lock/login/install.sh` (root; `--remove` undoes it) writes `/etc/sddm.conf.d/10-tacet-login.conf` (SDDM opens the session without asking, once per boot) and `/etc/pam.d/tacet-lock`. `hypr/conf/autostart.lua` runs `tacet-lock --login` first: `--startup` unless SDDM's own screen asked (after a logout; logind's `Service`). The shell starts behind the lock, so nothing in it may ask the keyring before it is open (`loginKeyring` in `service/motion.ts`).
+- **Login:** `native/lock/login/install.sh` (root; `--remove` undoes it) writes `/etc/sddm.conf.d/10-tacet-login.conf` (SDDM opens the session without asking, once per boot) and `/etc/pam.d/tacet-lock`. `hypr/conf/autostart.lua` runs `tacet-lock --login` first: `--startup` unless SDDM's own screen asked (after a logout; logind's `Service`). The shell starts behind the lock, so nothing in it may ask the keyring before it is open (`secret` in `service/remote.ts`).
 - **Unlock:** the clock flies on the layer `tacet-unlock` (made before locking: layer-shell refuses surfaces while locked), after the session is open; clicks go through it. The bar's clock steps aside: `ags request menubar clock hide|show` (`hideClock` in `bar/modules/Clock.tsx`).
 - **Testing:** only in `dock.lab`, with `rebuild.sh --test DIR` and password rules in `DIR/pam.d`: three wrong passwords against the real rules lock the account. Put a stub `hyprlock` first in the PATH: the fallback asks the real rules.
 
@@ -283,12 +275,12 @@ Name a section ID (e.g. `cc.menu`, `desktop.frame.resize`) and only those files 
 - **Code:** `service/todoist.ts` — `watchFilter(query, live, show)` (one `Feed` per filter: `groups` + `problem` `locked`/`no-token`/`auth`/`query`/`offline`/`error`; read every 2 min while `live` and when the desktop shows again), `savedFilters`/`refreshFilters()`, `openTodoist(id?)` (`todoist://` link). API v1: `GET /tasks/filter`, `POST /sync` for the saved filters only.
 - **Completing:** `tick(id)` and `ticks` (`waiting`/`sending`/`failed`): Todoist is told `UNDO_MS` after the tick, ticking again before that takes it back; then `POST /tasks/{id}/close`, the only write.
 - **Sign in:** `scripts/todoist-login.sh` checks the API token and stores it (`service todoist`).
-- **Model:** `service/todoistModel.ts` — `splitQuery` (the API takes no commas: one request and one group per part), `parsePage`, `plainTitle`, `byDue`, `isLate`, `dueText`, `without`, `parseFilters`. **Test:** `todoistModel.test.ts`.
+- **Model:** `service/todoistModel.ts` — `splitQuery` (the API takes no commas: one request and one group per part), `parsePage`, `plainTitle`, `byDue`, `isLate`, `dueText`, `without`, `parseFilters`, `dayLabel`. **Test:** `todoistModel.test.ts`.
 - **Used by:** `desktop.w.todoist`.
 
 ### `svc.remote` — a web API with a key from the keyring
-- **Code:** `service/remote.ts` — `secret(service, locked?)` (waits while reading the key would ask for a password: `wouldAsk`; `locked` is called when it has to), `fetchText(url, headers, form?)` (Soup 3), `HttpError`.
-- **Used by:** `svc.motion`, `svc.todoist`.
+- **Code:** `service/remote.ts` — `secret(service, locked?)` (waits while reading the key would ask for a password: `wouldAsk`; `locked` is called when it has to; one read at a time (`last`), because two at once can crash gnome-keyring-daemon, which leaves every keyring locked), `fetchText(url, headers, form?)` (Soup 3), `HttpError`.
+- **Used by:** `svc.todoist`.
 
 ### `svc.state-file` — saved state and small reads
 - **Code:** `service/stateFile.ts` — `readText` (null when unreadable), `saveText(path, text, owner)` (atomic, creates the folder, logs failures), `backUp` (→ `.bak`), `debounced(write)` (300ms).
@@ -557,7 +549,6 @@ Shared: `types.ts` (`WidgetProps`, `Config`), `common.ts` (`label`, `box`, `head
 | `desktop.w.goal` | `Goal.tsx` | Vision image + title/caption (without a picture: head, `EmptyState`, caption as a note); async cover decode; editor with file chooser | `.dw-goal*` |
 | `desktop.w.countdown` | `Countdown.tsx` | Days until a date as the large reading; its ring is the head's reading (S) or beside the number (M); editor | `.dw-big`, `.dw-countdown` |
 | `desktop.w.todoist` | `Todoist.tsx` | The tasks of one Todoist filter as one of the bar's menus: name and count, a group per comma part, rows (flag = p1, date warns when overdue); a click on the circle (`CIRCLE_W`) completes the task with a moment to undo, on the rest of the row opens it; `editTodoist` with name, filter and the saved filters (`svc.todoist`) | `.dw-todoist` in `_barmenu.scss` and `_desktop.scss`, `.mb-*` |
-| `desktop.w.motion` | `Motion.tsx` | Filter capsule (Overdue / Today / Upcoming = next 13 days) with the picked one's count in the head, scrolling menu rows (dot and date warn when overdue); row opens Motion (`svc.motion`) | `.dw-motion*`, `.dw-task-*` |
 | `desktop.editor` | `editor.ts` | "Edit Widget…" popover | `.dw-editor*`, `.dw-field*`, `.dw-button`, `.dw-done` (in `_deskmenu.scss`) |
 
 - **Dates model:** `widget/desktop/dates.ts` (`isoDay`, `daysUntil`, `countdownWords`, `progressBetween`, `monthGrid`). **Test:** `dates.test.ts`. Also used by `bar.datemenu`.

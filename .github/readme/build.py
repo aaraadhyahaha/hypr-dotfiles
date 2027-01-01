@@ -623,12 +623,13 @@ def missing():
         ("SF Pro", ["Apple's font. Without it you get", "your default sans-serif."], ""),
         ("MacTahoe cursors", ["Set your own in env.lua and", "autostart.lua, both in"], "hypr/conf/"),
         ("slate", ["A todo overlay on Super + T.", "Remove the bind in"], "hypr/conf/binds.lua"),
-        ("Motion", ["A self-hosted task app. Its", "desktop widget stays signed out."], ""),
     )
-    cw, ch = 384, 178
+    ch = 178
     p = Panel(W, ch * 3 + 48, "Not included")
     for i, (name, lines, path) in enumerate(items):
-        x, y = 8 + (i % 3) * (cw + 16), 8 + (i // 3) * (ch + 16)
+        row, col = divmod(i, 3)
+        cw = (W - 16 - 16 * (2 - row)) // (3 - row)  # three cards, then two wider ones
+        x, y = 8 + col * (cw + 16), 8 + row * (ch + 16)
         p.rect(x + 1, y + 1, cw - 2, ch - 2, 22, "none", f'stroke="{FAINT}" stroke-width="2" stroke-dasharray="7 7"')
         p.rect(x + 6, y + 6, cw - 12, ch - 12, 18, PLATE)
         p.title(x + 28, y + 56, name, 30)

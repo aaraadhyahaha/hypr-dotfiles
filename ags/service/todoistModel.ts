@@ -1,7 +1,24 @@
 // Todoist tasks for the desktop's Todoist widget: splitting a filter, parsing the API's answers and
 // sorting. Pure, so it can be unit tested. The I/O lives in todoist.ts.
 
-import { dayLabel } from "./motionModel.ts"
+const DAY = 86400000
+const utc = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number)
+  return Date.UTC(y, m - 1, d)
+}
+
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+// "Today", "Tomorrow", "Yesterday", else "Thu 19 Nov"
+export function dayLabel(iso: string, todayIso: string) {
+  const diff = (utc(iso) - utc(todayIso)) / DAY
+  if (diff === 0) return "Today"
+  if (diff === 1) return "Tomorrow"
+  if (diff === -1) return "Yesterday"
+  const d = new Date(utc(iso))
+  return `${WEEKDAY[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH[d.getUTCMonth()]}`
+}
 
 export type TodoistTask = {
   id: string

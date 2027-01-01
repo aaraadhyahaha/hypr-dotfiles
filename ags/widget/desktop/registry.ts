@@ -5,7 +5,6 @@ import Calendar from "./widgets/Calendar"
 import Clock from "./widgets/Clock"
 import Countdown, { editCountdown } from "./widgets/Countdown"
 import Goal, { editGoal } from "./widgets/Goal"
-import Motion from "./widgets/Motion"
 import Note from "./widgets/Note"
 import System from "./widgets/System"
 import Todoist, { editTodoist } from "./widgets/Todoist"
@@ -16,7 +15,6 @@ type Render = (p: WidgetProps) => unknown
 type Editor = (anchor: Gtk.Widget, config: Config, set: (c: Config) => void) => void
 
 const RENDER: Record<string, Render> = {
-  motion: Motion,
   todoist: Todoist,
   clock: Clock,
   calendar: Calendar,

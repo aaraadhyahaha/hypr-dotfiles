@@ -237,62 +237,6 @@ window.Desktop.editing .dw-ghost {
   }
 }
 
-// ── motion ──────────────────────────────────────────────────────────────────
-
-// the filter: three in one track a row high, the picked one white
-.dw-motion-filters {
-  margin: 0 $mb-inset $spacing-1;
-  padding: 2px;
-  border-radius: $mb-row-radius;
-  background-color: $widget-fill;
-}
-
-.dw-motion-chip {
-  @include flat-button;
-  min-height: $mb-row-h - 4px;
-  padding: 0 $spacing-2;
-  border-radius: $mb-row-radius - 2px;
-  color: $widget-ink-muted;
-  @include text-size($font-size-base);
-  font-weight: 600;
-  transition: $transition;
-
-  &:hover {
-    color: $widget-ink;
-  }
-
-  // something waiting in Overdue shows without picking it
-  &.late {
-    color: $widget-alert;
-  }
-
-  &.selected {
-    background-color: $widget-pick;
-    color: $widget-pick-ink;
-  }
-}
-
-.dw-motion-scroll {
-  background: transparent;
-}
-
-.dw-task-row:hover {
-  background-color: $widget-fill;
-}
-
-// in the menus' 16px sign column
-.dw-task-dot {
-  min-width: 6px;
-  min-height: 6px;
-  margin: 0 13px 0 5px;
-  border-radius: $radius-full;
-  background-color: $widget-ink-faint;
-}
-
-.dw-task-row.late .dw-task-dot {
-  background-color: $widget-alert;
-}
-
 // ── todoist: one of the bar's menus, see _barmenu.scss ─────────────────────
 
 // the card's own shadow, not the menu's: the desktop is blurred above 0.1 alpha, so a deeper one shows as a halo

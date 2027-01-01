@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { byDue, dueText, isLate, parseFilters, parsePage, plainTitle, splitQuery, without, type TodoistTask } from "./todoistModel.ts"
+import { byDue, dayLabel, dueText, isLate, parseFilters, parsePage, plainTitle, splitQuery, without, type TodoistTask } from "./todoistModel.ts"
 
 const raw = (over: object) => ({ id: "a1", content: "Buy milk", checked: false, priority: 1, due: null, deadline: null, ...over })
 const page = (...results: object[]) => parsePage(JSON.stringify({ results, next_cursor: null }))!.tasks
@@ -79,4 +79,11 @@ test("saved filters in Todoist's order, without deleted ones", () => {
   const f = (id: string, item_order: number, is_deleted = false) => ({ id, name: id, query: "today", item_order, is_deleted })
   assert.deepEqual(parseFilters(JSON.stringify({ filters: [f("b", 2), f("gone", 0, true), f("a", 1)] }))?.map((x) => x.id), ["a", "b"])
   assert.equal(parseFilters("{}"), null)
+})
+
+test("dayLabel names the near days", () => {
+  assert.equal(dayLabel("2026-12-01", "2026-12-01"), "Today")
+  assert.equal(dayLabel("2026-12-02", "2026-12-01"), "Tomorrow")
+  assert.equal(dayLabel("2026-11-30", "2026-12-01"), "Yesterday")
+  assert.equal(dayLabel("2026-12-10", "2026-12-01"), "Thu 10 Dec")
 })

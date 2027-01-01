@@ -9,7 +9,7 @@ Desktop shell for Hyprland: bar, control center, launcher, OSD, notifications, d
 ## Commands
 - Run: `ags run` (never two at once: they share `/run/user/$UID/ags.js`)
 - Test all: `npm test` (Node's test runner over `widget/**/*.test.ts`, `service/**/*.test.ts`)
-- Test one: `node --test service/motionModel.test.ts`
+- Test one: `node --test service/todoistModel.test.ts`
 - Nested test lab (never the live shell): `scripts/dock-lab/`, commands in its `README.md`
 
 ## Finding code — don't explore, look it up

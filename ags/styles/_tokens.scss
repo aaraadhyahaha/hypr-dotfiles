@@ -174,9 +174,6 @@ $widget-alert: $glass-alert-dark;
   $widget-edge: inset 0 1px 0 rgba(#fff, 0.3), inset 0 0 0 1px rgba(#fff, 0.12);
   $widget-alert: $glass-alert-light;
 }
-// a picked segment is white with dark text in both modes
-$widget-pick: rgba(#fff, 0.92);
-$widget-pick-ink: #1c1c1e;
 // text on a picture, and the shade behind it
 $widget-photo-ink: #fff;
 $widget-photo-shade: #000;

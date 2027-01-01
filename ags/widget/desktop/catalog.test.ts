@@ -24,8 +24,8 @@ test("every kind belongs to a listed category", () => {
   for (const e of CATALOG) assert.ok(cats.has(e.category), e.kind)
 })
 
-test("the plan's v1 widgets are all there", () => {
-  for (const k of ["motion", "clock", "calendar", "system", "note", "goal", "countdown"])
+test("the widgets are all there", () => {
+  for (const k of ["todoist", "clock", "calendar", "system", "note", "goal", "countdown"])
     assert.ok(entry(k), k)
 })
 
