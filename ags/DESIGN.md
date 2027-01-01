@@ -26,7 +26,7 @@ Each partial starts with:
 |-----|-------|
 | Bar background | `$bar-bg` (`rgba($surface, .55)`) |
 | Popovers and menus | `$bloom-bg`, solid (`core.bloom`, below) |
-| Cards, toasts | `$panel-bg` (`rgba($surface-container, .82)`) via `@include panel` |
+| Cards | `$panel-bg` (`rgba($surface-container, .82)`) via `@include panel` |
 | Tiles/rows inside a panel | `$card-bg` (`$surface-container-high`) |
 | Slider / progress troughs | `$track-bg` (`$surface-container-highest`) |
 | Primary text | `$text` (`$on-surface`) |
@@ -66,7 +66,7 @@ Outside apps follow the same rule: the matugen templates for GTK, Qt, kitty, fis
 - Spacing: 4px grid, `$spacing-1` (4) … `$spacing-8` (40).
 - Radii: `$radius-xs` 4, `-sm` 8 (bar items, menu items), `-md` 12 (bar body, rows), `-lg` 16 (panels, tiles), `-xl` 20, `-full` 999 (pills, dots, badges).
   Nested radius = outer radius − padding (a card with `-lg` and 8px padding gets `-sm` children).
-- Panels have no border: no CSS `border` and no shader rim (`GLASS.surface.specular: 0`). Only state gets an edge (a critical toast's `$error`). The bar capsules keep their lit rim.
+- Panels have no border: no CSS `border` and no shader rim (`GLASS.surface.specular: 0`). Only state gets an edge (a critical toast's `$mb-alert`). The bar capsules keep their lit rim.
 - Type: `$font-size-base` 12 for secondary, `-lg` 13 for bar/UI, `-2xl` 15 for titles and entries.
 - Text sizes: always `@include text-size($size)`, never a bare `font-size`, so text gets macOS's type at that size:
   - From 20px up (`$display-from`) it switches to SF Pro **Display** (`$font-display`); Text's spacing reads loose at clock and heading sizes.
@@ -99,7 +99,7 @@ The opening in reverse: the wallpaper closes into the mark's block, the block tu
 
 ## Glass
 
-The engine (`bar.glass`) under `core.glass-surface`: toasts, wallpapers, the screenshot preview and context menus. The menu bar and its panels don't use it.
+The engine (`bar.glass`) under `core.glass-surface`: wallpapers and context menus. The menu bar and its panels don't use it.
 
 - Glass appears by ramping its lens strength 0 → 1 (`$dur-enter`, `$ease-out`), never by an opacity fade.
 - At a fractional scale text and font icons snap to the grid by themselves, but an image or texture at an odd position blurs: check with a capture.
@@ -151,7 +151,7 @@ Hyprland's window motion follows the same split: arrivals and moves take `easeOu
 - `bloom`: Bloom menus and popovers (`core.bloom`, set up by `bloomEnter`): scale .86 → 1 on `EASE.pop`, pivoting on the edge they open from (`Motion` origins `top`, `top-left`, `top-right`, `bottom`, `left`, `right`). The panel keeps 6px of transparent bleed so the overshoot isn't clipped by the popup surface. Small panels only.
 - `bloomLarge`: large Bloom panels (the Control Center and the module popovers, only without glass; class `large`): a 24px slide, no scale: re-rasterizing a text- and icon-heavy panel at a new scale every frame halved the Control Center's frame rate. Scale only surfaces whose render stays under budget (measure with `sysprof-cli --gtk`).
 - `glass`: the live-glass Control Center, its panels and the module popovers: a 12px slide with its own fade. The glass is at full strength from the start (`snapIn`, no lens ramp) and is held invisible until its glyphs' ink is judged (`enterWhenInked`), so glass and content always arrive as one piece.
-- `edge`: the screenshot preview slides in from past the screen edge; `drop`: toasts drop out from under the bar. There's no fade, so the blur travels with the glass. Their `LEAVE` twins take them back, then the slot's revealer collapses so the toasts below glide up.
+- `edge`: the screenshot preview slides in from past the screen edge; `drop`: toasts drop out from under the bar. There's no fade, so the blur travels with the card. Their `LEAVE` twins take them back, then the slot's revealer collapses so the toasts below glide up.
 - `content` / `side`: content appearing inside an already-open panel (Wi-Fi/BT lists, the clock's date). These fade themselves, because no compositor fade applies there.
 - `add` / `LEAVE.remove`: a desktop widget appearing on the grid (0.9 → 1, fading) or removed where it stands. Like `content`, they fade themselves.
 - `LIFT` (1.03): the scale of a desktop widget while it's being dragged.
@@ -166,7 +166,7 @@ Window titles cross-fade with no travel, so text never shimmers. Never hard-code
 
 **A menu's selected row changes in one frame, as on macOS.** The ink at 24% (`$menu-select`), content in full ink, no transition on any of it, nothing in the row moves, and rows touch so the highlight never drops out between them. Never ease it: the missing tween is the feel. It is a CSS fill (`glass-solid`), the one exception to "highlights on glass are glass". Pointer and keys share one selection (`menuSelection.ts`); separators, headers and disabled rows have none. A picked row blinks once (`MOTION.fast`) before its menu closes.
 
-Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`). What hangs from the menu bar is not a popover: it follows the menus (Menu bar, above) and is built from `core.modules` (`FlatModules`) and `status/panelParts.tsx`. The screenshot toolbar is the menus' card (`.mb-menu`) with its rows side by side: sign and name, white while on. The OSD is the same card with one row: sign, slider line, value.
+Every other popover is a solid Bloom panel (`core.bloom`: `widget/common/bloom.ts`, `styles/_bloom.scss`). What hangs from the menu bar is not a popover: it follows the menus (Menu bar, above) and is built from `core.modules` (`FlatModules`) and `status/panelParts.tsx`. The screenshot toolbar is the menus' card (`.mb-menu`) with its rows side by side: sign and name, white while on. The OSD is the same card with one row: sign, slider line, value. Toasts and the screenshot preview are that card too, with a notification as the notification center draws it.
 - **Module popovers**: four cells wide (the date menu eight, in two columns); lists scroll inside their card. One large reading per card (`.cc-big`). A picked segment, a toggle that is on and the one primary action are white with a dark glyph (`$glass-on-fg`). Readings are ink; only `.cc-alert` has colour.
 - **Module grid**: four 72px cells, 10px apart (`CELL`, `GAP`). Capsules and round buttons are fully round; cards have radius 24. Dark Mode is a half-filled circle (`contrast`), Night Light a low sun (`wb_twilight`): a moon means Do Not Disturb. Panels are one shape each with `shadow: 0` too (a shadow is cut off flat at the area's edge and shows as square patches outside the corners).
 - **Control Center ink floor** (`FLOOR` in `glassPopover.ts`): white at 4.5:1 on a module's mean backdrop and 3:1 on its brightest tenth, dimming the glass up to 85%. Large glass (cards via `shapeTint`, and the three panels) asks 6 on the brightest tenth: its mean says little about one line of text, and sub lines are drawn at 82% ink. The cost is panels that go near-solid dark over a wallpaper with a bright stripe. Over a window or a desktop widget the popover is tinted (`regular`), not full. Two areas, at most 8 shapes each, `merge` and `shadow` 0 (neighbours must not fuse; a shadow is cut off at the area's edge).

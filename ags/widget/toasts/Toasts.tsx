@@ -5,7 +5,6 @@ import { timeout } from "ags/time"
 import { Motion, ENTER, LEAVE, MOTION } from "../common/motion"
 import AstalNotifd from "gi://AstalNotifd"
 import NotifRow from "../notifications/NotifRow"
-import GlassSurface from "../common/GlassSurface"
 import { toastTimeout } from "../notifications/model"
 import { openNotification } from "../notifications/open"
 import { cornerOpen } from "../bar/menu/cornerOpen"
@@ -31,6 +30,7 @@ export default function Toasts() {
     live.get(n.id)?.leave(true) // same id = replaced: drop the old one instantly
 
     const w = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL })
+    w.add_css_class("mb-menu") // the menus' card (styles/_barmenu.scss)
     w.add_css_class("toast")
     if (n.urgency === AstalNotifd.Urgency.CRITICAL) w.add_css_class("critical")
     // built in its own root so its bindings are disposed when the toast leaves
@@ -82,9 +82,9 @@ export default function Toasts() {
     w.add_controller(click)
 
     // the toast drops from under the clock, where the notification center is: the window clips it at the bar.
-    // No fade, so the compositor blur travels with the glass instead of popping in.
+    // No fade, so the compositor blur travels with the card instead of popping in.
     const motion = new Motion()
-    motion.append(GlassSurface({ mode: "regular", children: w as unknown as JSX.Element }) as unknown as Gtk.Widget)
+    motion.append(w)
     const slot = new Gtk.Revealer({
       transitionType: Gtk.RevealerTransitionType.SLIDE_UP,
       transitionDuration: MOTION.base,

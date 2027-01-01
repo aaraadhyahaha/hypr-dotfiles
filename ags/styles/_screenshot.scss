@@ -13,12 +13,12 @@ window.ShotMenu > * {
 }
 
 .shot-toast {
-  margin: 0 $spacing-3 $spacing-4 0;
+  margin: $spacing-2 $spacing-3 $spacing-4;
 }
 
 .shot-thumb {
-  border-radius: 10px;
-  border: 1px solid $glass-hairline;
+  border-radius: $mb-tile-radius;
+  border: 1px solid $mb-menu-edge;
 }
 
 // screenshot / record toolbar (screenshot/Toolbar.tsx): the menus' card (_barmenu.scss `.mb-menu`) with

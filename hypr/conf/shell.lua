@@ -73,13 +73,13 @@ hl.layer_rule({
 
 hl.layer_rule({
     name         = "ags-blur",
-    match        = { namespace = "^(desktop|launcher|wallpapers|toasts|shotpreview)$" },
+    match        = { namespace = "^(desktop|launcher|wallpapers)$" },
     blur         = true,
     ignore_alpha = 0.1,
 })
 
--- the screenshot toolbar and the OSD are menu cards with the menus' shadow, which must stay unblurred
-hl.layer_rule({ name = "ags-shotmenu-blur", match = { namespace = "^(shotmenu|osd)$" }, blur = true, ignore_alpha = 0.5 })
+-- the screenshot toolbar and preview, the OSD and the toasts are menu cards with the menus' shadow, which must stay unblurred
+hl.layer_rule({ name = "ags-shotmenu-blur", match = { namespace = "^(shotmenu|shotpreview|osd|toasts)$" }, blur = true, ignore_alpha = 0.5 })
 
 -- the desktop's popups are blurred too. It only ever sits over the wallpaper
 -- (bottom layer), so xray costs nothing visually: its blur comes from Hyprland's cached wallpaper

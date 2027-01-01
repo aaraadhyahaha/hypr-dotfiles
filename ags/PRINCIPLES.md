@@ -23,7 +23,7 @@ A change no principle supports is a matter of taste: it goes to the user, not in
 **Why.** People come for their apps, not for the bar. If chrome competes with content, the whole desktop feels cheap and noisy.
 
 **Here.** The glass bar takes its colour from the wallpaper. Panels have no borders. Only urgent workspaces and critical
-toasts carry `$error`. Desktop widgets stop ticking while windows cover them. Surfaces close the moment they're dismissed.
+toasts carry `$mb-alert`. Desktop widgets stop ticking while windows cover them. Surfaces close the moment they're dismissed.
 
 **Test.** In a screenshot of ordinary work, the eye goes to the window, not the shell. Nothing moves while the user is idle.
 Nothing pulses unless it's urgent. Nothing takes focus the user didn't ask for.
@@ -339,6 +339,8 @@ Each precedent records a decision, the principles it weighed and who ruled on it
   title and segments, and its blue selection is gone.
 - **The OSD is a menu card too.** The user found it out of date beside the rest, 2027-01-01. It acts on the screen, so it
   follows the toolbar's ruling above: the menus' card, outline signs and the Control Center's slider line, no glass.
+- **Toasts and the screenshot preview are menu cards.** The user asked for them to follow the OSD, 2027-01-01. A toast looks as
+  it will in the notification center it drops from; only a critical one has a coloured edge.
 - **On is ink, everywhere.** Switches were white with a dark knob in the bar, white with a blue one in the dock's popover and
   blue in Settings. P5 (one look per state): the bar's look won, and the blue glyphs of the glass modules went with it. Do Not
   Disturb is a switch in both places, with the moon it has on the bar. The overview's active card, the dock's dots and the

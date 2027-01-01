@@ -10,7 +10,6 @@ import Graphene from "gi://Graphene"
 import Gsk from "gi://Gsk"
 import Pango from "gi://Pango"
 import { recording, stopRecording } from "../../service/recorder"
-import GlassSurface from "../common/GlassSurface"
 import { capture as captureShot, mode, setMode } from "./Toolbar"
 import {
     type Client, type Hit, type Mode, type Rect,
@@ -188,10 +187,11 @@ export function ShotPreview() {
 
         // laid out like a toast's NotifRow: 48px thumbnail · app / now · summary · actions
         const card = new Gtk.Box({ spacing: 12 })
+        card.add_css_class("mb-menu")
         card.add_css_class("toast")
         card.add_css_class("shot-toast")
         const motion = new Motion()
-        motion.append(GlassSurface({ mode: "regular", children: card as unknown as JSX.Element }) as unknown as Gtk.Widget)
+        motion.append(card)
 
         try {
             // a centred square crop, drawn at 48px (an image sizes to pixelSize, a picture to its texture)
