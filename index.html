@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Tacet: a calm Hyprland desktop, with a shell written from scratch</title>
+<meta name="description" content="A Hyprland desktop with its own shell in AGS and GTK4: menu bar, dock, launcher, Settings, notifications and lock screen. One person's setup, shown as a desktop you can use.">
+<meta property="og:title" content="Tacet">
+<meta property="og:description" content="A calm Hyprland desktop, with a shell written from scratch.">
+<meta property="og:url" content="https://aaraadhyahaha.github.io/hypr-dotfiles/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://aaraadhyahaha.github.io/hypr-dotfiles/assets/shots/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://aaraadhyahaha.github.io/hypr-dotfiles/">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/tacet-serif-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/tacet.css">
+<script>
+  // decided before first paint, so nothing jumps
+  (function (d) {
+    var c = d.classList
+    c.add("js")
+    if (matchMedia("(min-width: 900px) and (min-height: 480px) and (prefers-reduced-motion: no-preference)").matches && !matchMedia("(pointer: coarse)").matches) c.add("desk")
+    if (!location.hash && scrollY < 4 && !matchMedia("(prefers-reduced-motion: reduce)").matches) c.add("booting")
+  })(document.documentElement)
+</script>
+</head>
+<body>
+<a class="skip" href="#desktop">Skip the lock screen</a>
+<div id="wall" aria-hidden="true"></div>
+
+<header id="bar">
+  <nav class="plain" aria-label="Sections">
+    <a href="#lock">Tacet</a>
+    <a href="#desktop">Desktop</a>
+    <a href="#windows">Windows</a>
+    <a href="#search">Launcher</a>
+    <a href="#settings">Settings</a>
+    <a href="#pictures">More</a>
+    <a href="https://github.com/aaraadhyahaha/hypr-dotfiles">GitHub</a>
+  </nav>
+</header>
+
+<main id="stage">
+  <section id="lock" aria-labelledby="lock-h">
+    <div class="lock-dim" aria-hidden="true"></div>
+    <div class="clock-slot"><p class="lock-clock" aria-hidden="true">23:14</p></div>
+    <div class="lock-rest">
+      <p class="lock-date">Thursday 24 December</p>
+      <h1 id="lock-h">Tacet is a calm Hyprland desktop, with a shell written from&nbsp;scratch.</h1>
+      <form class="lock-pass" autocomplete="off">
+        <label class="sr" for="pw">Password for the demo. Any text works.</label>
+        <input id="pw" type="text" placeholder="Password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true">
+      </form>
+      <p class="lock-hint"><span class="fine">Scroll, or press <kbd>Return</kbd>, to unlock</span><span class="coarse">Swipe up to unlock</span></p>
+    </div>
+    <a class="lock-repo" href="https://github.com/aaraadhyahaha/hypr-dotfiles">Source on GitHub <span aria-hidden="true">↗</span></a>
+  </section>
+
+  <div id="spaces">
+
+    <section class="ws" id="desktop" aria-labelledby="desktop-h" data-app="Tacet">
+      <div class="fit">
+        <div class="widgets left">
+          <figure class="card w-clock" role="img" aria-label="Analog clock showing your local time">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><g class="ticks"></g><line class="hand h" x1="50" y1="50" x2="50" y2="28"/><line class="hand m" x1="50" y1="50" x2="50" y2="17"/><line class="hand s" x1="50" y1="56" x2="50" y2="15"/><circle cx="50" cy="50" r="2.4"/></svg>
+          </figure>
+          <div class="card w-count"><b>Spring trip</b><i class="ring"></i><span class="num">78</span><small>days · 20 Mar</small></div>
+          <div class="card w-cal"></div>
+        </div>
+
+        <article class="window w-about" data-win="about" data-app="Tacet" tabindex="-1">
+          <div class="about">
+            <svg class="mark" viewBox="0 0 100 70" aria-hidden="true"><path d="M6.25 0H93.75V12.5H75V37.5H25V12.5H6.25ZM6.25 50H93.75V62.5H6.25Z"/></svg>
+            <h2 id="desktop-h">A quiet desktop,<br>made to be used.</h2>
+            <p>Menu bar, dock, launcher, Settings, notifications and lock screen are one shell, written in AGS and GTK4 for Hyprland by one person.</p>
+            <p>It keeps quiet on purpose: one ink, the colour comes from your wallpaper, and the shell uses colour only for warnings.</p>
+            <div class="actions">
+              <a class="btn solid" href="https://github.com/aaraadhyahaha/hypr-dotfiles">View on GitHub</a>
+              <button class="btn" type="button" data-do="launcher">Open the launcher</button>
+            </div>
+            <dl class="howto">
+              <div class="fine"><dt>Scroll</dt><dd>next workspace <span>on the desktop: <kbd>Super</kbd> + scroll</span></dd></div>
+              <div class="fine"><dt><kbd>/</kbd></dt><dd>launcher <span><kbd>Super</kbd> + <kbd>Space</kbd></span></dd></div>
+              <div class="fine"><dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>workspaces <span><kbd>Super</kbd> + <kbd>1</kbd>–<kbd>0</kbd></span></dd></div>
+              <div class="fine"><dt><button type="button" class="linky" data-do="keys"><kbd>?</kbd></button></dt><dd>every key on this page</dd></div>
+              <div class="coarse"><dt>Tap</dt><dd>the bar and the dock: they work</dd></div>
+            </dl>
+            <p class="made-up">Everything in this demo is made up: files, networks, readings, messages.</p>
+          </div>
+        </article>
+
+        <div class="widgets right">
+          <div class="card w-sys"><b>System</b>
+            <div class="rings">
+              <span><i class="ring" style="--v:18"><em>18%</em></i>CPU</span>
+              <span><i class="ring" style="--v:33"><em>33%</em></i>Memory</span>
+              <span><i class="ring" style="--v:41"><em>41%</em></i>Disk</span>
+              <span><i class="ring" style="--v:46"><em>46°</em></i>Temp</span>
+            </div>
+          </div>
+          <div class="card w-photo"><div><b>Make it calm</b><span>One quiet thing at a time</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ws" id="windows" aria-labelledby="windows-h" data-app="Yazi">
+      <div class="fit">
+        <div class="card note">
+          <h2 id="windows-h">Windows tile themselves</h2>
+          <p>Each new window splits the space that is left. <span class="js-only">Click one to focus it, and the menu bar follows.</span></p>
+          <p class="js-only">Minimize one and it goes to the dock. Click it there to bring it back. <span class="desk-only">A floating one can be dragged.</span></p>
+          <div class="note-actions">
+            <button class="btn" type="button" data-do="min">Minimize</button>
+            <button class="btn fine desk-only" type="button" data-do="float">Float <kbd>v</kbd></button>
+          </div>
+          <dl class="keys">
+            <div><dt><kbd>Super</kbd> <kbd>H</kbd></dt><dd>minimize</dd></div>
+            <div><dt><kbd>Super</kbd> <kbd>V</kbd></dt><dd>float</dd></div>
+            <div><dt><kbd>Super</kbd> <kbd>F</kbd></dt><dd>focus mode</dd></div>
+            <div><dt><kbd>Super</kbd> <kbd>D</kbd></dt><dd>the Desk</dd></div>
+          </dl>
+        </div>
+        <div class="tiles">
+          <article class="window term yazi" data-win="files" data-app="Yazi" tabindex="0" aria-label="Yazi, the file manager">
+            <div class="win-body">
+              <p class="path">~/Downloads</p>
+              <div class="yazi-cols">
+                <ul class="parent" aria-hidden="true"><li>Documents</li><li class="cur">Downloads</li><li>Music</li><li>Pictures</li><li>Videos</li></ul>
+                <ul class="files" role="listbox" aria-label="Files in Downloads">
+                  <li role="option" aria-selected="true" data-img="a">amber-print.jpg<span>71.4K</span></li>
+                  <li role="option" aria-selected="false" data-text="Wool socks&#10;Charger&#10;The small notebook">packing-list.txt<span>6B</span></li>
+                  <li role="option" aria-selected="false" data-img="b">slate-print.jpg<span>60.8K</span></li>
+                  <li role="option" aria-selected="false" data-img="c">wave-print.jpg<span>56.7K</span></li>
+                </ul>
+                <div class="preview" data-img="a"></div>
+              </div>
+              <p class="status" aria-hidden="true"><b>NOR</b><span class="sel-name">amber-print.jpg</span></p>
+            </div>
+          </article>
+          <article class="window term kitty" data-win="kitty" data-app="kitty" tabindex="0" aria-label="kitty, the terminal">
+            <div class="win-body">
+              <div class="fetch">
+                <svg class="mark" viewBox="0 0 100 70" aria-hidden="true"><path d="M6.25 0H93.75V12.5H75V37.5H25V12.5H6.25ZM6.25 50H93.75V62.5H6.25Z"/></svg>
+                <dl><dt>Kernel</dt><dd>7.2.0-arch1-1</dd><dt>Up</dt><dd>2 hours, 14 mins</dd><dt>Memory</dt><dd>3.1 GB of 16 GB</dd><dt>Disk</dt><dd>164 GB of 476 GB</dd><dt>Battery</dt><dd>78%</dd></dl>
+              </div>
+              <div class="shell-log" aria-live="polite"></div>
+              <form class="prompt" autocomplete="off"><label for="sh">~ ❯<span class="sr"> demo terminal: type help</span></label><input id="sh" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="type help"></form>
+            </div>
+          </article>
+          <article class="window term code" data-win="code" data-app="Zed" tabindex="0" aria-label="A code editor">
+            <div class="win-body">
+<pre><i>"""Lantern: a lamp that follows the sun."""</i>
+<u>from</u> dataclasses <u>import</u> dataclass
+<u>from</u> math <u>import</u> cos, pi
+
+
+@dataclass
+<u>class</u> <b>Lamp</b>:
+    warmth: <s>int</s> = 2700
+    level: <s>float</s> = 0.0
+
+    <u>def</u> <b>at</b>(self, hour: <s>float</s>) -&gt; "Lamp":
+        day = 0.5 - cos(hour / 12 * pi) / 2
+        <u>return</u> Lamp(round(2200 + 3300 * day), 1 - day)</pre>
+            </div>
+          </article>
+          <p class="tiles-empty" hidden>Every window is in the dock. Click one there to bring it back.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ws" id="search" aria-labelledby="search-h" data-app="Tacet">
+      <div class="fit">
+        <div class="launcher-home">
+          <img class="fallback" src="assets/shots/files.webp" width="1200" height="750" alt="Screenshot: file search in the launcher, with a preview of wave-print.jpg">
+        </div>
+        <div class="finds">
+          <p><b id="search-h" role="heading" aria-level="2">One panel finds everything.</b> On the desktop it is <kbd>Super</kbd> <kbd>Space</kbd></p>
+          <p class="tries js-only"><span>Try</span>
+            <button type="button" data-try="12 km to mi">12 km to mi</button>
+            <button type="button" data-try="timer 10m tea">timer 10m tea</button>
+            <button type="button" data-try="wifi off">wifi off</button>
+            <button type="button" data-try="/print">/print</button>
+            <button type="button" data-try=",lamp">,lamp</button>
+            <button type="button" data-try=":coffee">:coffee</button>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ws" id="settings" aria-labelledby="settings-h" data-app="Settings">
+      <div class="fit">
+        <div class="card note">
+          <h2 id="settings-h">Change it, watch it change</h2>
+          <p class="js-only">These settings are wired to this page. <span class="wide-only">Move the dock to a side, or make its icons bigger.</span> Turn the night light on.</p>
+          <p>The real Settings app has twelve pages and live search, so there is no config hunting.</p>
+          <p class="real">On the desktop: <kbd>Super</kbd> <kbd>,</kbd></p>
+        </div>
+        <div class="window w-settings" data-win="settings" data-app="Settings" tabindex="-1">
+          <img class="fallback" src="assets/shots/settings.webp" width="1200" height="750" alt="Screenshot: the Settings app on its Dock page" loading="lazy">
+        </div>
+      </div>
+    </section>
+
+    <section class="ws" id="pictures" aria-labelledby="pictures-h" data-app="Images">
+      <div class="fit">
+        <div class="card note">
+          <h2 id="pictures-h">The rest, as pictures</h2>
+          <p>Screenshots from a throwaway session of the real shell. Only the wallpaper is real.</p>
+          <div class="thumbs" role="group" aria-label="Screenshots"></div>
+          <p class="real">Also in the shell: push-to-talk dictation with River, a separate program whose speech recognition runs in the cloud.</p>
+        </div>
+        <figure class="window viewer" data-win="viewer" data-app="Images" tabindex="-1">
+          <img src="assets/shots/datemenu.webp" width="1800" height="1125" alt="Screenshot: notifications beside a calendar, under the bar's clock" loading="lazy">
+          <figcaption>Notifications and calendar: Super + N</figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+
+  <section id="off" aria-labelledby="off-h">
+    <div class="shutters" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="off-mark" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><path class="line" d="M6.25 18.75H93.75V31.25H6.25ZM6.25 68.75H93.75V81.25H6.25Z"/><path class="block" d="M25 31.25H75V56.25H25Z"/></svg>
+    </div>
+    <div class="off-body">
+      <h2 id="off-h">Tacet</h2>
+      <p class="lead">In sheet music, <em>tacet</em> tells an instrument to stay silent.</p>
+      <div class="clone">
+        <code>git clone https://github.com/aaraadhyahaha/hypr-dotfiles</code>
+        <button class="btn" type="button" data-do="copy">Copy</button>
+      </div>
+      <div class="actions">
+        <a class="btn solid" href="https://github.com/aaraadhyahaha/hypr-dotfiles">Open the repository</a>
+        <a class="btn" href="https://github.com/aaraadhyahaha/hypr-dotfiles#install">Read the install steps</a>
+        <a class="btn quiet" href="#lock">Start again</a>
+      </div>
+      <p class="honest">This is one person's setup for an Arch Linux laptop, not an installer. It was built on Hyprland&nbsp;0.57, GTK&nbsp;4.24 and AGS&nbsp;3.1. Read the scripts before you run them, and keep another session to log in to.</p>
+      <p class="credits">Fonts here: <a href="assets/licenses/OFL-tacet-serif.txt">Tacet Serif</a>, <a href="assets/licenses/adwaita-fonts.txt">Adwaita Sans</a>, <a href="assets/licenses/OFL-jetbrains-mono.txt">JetBrains Mono</a>, <a href="assets/licenses/GPL-3.0-pane-icons.txt">Pane icons and symbols</a>.</p>
+    </div>
+  </section>
+</main>
+
+<nav id="dock" aria-label="Dock"></nav>
+<canvas id="pour" aria-hidden="true"></canvas>
+<div id="menus"></div>
+<div id="launcher" role="dialog" aria-modal="true" aria-label="Launcher" hidden></div>
+<dialog id="keys" aria-labelledby="keys-h">
+  <h2 id="keys-h">Keys</h2>
+  <div class="keys-cols">
+    <dl>
+      <div class="head"><dt>Here</dt><dd></dd><dd>Desktop</dd></div>
+      <div><dt><kbd>/</kbd></dt><dd>Launcher</dd><dd>Super Space</dd></div>
+      <div><dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Workspace</dd><dd>Super 1–0</dd></div>
+      <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous, next workspace</dd><dd>Super scroll</dd></div>
+      <div><dt><kbd>m</kbd></dt><dd>Menu bar from the keyboard</dd><dd>Super Shift M</dd></div>
+      <div><dt><kbd>d</kbd></dt><dd>Dock from the keyboard</dd><dd>Super Shift D</dd></div>
+      <div><dt><kbd>a</kbd></dt><dd>Control Center</dd><dd>Super A</dd></div>
+      <div><dt><kbd>n</kbd></dt><dd>Notifications and calendar</dd><dd>Super N</dd></div>
+      <div><dt><kbd>,</kbd></dt><dd>Settings</dd><dd>Super ,</dd></div>
+      <div><dt><kbd>h</kbd></dt><dd>Minimize window</dd><dd>Super H</dd></div>
+      <div><dt><kbd>v</kbd></dt><dd>Float window</dd><dd>Super V</dd></div>
+      <div><dt><kbd>l</kbd></dt><dd>Lock</dd><dd>Super L</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Close what is open</dd><dd></dd></div>
+    </dl>
+    <dl>
+      <div class="head"><dt>Only on the desktop</dt><dd></dd></div>
+      <div><dt>Super Q / E</dt><dd>Terminal, files</dd></div>
+      <div><dt>Super . </dt><dd>Emoji</dd></div>
+      <div><dt>Super Shift F / V</dt><dd>Find files, clipboard</dd></div>
+      <div><dt>Right Alt</dt><dd>Dictate with River</dd></div>
+      <div><dt>Super W / G</dt><dd>Wallpapers, widgets</dd></div>
+      <div><dt>Print</dt><dd>Capture toolbar</dd></div>
+      <div><dt>Super C</dt><dd>Close window</dd></div>
+      <div><dt>Super arrows</dt><dd>Move focus</dd></div>
+      <div><dt>Super S</dt><dd>Scratchpad</dd></div>
+      <div><dt>Super X</dt><dd>Power</dd></div>
+    </dl>
+  </div>
+  <label class="single"><input type="checkbox" id="single" checked> Single-key shortcuts on this page</label>
+  <form method="dialog"><button class="btn solid">Done</button></form>
+</dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="tint" aria-hidden="true"><i class="night"></i><i class="dim"></i></div>
+<div id="boot" aria-hidden="true">
+  <div class="shutters"><i></i><i></i><i></i><i></i></div>
+  <svg viewBox="0 0 100 100"><path class="line" d="M6.25 18.75H93.75V31.25H6.25ZM6.25 68.75H93.75V81.25H6.25Z"/><path class="block" d="M25 31.25H75V56.25H25Z"/></svg>
+</div>
+<div id="flyer" aria-hidden="true"><span class="serif"></span><span class="sans"></span></div>
+
+<noscript><style>#boot,#flyer,#tint{display:none}</style></noscript>
+<script src="js/core.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/dock.js"></script>
+<script src="js/genie.js"></script>
+<script src="js/apps.js"></script>
+<script src="js/launcher.js"></script>
+<script src="js/scene.js"></script>
+</body>
+</html>
