@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src=".github/assets/hero.svg" alt="Tacet: a calm Hyprland desktop, with a shell written from scratch. The desktop with its menu bar, frosted widgets and dock" width="100%">
+<a href="https://aaraadhyahaha.github.io/hypr-dotfiles/"><img src=".github/assets/hero.svg" alt="Tacet: a calm Hyprland desktop, with a shell written from scratch. The desktop with its menu bar, frosted widgets and dock" width="100%"></a>
 
-<a href="#tour"><img src=".github/assets/nav-tour.svg" alt="Tour" height="36"></a>&nbsp;<a href="#keys"><img src=".github/assets/nav-keys.svg" alt="Keys" height="36"></a>&nbsp;<a href="#install"><img src=".github/assets/nav-install.svg" alt="Install" height="36"></a>&nbsp;<a href="#not-included"><img src=".github/assets/nav-missing.svg" alt="Not included" height="36"></a>&nbsp;<a href="#development"><img src=".github/assets/nav-dev.svg" alt="Development" height="36"></a>
+<a href="https://aaraadhyahaha.github.io/hypr-dotfiles/"><img src=".github/assets/nav-live.svg" alt="Try it live: the desktop as a website" height="36"></a>&nbsp;<a href="#tour"><img src=".github/assets/nav-tour.svg" alt="Tour" height="36"></a>&nbsp;<a href="#keys"><img src=".github/assets/nav-keys.svg" alt="Keys" height="36"></a>&nbsp;<a href="#install"><img src=".github/assets/nav-install.svg" alt="Install" height="36"></a>&nbsp;<a href="#not-included"><img src=".github/assets/nav-missing.svg" alt="Not included" height="36"></a>&nbsp;<a href="#development"><img src=".github/assets/nav-dev.svg" alt="Development" height="36"></a>
 
 </div>
 

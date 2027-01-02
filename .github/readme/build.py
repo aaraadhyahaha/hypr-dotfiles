@@ -216,6 +216,7 @@ def hero():
 
 def pills():
     for name, label in (
+        ("live", "Try it live ↗"),
         ("tour", "Tour"),
         ("keys", "Keys"),
         ("install", "Install"),
